@@ -747,10 +747,17 @@ void TabButtons::setAllColumnSizing(const FileList::ColumnSizing& sizing)
 {
     for (FXuint index = 0; index < nbActiveTabs; index++)
     {
-        tabColumnModes[index] = sizing.mode;
+        // Keep explicit per-tab modes; legacy tabs inherit the Preferences mode.
+        if (tabColumnModes[index] == FileList::ColumnSizing::LEGACY)
+            tabColumnModes[index] = sizing.mode;
         tabColumns[index] = sizing.widths;
     }
-    filepanel->getList()->setColumnSizing(sizing);
+    if (nbActiveTabs)
+    {
+        FileList::ColumnSizing current = sizing;
+        current.mode = tabColumnModes[currentTab];
+        filepanel->getList()->setColumnSizing(current);
+    }
 }
 
 void TabButtons::addTab(FXString pathname, FXbool activate)
