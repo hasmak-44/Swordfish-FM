@@ -1,6 +1,7 @@
 #include "config.h"
 #include <fx.h>
 #include "xfeutils.h"
+#include "ProfileBackup.h"
 #include <cassert>
 #include <cerrno>
 #include <cstdarg>
@@ -19,6 +20,7 @@
 #include <unistd.h>
 
 extern FXString xdgconfighome;
+extern FXString xdgdatahome;
 
 static const std::string original = "[SETTINGS]\nchoice=original\n";
 static const std::string copied = "[SETTINGS]\nchoice=external\n";
@@ -603,6 +605,105 @@ static void installedMode(const FXString& work)
     assert(settings.write() && contents(path).find("installed-save") != std::string::npos);
 }
 
+static void makeTree(const FXString& path)
+{
+    assert(mkdir(path.text(), 0755) == 0 || errno == EEXIST);
+}
+
+static bool exists(const FXString& path)
+{
+    struct stat info;
+    return lstat(path.text(), &info) == 0;
+}
+
+static void profileBackupRoundTrip(const FXString& work)
+{
+    FXString path = setup(work, "backup-portable");
+    FXString data = work + "/backup-portable";
+    FXString config = data + "/config/swordfish";
+    put(path, original);
+    FXRegistry settings("xfe", "SwordFish");
+    xf_watchportablesettings(&settings);
+    assert(settings.read());
+    makeTree(config + "/sessions");
+    put(config + "/sessions/tabs", "tabs");
+    assert(symlink("tabs", (config + "/sessions/link").text()) == 0);
+    makeTree(data + "/themes");
+    put(data + "/themes/old.png", "old");
+
+    FXString name, error;
+    assert(ProfileBackup::create(5, name, error) && error.empty());
+    FXString saved = ProfileBackup::folder() + "/" + name;
+    assert(ProfileBackup::folder() == data + "/Backup" && ProfileBackup::list().size() == 1);
+    // The backup mirrors config/swordfish so it can be copied back by hand
+    assert(contents(saved + "/xferc") == original && contents(saved + "/sessions/tabs") == "tabs");
+    char link[32] = {};
+    assert(readlink((saved + "/sessions/link").text(), link, sizeof(link) - 1) == 4);
+    assert(exists(saved + "/.swordfish-backup") && !exists(saved + "/xferc.lock") && !exists(saved + "/themes"));
+
+    settings.writeStringEntry("SETTINGS", "choice", "changed");
+    assert(settings.write());
+    assert(unlink((config + "/sessions/tabs").text()) == 0);
+    put(config + "/added", "added");
+    put(data + "/themes/new.png", "new");
+
+    assert(ProfileBackup::restore(name, error));
+    assert(contents(path) == original && contents(config + "/sessions/tabs") == "tabs");
+    assert(!exists(config + "/added") && !exists(config + "/.swordfish-backup"));
+    assert(exists(data + "/themes/old.png") && exists(data + "/themes/new.png"));
+    assert(ProfileBackup::list().size() == 1);
+    DIR* dir = opendir(config.text());
+    while (struct dirent* entry = readdir(dir)) assert(strncmp(entry->d_name, ".restore-", 9) != 0);
+    closedir(dir);
+
+    // The closing window must not overwrite the restored settings
+    xf_blocksettingswrites();
+    settings.writeStringEntry("SETTINGS", "choice", "stale");
+    assert(settings.write() && contents(path) == original);
+}
+
+static void profileBackupPruning(const FXString& work)
+{
+    setup(work, "backup-prune");
+    FXString base = ProfileBackup::folder();
+    pid_t finished = fork();
+    if (finished == 0) _exit(0);
+    assert(waitpid(finished, NULL, 0) == finished);
+    makeTree(base);
+    FXString stale = base + "/.partial-" + FXStringVal((FXint)finished) + "-old";
+    makeTree(stale);
+    makeTree(base + "/not a backup");
+
+    FXString names[3], error;
+    for (FXString& name : names) assert(ProfileBackup::create(2, name, error));
+    std::vector<FXString> kept = ProfileBackup::list();
+    assert(kept.size() == 2 && kept[0] == names[2] && kept[1] == names[1]);
+    assert(!exists(base + "/" + names[0]) && !exists(stale) && exists(base + "/not a backup"));
+
+    assert(!ProfileBackup::restore("not a backup", error) && !error.empty());
+}
+
+static void profileBackupInstalled(const FXString& work)
+{
+    FXString path = setup(work, "backup-installed", false);
+    xdgdatahome = work + "/backup-installed/data";
+    makeTree(xdgdatahome);
+    put(path, original);
+
+    FXString name, error;
+    assert(ProfileBackup::create(5, name, error));
+    FXString saved = xdgdatahome + "/swordfish/Backup/" + name;
+    assert(contents(saved + "/xferc") == original);
+
+    put(path, copied);
+    assert(ProfileBackup::restore(name, error) && contents(path) == original);
+
+    assert(setenv("SWORDFISH_PORTABLE_DATA", (work + "/backup-installed").text(), 1) == 0);
+    makeTree(work + "/backup-installed/Backup");
+    assert(rename(saved.text(), (work + "/backup-installed/Backup/" + name).text()) == 0);
+    assert(!ProfileBackup::restore(name, error) && error.find("installed") >= 0);
+}
+
 static void run(const FXString& root, const char* name, void (*test)(const FXString&))
 {
     pid_t child = fork();
@@ -653,5 +754,8 @@ int main(int argc, char** argv)
     run(root, "unrelated settings filenames do not block saving", unrelatedBackupNames);
     run(root, "unsupported atomic primitives are reported without data loss", noSafePrimitive);
     run(root, "installed-mode settings behavior is unchanged", installedMode);
+    run(root, "settings backup mirrors config/swordfish and restore replaces only it", profileBackupRoundTrip);
+    run(root, "profile backups keep the newest and remove abandoned partial copies", profileBackupPruning);
+    run(root, "installed profile backup and restore; portable restore refuses it", profileBackupInstalled);
     return 0;
 }

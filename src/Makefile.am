@@ -56,6 +56,7 @@ swordfish_SOURCES = ../st/x.c \
 			  PathLinker.cpp \
 			  Places.cpp \
 			  Preferences.cpp \
+			  ProfileBackup.cpp \
               Theme.cpp \
               ThemeEditor.cpp \
               Transfer.cpp \

@@ -835,6 +835,19 @@ FXbool xf_portablesettingssynchronized()
     return synchronized;
 }
 
+static bool settingsWritesBlocked = false;
+
+void xf_blocksettingswrites()
+{
+    settingsWritesBlocked = true;
+}
+
+int xf_locksettingsfile(FXString& error)
+{
+    if (!portableSettingsRegistry || !xf_existfile(FXPath::directory(portableSettingsPath))) { return -1; }
+    return openPortableSettingsLock(portableSettingsPath, error, false);
+}
+
 // Read registry
 bool FXRegistry::read()
 {
@@ -935,6 +948,9 @@ bool FXRegistry::write()
 {
     FXString conflict;
     FXString pathname, tempname;
+
+    // A restored profile must not be overwritten by the window that is closing
+    if (settingsWritesBlocked) { return true; }
 
     // Settings have not changed
     if (!isModified())

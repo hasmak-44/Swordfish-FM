@@ -684,6 +684,8 @@ void xf_portablesettingsloaded(FXRegistry*);
 FXbool xf_portablesettingswatching();
 FXbool xf_portablesettingschanged(FXString&);
 FXbool xf_portablesettingssynchronized();
+void xf_blocksettingswrites();
+int xf_locksettingsfile(FXString&);
 void xf_bindtextdomain(const FXchar*, const FXchar*);
 FXString xf_languagefile();
 FXString xf_readlanguage();

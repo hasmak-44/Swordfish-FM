@@ -35,6 +35,7 @@
 #include "BackgroundEffect.h"
 #include "BackgroundImage.h"
 #include <set>
+#include "ProfileBackup.h"
 
 ProgramChoice::ProgramChoice(FXComposite* parent) :
     ComboBox(parent, 30, false, false, NULL, 0, COMBOBOX_NORMAL |
@@ -754,6 +755,7 @@ void PreferencesBox::show(FXuint placement)
 
 PreferencesBox::~PreferencesBox()
 {
+    getApp()->removeTimeout(this, ID_BACKUP_CHECK);
     for (CategoryPage& page : categories)
     {
         delete page.icon;
@@ -857,6 +859,11 @@ FXDEFMAP(PreferencesBox) PreferencesMap[] =
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_THEME_NEW, PreferencesBox::onCmdThemeEditor),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_THEME_DUPLICATE, PreferencesBox::onCmdThemeEditor),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_CUSTOM_ACTIONS, PreferencesBox::onCmdCustomActions),
+    FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_BACKUP_NOW, PreferencesBox::onCmdBackupNow),
+    FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_BACKUP_NOW, PreferencesBox::onUpdBackupNow),
+    FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_BACKUP_RESTORE, PreferencesBox::onCmdBackupRestore),
+    FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_BACKUP_RESTORE, PreferencesBox::onUpdBackupRestore),
+    FXMAPFUNC(SEL_TIMEOUT, PreferencesBox::ID_BACKUP_CHECK, PreferencesBox::onBackupCheck),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_ASSOCIATION_LIST, PreferencesBox::onCmdAssociationSelected),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_ASSOCIATION_APPLY, PreferencesBox::onCmdAssociationApply),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_ASSOCIATION_RESET, PreferencesBox::onCmdAssociationReset),
@@ -1164,6 +1171,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     FXVerticalFrame* general = addPage(GENERAL, _("Starting"));
     FXVerticalFrame* generalOptions = addPage(GENERAL, _("General options"));
     FXVerticalFrame* addressAndScripts = addPage(GENERAL, _("Address bar and scripts"));
+    FXVerticalFrame* backupPage = addPage(GENERAL, _("Backup"));
     FXVerticalFrame* folderPanel = addPage(PANELS, _("Folder panel view"));
     FXVerticalFrame* startupList = addPage(PANELS, _("Startup list"));
     FXVerticalFrame* copyOptions = addPage(FILE_OPERATIONS, _("Copy and move"));
@@ -1495,6 +1503,32 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     loglevellist->appendItem(_("Debug (every file, slower)"));
     loglevellist->setNumVisible(5);
     new FXLabel(vframe, _("Log files folder:") + FXString(" ") + appLogDirectory(), NULL, JUSTIFY_LEFT);
+
+    group = new FXGroupBox(backupPage, _("Automatic backup"), GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    backuponstart = new FXCheckButton(group, _("Back up the settings when Swordfish starts") + FXString(" "));
+    backuponstart->setCheck(getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false));
+    hframe = new FXHorizontalFrame(group, LAYOUT_FILL_X | FRAME_NONE);
+    new FXLabel(hframe, _("Number of backups to keep:"), NULL, JUSTIFY_LEFT | LAYOUT_CENTER_Y);
+    backupkeep = new FXSpinner(hframe, 3, NULL, 0, JUSTIFY_RIGHT | FRAME_SUNKEN | FRAME_THICK | LAYOUT_CENTER_Y);
+    backupkeep->setRange(1, ProfileBackup::MAX_KEEP);
+    backupkeep->setValue(ProfileBackup::keepCount(getApp()));
+
+    group = new FXGroupBox(backupPage, _("Backups"), GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    new FXLabel(group, _("Copies settings, bookmarks, tab groups and theme choices.\n"
+                         "Themes, icons, images and custom actions are not copied."), NULL, JUSTIFY_LEFT);
+    new FXLabel(group, _("Backups folder:") + FXString(" ") + ProfileBackup::folder(), NULL, JUSTIFY_LEFT);
+    // The button row must be packed before the list, which takes all remaining height.
+    hframe = new FXHorizontalFrame(group, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X | FRAME_NONE);
+    new FXButton(hframe, _("&Back Up Now"), NULL, this, ID_BACKUP_NOW, FRAME_RAISED | FRAME_THICK | LAYOUT_CENTER_Y);
+    new FXButton(hframe, _("Res&tore..."), NULL, this, ID_BACKUP_RESTORE,
+                 FRAME_RAISED | FRAME_THICK | LAYOUT_CENTER_Y);
+    backupstatus = new FXLabel(hframe, "", NULL, JUSTIFY_LEFT | LAYOUT_CENTER_Y | LAYOUT_FILL_X);
+    FXVerticalFrame* backupframe = new FXVerticalFrame(group, FRAME_SUNKEN | FRAME_THICK | LAYOUT_FILL_X | LAYOUT_FILL_Y,
+                                                       0, 0, 0, 0, 0, 0, 0, 0);
+    backuplist = new FXList(backupframe, NULL, 0,
+                            LIST_BROWSESELECT | LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    backuplist->setNumVisible(6);
+    fillBackupList();
 
     FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
     trashcan->setCheck(use_trash_can);
@@ -2033,6 +2067,132 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
 
     // Reset restarted flag
     getApp()->reg().writeUnsignedEntry("SETTINGS", "restarted", false);
+}
+
+void PreferencesBox::fillBackupList()
+{
+    FXString selected = backuplist->getCurrentItem() >= 0 ? backuplist->getItemText(backuplist->getCurrentItem()) :
+                                                            FXString::null;
+    backuplist->clearItems();
+    for (const FXString& name : ProfileBackup::list()) backuplist->appendItem(name);
+    FXint index = selected.empty() ? -1 : backuplist->findItem(selected);
+    if (index < 0 && backuplist->getNumItems()) index = 0;
+    if (index >= 0)
+    {
+        backuplist->setCurrentItem(index);
+        backuplist->selectItem(index);
+    }
+}
+
+long PreferencesBox::onCmdBackupNow(FXObject*, FXSelector, void*)
+{
+    // Include settings changed since they were last saved
+    getApp()->reg().write();
+    if (!ProfileBackup::startBackground(FXMAX((FXuint)backupkeep->getValue(), 1u)))
+    {
+        MessageBox::error(this, BOX_OK, _("Backup"), _("A backup is already being made. Try again when it has finished."));
+        return 1;
+    }
+    backupstatus->setText(_("Making a backup..."));
+    getApp()->addTimeout(this, ID_BACKUP_CHECK, 300);
+    return 1;
+}
+
+long PreferencesBox::onUpdBackupNow(FXObject* sender, FXSelector, void*)
+{
+    sender->handle(this, FXSEL(SEL_COMMAND, ProfileBackup::busy() ? ID_DISABLE : ID_ENABLE), NULL);
+    return 1;
+}
+
+long PreferencesBox::onBackupCheck(FXObject*, FXSelector, void*)
+{
+    FXbool success = false;
+    FXString name, error;
+    if (!ProfileBackup::finished(success, name, error))
+    {
+        // The main window may have collected the result already
+        if (ProfileBackup::busy())
+        {
+            getApp()->addTimeout(this, ID_BACKUP_CHECK, 300);
+            return 1;
+        }
+        success = true;
+    }
+    fillBackupList();
+    if (success)
+    {
+        if (!name.empty())
+        {
+            appLog(APP_LOG_SETTINGS, "profile-backup-created", "name=\"" + name + "\"");
+            backuplist->setCurrentItem(0);
+            backuplist->selectItem(0);
+        }
+        backupstatus->setText(_("Backup created."));
+    }
+    else
+    {
+        appLog(APP_LOG_ERRORS, "profile-backup-failed", error);
+        backupstatus->setText(_("Backup failed."));
+        MessageBox::error(this, BOX_OK, _("Backup"), _("The backup could not be made.\n\n%s"), error.text());
+    }
+    return 1;
+}
+
+long PreferencesBox::onCmdBackupRestore(FXObject*, FXSelector, void*)
+{
+    FXint index = backuplist->getCurrentItem();
+    if (index < 0) return 1;
+    FXString name = backuplist->getItemText(index);
+    if (BOX_CLICKED_CANCEL ==
+        MessageBox::question(this, BOX_OK_CANCEL, _("Restore Backup"),
+                             _("Restore the backup from %s?\n\n"
+                               "Your current settings are backed up first, then replaced by this backup.\n"
+                               "Swordfish restarts to load it. Close other Swordfish windows first.\n\n"
+                               "Press OK to restore and restart, or Cancel to keep your current settings."),
+                             name.text()))
+        return 1;
+
+    FXString previous, error;
+    getApp()->beginWaitCursor();
+    backupstatus->setText(_("Restoring..."));
+    backupstatus->repaint();
+    getApp()->flush();
+    // Keep every backup until the chosen one has been restored
+    FXbool ok = ProfileBackup::create(~0u, previous, error, _("before restore"));
+    if (ok) ok = ProfileBackup::restore(name, error);
+    getApp()->endWaitCursor();
+    if (!ok)
+    {
+        appLog(APP_LOG_ERRORS, "profile-restore-failed", error);
+        backupstatus->setText(_("Restore failed."));
+        fillBackupList();
+        if (!previous.empty())
+            error += FXString("\n\n") + _("Your settings from before the restore are saved as backup ") + previous + ".";
+        MessageBox::error(this, BOX_OK, _("Restore Backup"), _("The backup could not be restored.\n\n%s"),
+                          error.text());
+        return 1;
+    }
+    appLog(APP_LOG_SETTINGS, "profile-restored", "name=\"" + name + "\" previous=\"" + previous + "\"");
+
+    XFileExplorer* explorer = dynamic_cast<XFileExplorer*>(mainWindow);
+    if (!explorer || !explorer->restartWithoutSaving(error))
+    {
+        xf_blocksettingswrites();
+        backupstatus->setText(_("Restored. Restart Swordfish."));
+        MessageBox::error(this, BOX_OK, _("Restore Backup"),
+                          _("The backup was restored, but Swordfish could not restart.\n"
+                            "Close every Swordfish window and start Swordfish again.\n"
+                            "Changes made in this window are no longer saved.\n\n%s"),
+                          error.text());
+    }
+    return 1;
+}
+
+long PreferencesBox::onUpdBackupRestore(FXObject* sender, FXSelector, void*)
+{
+    FXbool enable = backuplist->getCurrentItem() >= 0 && !ProfileBackup::busy();
+    sender->handle(this, FXSEL(SEL_COMMAND, enable ? ID_ENABLE : ID_DISABLE), NULL);
+    return 1;
 }
 
 long PreferencesBox::onCmdCustomActions(FXObject*, FXSelector, void*)
@@ -4385,6 +4545,8 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     getApp()->reg().writeUnsignedEntry("OPTIONS", "ask_before_copy", ask->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "verify_copy", verify_copy->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", (FXuint)intermediatelist->getCurrentItem());
+    getApp()->reg().writeUnsignedEntry("OPTIONS", "backup_on_start", backuponstart->getCheck());
+    getApp()->reg().writeUnsignedEntry("OPTIONS", "backup_keep", (FXuint)backupkeep->getValue());
     getApp()->reg().writeStringEntry("SETTINGS", "time_format", timeformat->getText().text());
     getApp()->reg().writeStringEntry("OPTIONS", "copysuffix", copysuffix->getText().text());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "copysuffix_pos", copysuffix_pos);
@@ -4897,6 +5059,9 @@ void PreferencesBox::rememberPreferences()
     intermediatelist->setCurrentItem(FXMIN(getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
                                                                               COPY_INTERMEDIATE_NEVER),
                                            (FXuint)COPY_INTERMEDIATE_ALWAYS));
+    backuponstart->setCheck(getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false));
+    backupkeep->setValue(ProfileBackup::keepCount(getApp()));
+    fillBackupList();
     iconthumbnails->setCheck(getApp()->reg().readUnsignedEntry("OPTIONS", "icon_thumbnails", true));
 #ifdef STARTUP_NOTIFICATION
     usesn_prev = usesn->getCheck();

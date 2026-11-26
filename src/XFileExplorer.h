@@ -245,6 +245,7 @@ public:
         ID_THEME_REQUEST,
         ID_THEME_MANUAL,
         ID_PORTABLE_SETTINGS_CHECK,
+        ID_BACKUP_CHECK,
         ID_LAST
     };
 
@@ -270,6 +271,8 @@ public:
     long onQuit(FXObject*, FXSelector, void*);
     long onPortableSettingsCheck(FXObject*, FXSelector, void*);
     long handlePortableSettingsConflict(const FXString&);
+    long onBackupCheck(FXObject*, FXSelector, void*);
+    FXbool restartWithoutSaving(FXString&);
     long onKeyPress(FXObject*, FXSelector, void*);
     long onKeyRelease(FXObject*, FXSelector, void*);
     long onCmdHelp(FXObject*, FXSelector, void*);

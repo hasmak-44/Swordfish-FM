@@ -125,6 +125,10 @@ private:
     FXListBox* foldersizelist = NULL;
     FXListBox* loglevellist = NULL;
     FXListBox* intermediatelist = NULL;
+    FXCheckButton* backuponstart = NULL;
+    FXSpinner* backupkeep = NULL;
+    FXList* backuplist = NULL;
+    FXLabel* backupstatus = NULL;
     FXCheckButton* iconthumbnails = NULL;
     FXCheckButton* integrationDesktop = NULL;
     FXCheckButton* integrationMenu = NULL;
@@ -401,6 +405,9 @@ public:
         ID_ASSOCIATION_RESET,
         ID_RESTORE_PROGRAM_DEFAULTS,
         ID_CUSTOM_ACTIONS,
+        ID_BACKUP_NOW,
+        ID_BACKUP_RESTORE,
+        ID_BACKUP_CHECK,
         ID_LAST,
     };
 
@@ -408,6 +415,12 @@ public:
     long onCmdColumnWidths(FXObject*, FXSelector, void*);
     long onUpdColumnWidths(FXObject*, FXSelector, void*);
     long onCmdCustomActions(FXObject*, FXSelector, void*);
+    long onCmdBackupNow(FXObject*, FXSelector, void*);
+    long onUpdBackupNow(FXObject*, FXSelector, void*);
+    long onCmdBackupRestore(FXObject*, FXSelector, void*);
+    long onUpdBackupRestore(FXObject*, FXSelector, void*);
+    long onBackupCheck(FXObject*, FXSelector, void*);
+    void fillBackupList();
     PreferencesBox(FXWindow* win, FXColor listbackcolor = FXRGB(255, 255, 255), FXColor listforecolor = FXRGB(0, 0, 0),
                    FXColor highlightcolor = FXRGB(238, 238, 238), FXColor pbarcolor = FXRGB(10, 36, 106),
                    FXColor attentioncolor = FXRGB(255, 0, 0), FXColor scrollbackcolor = FXRGB(237, 236, 235));

@@ -48,6 +48,7 @@
 #include "Theme.h"
 #include "CustomActionsUI.h"
 #include "Transfer.h"
+#include "ProfileBackup.h"
 
 
 // Number of toolbars
@@ -634,6 +635,7 @@ FXDEFMAP(XFileExplorer) XFileExplorerMap[] =
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_REFRESH, XFileExplorer::onCmdRefresh),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_THEME_REQUEST, XFileExplorer::onThemeRequest),
     FXMAPFUNC(SEL_TIMEOUT, XFileExplorer::ID_PORTABLE_SETTINGS_CHECK, XFileExplorer::onPortableSettingsCheck),
+    FXMAPFUNC(SEL_TIMEOUT, XFileExplorer::ID_BACKUP_CHECK, XFileExplorer::onBackupCheck),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_EMPTY_TRASH, XFileExplorer::onCmdEmptyTrash),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_TRASH_SIZE, XFileExplorer::onCmdTrashSize),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_XTERM, XFileExplorer::onCmdXTerm),
@@ -4201,6 +4203,42 @@ void XFileExplorer::create()
     applyTheme(Theme::current(getApp()));
     if (xf_portablesettingswatching())
         getApp()->addTimeout(this, ID_PORTABLE_SETTINGS_CHECK, 1000);
+
+    // Restarts and root windows do not add backups of the same profile
+    FXbool skipBackup = getenv("SWORDFISH_SKIP_BACKUP") != NULL;
+    unsetenv("SWORDFISH_SKIP_BACKUP");
+    if (!restoreSession && !skipBackup && getuid() != 0 &&
+        getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false) &&
+        ProfileBackup::startBackground(ProfileBackup::keepCount(getApp())))
+        getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
+}
+
+long XFileExplorer::onBackupCheck(FXObject*, FXSelector, void*)
+{
+    FXbool success = false;
+    FXString name, error;
+    if (!ProfileBackup::finished(success, name, error))
+    {
+        // Preferences collects the result of a backup it started
+        if (ProfileBackup::busy()) getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
+        return 1;
+    }
+    if (success) appLog(APP_LOG_SETTINGS, "profile-backup-created", "name=\"" + name + "\"");
+    else appLog(APP_LOG_ERRORS, "profile-backup-failed", error);
+    return 1;
+}
+
+// Start a fresh window without saving this window's settings, then close this one
+FXbool XFileExplorer::restartWithoutSaving(FXString& error)
+{
+    xf_blocksettingswrites();
+    setenv("SWORDFISH_SKIP_BACKUP", "1", 1);
+    FXbool started = restartWithPortableSettings(error);
+    unsetenv("SWORDFISH_SKIP_BACKUP");
+    if (!started) return false;
+    Preview::shutdown();
+    getApp()->exit(EXIT_SUCCESS);
+    return true;
 }
 
 void XFileExplorer::applyTheme(const Theme& theme, FXWindow* subtree)
