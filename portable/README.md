@@ -108,7 +108,7 @@ layouts migrate using each panel's previously active tab.
 
 On Linux, **Trash** combines the host's Home Trash with the current user's
 standard Trash folders on mounted drives (`.Trash/<uid>` under a sticky
-directory, or `.Trash-<uid>`). This includes items trashed by other file
+directory, or `.Trash-<uid>`), excluding remote and FUSE mounts. This includes items trashed by other file
 managers. The address bar retains the Home Trash folder as its navigation
 anchor; **Original Location** distinguishes same-named items from different
 drives. **Restore Selected Items** uses each item's own restore information.
@@ -116,6 +116,20 @@ drives. **Restore Selected Items** uses each item's own restore information.
 Unmounted drives are unavailable until mounted again. Contents left in an
 older portable bundle's private `portable-data/data/Trash` are not moved or
 deleted automatically and are not part of this combined view.
+Existing Trash folders on remote or FUSE mounts are not listed; items trashed
+from those mounts are copied to Home Trash.
+
+For regular copies and moves, **Preferences > File Operations > Copy and move >
+Intermediate file** selects **Never** (default), **Local Only** or **Always**.
+When staging is used, files are written to `.part` before replacing the
+destination. Without staging, a cancelled or failed copy can leave a partial
+destination or overwrite an existing file. MTP destinations keep their existing
+transfer behavior. Destination symlinks are staged where supported so their
+targets are not overwritten. A crash can leave a `.part` file; remove it only
+after checking that no transfer is still running. Successful, cancelled and
+skipped transfers without errors or warnings close after 750 ms; errors and
+warnings remain visible. Real SMB transfer and 32-bit login testing are still
+needed for the current local test build.
 
 **Copy Path** copies full paths as text. The context menu groups
 editing/rename separately from copy/move/link actions; Other Pane commands
@@ -621,6 +635,14 @@ existing files. Release archives without a profile get these folders on launch.
 - `config/swordfish/xferc` is the writable settings file. Existing custom
   action definitions in its `CUSTOM ACTIONS` section are retained as a
   migration backup.
+- `Backup/` holds dated settings backups made from **Preferences > General >
+  Backup**. Manual backup and optional startup backup are available; the
+  retention default is five. Each backup contains `config/swordfish` contents,
+  not the full portable profile or separate themes, icons, images and custom
+  actions. Close other Swordfish windows before selecting a backup and choosing
+  Restore; confirmation backs up the current settings first and restarts
+  Swordfish. Alternatively, with all Swordfish windows closed, copy the backup
+  contents manually over `config/swordfish`.
 - `custom-actions/` contains the live custom action and group folder tree.
 - `scripts` is the custom-script folder used by Swordfish.
 - `themes`, `icons`, and `addons` are writable locations reserved for

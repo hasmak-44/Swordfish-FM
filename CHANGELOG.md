@@ -1,5 +1,25 @@
 # Swordfish FM portable changelog
 
+## Unreleased — post-0.0.4-beta2 test changes
+
+These are local test changes, not a published release. Back up `portable-data`
+and close older Swordfish windows before trying a different build.
+
+- Added settings backup and restore under Preferences > General > Backup,
+  including optional startup backup and configurable retention (default five).
+  Backups cover `config/swordfish`, not the complete portable profile.
+- Added Never (default), Local Only and Always intermediate-file choices for
+  copy/move. Direct copies can leave partial destinations; destination symlinks
+  are staged where supported. Successful, cancelled and skipped transfers
+  without errors or warnings close their progress window after 750 ms.
+- Improved remote-transfer progress and responsiveness, and made SMB
+  credentials available when automatic login stalls. Real SMB testing,
+  including 32-bit login and Pause/Cancel, remains outstanding.
+- Fixed a Trash crash caused by a saved Date sort, enlarged Move to Trash
+  progress, and avoided probing remote/FUSE Trash mounts.
+- Column width defaults apply only to new tabs in the selected pane; existing
+  tabs retain their sizing choices. Fixed legacy Name-width resizing.
+
 ## swordfish-0.0.4-beta2 — 24 November 2026
 
 Second beta for testing. Portable ZIP, tar.gz and portable `.deb` packages

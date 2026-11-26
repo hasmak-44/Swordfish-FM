@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 24 November 2026, through the 0.0.4 beta 2 release
-(sections 3.128-3.142).
+Last updated: 26 November 2026, through local post-beta-2 fixes
+(sections 3.128-3.143).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.118-3.142. Older beta and RC notes are
+9. For the latest state, read sections 3.118-3.143. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -4623,6 +4623,33 @@ with a `.sha256` file (`5a38a7c2…5851`). It contains a short install README an
 in the repository or the built-in set. The release notes gained a Bonus themes
 section. Editing the notes cleared the prerelease flag, which was restored;
 0.0.3 remains marked latest.
+
+### 3.143. Post-beta-2 fixes and local testing (26 November 2026)
+
+The user reported slow SMB transfers, Pause/Cancel hangs, crashes around Trash,
+32-bit SMB login timeouts, column widths and an undersized Trash dialog. Local
+commits since beta 2 include:
+
+- `d293f74`: fix Trash crashes with a saved Date sort; the reported `xferc`
+  crashed a control build without the fix but not the current build.
+- `61de3ce` and `e7a3a3d`: fix truncated 32-bit timeout values and offer SMB
+  credentials when automatic login stalls.
+- `8187545` and `cf1c0f5`: remote-transfer progress and responsiveness,
+  intermediate-file choices (Never by default), 750 ms completion, symlink
+  replacement safety and wider Move to Trash progress dialogs. Existing
+  remote/FUSE Trash folders are not listed; items trashed from these mounts
+  go to Home Trash.
+- `0504740`: settings-only backups under Preferences > General > Backup,
+  optional at startup, with retention defaulting to five and restore/restart.
+  The scope is `config/swordfish`, not the full portable profile.
+- `15f905e`, `4a560d5`, `1f4ec38` and `bcf3d4d`: per-pane column defaults
+  apply to new tabs only; existing tab modes and widths are retained, and
+  legacy Name autosizing updates its cached resize proportion.
+
+Focused copy, backup and full search-window regressions passed on the staged
+native build, including simulated GIO pause/resume/cancel and tab restoration.
+Real SMB copy speed, Pause/Cancel and 32-bit credential prompting remain
+unverified. No new release or push has been made.
 
 ## 4. The archive-command / false idle-timeout bug
 
