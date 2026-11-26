@@ -1989,7 +1989,20 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     TabButtons* tabs = explorer->getLeftPanel()->getTabButtons();
     FXuint autoTab = tabs->getCurrentTab();
     tabs->addTab(folder);
-    FXuint manualTab = tabs->getCurrentTab();
+    FXuint legacyTab = tabs->getCurrentTab();
+    tabs->addTab(folder);
+    FXuint preservedManualTab = tabs->getCurrentTab();
+    FileList::ColumnSizing existingManual = left->getColumnSizing();
+    existingManual.mode = FileList::ColumnSizing::MANUAL;
+    existingManual.widths[FileList::ID_COL_NAME] = 411;
+    left->setColumnSizing(existingManual);
+    tabs->onUpdCurrentTab(tabs, 0, NULL);
+    TabButtons* rightTabButtons = explorer->getRightPanel()->getTabButtons();
+    FileList::ColumnSizing existingRight = right->getColumnSizing();
+    existingRight.mode = FileList::ColumnSizing::MANUAL;
+    existingRight.widths[FileList::ID_COL_SIZE] = 73;
+    right->setColumnSizing(existingRight);
+    rightTabButtons->onUpdCurrentTab(rightTabButtons, 0, NULL);
     BookmarksList* bookmarks = explorer->getDirPanel()->getBookmarksList();
     FXString earlyBookmark = "Column widths before preferences", earlyIcon, earlyFolder = fixture + "/widths-early";
     assert(mkdir(earlyFolder.text(), 0700) == 0);
@@ -2001,20 +2014,28 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     app.addTimeout(&driver, 1, 10);
     preferences.execute(PLACEMENT_OWNER);
     assert(!app.reg().existingEntry("LEFT PANEL", "column_modedefault"));
-    assert(left->getColumnSizing().mode == FileList::ColumnSizing::LEGACY);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL &&
+           left->getHeaderSize(0) == 411);
     FileList::ColumnSizing existingLeft = left->getColumnSizing();
-    FileList::ColumnSizing existingRight = right->getColumnSizing();
+    existingRight = right->getColumnSizing();
+    assert(existingRight.mode == FileList::ColumnSizing::MANUAL &&
+           right->getHeaderSize(right->getHeaderIndex(FileList::ID_COL_SIZE)) == 73);
     driver.accept = true;
     app.addTimeout(&driver, 1, 10);
     preferences.execute(PLACEMENT_OWNER);
-    assert(left->getColumnSizing().mode == existingLeft.mode && left->getHeaderSize(0) != 333);
+    assert(left->getColumnSizing().mode == existingLeft.mode &&
+           left->getHeaderSize(0) == static_cast<FXint>(existingLeft.widths[FileList::ID_COL_NAME]));
     assert(right->getColumnSizing().mode == existingRight.mode &&
-           right->getHeaderSize(right->getHeaderIndex(FileList::ID_COL_SIZE)) != 117);
+           right->getHeaderSize(right->getHeaderIndex(FileList::ID_COL_SIZE)) ==
+               static_cast<FXint>(existingRight.widths[FileList::ID_COL_SIZE]));
     tabs->setCurrentTab(autoTab);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT);
+    tabs->setCurrentTab(legacyTab);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::LEGACY);
+    tabs->setCurrentTab(preservedManualTab);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL && left->getHeaderSize(0) == 411);
     tabs->addTab(folder);
-    manualTab = tabs->getCurrentTab();
-    TabButtons* rightTabButtons = explorer->getRightPanel()->getTabButtons();
+    FXuint defaultManualTab = tabs->getCurrentTab();
     rightTabButtons->addTab(folder);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL &&
            right->getColumnSizing().mode == FileList::ColumnSizing::MANUAL);
@@ -2038,7 +2059,7 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     assert(left->getHeaderSize(0) == 357);
     tabs->setCurrentTab(autoTab);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT && left->getHeaderSize(0) != 333);
-    tabs->setCurrentTab(manualTab);
+    tabs->setCurrentTab(defaultManualTab);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL && left->getHeaderSize(0) == 357);
     assert(left->getHeaderSize(left->getHeaderIndex(FileList::ID_COL_LINK)) == 229);
     tabs->addTab(folder);
@@ -2052,7 +2073,7 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     app.addTimeout(&driver, 1, 10);
     preferences.execute(PLACEMENT_OWNER);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL && left->getHeaderSize(0) == 333);
-    tabs->setCurrentTab(manualTab);
+    tabs->setCurrentTab(defaultManualTab);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL && left->getHeaderSize(0) == 357);
     tabs->addTab(folder);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT && left->getHeaderSize(0) != 333);
@@ -2104,7 +2125,7 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     left->setColumnSizing(automatic);
     bookmarks->restoreColumnSizing(renamed, left);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT);
-    tabs->setCurrentTab(manualTab);
+    tabs->setCurrentTab(preservedManualTab);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL);
     bookmarks->restoreColumnSizing(earlyBookmark, left);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT && left->getHeaderSize(0) != 333);
