@@ -110,7 +110,6 @@ public:
 
     void addTab(FXString, FXbool activate = true);
     FileList::ColumnSizing getColumnSizing(FXuint);
-    void setAllColumnSizing(const FileList::ColumnSizing&);
     long onQueryTip(FXObject*, FXSelector, void*);
     long onCmdNewTab(FXObject*, FXSelector, void*);
     long onCmdRemoveAllTabs(FXObject*, FXSelector, void*);

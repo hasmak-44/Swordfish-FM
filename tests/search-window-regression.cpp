@@ -1852,6 +1852,7 @@ class ColumnWidthsRegression : public FXObject
     PreferencesBox* preferences;
 public:
     FXbool accept = false;
+    FXbool automatic = false;
     void screenshot(const char* name)
     {
         FXApp* app = preferences->getApp();
@@ -1934,6 +1935,11 @@ public:
             pumpTransferEvents(*preferences->getApp(), 200000000LL);
             screenshot("column-widths-narrow-bottom");
         }
+        if (automatic)
+        {
+            preferences->autoColumnWidths->setCheck(true);
+            preferences->onCmdColumnWidths(NULL, 0, NULL);
+        }
         if (accept) preferences->onCmdAccept(NULL, 0, NULL);
         else preferences->onCmdCancel(NULL, 0, NULL);
         return 1;
@@ -1996,9 +2002,20 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     preferences.execute(PLACEMENT_OWNER);
     assert(!app.reg().existingEntry("LEFT PANEL", "column_modedefault"));
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::LEGACY);
+    FileList::ColumnSizing existingLeft = left->getColumnSizing();
+    FileList::ColumnSizing existingRight = right->getColumnSizing();
     driver.accept = true;
     app.addTimeout(&driver, 1, 10);
     preferences.execute(PLACEMENT_OWNER);
+    assert(left->getColumnSizing().mode == existingLeft.mode && left->getHeaderSize(0) != 333);
+    assert(right->getColumnSizing().mode == existingRight.mode &&
+           right->getHeaderSize(right->getHeaderIndex(FileList::ID_COL_SIZE)) != 117);
+    tabs->setCurrentTab(autoTab);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT);
+    tabs->addTab(folder);
+    manualTab = tabs->getCurrentTab();
+    TabButtons* rightTabButtons = explorer->getRightPanel()->getTabButtons();
+    rightTabButtons->addTab(folder);
     assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL &&
            right->getColumnSizing().mode == FileList::ColumnSizing::MANUAL);
     assert(left->getHeaderSize(0) == 333 && left->getHeaderSize(left->getHeaderIndex(FileList::ID_COL_TYPE)) == 91);
@@ -2031,6 +2048,22 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     left->setListStyle(ICONLIST_DETAILED);
     left->layout();
     assert(left->getHeaderSize(0) == 333);
+    driver.automatic = true;
+    app.addTimeout(&driver, 1, 10);
+    preferences.execute(PLACEMENT_OWNER);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL && left->getHeaderSize(0) == 333);
+    tabs->setCurrentTab(manualTab);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL && left->getHeaderSize(0) == 357);
+    tabs->addTab(folder);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT && left->getHeaderSize(0) != 333);
+    assert(right->getColumnSizing().mode == FileList::ColumnSizing::MANUAL &&
+           right->getHeaderSize(right->getHeaderIndex(FileList::ID_COL_SIZE)) == 117);
+    driver.automatic = false;
+    app.addTimeout(&driver, 1, 10);
+    preferences.execute(PLACEMENT_OWNER);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::AUTO_FIT && left->getHeaderSize(0) != 333);
+    tabs->addTab(folder);
+    assert(left->getColumnSizing().mode == FileList::ColumnSizing::MANUAL && left->getHeaderSize(0) == 333);
     FXString bookmarkName = "Column widths regression", bookmarkIcon;
     assert(bookmarks->appendBookmark(bookmarkName, folder, bookmarkIcon) == 1);
     left->setColumnSizing(automatic);
@@ -2093,7 +2126,7 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     explorer->getRightPanel()->getTabButtons()->restoreState(rightTabs);
     left->setColumnSizing(original);
     right->setColumnSizing(originalRight);
-    puts("PASS: optional widest-item fitting, exclusive manual controls, independent tab sizing, new-tab defaults, earlier bookmarks preserved, bookmark restore/rename/remove and fresh-process startup; Cancel changes nothing");
+    puts("PASS: automatic/manual defaults affect only new tabs in the selected pane; existing tab modes and widths, bookmarks and fresh-process restoration are preserved; Cancel changes nothing");
 }
 
 int main(int argc, char** argv)

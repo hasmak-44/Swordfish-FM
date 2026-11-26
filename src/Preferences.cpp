@@ -1741,7 +1741,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     widthPane->setNumVisible(2);
     autoColumnWidths = new FXCheckButton(widthsPage, _("Automatically fit columns to the widest item"),
                                          this, ID_COLUMN_WIDTH, JUSTIFY_LEFT | ICON_BEFORE_TEXT | LAYOUT_FILL_X);
-    new FXLabel(widthsPage, _("Clear automatic fitting to edit widths.\nChanges affect the current tab and new tabs in this panel."),
+    new FXLabel(widthsPage, _("Clear automatic fitting to edit widths.\nChanges affect only new tabs in this panel."),
                 NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
     group = new FXGroupBox(widthsPage, _("Default column widths"),
                            GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
@@ -4741,8 +4741,6 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
         for (FXuint column = 0; column < NMAX_COLS; ++column)
             sizing.widths[FileList::ID_COL_NAME + column] = paneManualWidths[pane][column];
         FileList::saveColumnSizing(getApp()->reg(), section, "default", sizing);
-        FilePanel* panel = pane ? explorer->getRightPanel() : explorer->getLeftPanel();
-        panel->getTabButtons()->setAllColumnSizing(sizing);
     }
 
 #if defined(linux) && defined(XFE_AUTOMOUNTER)
