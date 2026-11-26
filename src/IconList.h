@@ -765,7 +765,8 @@ public:
     // Set sort header
     void setSortHeader(const FXuint num)
     {
-        numsortheader = num;
+        // A sort column missing from the current header (e.g. Date in Trash) falls back to Name
+        numsortheader = (header && num < (FXuint)header->getNumItems()) ? num : 0;
     }
 
     // Get sort header

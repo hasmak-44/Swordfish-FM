@@ -7513,6 +7513,11 @@ void FileList::listItems(FXbool force)
                 }
             }
             inTrash = true;
+            // Trash has no modification date column; sort by deletion date instead
+            if (sortfunc == ascendingDate || sortfunc == ascendingDateMix)
+                sortfunc = sortfunc == ascendingDate ? ascendingDeldate : ascendingDeldateMix;
+            else if (sortfunc == descendingDate || sortfunc == descendingDateMix)
+                sortfunc = sortfunc == descendingDate ? descendingDeldate : descendingDeldateMix;
             onUpdHeader(0, 0, 0); // Force update header
         }
         // If needed remove the deletion and original path headers if we are not in trash can
@@ -7543,8 +7548,9 @@ void FileList::listItems(FXbool force)
                 if ((sortfunc == ascendingDeldate) || (sortfunc == ascendingDeldateMix) ||
                     (sortfunc == descendingDeldate) || (sortfunc == descendingDeldateMix))
                 {
-                    sortfunc = ascendingCase;
-                    setSortHeader(getHeaderIndex(ID_COL_NAME));
+                    sortfunc = sortfunc == ascendingDeldate ? ascendingDate :
+                               sortfunc == ascendingDeldateMix ? ascendingDateMix :
+                               sortfunc == descendingDeldate ? descendingDate : descendingDateMix;
                 }
             }
             inTrash = false;
