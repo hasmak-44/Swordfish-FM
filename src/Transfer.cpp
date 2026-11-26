@@ -62,7 +62,8 @@ struct PathIdentity
 const SettingKey settingKeys[] =
 {
     {"OPTIONS", "copysuffix"}, {"OPTIONS", "copysuffix_pos"}, {"OPTIONS", "confirm_overwrite"},
-    {"OPTIONS", "preserve_date_warn"}, {"OPTIONS", "verify_copy"}, {"OPTIONS", "use_trash_can"},
+    {"OPTIONS", "preserve_date_warn"}, {"OPTIONS", "verify_copy"}, {"OPTIONS", "copy_intermediate"},
+    {"OPTIONS", "use_trash_can"},
     {"OPTIONS", "log_level"}, {"SETTINGS", "screenres"}, {"SETTINGS", "font"},
     {"SETTINGS", "time_format"}, {"SETTINGS", "iconpath"}, {"SETTINGS", "theme_details"},
     {"SETTINGS", "theme_asset_folder"}, {"SETTINGS", "list_background_effect"},

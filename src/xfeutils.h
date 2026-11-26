@@ -640,6 +640,14 @@ static inline int xf_lstat(const char* path, struct stat* buf)
 FXString xf_mimetype(FXString);
 FXlong xf_getavailablespace(const FXString&);
 FXint xf_filesystemlocality(const FXString&);
+
+// OPTIONS/copy_intermediate: when copies are written to destination.part and renamed when complete
+enum
+{
+    COPY_INTERMEDIATE_NEVER = 0,
+    COPY_INTERMEDIATE_LOCAL = 1,
+    COPY_INTERMEDIATE_ALWAYS = 2
+};
 void xf_fitwindowtoscreen(FXint&, FXint&, FXint* = NULL, FXint* = NULL);
 void xf_maximizeifscreensized(FXTopWindow*);
 FXHotKey xf_parseaccel(const FXString&);

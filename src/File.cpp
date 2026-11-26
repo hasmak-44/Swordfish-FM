@@ -633,7 +633,7 @@ void File::finishIndependent(FXbool errors)
         cancelButton->setText(_("&Close"));
         cancelButton->enable();
     }
-    if (!errors && !warned) getApp()->addTimeout(this, File::ID_COMPLETE, 3000);
+    if (!errors && !warned) getApp()->addTimeout(this, File::ID_COMPLETE, 750);
     getApp()->runModalWhileShown(this);
 }
 
@@ -1138,6 +1138,8 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
     int src, dst;
     int ok = false;
     FXbool usePart = false;
+    FXbool localTarget = false;
+    FXbool localTransfer = false;
     FXbool partPending = false;
     FXint cleanupToken = 0;
 
@@ -1200,6 +1202,14 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                 return answer == BOX_CLICKED_CANCEL ? false : -2;
             }
             if (locality > 0)
+            {
+                localTarget = true;
+                localTransfer = xf_filesystemlocality(FXPath::directory(source)) > 0;
+            }
+            FXuint intermediate = getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
+                                                                    COPY_INTERMEDIATE_NEVER);
+            if (!destfile.contains("mtp:host=") &&
+                (intermediate == COPY_INTERMEDIATE_ALWAYS || (intermediate == COPY_INTERMEDIATE_LOCAL && localTarget)))
             {
                 partfile = destfile + ".part";
                 writefile = partfile;
@@ -1328,12 +1338,17 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                 {
                     if (usePart) partPending = true;
                     notifyChange(writefile);
-                    if (usePart && info.st_size > 0)
+                    if (usePart && localTarget && info.st_size > 0)
                     {
                         int allocationError;
                         do
                         {
+#if defined(linux)
+                            // Unlike posix_fallocate, this never falls back to writing every block
+                            allocationError = ::fallocate(dst, 0, 0, info.st_size) == 0 ? 0 : errno;
+#else
                             allocationError = posix_fallocate(dst, 0, info.st_size);
+#endif
                         }
                         while (allocationError == EINTR);
                         if (allocationError == EOPNOTSUPP || allocationError == ENOSYS || allocationError == EINVAL)
@@ -1362,7 +1377,8 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                     while (1)
                     {
                         errno = 0;
-                        nread = File::fullread(src, buffer, sizeof(buffer));
+                        // Smaller remote chunks keep progress, Pause and Cancel responsive on slow links
+                        nread = File::fullread(src, buffer, localTransfer ? (FXlong)sizeof(buffer) : 128 * 1024);
 
                         int errcode = errno;
                         if (nread < 0)
@@ -1505,7 +1521,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                         if (copied < 0) syncError = errno;
                         else if (ftruncate(dst, copied) != 0) syncError = errno;
                     }
-                    if (ok == true && (srcsum || usePart) && !syncError && fdatasync(dst) != 0)
+                    if (ok == true && (srcsum || (usePart && localTarget)) && !syncError && fdatasync(dst) != 0)
                         syncError = errno;
                     if (ok == true && syncError)
                     {

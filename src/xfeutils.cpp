@@ -161,35 +161,23 @@ FXint xf_filesystemlocality(const FXString& filepath)
     struct statfs info;
     if (statfs(filepath.text(), &info) != 0) return -1;
 
-    switch (info.f_type)
+    // Literal values: release builds use older kernel headers that lack some of these names
+    switch ((unsigned long)(unsigned int)info.f_type)
     {
-#ifdef NFS_SUPER_MAGIC
-    case NFS_SUPER_MAGIC:
-#endif
-#ifdef CIFS_MAGIC_NUMBER
-    case CIFS_MAGIC_NUMBER:
-#endif
-#ifdef SMB_SUPER_MAGIC
-    case SMB_SUPER_MAGIC:
-#endif
-#ifdef CODA_SUPER_MAGIC
-    case CODA_SUPER_MAGIC:
-#endif
-#ifdef AFS_SUPER_MAGIC
-    case AFS_SUPER_MAGIC:
-#endif
-#ifdef NCP_SUPER_MAGIC
-    case NCP_SUPER_MAGIC:
-#endif
-#ifdef V9FS_MAGIC
-    case V9FS_MAGIC:
-#endif
-#ifdef CEPH_SUPER_MAGIC
-    case CEPH_SUPER_MAGIC:
-#endif
-#ifdef FUSE_SUPER_MAGIC
-    case FUSE_SUPER_MAGIC:
-#endif
+    case 0x6969UL:      // NFS
+    case 0xFF534D42UL:  // CIFS
+    case 0xFE534D42UL:  // SMB2
+    case 0x517BUL:      // SMB
+    case 0x73757245UL:  // Coda
+    case 0x5346414FUL:  // AFS
+    case 0x6B414653UL:  // kAFS
+    case 0x564CUL:      // NCP
+    case 0x01021997UL:  // 9P
+    case 0x00C36400UL:  // Ceph
+    case 0x65735546UL:  // FUSE, including GVFS and sshfs
+    case 0x19830326UL:  // FhGFS/BeeGFS
+    case 0x0BD00BD0UL:  // Lustre
+    case 0x47504653UL:  // GPFS
         return 0;
     default:
         return 1;
@@ -3371,6 +3359,20 @@ FXString xf_trashdatahome(void)
     return FXSystem::getHomeDirectory() + PATHSEPSTRING DATAPATH;
 }
 
+#if defined(linux)
+// Probing a stalled network or user-space mount can block indefinitely, so these never hold a drive Trash
+static FXbool xf_remotetrashmount(const struct mntent* mount)
+{
+    static const char* const remote[] = {"cifs", "smb3", "smbfs", "nfs", "nfs4", "ncpfs", "9p", "ceph",
+                                         "afs", "coda", "glusterfs", "autofs", "davfs", "fuse.gvfsd-fuse",
+                                         "fuse.sshfs", "fuse.rclone", "fuse.portal"};
+    for (const char* type : remote)
+        if (strcmp(mount->mnt_type, type) == 0) return true;
+    return false;
+}
+#endif
+
+
 std::vector<TrashLocation> xf_trashlocations()
 {
     std::vector<TrashLocation> locations;
@@ -3389,6 +3391,7 @@ std::vector<TrashLocation> xf_trashlocations()
     struct mntent* mount;
     while ((mount = getmntent(mounts)))
     {
+        if (xf_remotetrashmount(mount)) continue;
         FXString top = FXPath::simplify(mount->mnt_dir);
         FXString prefix = top == "/" ? FXString::null : top;
         FXString shared = prefix + "/.Trash";
@@ -3464,7 +3467,7 @@ void xf_trashfor(const FXString& pathname, FXString& files, FXString& info, FXSt
         FXString dir = FXPath::simplify(mount->mnt_dir);
         FXString prefix = dir == "/" ? dir : dir + "/";
         if (pathname.left(prefix.length()) != prefix || dir.length() <= top.length()) continue;
-        if (hasmntopt(mount, "ro")) continue;
+        if (hasmntopt(mount, "ro") || xf_remotetrashmount(mount)) continue;
         if (stat(dir.text(), &mountinfo) == 0 && mountinfo.st_dev == item.st_dev) top = dir;
     }
     endmntent(mounts);

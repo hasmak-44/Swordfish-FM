@@ -124,6 +124,7 @@ private:
     FXListBox* languagelist = NULL;
     FXListBox* foldersizelist = NULL;
     FXListBox* loglevellist = NULL;
+    FXListBox* intermediatelist = NULL;
     FXCheckButton* iconthumbnails = NULL;
     FXCheckButton* integrationDesktop = NULL;
     FXCheckButton* integrationMenu = NULL;

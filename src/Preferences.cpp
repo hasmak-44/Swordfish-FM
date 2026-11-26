@@ -1297,6 +1297,19 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
                                     FXString(" "));
     verify_copy->setCheck(getApp()->reg().readUnsignedEntry("OPTIONS", "verify_copy", false));
 
+    group = new FXGroupBox(copyOptions, _("Intermediate file"), GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    FXHorizontalFrame* intermediateFrame = new FXHorizontalFrame(group, LAYOUT_FILL_X, 0, 0, 0, 0, 0, 0, 0, 0);
+    new FXLabel(intermediateFrame, _("Copy to a .part file, then rename it when complete:"), NULL,
+                JUSTIFY_LEFT | LAYOUT_CENTER_Y);
+    intermediatelist = new FXListBox(intermediateFrame, NULL, 0, FRAME_SUNKEN | FRAME_THICK | LAYOUT_CENTER_Y);
+    intermediatelist->appendItem(_("Never"));
+    intermediatelist->appendItem(_("Local Only"));
+    intermediatelist->appendItem(_("Always"));
+    intermediatelist->setNumVisible(3);
+    intermediatelist->setCurrentItem(FXMIN(getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
+                                                                              COPY_INTERMEDIATE_NEVER),
+                                           (FXuint)COPY_INTERMEDIATE_ALWAYS));
+
     FXVerticalFrame* dialogs = addPage(FILE_OPERATIONS, _("Confirmations"));
     group = new FXGroupBox(dialogs, _("Confirmations"),
                            GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X | LAYOUT_FILL_Y);
@@ -4371,6 +4384,7 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     getApp()->reg().writeUnsignedEntry("OPTIONS", "use_trash_bypass", trashbypass->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "ask_before_copy", ask->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "verify_copy", verify_copy->getCheck());
+    getApp()->reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", (FXuint)intermediatelist->getCurrentItem());
     getApp()->reg().writeStringEntry("SETTINGS", "time_format", timeformat->getText().text());
     getApp()->reg().writeStringEntry("OPTIONS", "copysuffix", copysuffix->getText().text());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "copysuffix_pos", copysuffix_pos);
@@ -4880,6 +4894,9 @@ void PreferencesBox::rememberPreferences()
     foldersizelist->setCurrentItem(FileList::getFolderSizeMode(getApp()));
     loglevellist->setCurrentItem(FXMIN(getApp()->reg().readUnsignedEntry("OPTIONS", "log_level", APP_LOG_LEVEL_NORMAL),
                                        (FXuint)APP_LOG_LEVEL_DEBUG));
+    intermediatelist->setCurrentItem(FXMIN(getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
+                                                                              COPY_INTERMEDIATE_NEVER),
+                                           (FXuint)COPY_INTERMEDIATE_ALWAYS));
     iconthumbnails->setCheck(getApp()->reg().readUnsignedEntry("OPTIONS", "icon_thumbnails", true));
 #ifdef STARTUP_NOTIFICATION
     usesn_prev = usesn->getCheck();
