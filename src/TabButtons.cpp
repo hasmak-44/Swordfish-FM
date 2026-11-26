@@ -743,6 +743,16 @@ FileList::ColumnSizing TabButtons::getColumnSizing(FXuint index)
     return sizing;
 }
 
+void TabButtons::setAllColumnSizing(const FileList::ColumnSizing& sizing)
+{
+    for (FXuint index = 0; index < nbActiveTabs; index++)
+    {
+        tabColumnModes[index] = sizing.mode;
+        tabColumns[index] = sizing.widths;
+    }
+    filepanel->getList()->setColumnSizing(sizing);
+}
+
 void TabButtons::addTab(FXString pathname, FXbool activate)
 {
     if (nbActiveTabs < NMAX_TABS)
@@ -1616,6 +1626,10 @@ FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
         FileList::ColumnSizing fallback = getColumnSizing(currentTab);
         fallback.mode = FileList::ColumnSizing::LEGACY;
         FileList::ColumnSizing sizing = FileList::loadColumnSizing(getApp()->reg(), section, FXStringVal(i), fallback);
+        // Tabs without their own sizing policy follow the widths chosen in Preferences
+        FileList::ColumnSizing defaults = filepanel->getList()->defaultColumnSizing();
+        if (sizing.mode == FileList::ColumnSizing::LEGACY && defaults.mode != FileList::ColumnSizing::LEGACY)
+            sizing = defaults;
         tabColumnModes[currentTab] = sizing.mode;
         tabColumns[currentTab] = sizing.widths;
         applyColumns(currentTab);

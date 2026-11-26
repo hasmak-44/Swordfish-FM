@@ -4125,12 +4125,11 @@ void PreferencesBox::resetPaneColumns()
     for (FXuint pane = 0; pane < 2; ++pane)
     {
         paneWidthChanges[pane] = false;
-        FileList::ColumnSizing current = lists[pane]->getColumnSizing();
-        paneAutoWidths[pane] = current.mode != FileList::ColumnSizing::MANUAL;
-        FileList::ColumnSizing manual = current.mode == FileList::ColumnSizing::MANUAL ?
-                                         current : lists[pane]->defaultColumnSizing();
+        // Show the saved defaults, not widths adjusted in the current tab
+        FileList::ColumnSizing defaults = lists[pane]->defaultColumnSizing();
+        paneAutoWidths[pane] = defaults.mode != FileList::ColumnSizing::MANUAL;
         for (FXuint column = 0; column < NMAX_COLS; ++column)
-            paneManualWidths[pane][column] = manual.widths[FileList::ID_COL_NAME + column];
+            paneManualWidths[pane][column] = defaults.widths[FileList::ID_COL_NAME + column];
     }
     selectedColumnPane = explorer->getCurrentPanel() == explorer->getRightPanel() ? 1 : 0;
     columnPane->setCurrentItem(selectedColumnPane);
@@ -4566,7 +4565,8 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
         for (FXuint column = 0; column < NMAX_COLS; ++column)
             sizing.widths[FileList::ID_COL_NAME + column] = paneManualWidths[pane][column];
         FileList::saveColumnSizing(getApp()->reg(), section, "default", sizing);
-        columnLists[pane]->setColumnSizing(sizing);
+        FilePanel* panel = pane ? explorer->getRightPanel() : explorer->getLeftPanel();
+        panel->getTabButtons()->setAllColumnSizing(sizing);
     }
 
 #if defined(linux) && defined(XFE_AUTOMOUNTER)
