@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+native=$(cd -- "${1:-$root}" && pwd)
 scratch=$(mktemp -d '/tmp/swordfish search-%-test.XXXXXX')
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/usr/bin" "$scratch/usr/share/swordfish/icons" \
@@ -21,22 +22,22 @@ LD_LIBRARY_PATH="$scratch/fixture/poison" find "$scratch/fixture/data" -type f \
     > "$scratch/baseline.out" 2> "$scratch/baseline.err"
 grep -q 'no version information available' "$scratch/baseline.err"
 printf 'PASS: reproduced the reported libselinux version warning with an unversioned fixture\n'
-objcopy --redefine-sym main=swordfish_main "$root/src/main.o" "$scratch/main.o"
+objcopy --redefine-sym main=swordfish_main "$native/src/main.o" "$scratch/main.o"
 objects=()
-for object in "$root"/src/*.o; do
+for object in "$native"/src/*.o; do
     case "$(basename "$object")" in
         main.o|swordfish-command-link.o|NetworkDiscovery.o|swordfish_preview-PreviewWorker.o|WriteWindow.o|XFileArchive.o|XFileImage.o|XFilePackage.o|XFileWrite.o) ;;
         *) objects+=("$object");;
     esac
 done
-read -r -a configured_flags <<< "$(sed -n 's/^CXXFLAGS = //p' "$root/src/Makefile")"
+read -r -a configured_flags <<< "$(sed -n 's/^CXXFLAGS = //p' "$native/src/Makefile")"
 randr_libs=()
 if [[ " ${configured_flags[*]} " == *" -DHAVE_XRANDR_H=1 "* ]]; then
     randr_libs=(-lXrandr)
 fi
-g++ -std=gnu++11 "${configured_flags[@]}" -I"$root/src" -I"$root" $(fox-config --cflags) $(pkg-config --cflags gio-2.0) \
+g++ -std=gnu++11 "${configured_flags[@]}" -I"$native" -I"$root/src" -I"$root" $(fox-config --cflags) $(pkg-config --cflags gio-2.0) \
     "$root/tests/search-window-regression.cpp" "$scratch/main.o" "${objects[@]}" \
-    "$root/st/x.o" "$root/st/st.o" "$root"/libsn/*.o \
+    "$native/st/x.o" "$native/st/st.o" "$native"/libsn/*.o \
     -lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype -lXft -lxcb -lxcb-util \
     -lX11-xcb -ldl "${randr_libs[@]}" $(pkg-config --libs gio-2.0) -o "$scratch/usr/bin/swordfish"
 runner=()

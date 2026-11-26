@@ -1058,12 +1058,12 @@ static void acknowledgeTransferFailure(FXApp& app, const char* title, const char
         captureAlternateTransferWidth(app, error, alternate.text(), true, 320);
     }
     assert(XGetWindowAttributes(display, error, &geometry));
-    clickTransferWindow(app, error, geometry.width / 2, geometry.height - 18);
+    clickTransferWindow(app, error, geometry.width - 55, geometry.height - 18);
     waitTransferWindow(app, title, false, 3000000000LL);
     pumpTransferEvents(app, 250000000LL);
     Window progress = waitTransferWindow(app, progressTitle, true, 3000000000LL);
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     waitTransferWindow(app, progressTitle, false, 3000000000LL);
 }
 
@@ -1278,7 +1278,7 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     pumpTransferEvents(app, 600000000LL);
     assert(XGetWindowAttributes(display, progress, &geometry));
     captureTransferWindow(progress, "copy-narrow");
-    clickTransferWindow(app, progress, geometry.width / 2 - 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     pumpTransferEvents(app, 600000000LL);
     off_t pausedSize = transferFileSize(target + "/slow.bin");
     pumpTransferEvents(app, 800000000LL);
@@ -1289,19 +1289,17 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
                 geometry.width, geometry.height, (long long)pausedSize,
                 (long long)transferFileSize(target + "/slow.bin"), (long long)slowSize);
     assert(pausedSize < slowSize && transferFileSize(target + "/slow.bin") == pausedSize);
-    clickTransferWindow(app, progress, geometry.width / 2 - 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     waitTransferSize(app, target + "/slow.bin", slowSize, 12000000000LL);
     FXTime completion = FXThread::time();
     pumpTransferEvents(app, 400000000LL);
-    captureTransferWindow(progress, "copy-complete");
-    captureAlternateTransferWidth(app, progress, "copy-complete-wide");
-    while (FXThread::time() < completion + 2400000000LL) pumpTransferEvents(app, 10000000LL);
     assert(findTransferWindow(display, DefaultRootWindow(display), "Copy Files"));
-    waitTransferWindow(app, "Copy Files", false, 3000000000LL);
-    assert(FXThread::time() - completion >= 2700000000LL &&
-           FXThread::time() - completion < 4500000000LL);
+    captureTransferWindow(progress, "copy-complete");
+    waitTransferWindow(app, "Copy Files", false, 2000000000LL);
+    assert(FXThread::time() - completion >= 600000000LL &&
+           FXThread::time() - completion < 2000000000LL);
     unsetenv("SWORDFISH_TEST_SLOW_FILE");
-    puts("PASS: independent copies refresh both panes in their existing sort order while running; pause/resume works and completion stays visible for three seconds");
+    puts("PASS: independent copies refresh both panes in their existing sort order while running; pause/resume works and success closes after 750 ms");
 
     const FXString unusual = source + "/quote' percent% and\nnewline.txt";
     writeConflictFile(unusual, "unusual filename");
@@ -1332,15 +1330,13 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     FXTime moveCompletion = FXThread::time();
     Window moveProgress = waitTransferWindow(app, "Move Files", true, 3000000000LL);
     pumpTransferEvents(app, 400000000LL);
-    captureTransferWindow(moveProgress, "move-complete");
-    captureAlternateTransferWidth(app, moveProgress, "move-complete-narrow");
-    while (FXThread::time() < moveCompletion + 2400000000LL) pumpTransferEvents(app, 10000000LL);
     assert(findTransferWindow(display, DefaultRootWindow(display), "Move Files"));
-    waitTransferWindow(app, "Move Files", false, 3000000000LL);
-    assert(FXThread::time() - moveCompletion >= 2700000000LL &&
-           FXThread::time() - moveCompletion < 4500000000LL);
+    captureTransferWindow(moveProgress, "move-complete");
+    waitTransferWindow(app, "Move Files", false, 2000000000LL);
+    assert(FXThread::time() - moveCompletion >= 600000000LL &&
+           FXThread::time() - moveCompletion < 2000000000LL);
     unsetenv("SWORDFISH_TEST_CROSS_DEVICE");
-    puts("PASS: cross-device moves copy before removing the source and show completion for three seconds");
+    puts("PASS: cross-device moves copy before removing the source and success closes after 750 ms");
 
     const FXString hardLinkA = source + "/hard-link-a.txt";
     const FXString hardLinkB = source + "/hard-link-b.txt";
@@ -1585,7 +1581,7 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
         pumpTransferEvents(app, 10000000LL);
     assert(transferFileSize(target + "/cancel.bin") > 0);
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2 + 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 150, geometry.height - 18);
     pumpTransferEvents(app, 400000000LL);
     captureTransferWindow(progress, "copy-cancelled");
     captureAlternateTransferWidth(app, progress, "copy-cancelled-narrow");
@@ -1611,7 +1607,7 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     captureAlternateTransferWidth(app, progress, "copy-preparing-narrow", false);
     assert(XGetWindowAttributes(display, progress, &geometry));
     started = FXThread::time();
-    clickTransferWindow(app, progress, geometry.width / 2 + 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 150, geometry.height - 18);
     pumpTransferEvents(app, 300000000LL);
     captureTransferWindow(progress, "copy-scan-cancelled");
     waitTransferWindow(app, "Copy Files", false, 5000000000LL);
@@ -1628,7 +1624,7 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     Window conflict = waitTransferWindow(app, "Name already exists", true, 3000000000LL);
     assert(XGetWindowAttributes(display, conflict, &geometry));
     captureTransferWindow(conflict, "copy-conflict");
-    clickTransferWindow(app, conflict, geometry.width * 3 / 8, geometry.height - 32);
+    clickTransferWindow(app, conflict, geometry.width * 5 / 8, geometry.height - 27);
     waitTransferWindow(app, "Name already exists", false, 3000000000LL);
     progress = waitTransferWindow(app, "Copy Files", true, 3000000000LL);
     pumpTransferEvents(app, 300000000LL);
@@ -1684,17 +1680,17 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     gioPidFile >> gioPid;
     assert(gioPid > 0);
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2 - 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     gioDeadline = FXThread::time() + 3000000000LL;
     while (transferProcessState(gioPid) != 'T' && FXThread::time() < gioDeadline)
         pumpTransferEvents(app, 10000000LL);
     assert(transferProcessState(gioPid) == 'T');
-    clickTransferWindow(app, progress, geometry.width / 2 - 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     gioDeadline = FXThread::time() + 3000000000LL;
     while (transferProcessState(gioPid) == 'T' && FXThread::time() < gioDeadline)
         pumpTransferEvents(app, 10000000LL);
     assert(transferProcessState(gioPid) != 'T' && transferProcessState(gioPid) != 0);
-    clickTransferWindow(app, progress, geometry.width / 2 + 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 150, geometry.height - 18);
     pumpTransferEvents(app, 250000000LL);
     captureTransferWindow(progress, "copy-cancelling");
     captureAlternateTransferWidth(app, progress, "copy-cancelling-narrow");
@@ -1715,12 +1711,12 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     pausedPidFile >> pausedPid;
     assert(pausedPid > 0);
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2 - 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     gioDeadline = FXThread::time() + 3000000000LL;
     while (transferProcessState(pausedPid) != 'T' && FXThread::time() < gioDeadline)
         pumpTransferEvents(app, 10000000LL);
     assert(transferProcessState(pausedPid) == 'T');
-    clickTransferWindow(app, progress, geometry.width / 2 + 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 150, geometry.height - 18);
     waitTransferWindow(app, "Copy Files", false, 6000000000LL);
     assert(transferProcessState(pausedPid) == 0);
     assert(FXStat::isFile(source + "/gio-paused-cancel.txt") &&
@@ -1740,7 +1736,7 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     noisyPidFile >> noisyPid;
     assert(noisyPid > 0);
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2 + 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 150, geometry.height - 18);
     waitTransferWindow(app, "Copy Files", false, 6000000000LL);
     assert(transferProcessState(noisyPid) == 0 &&
            FXStat::isFile(source + "/gio-noisy-cancel.txt") &&
@@ -1760,7 +1756,7 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     orphanPidFile >> orphanPid;
     assert(orphanPid > 0);
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2 + 45, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 150, geometry.height - 18);
     waitTransferWindow(app, "Copy Files", false, 6000000000LL);
     const char orphanState = transferProcessState(orphanPid);
     assert(orphanState == 0 || orphanState == 'Z');
@@ -1773,12 +1769,12 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     Window gioError = waitTransferWindow(app, "Error", true, 3000000000LL);
     assert(XGetWindowAttributes(display, gioError, &geometry));
     captureTransferWindow(gioError, "gio-error-dialog");
-    clickTransferWindow(app, gioError, geometry.width * 3 / 4, geometry.height - 18);
+    clickTransferWindow(app, gioError, geometry.width - 55, geometry.height - 18);
     waitTransferWindow(app, "Error", false, 3000000000LL);
     pumpTransferEvents(app, 3500000000LL);
     progress = waitTransferWindow(app, "Copy Files", true, 1000000000LL);
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     waitTransferWindow(app, "Copy Files", false, 3000000000LL);
     assert(FXStat::isFile(source + "/gio-failure.txt") && !FXStat::exists(gioTarget + "/gio-failure.txt"));
     if (hadHostPath) setenv("SWORDFISH_HOST_PATH", savedHostPath.text(), 1);
@@ -1790,14 +1786,14 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     assert(xf_startTransfer(explorer, COPY, {TransferItem(source + "/missing.txt", target)}));
     Window error = waitTransferWindow(app, "Error", true, 3000000000LL);
     assert(XGetWindowAttributes(display, error, &geometry));
-    clickTransferWindow(app, error, geometry.width / 2, geometry.height - 18);
+    clickTransferWindow(app, error, geometry.width - 55, geometry.height - 18);
     waitTransferWindow(app, "Error", false, 3000000000LL);
     pumpTransferEvents(app, 3500000000LL);
     progress = waitTransferWindow(app, "Copy Files", true, 1000000000LL);
     captureTransferWindow(progress, "copy-error");
     captureAlternateTransferWidth(app, progress, "copy-error-narrow");
     assert(XGetWindowAttributes(display, progress, &geometry));
-    clickTransferWindow(app, progress, geometry.width / 2, geometry.height - 32);
+    clickTransferWindow(app, progress, geometry.width - 55, geometry.height - 18);
     waitTransferWindow(app, "Copy Files", false, 3000000000LL);
     puts("PASS: failed independent transfers remain visible until explicitly closed");
 

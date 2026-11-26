@@ -1186,6 +1186,9 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                 destfile = target;
             }
             writefile = destfile;
+            struct stat destinationInfo;
+            FXbool replacingSymlink = xf_lstat(destfile.text(), &destinationInfo) == 0 &&
+                                      S_ISLNK(destinationInfo.st_mode);
             FXint locality = source.contains("mtp:host=") ? 0 :
                              xf_filesystemlocality(FXPath::directory(destfile));
             if (locality < 0)
@@ -1208,8 +1211,10 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
             }
             FXuint intermediate = getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
                                                                     COPY_INTERMEDIATE_NEVER);
+            // Replace symlinks through a staged file so copying never truncates their targets.
             if (!destfile.contains("mtp:host=") &&
-                (intermediate == COPY_INTERMEDIATE_ALWAYS || (intermediate == COPY_INTERMEDIATE_LOCAL && localTarget)))
+                (replacingSymlink || intermediate == COPY_INTERMEDIATE_ALWAYS ||
+                 (intermediate == COPY_INTERMEDIATE_LOCAL && localTarget)))
             {
                 partfile = destfile + ".part";
                 writefile = partfile;
@@ -3413,6 +3418,11 @@ long File::onComplete(FXObject*, FXSelector, void*)
 // Handle timeout for progress bar
 long File::onTimeout(FXObject*, FXSelector, void*)
 {
+    if (!independent)
+    {
+        FXint maxWidth = FXMAX(1, getRoot()->getWidth() - 20);
+        resize(FXMIN(maxWidth, FXMAX(500, getDefaultWidth() + 40)), getHeight());
+    }
     show(PLACEMENT_OWNER);
     getApp()->forceRefresh();
     getApp()->flush();

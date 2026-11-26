@@ -1,16 +1,20 @@
 #include "config.h"
 
 #include <fx.h>
+#include <X11/Xlib.h>
 #include "i18n.h"
 #include "xfedefs.h"
 #include "File.h"
 #include "xfeutils.h"
 
 #include <cassert>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static File* activeCopy = NULL;
@@ -18,6 +22,32 @@ static FXString watchedTarget;
 static std::string expectedTarget;
 static FXbool partSeen = false;
 static FXbool cancelAtPart = false;
+
+static void captureProgressDialog(FXApp& app, File& progress)
+{
+    const char* path = getenv("SWORDFISH_TEST_DELETE_DIALOG_SCREENSHOT");
+    if (!path) return;
+
+    for (FXint i = 0; i < 10; ++i)
+    {
+        app.runOneEvent(false);
+        usleep(10000);
+    }
+    app.repaint();
+    app.flush();
+    char window[32];
+    snprintf(window, sizeof(window), "0x%lx", (unsigned long)progress.id());
+    XSync(static_cast<Display*>(app.getDisplay()), False);
+    pid_t child = fork();
+    assert(child >= 0);
+    if (child == 0)
+    {
+        execlp("import", "import", "-window", window, path, static_cast<char*>(NULL));
+        _exit(127);
+    }
+    int status;
+    assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+}
 
 static void writeFile(const FXString& path, const std::string& data)
 {
@@ -67,6 +97,17 @@ int main(int argc, char* argv[])
     FXApp app("SwordfishCopyRegression", "Swordfish");
     app.init(argc, argv);
     app.create();
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
+
+    FXMainWindow owner(&app, _("Copy regression"));
+    owner.create();
+    if (getenv("SWORDFISH_TEST_DELETE_DIALOG_SCREENSHOT")) owner.show(PLACEMENT_SCREEN);
+    File progress(&owner, _("Move to Trash"), DELETE);
+    progress.create();
+    progress.onTimeout(NULL, 0, NULL);
+    assert(progress.getWidth() >= FXMIN(500, FXMAX(1, progress.getRoot()->getWidth() - 20)));
+    captureProgressDialog(app, progress);
+    progress.hide();
 
     char directory[] = "/tmp/swordfish-file-copy-XXXXXX";
     assert(mkdtemp(directory));
@@ -103,6 +144,7 @@ int main(int argc, char* argv[])
     writeFile(oldTarget, original);
     assert(unlink(target.text()) == 0);
     assert(symlink(oldTarget.text(), target.text()) == 0);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_NEVER);
     expectedTarget = original;
     assert(copyFile(&app, source, target, replacement.size(), true) == false);
     struct stat targetInfo;
