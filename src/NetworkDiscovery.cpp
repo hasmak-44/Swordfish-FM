@@ -28,7 +28,16 @@ struct DirectoryLoad
     GFile* directory = NULL;
     bool shares = false;
     bool mounted = false;
+    // Login stage: 0 anonymous, 1 guest, 2 ask the user
+    int stage = 0;
+    GCancellable* cancellable = NULL;
+    guint watchdog = 0;
+    bool retried = false;
 };
+
+// Some servers (and older GVFS releases) never answer an anonymous or guest login. Give
+// those attempts a short time, then start again and ask the user for credentials.
+const guint AUTOMATIC_LOGIN_TIMEOUT_S = 8;
 
 // Windows administrative pseudo-shares (ADMIN$, IPC$, PRINT$, C$...) cannot be opened from
 // other systems, and "nobody" is Samba's service account rather than a real share.
@@ -117,7 +126,8 @@ void sharePassword(GMountOperation* operation, const char*, const char*, const c
                    gpointer data)
 {
     // Try anonymous, then a "guest" login with no password (as smb4k does), then ask the user
-    int* stage = static_cast<int*>(data);
+    DirectoryLoad* load = static_cast<DirectoryLoad*>(data);
+    int* stage = &load->stage;
     if (*stage == 0)
     {
         *stage = 1;
@@ -137,6 +147,12 @@ void sharePassword(GMountOperation* operation, const char*, const char*, const c
         g_mount_operation_set_password(operation, "");
         g_mount_operation_reply(operation, G_MOUNT_OPERATION_HANDLED);
         return;
+    }
+    // The user's answer is not limited in time
+    if (load->watchdog)
+    {
+        g_source_remove(load->watchdog);
+        load->watchdog = 0;
     }
     std::puts("AUTH");
     std::fflush(stdout);
@@ -171,12 +187,30 @@ void sharePassword(GMountOperation* operation, const char*, const char*, const c
     g_mount_operation_reply(operation, G_MOUNT_OPERATION_HANDLED);
 }
 
+void mountShareServer(DirectoryLoad* load);
+
 void shareServerMounted(GObject* source, GAsyncResult* result, gpointer data)
 {
     DirectoryLoad* load = static_cast<DirectoryLoad*>(data);
+    if (load->watchdog)
+    {
+        g_source_remove(load->watchdog);
+        load->watchdog = 0;
+    }
+    g_clear_object(&load->cancellable);
     if (!g_file_mount_enclosing_volume_finish(G_FILE(source), result, &load->error) &&
         !g_error_matches(load->error, G_IO_ERROR, G_IO_ERROR_ALREADY_MOUNTED))
     {
+        // An automatic login that failed or stalled must still lead to the login prompt
+        if (load->stage < 2 && !load->retried &&
+            !g_error_matches(load->error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED))
+        {
+            load->retried = true;
+            load->stage = 2;
+            g_clear_error(&load->error);
+            mountShareServer(load);
+            return;
+        }
         g_main_loop_quit(load->loop);
         return;
     }
@@ -184,21 +218,37 @@ void shareServerMounted(GObject* source, GAsyncResult* result, gpointer data)
     enumerateDirectory(load);
 }
 
+gboolean automaticLoginExpired(gpointer data)
+{
+    DirectoryLoad* load = static_cast<DirectoryLoad*>(data);
+    load->watchdog = 0;
+    if (load->cancellable) g_cancellable_cancel(load->cancellable);
+    return G_SOURCE_REMOVE;
+}
+
+void mountShareServer(DirectoryLoad* load)
+{
+    GMountOperation* operation = g_mount_operation_new();
+    g_signal_connect(operation, "ask-password", G_CALLBACK(sharePassword), load);
+    load->cancellable = g_cancellable_new();
+    if (load->stage < 2)
+        load->watchdog = g_timeout_add_seconds(AUTOMATIC_LOGIN_TIMEOUT_S, automaticLoginExpired, load);
+    g_file_mount_enclosing_volume(load->directory, G_MOUNT_MOUNT_NONE, operation, load->cancellable,
+                                  shareServerMounted, load);
+    g_object_unref(operation);
+}
+
 void enumerated(GObject* source, GAsyncResult* result, gpointer data)
 {
     DirectoryLoad* load = static_cast<DirectoryLoad*>(data);
     load->enumerator = g_file_enumerate_children_finish(G_FILE(source), result, &load->error);
     if (!load->enumerator && load->shares && !load->mounted &&
-        g_error_matches(load->error, G_IO_ERROR, G_IO_ERROR_NOT_MOUNTED))
+        (g_error_matches(load->error, G_IO_ERROR, G_IO_ERROR_NOT_MOUNTED) ||
+         g_error_matches(load->error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED)))
     {
         load->mounted = true;
         g_clear_error(&load->error);
-        GMountOperation* operation = g_mount_operation_new();
-        g_signal_connect_data(operation, "ask-password", G_CALLBACK(sharePassword), new int(0),
-            [](gpointer value, GClosure*) { delete static_cast<int*>(value); }, GConnectFlags(0));
-        g_file_mount_enclosing_volume(load->directory, G_MOUNT_MOUNT_NONE, operation, NULL,
-                                      shareServerMounted, load);
-        g_object_unref(operation);
+        mountShareServer(load);
     }
     else if (!load->enumerator) g_main_loop_quit(load->loop);
     else g_file_enumerator_next_files_async(load->enumerator, 100, G_PRIORITY_DEFAULT, NULL, nextEntries, load);

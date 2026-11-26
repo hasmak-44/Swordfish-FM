@@ -456,6 +456,8 @@ long RemoteQueue::tick(FXObject*, FXSelector, void*)
         if (found == listings.end()) continue;
         Listing& listing = found->second;
         listing.prompting = false;
+        // The loading time limit applies to the server, not to the user typing a password
+        listing.started = FXThread::time();
         if (!accepted)
         {
             listing.diagnostic = _("Share listing cancelled.");

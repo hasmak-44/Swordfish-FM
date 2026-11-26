@@ -938,7 +938,9 @@ Please install gio and gvfs to be able to connect to a server..."));
         FXString out = networkRun("", xf_quote(gio) + " mount -a " + xf_quote(networkMountUri(addr, false)) + " </dev/null",
                                   NETWORK_GUEST_TIMEOUT);
         mounted = networkLocalPath(gio, addr);
-        if (mounted.empty() && addr.scheme == "smb")
+        // A server that ignores an anonymous login usually ignores a guest login too
+        FXbool stalled = out.find(_("The server did not respond in time.")) >= 0;
+        if (mounted.empty() && addr.scheme == "smb" && !stalled)
         {
             // Some SMB servers accept an explicit guest login instead of anonymous access.
             NetworkAddress guest = addr;
