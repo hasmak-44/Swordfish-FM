@@ -2637,6 +2637,11 @@ void IconList::autosizeNameHeader(void)
                 nw = MAX_NAME_SIZE;
             }
             header->setItemSize(0, nw);
+            int width = (this->getShell())->getWidth();
+            if (width > 0)
+            {
+                headerpct[0] = (double)nw / (double)width;
+            }
         }
     }
 }
