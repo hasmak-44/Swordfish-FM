@@ -4651,6 +4651,16 @@ native build, including simulated GIO pause/resume/cancel and tab restoration.
 Real SMB copy speed, Pause/Cancel and 32-bit credential prompting remain
 unverified. No new release or push has been made.
 
+The user downloaded amd64 and i386 portable test bundles built from `1786840`
+against Debian 10 / glibc 2.28. Both extracted bundles displayed a window
+under Xvfb; i386 ran in a 32-bit container. Eight portable-launcher tests
+passed, archive contents and checksums were verified, and downloads were
+verified over HTTP. The user confirmed downloading them, not real-machine
+acceptance. The private download server and port 8765 were then closed.
+Archives, matching source, checksums and build logs are retained in
+`build/test-download-20261126-1786840/`; this ignored directory is not a
+published release. Real SMB and 32-bit authentication testing remain pending.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
