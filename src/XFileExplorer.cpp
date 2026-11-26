@@ -487,10 +487,10 @@ static bool restartWithPortableSettings(FXString& problem)
 
     int status = 0;
     size_t received = 0;
-    FXTime deadline = FXThread::time() + 30000000000LL;
+    FXlong deadline = FXThread::time() + 30000000000LL;
     while (received < sizeof(status))
     {
-        FXTime remaining = deadline - FXThread::time();
+        FXlong remaining = deadline - FXThread::time();
         if (remaining <= 0)
         {
             problem = _("The replacement did not open a window in time. It may still be starting.");

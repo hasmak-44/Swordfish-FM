@@ -2402,7 +2402,7 @@ FXString DirList::getItemFilename(const TreeItem* item) const
 // Open all intermediate directories down toward given one
 void DirList::setDirectory(const FXString& pathname, FXbool notify)
 {
-    const FXTime started = FXThread::time();
+    const FXlong started = FXThread::time();
     if (!pathname.empty())
     {
         remoteTarget = RemoteDirectory::handles(pathname) ? pathname : FXString::null;
@@ -2421,7 +2421,7 @@ void DirList::setDirectory(const FXString& pathname, FXbool notify)
         makeItemVisible(item);
         setCurrentItem(item, notify);
     }
-    const FXTime elapsed = FXThread::time() - started;
+    const FXlong elapsed = FXThread::time() - started;
     if (elapsed >= 1000000000LL)
     {
         appLog(APP_LOG_FILE_OPERATIONS, "slow-tree-synchronization",

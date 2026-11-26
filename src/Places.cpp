@@ -510,7 +510,7 @@ long SidebarTree::onQueryTip(FXObject* sender, FXSelector sel, void* ptr)
 
 long SidebarTree::onExpandItem(FXObject*, FXSelector, void* ptr)
 {
-    const FXTime started = FXThread::time();
+    const FXlong started = FXThread::time();
     SidebarItem* item = static_cast<SidebarItem*>(ptr);
     if (item && item->kind == SidebarItem::DEVICE &&
         (item->path.left(5) == "/dev/" || item->deviceAction == SidebarItem::MOUNT_DEVICE)) return 1;
@@ -570,7 +570,7 @@ long SidebarTree::onExpandItem(FXObject*, FXSelector, void* ptr)
         recalc();
     }
     xf_setwaitcursor(getApp(), END_CURSOR);
-    const FXTime elapsed = FXThread::time() - started;
+    const FXlong elapsed = FXThread::time() - started;
     if (item && elapsed >= 1000000000LL)
     {
         appLog(APP_LOG_FILE_OPERATIONS, "slow-sidebar-expansion",

@@ -36,7 +36,7 @@ public:
     std::set<std::string> failed;
     Job active;
     pid_t child = -1;
-    FXTime started = 0;
+    FXlong started = 0;
     FXulong version = 0;
     FXbool timedOut = false;
     FXString directory;

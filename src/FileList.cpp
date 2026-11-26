@@ -7379,7 +7379,7 @@ FXbool FileList::updateItems(FXbool force)
 // List directory (used in a standard file list)
 void FileList::listItems(FXbool force)
 {
-    const FXTime started = FXThread::time();
+    const FXlong started = FXThread::time();
     const FXuint logLevel = appLogLevel();
     const bool diagnostic = logLevel >= APP_LOG_LEVEL_DETAILED;
     const bool entryDiagnostic = logLevel >= APP_LOG_LEVEL_DEBUG;
@@ -7400,7 +7400,7 @@ void FileList::listItems(FXbool force)
         trace("scan-begin", "path=\"" + diagnosticPath(directory) + "\" force=" + FXStringVal(force) +
               " options=" + FXStringVal(options) + " thumbnails=" + FXStringVal(displaythumbnails) +
               " filter_folders=" + FXStringVal(filter_folders) + " pattern=\"" + diagnosticPath(pattern) + "\"");
-    FXTime metadataTime = 0, permissionTime = 0;
+    FXlong metadataTime = 0, permissionTime = 0;
     FXint metadataCalls = 0, permissionCalls = 0;
     std::map<uid_t, FXString> users;
     std::map<gid_t, FXString> groups;
@@ -7644,7 +7644,7 @@ void FileList::listItems(FXbool force)
                 name = remote ? remoteEntry->name : dp->d_name;
                 if (inTrash && jobidx > 0 && (name == "." || name == "..")) continue;
                 ++readEntries;
-                const FXTime entryStarted = entryDiagnostic ? FXThread::time() : 0;
+                const FXlong entryStarted = entryDiagnostic ? FXThread::time() : 0;
                 if (entryDiagnostic)
                     trace("entry-begin", "path=\"" + diagnosticPath(dirname + name) + "\"");
 
@@ -7671,7 +7671,7 @@ void FileList::listItems(FXbool force)
                 FXString relname = prefix + name;
 
                 // Get file/link info and indicate if it is a link
-                FXTime operationStarted = FXThread::time();
+                FXlong operationStarted = FXThread::time();
                 int metadataResult = 0;
                 if (remote)
                 {
@@ -8376,7 +8376,7 @@ fnd:
         trace("scan-end", "read=" + FXStringVal(readEntries) + " skipped=" + FXStringVal(skippedEntries) +
               " completed=" + FXStringVal(completedEntries) + " visible=" + FXStringVal(items.no()) +
               " elapsed_ms=" + FXStringVal((FXThread::time() - started) / 1000000));
-    const FXTime elapsed = FXThread::time() - started;
+    const FXlong elapsed = FXThread::time() - started;
     if (elapsed >= 1000000000LL)
     {
         appLog(APP_LOG_FILE_OPERATIONS, "slow-directory-listing",

@@ -2691,8 +2691,8 @@ FXbool xf_hotplugdevice(const FXString& device)
 #if defined(linux)
     static FXString lastdevice;
     static FXbool lastresult = false;
-    static FXTime lasttime = 0;
-    FXTime now = FXThread::time();
+    static FXlong lasttime = 0;
+    FXlong now = FXThread::time();
     if (device == lastdevice && now - lasttime < 5000000000LL)
     {
         return lastresult;

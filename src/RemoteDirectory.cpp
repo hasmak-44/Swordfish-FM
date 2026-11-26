@@ -36,7 +36,7 @@ struct Listing
     FXbool authenticate = false;
     FXbool prompting = false;
     FXbool done = false, exited = false, dirty = false;
-    FXTime started = 0, completed = 0;
+    FXlong started = 0, completed = 0;
 };
 
 struct Download
@@ -144,7 +144,7 @@ public:
     FXWindow* downloadOwner = NULL;
     DownloadWindow* downloadWindow = NULL;
     FXuint batchTotal = 0, batchDone = 0;
-    FXTime batchStarted = 0;
+    FXlong batchStarted = 0;
     void showDownloadProgress();
     FXulong revision = 0;
     long tick(FXObject*, FXSelector, void*);
