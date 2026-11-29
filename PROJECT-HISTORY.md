@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 29 November 2026, through the Undo/Redo implementation
-(section 3.149).
+Last updated: 29 November 2026, through the downloaded Undo/Redo test build
+(section 3.150).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.118-3.145. Older beta and RC notes are
+9. For the latest state, read sections 3.118-3.150. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -2344,7 +2344,7 @@ Xvfb after a clean rebuild: the list shows Current Theme, MX Blues, Swordfish,
 
 A tester reported that mounting an FTP server from the address bar worked,
 but Unmount showed "Can't determine the network mount URI". The uploaded
-screenshot and `build/logs.tar.gz` confirm an FTP GVFS mount was opened and
+screenshot and uploaded logs confirmed an FTP GVFS mount was opened and
 browsed. `xf_gvfsmounturi()` handled SMB, SFTP and MTP but omitted FTP.
 
 Added FTP to the existing host/user/port URI conversion, preserving encoded
@@ -3396,7 +3396,7 @@ the current folder). Desktop acceptance and the portable build remain pending.
 
 ### 3.94. 16 November task list closed for desktop testing
 
-`build/feedback and tasks.txt` (16 November) superseded the earlier
+The 16 November feedback and task list superseded the earlier
 discussion and road-map documents. Every error, user-feedback item and task in
 it is now done and committed locally (sections 3.70-3.93), apart from four
 open items: shred/encrypt in the context menu (needs discussion of
@@ -3602,8 +3602,8 @@ Custom-action icon relocation (`974bc12`) and running-profile copy protection
 portable bundle has been built and the reported scenario has not been confirmed
 on the user's machine.
 
-The user's `build/Test and fix.txt` is ignored by Git. Reports not yet
-addressed from that list are recorded here so they are not lost:
+Reports not yet addressed at the time from the user's 18 November feedback
+list are recorded here so they are not lost:
 
 - A connected Android phone may disappear from Devices when clicked to mount
   or after unmounting, while Caja can still mount it. The user wants it to
@@ -4196,7 +4196,7 @@ installed folder and settings.
 
 ### 3.129. Beta feedback (23 November 2026)
 
-The user reported the following in [the beta feedback file](build/0.0.4-b1.txt);
+The user reported the following in the 23 November beta feedback;
 these are reports and requests; the Scripts work is recorded in section 3.130:
 
 - Scripts are present but greyed out, although they run from
@@ -4413,7 +4413,7 @@ archive and its checksum remain under `/tmp` on the separate large volume.
 
 The user confirmed that the `56999f1` test build still shows "Portable settings
 changed" when using multiple instances or a root window. The supplied
-`build/same-error.png` identifies the "changed outside this window" branch.
+screenshot identified the "changed outside this window" branch.
 They identified `Swordfish-Portable-Test-20261116b` as working and the later
 `Swordfish-Portable-Test.tar.gz` as the first affected build.
 
@@ -4657,9 +4657,10 @@ under Xvfb; i386 ran in a 32-bit container. Eight portable-launcher tests
 passed, archive contents and checksums were verified, and downloads were
 verified over HTTP. The user confirmed downloading them, not real-machine
 acceptance. The private download server and port 8765 were then closed.
-Archives, matching source, checksums and build logs are retained in
-`build/test-download-20261126-1786840/`; this ignored directory is not a
-published release. Real SMB and 32-bit authentication testing remain pending.
+Archives, matching source, checksums and build logs were retained for testing;
+later cleanup left only the i386 archive and checksum manifest in the ignored
+`build/test-download-20261126-1786840/` directory. This is not a published
+release. Real SMB and 32-bit authentication testing remain pending.
 
 ### 3.144. Artisan theme collection (26 November 2026)
 
@@ -4704,8 +4705,8 @@ Disk cleanup after publication (root disk 596 MB free -> 3.9 GB): removed both
 contents are in the ZIP), the amd64 and source test tarballs from
 `build/test-download-20261126-1786840/` (already downloaded by the user;
 rebuildable from `1786840`), Copilot logs older than two days and the apt
-cache. That directory now retains only the i386 tarball, SHA256SUMS and build
-logs while i386 results are pending.
+cache. Later cleanup removed the build logs; the directory retains only the
+i386 tarball and original SHA256SUMS while i386 results are pending.
 
 ### 3.145. November 26 bug report: critical fixes (29 November 2026, local work)
 
@@ -4728,7 +4729,7 @@ These fixes are committed locally but unpublished and not yet in a portable bund
   cancellation does not undo completed items. Concurrent-change checks,
   particularly GIO output observation, are best effort, not a transaction.
 - Permanent deletion now clamps its post-refresh selection to the current
-  item count. The supplied `build/delete-logs.tar.gz` ended after remote
+  item count. The supplied delete logs ended after remote
   deletion with a parent-only listing. A stale-list regression reproduced
   `FileList::enableItem: index out of range.` before the fix and passes after.
   This does not establish that every real SMB crash has been fixed.
@@ -4898,6 +4899,32 @@ The focused checks are in `tests/run-custom-actions-ui-regression.sh` (shortcut
 migration, grouped rename, asynchronous move, conflicts and overwrite barriers)
 and `tests/run-file-copy-regression.sh` (copy/move worker behavior). Both passed
 against the staged clean build.
+
+### 3.150. Downloaded 64-bit test build and cleanup (29 November 2026)
+
+Undo/Redo and its tests were committed locally as `cf126c5`. An amd64 portable
+test bundle was built from that clean commit using Debian 10 / glibc 2.28.
+The extracted binary reported `0.0.4-beta2` and showed a window under Xvfb;
+all eight portable-launcher regression tests passed. The archive's SHA-256 was
+`72b5fe251d58e2130f22635eaf015a8899f202ad145b5ff2da5184f622871695`.
+The user confirmed downloading it, not desktop feature acceptance. The 32-bit
+build was stopped at the user's request and was not delivered. The private
+port was closed; task-created staging and duplicate downloads were cleaned.
+Nothing was pushed or released.
+
+The downloaded bundle's manual still lists the old Deselect All and Synchronize
+Panels shortcuts; the source manual and changelog were corrected after download.
+Actual defaults are Ctrl-Z/Ctrl-Y for Undo/Redo, Ctrl-Shift-A for Deselect All
+and Ctrl-Shift-Y for Synchronize Panels. A later build is needed to include the
+documentation correction.
+
+At the user's request, old uploaded troubleshooting screenshots, logs and
+feedback text files were removed after their relevant history was recorded.
+A 20 November report also noted Custom Actions becoming disabled while connected
+to a DLNA server until switching tabs; its current status has not been verified.
+Archive-folder redesign remains deferred for a separate discussion, and the
+user plans to replace the search module. Real SMB, phone and other desktop
+behavior still needs user testing.
 
 ## 4. The archive-command / false idle-timeout bug
 

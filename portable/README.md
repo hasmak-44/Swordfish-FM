@@ -58,6 +58,12 @@ optional customization. Existing settings are not treated as a first run.
 The Preferences button at the right of the menu bar opens the same settings
 dialog as **Edit > Preferences**.
 
+In unreleased post-0.0.4-beta2 test builds, **Edit > Undo/Redo** covers
+recorded renames and moves while the window remains open. Ctrl-Z and Ctrl-Y
+are the default shortcuts; Deselect All and Synchronize Panels use
+Ctrl-Shift-A and Ctrl-Shift-Y. Overwritten items cannot be recovered this way.
+See the manual for conflict handling and other limitations.
+
 ## Theme Editor and Preferences
 
 Preferences shows scrolling categories on the left and the selected category's

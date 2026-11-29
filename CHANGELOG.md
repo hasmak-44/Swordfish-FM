@@ -5,6 +5,12 @@
 These are local test changes, not a published release. Back up `portable-data`
 and close older Swordfish windows before trying a different build.
 
+- Added session-only Undo/Redo for file renames and moves, including grouped
+  bulk renames. Undo/Redo checks item identity and refuses occupied destinations;
+  operations that overwrite an item cannot be undone. Trash operations,
+  copies and permanent deletion are excluded. Ctrl-Z and Ctrl-Y are Undo and
+  Redo; Deselect All and Synchronize Panels now default to Ctrl-Shift-A and
+  Ctrl-Shift-Y. Existing custom shortcuts are preserved.
 - Added settings backup and restore under Preferences > General > Backup,
   including optional startup backup and configurable retention (default five).
   Backups cover `config/swordfish`, not the complete portable profile.
