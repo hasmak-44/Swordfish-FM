@@ -1,5 +1,9 @@
 # Copilot instructions for Swordfish FM
 
+## Zero error tolerance policy
+
+Any error, bug, conflict, warning, failing or stale test, or other defect discovered during a session, no matter how small or harmless it seems, and whether or not it predates the session, must be addressed in that session unless the user says otherwise. Do not just note it as "pre-existing" or "unrelated" and move on: fix it, or, if a fix needs a decision from the user, raise it with them.
+
 ## Project overview
 
 Swordfish FM is a fork of the XFE/X11 file manager, built as a native C++ app using the FOX toolkit and X11 desktop conventions. The main implementation lives under `src/`; packaging, icons, translations, and portable bundle logic live in the repo root, `icons/`, `po/`, `automount/`, and `portable/`.

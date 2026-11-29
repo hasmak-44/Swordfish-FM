@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Zero error tolerance policy
+
+Any error, bug, conflict, warning, failing or stale test, or other defect discovered during a session, no matter how small or harmless it seems, and whether or not it predates the session, must be addressed in that session unless the user says otherwise. Do not just note it as "pre-existing" or "unrelated" and move on: fix it, or, if a fix needs a decision from the user, raise it with them.
+
 ## Project overview
 
 Swordfish FM is a fork of the XFE/X11 file manager, with the main application code in `src/` and packaging/resources in the repo root, `icons/`, and `portable/`. Most of the project is built with autotools and a FOX/X11 toolchain.
