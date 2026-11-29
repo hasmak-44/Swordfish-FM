@@ -36,6 +36,7 @@
 #include "MessageBox.h"
 #include "CommandWindow.h"
 #include "File.h"
+#include "ExtractProgress.h"
 #include "TabButtons.h"
 #include "Transfer.h"
 #include "InputDialog.h"
@@ -110,7 +111,7 @@ FXbool xf_startDroppedTransfer(FXWindow* owner, FXuint operation, const FXString
         FXString title = operation == COPY ? _("Copy") : _("Move");
         FXString message;
         if (sources.size() == 1)
-            message = title + sources.front();
+            message = title + " " + sources.front();
         else
             message.format(operation == COPY ? _("Copy %s files/folders from: %s") :
                                                _("Move %s files/folders from: %s"),
@@ -226,62 +227,6 @@ FXDEFMAP(File) FileMap[] =
 
 // Object implementation
 FXIMPLEMENT(File, DialogBox, FileMap, ARRAYNUMBER(FileMap))
-
-class TransferPathLabel : public FXLabel
-{
-private:
-    FXString value;
-
-    void fit()
-    {
-        if (!id()) return;
-        FXString shown = value;
-        shown.substitute('\n', ' ');
-        shown.substitute('\r', ' ');
-        FXint available = FXMAX(0, getWidth() - getPadLeft() - getPadRight());
-        FXFont* font = getFont();
-        if (font->getTextWidth(shown) > available)
-        {
-            FXint count = shown.count(), low = 0, high = count;
-            while (low < high)
-            {
-                FXint keep = (low + high + 1) / 2;
-                FXint left = (keep + 1) / 2, right = keep / 2;
-                FXString candidate = shown.left(shown.offset(left)) + "..." +
-                                     shown.right(shown.length() - shown.offset(count - right));
-                if (font->getTextWidth(candidate) <= available) low = keep;
-                else high = keep - 1;
-            }
-            FXint left = (low + 1) / 2, right = low / 2;
-            shown = shown.left(shown.offset(left)) + "..." +
-                    shown.right(shown.length() - shown.offset(count - right));
-        }
-        FXLabel::setText(shown);
-    }
-
-public:
-    TransferPathLabel(FXComposite* parent, const FXString& text) :
-        FXLabel(parent, text, NULL, JUSTIFY_LEFT | LAYOUT_FILL_X), value(text) {}
-
-    virtual FXint getDefaultWidth() { return 1; }
-    virtual void position(FXint x, FXint y, FXint width, FXint height)
-    {
-        FXLabel::position(x, y, width, height);
-        fit();
-    }
-    virtual void resize(FXint width, FXint height)
-    {
-        FXLabel::resize(width, height);
-        fit();
-    }
-    void setValue(const FXString& text)
-    {
-        value = text;
-        setTipText(text);
-        fit();
-    }
-};
-
 
 // Construct object
 File::File(FXWindow* owner, FXString title, const FXuint operation, const FXuint num) :
@@ -665,7 +610,7 @@ void File::setInfoLabel(FXLabel* label, const FXString& text)
     else label->setText(text);
 }
 
-FXbool File::runHostCopy(const FXString& command, FXString& output)
+FXbool File::runHostCopy(const FXString& command, FXString& output, const std::function<void()>& observe)
 {
     output.clear();
     int channel[2];
@@ -734,6 +679,7 @@ FXbool File::runHostCopy(const FXString& command, FXString& output)
     while (!exited)
     {
         readOutput();
+        if (observe) observe();
         // Keep the group leader's PID reserved until any cancelled descendants are stopped.
         siginfo_t childInfo = {};
         int result = waitid(P_PID, child, &childInfo, WEXITED | WNOHANG | WNOWAIT);
@@ -779,8 +725,9 @@ FXbool File::runHostCopy(const FXString& command, FXString& output)
             }
         }
     }
-    readOutput();
     activeChild = -1;
+    readOutput();
+    if (observe) observe();
     ::close(channel[0]);
     output.trim();
     if (truncated) output += _("\n[Command output truncated]");
@@ -1141,6 +1088,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
     FXbool localTarget = false;
     FXbool localTransfer = false;
     FXbool partPending = false;
+    struct stat writtenInfo = {};
     FXint cleanupToken = 0;
 
     auto removePartial = [&](void*)
@@ -1148,16 +1096,28 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
         if (partPending)
         {
             int failure = 0;
-            if (::unlink(partfile.text()) != 0 && errno != ENOENT) failure = errno;
+            struct stat remaining;
+            if (xf_lstat(writefile.text(), &remaining) == 0)
+            {
+                if (remaining.st_dev != writtenInfo.st_dev || remaining.st_ino != writtenInfo.st_ino)
+                    failure = ESTALE;
+                else if (::unlink(writefile.text()) != 0 && errno != ENOENT)
+                    failure = errno;
+            }
+            else if (errno != ENOENT) failure = errno;
             partPending = false;
-            notifyChange(partfile);
+            notifyChange(writefile);
             if (failure)
             {
-                appLog(APP_LOG_ERRORS, "copy-part-cleanup-failed", partfile + ": " + strerror(failure));
+                appLog(APP_LOG_ERRORS, "copy-part-cleanup-failed", writefile + ": " + strerror(failure));
                 warned = true;
                 forceTimeout();
                 FXString message;
-                message.format(_("Can't remove incomplete file %s: %s"), partfile.text(), strerror(failure));
+                if (failure == ESTALE)
+                    message.format(_("Incomplete file %s was replaced by another program and has been left untouched."),
+                                   writefile.text());
+                else
+                    message.format(_("Can't remove incomplete file %s: %s"), writefile.text(), strerror(failure));
                 showFileError(mbox, independent, message);
                 restartTimeout();
             }
@@ -1189,8 +1149,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
             struct stat destinationInfo;
             FXbool replacingSymlink = xf_lstat(destfile.text(), &destinationInfo) == 0 &&
                                       S_ISLNK(destinationInfo.st_mode);
-            FXint locality = source.contains("mtp:host=") ? 0 :
-                             xf_filesystemlocality(FXPath::directory(destfile));
+            FXint locality = xf_filesystemlocality(FXPath::directory(destfile));
             if (locality < 0)
             {
                 int failure = errno;
@@ -1212,9 +1171,8 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
             FXuint intermediate = getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
                                                                     COPY_INTERMEDIATE_NEVER);
             // Replace symlinks through a staged file so copying never truncates their targets.
-            if (!destfile.contains("mtp:host=") &&
-                (replacingSymlink || intermediate == COPY_INTERMEDIATE_ALWAYS ||
-                 (intermediate == COPY_INTERMEDIATE_LOCAL && localTarget)))
+            if (replacingSymlink || intermediate == COPY_INTERMEDIATE_ALWAYS ||
+                (intermediate == COPY_INTERMEDIATE_LOCAL && localTarget))
             {
                 partfile = destfile + ".part";
                 writefile = partfile;
@@ -1278,18 +1236,17 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                 }
 
                 // Copy using gio command (regular copy does not work on MTP mounts)
-                notifyChange(destfile);
-                FXString cmd = "gio copy " + xf_quote(source) + " " + xf_quote(destfile);
-                FXString ret;
-                FXbool copied;
-                if (independent)
-                    copied = runHostCopy(cmd, ret);
-                else
+                struct stat previous;
+                FXbool absent = xf_lstat(writefile.text(), &previous) != 0 && errno == ENOENT;
+                auto observe = [&]()
                 {
-                    ret = xf_getcommandoutput(cmd);
-                    copied = ret.empty();
-                }
-                notifyChange(destfile);
+                    if (absent && !partPending && xf_lstat(writefile.text(), &writtenInfo) == 0)
+                        partPending = true;
+                    notifyChange(writefile);
+                };
+                FXString cmd = "gio copy " + xf_quote(source) + " " + xf_quote(writefile);
+                FXString ret;
+                FXbool copied = runHostCopy(cmd, ret, observe);
 
                 // An error has occurred
                 if (cancelled)
@@ -1324,7 +1281,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                             progressbar->setProgress(sourcesize == 0 ? 0 :
                                                      FXMIN(100.0, (100.0 * totaldataread) / sourcesize));
                     }
-                    ok = verify ? verifycopy(source, destfile, "") : true;
+                    ok = verify ? verifycopy(source, writefile, "") : true;
                 }
             }
     
@@ -1338,10 +1295,23 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                 }
 
                 // Copy file block by block
-                int flags = O_WRONLY | O_CREAT | (usePart ? O_EXCL | O_NOFOLLOW : O_TRUNC);
+                int flags = O_WRONLY | O_CREAT | O_NOFOLLOW | (usePart ? O_EXCL : O_TRUNC);
                 if ((dst = ::open(writefile.text(), flags, info.st_mode)) >= 0)
                 {
-                    if (usePart) partPending = true;
+                    if (fstat(dst, &writtenInfo) != 0)
+                    {
+                        int failure = errno;
+                        ::close(dst);
+                        ::close(src);
+                        appLog(APP_LOG_ERRORS, "copy-output-stat-failed", writefile + ": " + strerror(failure));
+                        forceTimeout();
+                        FXString message;
+                        message.format(_("Can't check incomplete file %s: %s"), writefile.text(), strerror(failure));
+                        showFileError(mbox, independent, message);
+                        restartTimeout();
+                        return -2;
+                    }
+                    partPending = true;
                     notifyChange(writefile);
                     if (usePart && localTarget && info.st_size > 0)
                     {
@@ -1642,14 +1612,28 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                         // in the calling function
     }
 
+    if (cancelled) return false;
     if (ok == true && usePart)
     {
-        if (::rename(partfile.text(), destfile.text()) != 0)
+        struct stat remaining;
+        FXbool owned = partPending && xf_lstat(partfile.text(), &remaining) == 0 &&
+                       remaining.st_dev == writtenInfo.st_dev && remaining.st_ino == writtenInfo.st_ino;
+        FXString detail;
+        FXbool renamed = false;
+        if (!owned) detail = strerror(ESTALE);
+        else if (destfile.contains("mtp:host="))
+            renamed = runHostCopy("gio move -f " + xf_quote(partfile) + " " + xf_quote(destfile), detail);
+        else
         {
-            int errcode = errno;
+            renamed = ::rename(partfile.text(), destfile.text()) == 0;
+            if (!renamed) detail = strerror(errno);
+        }
+        if (!renamed)
+        {
+            if (cancelled) return false;
             forceTimeout();
             FXString message;
-            message.format(_("Can't finish copying file %s: %s"), target.text(), strerror(errcode));
+            message.format(_("Can't finish copying file %s: %s"), target.text(), detail.text());
             FXuint answer = showFileError(mbox, independent, message);
             restartTimeout();
             if (answer == BOX_CLICKED_CANCEL) cancelled = true;
@@ -1659,6 +1643,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
         notifyChange(partfile);
         notifyChange(destfile);
     }
+    if (ok == true) partPending = false;
     return ok;
 }
 
@@ -2950,56 +2935,32 @@ int File::rchown(char* path, char* file, uid_t uid, gid_t gid, const FXbool diro
 }
 
 
-// Extract an archive in a specified directory
-int File::extract(const FXString name, const FXString dir, const FXString cmd)
+// Extract an archive in a specified directory and wait until the extraction has finished
+int File::extract(const FXString archive, const FXString dir, const FXString cmd)
 {
-    int ret;
-
-    // Change to the specified directory
-    FXString currentdir = FXSystem::getCurrentDirectory();
-
-    ret = chdir(dir.text());
-    if (ret < 0)
+    FXWindow* parent = getOwner() ? getOwner() : this;
+    if (!xf_isdirectory(dir))
     {
-        int errcode = errno;
-        if (errcode)
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s: %s"), dir.text(), strerror(errcode));
-        }
-        else
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"), dir.text());
-        }
-
+        MessageBox::error(parent, BOX_OK, _("Error"), _("%s is not a folder"), dir.text());
         return 0;
     }
 
-    // Make and show command window
-    CommandWindow* cmdwin = new CommandWindow(getApp(), _("Extract archive"), cmd, 30, 80);
-    cmdwin->create();
-    cmdwin->setIcon(miniarchexticon);
-
-    // The command window object deletes itself after closing the window!
-
-    // Return to initial directory
-    ret = chdir(currentdir.text());
-    if (ret < 0)
+    ExtractProgress::Result result;
+    FXString output;
     {
-        int errcode = errno;
-        if (errcode)
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s: %s"), currentdir.text(),
-                              strerror(errcode));
-        }
-        else
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"), currentdir.text());
-        }
-
+        ExtractProgress progress(parent, archive, dir, cmd);
+        result = progress.run();
+        output = progress.getOutput();
+    }
+    if (result == ExtractProgress::EXTRACT_FAILED)
+    {
+        output.trim();
+        if (output.length() > 2000) output = "..." + output.right(2000);
+        MessageBox::error(parent, BOX_OK, _("Error"), _("Unable to extract %s\n\n%s"),
+                          FXPath::name(archive).text(), output.text());
         return 0;
     }
-
-    return 1;
+    return result == ExtractProgress::EXTRACT_SUCCEEDED;
 }
 
 

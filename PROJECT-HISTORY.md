@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 26 November 2026, through local post-beta-2 fixes
-(sections 3.128-3.143).
+Last updated: 29 November 2026, through local transfer and deletion fixes
+(sections 3.128-3.145).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.118-3.143. Older beta and RC notes are
+9. For the latest state, read sections 3.118-3.145. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -4661,6 +4661,137 @@ Archives, matching source, checksums and build logs are retained in
 `build/test-download-20261126-1786840/`; this ignored directory is not a
 published release. Real SMB and 32-bit authentication testing remain pending.
 
+### 3.144. Artisan theme collection (26 November 2026)
+
+While the post-beta-2 build remains under user testing, with i386 results
+pending, the user requested ten more impressive themes with eye comfort and
+readability as their only constraints. A collaborating designer created five
+light/warm and five dark themes with original procedural artwork: Aurora
+Atelier, Celadon Kiln, Atlas of Quiet, Saffron Horizon, Nocturne Glass, Fern
+Conservatory, Eclipse Observatory, Opal Reverie, Blue Hour Sound and Copper
+Lacquer. Each portable folder contains its theme file, its own background and
+CC0 credits. File-panel backgrounds leave the rest of the UI solid; fonts,
+window opacity and fixed-dialog behavior are unchanged.
+
+Independent checks scanned every decoded artwork pixel and normal/selected
+text pair; the lowest measured contrast is 7.35:1. Actual wide, narrow and
+open-menu screenshots were captured using the `1786840` amd64 test build.
+An independent visual review prompted stronger artwork for Saffron Horizon,
+Opal Reverie and Blue Hour Sound; their updated captures passed re-review.
+Contrast and screenshot review do not guarantee individual eye comfort.
+
+The deliverable is `build/Swordfish-Artisan-Themes-20261126.zip` with its
+`.sha256` file. It contains all ten themes, actual-application and artwork
+galleries, thirty screenshots, installation instructions, readability
+measurements and reproducible source. All thirty theme/credit/artwork files
+reproduce byte-for-byte from the bundled generator. ZIP extraction and all
+content checksums passed. Built-in themes are unchanged.
+
+The user reviewed the screenshots and approved the collection. The archive
+(unchanged, SHA-256 `d2641559...4b04e63`) was uploaded to the existing
+`swordfish-0.0.4-beta2` GitHub release as `Swordfish-Bonus-Themes-2.zip`, with
+its own `Swordfish-Bonus-Themes-2.zip.sha256`; the release's main SHA256SUMS
+manifest and the first bonus pack were left untouched. A "Bonus themes 2
+(optional)" release-notes section lists the themes and explains installation:
+with Swordfish closed, copy the folders from the archive's `colors/` into
+`portable-data/themes/colors/` (or `~/.local/share/swordfish/themes/colors/`),
+keeping each theme's `images/` folder. The published asset was downloaded
+back and its checksum verified. No commit was made for this collection.
+
+Disk cleanup after publication (root disk 596 MB free -> 3.9 GB): removed both
+`swordfish-portable-builder` Docker images and all BuildKit cache (about
+2 GB each; `build-portable.sh` rebuilds them), the expanded theme folder (its
+contents are in the ZIP), the amd64 and source test tarballs from
+`build/test-download-20261126-1786840/` (already downloaded by the user;
+rebuildable from `1786840`), Copilot logs older than two days and the apt
+cache. That directory now retains only the i386 tarball, SHA256SUMS and build
+logs while i386 results are pending.
+
+### 3.145. November 26 bug report: critical fixes (29 November 2026, local work)
+
+The user supplied a new beta-2 bug list: incorrect drag/drop defaults, copy/move
+titles, incomplete files after cancellation and a network-folder delete crash,
+plus the improvements listed below. The user explicitly chose to retain
+Never / Local Only / Always staging rather than require `.part` in Never.
+These fixes are committed locally but unpublished and not yet in a portable bundle.
+
+- File-list, tree and tab-label drops choose Move when all selected sources and the
+  hovered destination are on the same filesystem, otherwise Copy. Explicit
+  Ctrl/Shift/link choices are preserved; the drag cursor follows the accepted
+  action. Failed filesystem checks are logged and conservatively choose Copy.
+- Direct and staged copies remove their unfinished output on cancellation or
+  failure, checking device/inode identity before cleanup. Externally replaced
+  paths are left untouched and reported, as are failed cleanup attempts.
+  Local Only now uses destination locality even for phone sources. Always
+  stages GIO/MTP copies and publishes them through a final GIO move.
+  Never cannot restore bytes already overwritten in an existing destination;
+  cancellation does not undo completed items. Concurrent-change checks,
+  particularly GIO output observation, are best effort, not a transaction.
+- Permanent deletion now clamps its post-refresh selection to the current
+  item count. The supplied `build/delete-logs.tar.gz` ended after remote
+  deletion with a parent-only listing. A stale-list regression reproduced
+  `FileList::enableItem: index out of range.` before the fix and passes after.
+  This does not establish that every real SMB crash has been fixed.
+- Existing Copy/Move titles already followed the actual operation; incorrect
+  default Move explained the reproduced drag/drop title behavior. Fixed the
+  missing space in the single-item drop confirmation.
+
+A clean native export was built under `/tmp/swordfish-bugs-20261129/native`.
+Focused copy regressions passed for each staging choice, direct/staged
+cancellation, simulated GIO, actual cross-device move cancellation, preserved
+external replacements and visibly reported permission-denied cleanup.
+Real XTest mouse drops verified same-device Move, cross-device Copy,
+Ctrl Copy, Shift Move and Ctrl+Shift Link, accepted actions and progress titles.
+The complete search/transfer regression passed, including spawned-worker
+cancellation and Copy/Move windows. Its known absent optional network helper
+and X BadWindow diagnostics remain visible in the log; exit status was zero.
+No new dependencies were installed. Real SMB deletion/transfers, physical
+phone behavior and i386 authentication still require user-machine retesting.
+
+A further focused check reproduced cross-filesystem drops onto a tab label
+incorrectly moving the source. Tab labels now use the same filesystem-aware
+default as the file list, and forward the accepted action to the transfer
+handler rather than reverting to the source's requested Move. The new XTest
+regression failed before this fix and passes after it: same/cross-device drops,
+Ctrl/Shift/link overrides and Copy/Move confirmations on inactive tabs, plus
+same/cross-device drops after hover activates the target tab. A clean native
+rebuild and the complete search/transfer and file-copy regressions passed.
+Improvements remain paused.
+
+Extract Here was then fixed. `File::extract` previously opened a non-modal
+CommandWindow and returned immediately, so the caller's refresh ran before
+extraction and only on the source panel. The new modal `ExtractProgress`
+dialog (`src/ExtractProgress.*`) runs the extractor in its own process group
+via `xf_hostcommand`, estimates progress from the extractor's archive file
+position in `/proc/<pid>/fdinfo` (sequential readers such as tar/gzip/unzip),
+shows the current item, cancels with SIGTERM then SIGKILL, and closes 750 ms
+after success; failures show the extractor output. `XFileExplorer::onSigHarvest`
+forwards reaped children to `ExtractProgress::harvest`. All callers (right-drag
+Extract Here, context-menu Extract Here / Extract to folder / Extract to...,
+search-results Extract) use it and then rescan whichever panel shows the
+target. Context-menu Extract Here also lowercases extensions again (`.ZIP` had
+fallen through to tar). `ExtractProgress.cpp` is in every program's source list
+that builds `File.cpp`. An XTest regression covers right-drag onto a pane and
+a tab label plus context-menu Extract Here on `BUNDLE.ZIP`; it fails with the
+extension bug restored. A 300 MB archive showed smooth progress, and Cancel left
+no extractor processes. Single-file decompressors (`.gz`, `.bz2`, ...) still
+write beside their source, as before, and were not retested. These fixes
+were committed locally (not pushed) on 29 November 2026; the paused
+improvements below were left uncommitted.
+
+Requested improvements remain pending:
+
+- Separate manually configured Trash column widths.
+- Left-align Size; move Show Custom Toolbar from Tools to View.
+- Archive-folder extraction performance. Earlier work is preserved in
+  [archive-workflow-ideas.md](docs/design/archive-workflow-ideas.md):
+  archivemount-ng benchmarks were faster, but write integrity/packaging blocked
+  adoption; direct selected-entry extraction is the proposed longer-term path.
+  No archive backend replacement has been made.
+- Undo/Redo in Edit, shortcuts and possibly toolbar. Safe operation scope and
+  reversibility must be agreed before implementing; do not promise reversal of
+  permanent deletion or arbitrary external actions.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
@@ -4880,6 +5011,11 @@ but are not all checked in or guaranteed available in a new checkout.
   exists, run the container directly with `--volume /tmp/<scratch>:/tmp` added
   to the `docker run` line from `build-portable.sh` so compilation uses `/tmp`;
   `docker builder prune -f` reclaims stale build cache.
+- Between builds, the two builder images plus BuildKit cache use about 4 GB
+  of that disk. When space is low, remove them with `docker rmi` and
+  `docker builder prune -af`; the next portable build recreates them.
+  Copilot session state under `~/.copilot/session-state/` (about 1 GB) is
+  conversation history, not build output; do not delete it without asking.
 - The portable build downloads and checks LibRaw 0.21.5 by SHA-256; it needs
   network access to `www.libraw.org`. The container runs as the invoking
   (non-root) user, so LibRaw is installed into `/tmp/libraw-prefix` and found

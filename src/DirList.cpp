@@ -500,6 +500,7 @@ int DirList::descendingCase(const FXTreeItem* pa, const FXTreeItem* pb)
 long DirList::onDNDEnter(FXObject* sender, FXSelector sel, void* ptr)
 {
     FXTreeList::onDNDEnter(sender, sel, ptr);
+    dropActionDirectory.clear();
     return 1;
 }
 
@@ -569,7 +570,12 @@ long DirList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
             // See if this is writable
             if (xf_iswritable(dropdirectory))
             {
-                acceptDrop(DRAG_ACCEPT);
+                if (dropaction == DRAG_MOVE && !(event->state & (CONTROLMASK | SHIFTMASK)) &&
+                    offeredDNDType(FROM_DRAGNDROP, urilistType))
+                {
+                    dropaction = xf_defaultdropaction(this, dropdirectory, dropActionDirectory, defaultDropAction);
+                }
+                acceptDrop(dropaction);
                 int x, y;
                 FXuint state;
                 getCursorPosition(x, y, state);
@@ -1143,6 +1149,7 @@ long DirList::onDragged(FXObject* sender, FXSelector sel, void* ptr)
     handleDrag(event->root_x, event->root_y, action);
     if (didAccept() != DRAG_REJECT)
     {
+        action = didAccept();
         if (action == DRAG_MOVE)
         {
             setDragCursor(getApp()->getDefaultCursor(DEF_DNDMOVE_CURSOR));

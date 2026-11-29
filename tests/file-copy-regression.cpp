@@ -5,6 +5,7 @@
 #include "i18n.h"
 #include "xfedefs.h"
 #include "File.h"
+#include "MessageBox.h"
 #include "xfeutils.h"
 
 #include <cassert>
@@ -21,7 +22,28 @@ static File* activeCopy = NULL;
 static FXString watchedTarget;
 static std::string expectedTarget;
 static FXbool partSeen = false;
+static FXbool directSeen = false;
 static FXbool cancelAtPart = false;
+static FXbool replaceAtPart = false;
+static FXbool denyCleanupAtPart = false;
+
+class CleanupNotice : public FXObject
+{
+    FXApp& app;
+    FXString expected;
+public:
+    FXbool seen = false;
+    CleanupNotice(FXApp& application, const FXString& text) : app(application), expected(text) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
+        if (!dialog) { app.addTimeout(this, 1, 10); return 1; }
+        assert(dialog->getTitle() == "Error" && dialog->getText().contains(expected));
+        seen = true;
+        dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        return 1;
+    }
+};
 
 static void captureProgressDialog(FXApp& app, File& progress)
 {
@@ -68,28 +90,45 @@ static std::string readFile(const FXString& path)
 static void observeCopy(void*, const FXString& changed)
 {
     FXString part = watchedTarget + ".part";
-    if (changed != part || access(part.text(), F_OK) != 0) return;
-
-    partSeen = true;
-    if (!expectedTarget.empty()) assert(readFile(watchedTarget) == expectedTarget);
-    if (cancelAtPart)
+    struct stat info;
+    if ((changed != part && changed != watchedTarget) || lstat(changed.text(), &info) != 0) return;
+    if (changed == part)
+    {
+        partSeen = true;
+        if (!expectedTarget.empty()) assert(readFile(watchedTarget) == expectedTarget);
+    }
+    else directSeen = true;
+    if (cancelAtPart && info.st_size > 0)
     {
         cancelAtPart = false;
+        if (replaceAtPart)
+        {
+            replaceAtPart = false;
+            assert(rename(changed.text(), (changed + ".displaced").text()) == 0);
+            writeFile(changed, "unrelated replacement");
+        }
+        if (denyCleanupAtPart)
+        {
+            denyCleanupAtPart = false;
+            assert(chmod(FXPath::directory(changed).text(), 0500) == 0);
+        }
         activeCopy->onCmdCancel(NULL, 0, NULL);
     }
 }
 
 static int copyFile(FXApp* app, const FXString& source, const FXString& target,
-                    FXulong size, FXbool cancel)
+                    FXulong size, FXbool cancel, FXbool moving = false)
 {
-    File transfer(app, _("Copy regression"), COPY);
+    File transfer(app, moving ? _("Move regression") : _("Copy regression"), moving ? MOVE : COPY);
     transfer.create();
     activeCopy = &transfer;
     transfer.setChangeCallback(observeCopy, NULL);
     watchedTarget = target;
     partSeen = false;
+    directSeen = false;
     cancelAtPart = cancel;
-    return transfer.copy(source, target, "", size, xf_getcurrenttime(), false, false);
+    return moving ? transfer.fmove(source, target, "", size, xf_getcurrenttime()) :
+                    transfer.copy(source, target, "", size, xf_getcurrenttime(), false, false);
 }
 
 int main(int argc, char* argv[])
@@ -126,6 +165,114 @@ int main(int argc, char* argv[])
     assert(readFile(target) == replacement);
     assert(access(part.text(), F_OK) != 0);
 
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_LOCAL);
+    expectedTarget.clear();
+    assert(copyFile(&app, source, target, replacement.size(), false) == true && partSeen);
+    assert(readFile(target) == replacement && access(part.text(), F_OK) != 0);
+    FXString phoneSource = root + "/mtp:host=source";
+    assert(mkdir(phoneSource.text(), 0700) == 0);
+    writeFile(phoneSource + "/phone.bin", replacement);
+    assert(copyFile(&app, phoneSource + "/phone.bin", target, replacement.size(), false) == true && partSeen);
+    puts("PASS: Local Only stages local destinations, including copies from a phone");
+
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_NEVER);
+    assert(copyFile(&app, source, target, replacement.size(), false) == true && directSeen && !partSeen);
+    assert(copyFile(&app, source, target, replacement.size(), true) == false && directSeen && !partSeen);
+    assert(access(target.text(), F_OK) != 0 && readFile(source) == replacement);
+    puts("PASS: Never uses the final name but removes the unfinished copy on Cancel");
+
+    for (FXuint mode : {COPY_INTERMEDIATE_NEVER, COPY_INTERMEDIATE_ALWAYS})
+    {
+        app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", mode);
+        CleanupNotice notice(app, "replaced by another program");
+        app.addTimeout(&notice, 1, 10);
+        replaceAtPart = true;
+        assert(copyFile(&app, source, target, replacement.size(), true) == false);
+        app.removeTimeout(&notice, 1);
+        assert(notice.seen);
+        FXString output = mode == COPY_INTERMEDIATE_NEVER ? target : part;
+        assert(readFile(output) == "unrelated replacement");
+        assert(unlink(output.text()) == 0 && unlink((output + ".displaced").text()) == 0);
+    }
+    puts("PASS: cancellation preserves externally replaced direct/staged paths and reports the warning");
+
+    if (geteuid() != 0)
+    {
+        app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
+        CleanupNotice notice(app, "Can't remove incomplete file");
+        app.addTimeout(&notice, 1, 10);
+        denyCleanupAtPart = true;
+        assert(copyFile(&app, source, target, replacement.size(), true) == false);
+        app.removeTimeout(&notice, 1);
+        assert(chmod(root.text(), 0700) == 0);
+        assert(notice.seen && access(part.text(), F_OK) == 0);
+        assert(unlink(part.text()) == 0);
+        puts("PASS: a denied partial-file removal is explicitly reported");
+    }
+
+    for (FXuint mode : {COPY_INTERMEDIATE_LOCAL, COPY_INTERMEDIATE_ALWAYS})
+    {
+        app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", mode);
+        assert(copyFile(&app, source, target, replacement.size(), true) == false && partSeen);
+        assert(access(part.text(), F_OK) != 0 && access(target.text(), F_OK) != 0);
+        assert(readFile(source) == replacement);
+    }
+    puts("PASS: cancellation removes new staged copies without removing their sources");
+    writeFile(part, "unrelated partial");
+    assert(copyFile(&app, source, target, replacement.size(), false) == false);
+    assert(readFile(part) == "unrelated partial" && access(target.text(), F_OK) != 0);
+    assert(unlink(part.text()) == 0);
+
+    FXString remoteTarget = root + "/mtp:host=target";
+    FXString tools = root + "/tools";
+    assert(mkdir(remoteTarget.text(), 0700) == 0 && mkdir(tools.text(), 0700) == 0);
+    writeFile(tools + "/gio", "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "copy) /bin/cp -n \"$2\" \"$3\" || exit $?; /bin/sleep 0.2 ;;\n"
+        "move) /bin/mv \"$3\" \"$4\" ;;\n"
+        "*) exit 64 ;;\n"
+        "esac\n");
+    assert(chmod((tools + "/gio").text(), 0700) == 0);
+    setenv("SWORDFISH_HOST_PATH", (tools + ":/usr/bin:/bin").text(), 1);
+    for (FXuint mode : {COPY_INTERMEDIATE_NEVER, COPY_INTERMEDIATE_LOCAL, COPY_INTERMEDIATE_ALWAYS})
+    {
+        app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", mode);
+        FXString phoneTarget = remoteTarget + "/copy.bin";
+        assert(copyFile(&app, source, phoneTarget, replacement.size(), true) == false);
+        assert(access(phoneTarget.text(), F_OK) != 0 && access((phoneTarget + ".part").text(), F_OK) != 0);
+        assert(readFile(source) == replacement);
+        assert(copyFile(&app, source, phoneTarget, replacement.size(), false) == true);
+        assert(readFile(phoneTarget) == replacement && partSeen == (mode == COPY_INTERMEDIATE_ALWAYS));
+        assert(unlink(phoneTarget.text()) == 0);
+    }
+    puts("PASS: GIO copies honor all staging choices and remove cancelled partials");
+    unsetenv("SWORDFISH_HOST_PATH");
+
+    struct stat localInfo, secondInfo;
+    assert(stat(root.text(), &localInfo) == 0 && stat("/dev/shm", &secondInfo) == 0);
+    FXString uris = "# selected files\r\n" + xf_filetouri(source) + "\r\n";
+    assert(xf_defaultdropaction(uris, root) == DRAG_MOVE);
+    if (localInfo.st_dev != secondInfo.st_dev)
+    {
+        char second[] = "/dev/shm/swordfish-copy-XXXXXX";
+        assert(mkdtemp(second));
+        FXString movedTarget = FXString(second) + "/move.bin";
+        for (FXuint mode : {COPY_INTERMEDIATE_NEVER, COPY_INTERMEDIATE_LOCAL, COPY_INTERMEDIATE_ALWAYS})
+        {
+            app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", mode);
+            assert(copyFile(&app, source, movedTarget, replacement.size(), true, true) == false);
+            assert(readFile(source) == replacement && access(movedTarget.text(), F_OK) != 0 &&
+                   access((movedTarget + ".part").text(), F_OK) != 0);
+        }
+        assert(xf_defaultdropaction(uris, second) == DRAG_COPY);
+        FXString link = root + "/other-volume-link";
+        assert(symlink(second, link.text()) == 0);
+        assert(xf_defaultdropaction(xf_filetouri(link), root) == DRAG_MOVE);
+        assert(unlink(link.text()) == 0 && rmdir(second) == 0);
+        puts("PASS: cross-device move cancellation keeps sources; default drops copy across devices and move within one");
+    }
+
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
     writeFile(target, original);
     expectedTarget = original;
     assert(copyFile(&app, source, target, replacement.size(), false) == true);
@@ -155,6 +302,11 @@ int main(int argc, char* argv[])
     unlink(source.text());
     unlink(target.text());
     unlink(oldTarget.text());
+    unlink((phoneSource + "/phone.bin").text());
+    rmdir(phoneSource.text());
+    unlink((tools + "/gio").text());
+    rmdir(tools.text());
+    rmdir(remoteTarget.text());
     rmdir(root.text());
     return 0;
 }

@@ -44,6 +44,7 @@
 #include "MessageBox.h"
 #include "OverwriteBox.h"
 #include "CommandWindow.h"
+#include "ExtractProgress.h"
 #include "ExecuteBox.h"
 #include "Execution.h"
 #include "PathLinker.h"
@@ -5267,10 +5268,13 @@ end:
     dirpanel->setAllowDirsizeRefresh(true);
     onCmdRefresh(0, 0, 0);
 
-    // Enable last item before the first selected item (for keyboard navigation)
-    firstitem = (firstitem < 1) ? 0 : firstitem - 1;
-    current->list->enableItem(firstitem);
-    current->list->setCurrentItem(firstitem);
+    // A remote refresh can temporarily leave only the parent row.
+    if (current->list->getNumItems() > 0)
+    {
+        firstitem = FXCLAMP(0, firstitem - 1, current->list->getNumItems() - 1);
+        current->list->enableItem(firstitem);
+        current->list->setCurrentItem(firstitem);
+    }
 
     return 1;
 }
@@ -7493,11 +7497,20 @@ void FilePanel::extractArchiveFromDrop(const FXString& targetdir, const FXString
     }
 
     command += xf_quote(archive) + " ";
-    File* file = new File(this, _("Extract Archive"), EXTRACT);
-    file->create();
-    file->extract(xf_quote(archive), targetdir, command);
-    delete file;
-    if (current->list->getDirectory() == targetdir) onCmdRefresh(0, 0, 0);
+    File extractor(this, _("Extract Archive"), EXTRACT);
+    extractor.create();
+    extractor.extract(archive, targetdir, command);
+    refreshPanelsShowing(targetdir);
+}
+
+
+// The target may be shown by either panel, or by a tab that is not the current panel
+void FilePanel::refreshPanelsShowing(const FXString& dir)
+{
+    for (FilePanel* panel : {this, next})
+    {
+        if (panel && panel->list->getDirectory() == dir) panel->list->scan(true);
+    }
 }
 
 
@@ -7690,7 +7703,7 @@ long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
 long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
-    FXString name, ext1, ext2, cmd, dir;
+    FXString name, ext1, ext2, cmd, dir, archive;
     File* f;
 
     // File selection dialog
@@ -7712,7 +7725,8 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 
         ext1 = name.section('\t', 0).rafter('.', 1).lower();
         ext2 = name.section('\t', 0).rafter('.', 2).lower();
-        name = xf_quote(current->list->getItemPathname(item));
+        archive = current->list->getItemPathname(item);
+        name = xf_quote(archive);
 
         // Handle different archive formats
         if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") || (ext2 == "tar.z"))
@@ -7788,18 +7802,11 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 
             if (xf_iswritable(dir))
             {
-                // Wait cursor
-                getApp()->beginWaitCursor();
-
-                // File object
                 f = new File(this, _("Extract Archive"), EXTRACT);
                 f->create();
-
-                // Extract archive
-                f->extract(name, dir, cmd);
-
-                getApp()->endWaitCursor();
+                f->extract(archive, dir, cmd);
                 delete f;
+                refreshPanelsShowing(dir);
             }
             else
             {
@@ -7868,7 +7875,8 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
         }
 
         // Archive pathname
-        pathname = xf_quote(current->list->getItemPathname(item));
+        FXString archive = current->list->getItemPathname(item);
+        pathname = xf_quote(archive);
 
         // Handle different archive formats
         if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") || (ext2 == "tar.z"))
@@ -7936,18 +7944,11 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
         // Final extract command
         cmd += pathname + " ";
 
-        // Wait cursor
-        getApp()->beginWaitCursor();
-
-        // File object
         f = new File(this, _("Extract Archive"), EXTRACT);
         f->create();
-
-        // Extract archive
-        f->extract(pathname, dirpath, cmd);
-
-        getApp()->endWaitCursor();
+        f->extract(archive, dirpath, cmd);
         delete f;
+        refreshPanelsShowing(dirpath);
     }
 
     // Force panel refresh
@@ -7975,10 +7976,10 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
         {
             // Archive name and extensions
             name = current->list->getItemText(item).text();
-            ext1 = name.section('\t', 0).rafter('.', 1);
-            lower();
+            ext1 = name.section('\t', 0).rafter('.', 1).lower();
             ext2 = name.section('\t', 0).rafter('.', 2).lower();
-            name = xf_quote(current->list->getItemPathname(item));
+            FXString archive = current->list->getItemPathname(item);
+            name = xf_quote(archive);
 
             // Handle different archive formats
             if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") ||
@@ -8047,18 +8048,11 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
             // Final extract command
             cmd += name + " ";
 
-            // Wait cursor
-            getApp()->beginWaitCursor();
-
-            // File object
             f = new File(this, _("Extract Archive"), EXTRACT);
             f->create();
-
-            // Extract archive
-            f->extract(name, cdir, cmd);
-
-            getApp()->endWaitCursor();
+            f->extract(archive, cdir, cmd);
             delete f;
+            refreshPanelsShowing(cdir);
         }
         else
         {

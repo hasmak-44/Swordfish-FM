@@ -3,6 +3,7 @@
 
 
 #include <fx.h>
+#include <functional>
 #include <map>
 #include <vector>
 #include "DialogBox.h"
@@ -35,6 +36,63 @@ struct inodelist
 {
     ino_t st_ino = 0;
     inodelist* next = NULL;
+};
+
+
+// Single-line label that keeps long values readable by eliding their middle
+class TransferPathLabel : public FXLabel
+{
+private:
+    FXString value;
+
+    void fit()
+    {
+        if (!id()) return;
+        FXString shown = value;
+        shown.substitute('\n', ' ');
+        shown.substitute('\r', ' ');
+        FXint available = FXMAX(0, getWidth() - getPadLeft() - getPadRight());
+        FXFont* font = getFont();
+        if (font->getTextWidth(shown) > available)
+        {
+            FXint count = shown.count(), low = 0, high = count;
+            while (low < high)
+            {
+                FXint keep = (low + high + 1) / 2;
+                FXint left = (keep + 1) / 2, right = keep / 2;
+                FXString candidate = shown.left(shown.offset(left)) + "..." +
+                                     shown.right(shown.length() - shown.offset(count - right));
+                if (font->getTextWidth(candidate) <= available) low = keep;
+                else high = keep - 1;
+            }
+            FXint left = (low + 1) / 2, right = low / 2;
+            shown = shown.left(shown.offset(left)) + "..." +
+                    shown.right(shown.length() - shown.offset(count - right));
+        }
+        FXLabel::setText(shown);
+    }
+
+public:
+    TransferPathLabel(FXComposite* parent, const FXString& text) :
+        FXLabel(parent, text, NULL, JUSTIFY_LEFT | LAYOUT_FILL_X), value(text) {}
+
+    virtual FXint getDefaultWidth() { return 1; }
+    virtual void position(FXint x, FXint y, FXint width, FXint height)
+    {
+        FXLabel::position(x, y, width, height);
+        fit();
+    }
+    virtual void resize(FXint width, FXint height)
+    {
+        FXLabel::resize(width, height);
+        fit();
+    }
+    void setValue(const FXString& text)
+    {
+        value = text;
+        setTipText(text);
+        fit();
+    }
 };
 
 
@@ -71,7 +129,7 @@ private:
     void notifyChange(const FXString&);
     void setPathLabel(FXLabel*, const FXString&);
     void setInfoLabel(FXLabel*, const FXString&);
-    FXbool runHostCopy(const FXString&, FXString&);
+    FXbool runHostCopy(const FXString&, FXString&, const std::function<void()>& observe = std::function<void()>());
 
 protected:
 

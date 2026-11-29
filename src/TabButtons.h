@@ -165,7 +165,7 @@ public:
     void setCurrentTab(FXuint);
     void moveTab(FXuint, FXuint);
     FXbool canDropFiles(FXuint);
-    long dropFiles(FXuint, void*);
+    long dropFiles(FXuint, FXDragAction, void*);
     void clearTabs(void);
     void closeMount(const FXString& mountpoint);
     void saveTabs(const char* section);

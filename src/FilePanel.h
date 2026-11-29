@@ -122,6 +122,7 @@ public:
     int readScriptDir(FXWindow*, FXMenuPane*, FXString, std::vector<FXMenuPane*>&);
     void createArchiveFromDrop(const FXString&, const std::vector<FXString>&);
     void extractArchiveFromDrop(const FXString&, const FXString&);
+    void refreshPanelsShowing(const FXString&);
 
     enum
     {

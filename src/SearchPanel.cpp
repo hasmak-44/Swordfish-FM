@@ -2944,7 +2944,8 @@ long SearchPanel::onCmdExtract(FXObject*, FXSelector, void*)
         name = list->getItemText(item).text();
         ext1 = name.section('\t', 0).rafter('.', 1).lower();
         ext2 = name.section('\t', 0).rafter('.', 2).lower();
-        name = xf_quote(path + PATHSEPSTRING + name.section('\t', 0));
+        FXString archive = path + PATHSEPSTRING + name.section('\t', 0);
+        name = xf_quote(archive);
 
         // Handle different archive formats
         if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") || (ext2 == "tar.z"))
@@ -3019,17 +3020,9 @@ long SearchPanel::onCmdExtract(FXObject*, FXSelector, void*)
 
             if (xf_iswritable(dir))
             {
-                // Wait cursor
-                getApp()->beginWaitCursor();
-
-                // File object
                 f = new File(this, _("Extract Archive"), EXTRACT);
                 f->create();
-
-                // Extract archive
-                f->extract(name, dir, cmd);
-
-                getApp()->endWaitCursor();
+                f->extract(archive, dir, cmd);
                 delete f;
             }
             else

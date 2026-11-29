@@ -127,6 +127,9 @@ protected:
     DragPreview preview;
     FXDragType tabType = 0;
     FXDragType uriType = 0;
+    FXString dropActionDirectory;
+    FXDragAction defaultDropAction = DRAG_COPY;
+    FXDragAction fileDropAction = DRAG_REJECT;
     static TabDragButton* dragged;      // Tab being dragged within this application
 
     TabDragButton()
@@ -399,6 +402,8 @@ public:
         FXButton::onDNDLeave(sender, sel, ptr);
         stopHover();
         setDropSide(0);
+        dropActionDirectory.clear();
+        fileDropAction = DRAG_REJECT;
         return 1;
     }
 
@@ -430,7 +435,12 @@ public:
                 hovering = true;
                 getApp()->addTimeout(this, ID_HOVER, TAB_HOVER_DELAY);
             }
-            acceptDrop(DRAG_ACCEPT);
+            FXEvent* event = static_cast<FXEvent*>(ptr);
+            fileDropAction = inquireDNDAction();
+            if (fileDropAction == DRAG_MOVE && !(event->state & (CONTROLMASK | SHIFTMASK)))
+                fileDropAction = xf_defaultdropaction(this, tabs()->getPath(index()),
+                                                      dropActionDirectory, defaultDropAction);
+            acceptDrop(fileDropAction);
             return 1;
         }
         return 0;
@@ -491,7 +501,7 @@ public:
         }
         if (offeredDNDType(FROM_DRAGNDROP, uriType))
         {
-            return target->dropFiles(index(), ptr);
+            return target->dropFiles(index(), fileDropAction, ptr);
         }
         return 0;
     }
@@ -1472,7 +1482,7 @@ FXbool TabButtons::canDropFiles(FXuint index)
 
 
 // Files dropped on a tab go into its folder, which becomes the current tab
-long TabButtons::dropFiles(FXuint index, void* ptr)
+long TabButtons::dropFiles(FXuint index, FXDragAction action, void* ptr)
 {
     if (!canDropFiles(index))
     {
@@ -1483,7 +1493,7 @@ long TabButtons::dropFiles(FXuint index, void* ptr)
         setCurrentTab(index);
     }
     FileList* list = filepanel->getList();
-    return list->dropIntoDirectory(tabPaths[index], ptr);
+    return list->dropIntoDirectory(tabPaths[index], action, ptr);
 }
 
 

@@ -708,6 +708,9 @@ FXDragType xf_xdsdragtype(FXApp*);
 
 // Drag action for the window under the pointer; other programs only accept copies or links
 FXDragAction xf_dragaction(FXApp*, FXint rootx, FXint rooty, FXDragAction action);
+FXDragAction xf_defaultdropaction(const FXString& uris, const FXString& directory);
+FXDragAction xf_defaultdropaction(FXWindow*, const FXString& directory, FXString& cachedDirectory,
+                                 FXDragAction& cachedAction);
 
 // Keep the drag alive when the window that started it is hidden (desktop switch, minimize)
 void xf_keepdraggrab(FXWindow* source);

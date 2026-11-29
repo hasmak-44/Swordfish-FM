@@ -138,6 +138,8 @@ protected:
     FileDict* associations = NULL;                              // Association table
     FXString dropdirectory;                                     // Drop directory
     FXDragAction dropaction;                                    // Drop action
+    FXString dropActionDirectory;
+    FXDragAction defaultDropAction = DRAG_COPY;
     FXString dragfiles;                                         // Dragged files
     FXString pattern;                                           // Pattern of file names
     FXuint matchmode = 0;                                       // File wildcard match mode

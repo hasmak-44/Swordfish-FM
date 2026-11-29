@@ -40,6 +40,7 @@ swordfish_SOURCES = ../st/x.c \
 			  DirPanel.cpp \
 			  ExecuteBox.cpp \
 			  Execution.cpp \
+			  ExtractProgress.cpp \
               File.cpp \
 			  FileDialog.cpp \
 			  FileDict.cpp \
@@ -102,6 +103,7 @@ swfa_SOURCES = ../st/x.c \
 			  DialogBox.cpp \
  			  DirHistBox.cpp \
 			  DirList.cpp \
+			  ExtractProgress.cpp \
 			  File.cpp \
               FileDialog.cpp \
               FileDict.cpp \
@@ -145,6 +147,7 @@ swfi_SOURCES = ../st/x.c \
 			  DialogBox.cpp \
 			  DirList.cpp \
  			  DirHistBox.cpp \
+			  ExtractProgress.cpp \
 			  File.cpp \
               FileDialog.cpp \
               FileDict.cpp \
@@ -188,6 +191,7 @@ swfp_SOURCES = ../st/x.c \
 			  DialogBox.cpp \
  			  DirHistBox.cpp \
 			  DirList.cpp \
+			  ExtractProgress.cpp \
 			  File.cpp \
               FileDialog.cpp \
               FileDict.cpp \
@@ -233,6 +237,7 @@ swfw_SOURCES = ../st/x.c \
 			  DialogBox.cpp \
  			  DirHistBox.cpp \
 			  DirList.cpp \
+			  ExtractProgress.cpp \
 			  File.cpp \
               FileDialog.cpp \
 			  FileDict.cpp \

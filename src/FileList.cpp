@@ -1533,6 +1533,7 @@ long FileList::onDNDEnter(FXObject* sender, FXSelector sel, void* ptr)
 {
     if (RemoteDirectory::isServer(directory)) return 0;
     IconList::onDNDEnter(sender, sel, ptr);
+    dropActionDirectory.clear();
 
     // Keep original directory
     orgdirectory = getDirectory();
@@ -1632,7 +1633,12 @@ long FileList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
         // See if dropdirectory is writable
         if (xf_iswritable(dropdirectory))
         {
-            acceptDrop(DRAG_ACCEPT);
+            if (dropaction == DRAG_MOVE && !(event->state & (CONTROLMASK | SHIFTMASK)) &&
+                offeredDNDType(FROM_DRAGNDROP, urilistType))
+            {
+                dropaction = xf_defaultdropaction(this, dropdirectory, dropActionDirectory, defaultDropAction);
+            }
+            acceptDrop(dropaction);
         }
         return 1;
     }
@@ -1741,11 +1747,11 @@ long FileList::onRightBtnRelease(FXObject* sender, FXSelector sel, void* ptr)
 
 
 // Drop the dragged items into a folder, for drops received by another widget (e.g. a tab)
-long FileList::dropIntoDirectory(const FXString& pathname, void* ptr)
+long FileList::dropIntoDirectory(const FXString& pathname, FXDragAction action, void* ptr)
 {
     orgdirectory = getDirectory();
     dropdirectory = pathname;
-    dropaction = inquireDNDAction();
+    dropaction = action;
     return onDNDDrop(this, FXSEL(SEL_DND_DROP, 0), ptr);
 }
 
@@ -2351,6 +2357,7 @@ long FileList::onDragged(FXObject* sender, FXSelector sel, void* ptr)
     handleDrag(event->root_x, event->root_y, action);
     if (didAccept() != DRAG_REJECT)
     {
+        action = didAccept();
         if (action == DRAG_MOVE)
         {
             setDragCursor(getApp()->getDefaultCursor(DEF_DNDMOVE_CURSOR));

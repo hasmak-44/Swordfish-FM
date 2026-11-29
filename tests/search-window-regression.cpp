@@ -27,6 +27,7 @@
 #include "TabButtons.h"
 #include "File.h"
 #include "Transfer.h"
+#include "ExtractProgress.h"
 #include <fxkeys.h>
 #include <dlfcn.h>
 #include <fstream>
@@ -1586,9 +1587,9 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     captureTransferWindow(progress, "copy-cancelled");
     captureAlternateTransferWidth(app, progress, "copy-cancelled-narrow");
     waitTransferWindow(app, "Copy Files", false, 5000000000LL);
-    assert(FXStat::isFile(cancelSource) && transferFileSize(target + "/cancel.bin") < slowSize);
+    assert(FXStat::isFile(cancelSource) && !FXStat::exists(target + "/cancel.bin"));
     unsetenv("SWORDFISH_TEST_SLOW_FILE");
-    puts("PASS: cancelling an independent copy stops it without deleting the source");
+    puts("PASS: cancelling an independent direct copy removes the incomplete destination and keeps the source");
 
     const FXString flatSource = source + "/many-flat-files";
     const FXString statMarker = fixture + "/stat-started";
@@ -2163,6 +2164,417 @@ static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, con
     puts("PASS: automatic/manual defaults affect only new tabs in the selected pane; existing tab modes and widths, bookmarks and fresh-process restoration are preserved; Cancel changes nothing");
 }
 
+static void checkDefaultDrops(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
+{
+    class LayoutTimer : public FXObject
+    {
+        FXApp& app;
+    public:
+        explicit LayoutTimer(FXApp& application) : app(application) {}
+        long handle(FXObject*, FXSelector, void*) override { app.stopModal(1); return 1; }
+    } timer(app);
+    class DropConfirmation : public FXObject
+    {
+        FXApp& app;
+        FXString title;
+    public:
+        FXbool seen = false;
+        DropConfirmation(FXApp& application, const FXString& expected) : app(application), title(expected) {}
+        long handle(FXObject*, FXSelector, void*) override
+        {
+            InputDialog* dialog = dynamic_cast<InputDialog*>(app.getModalWindow());
+            if (!dialog) { app.addTimeout(this, 1, 10); return 1; }
+            assert(dialog->getTitle() == title);
+            seen = true;
+            app.repaint();
+            captureTransferWindow(dialog->id(), ("drop-confirm-" + title).text());
+            dialog->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+            return 1;
+        }
+    };
+    typedef int (*FakeButton)(Display*, unsigned int, Bool, unsigned long);
+    typedef int (*FakeKey)(Display*, unsigned int, Bool, unsigned long);
+    void* library = dlopen("libXtst.so.6", RTLD_NOW | RTLD_LOCAL);
+    assert(library);
+    FakeButton button = reinterpret_cast<FakeButton>(dlsym(library, "XTestFakeButtonEvent"));
+    FakeKey key = reinterpret_cast<FakeKey>(dlsym(library, "XTestFakeKeyEvent"));
+    assert(button && key);
+    Display* display = static_cast<Display*>(app.getDisplay());
+    FilePanel* left = explorer->getLeftPanel();
+    FilePanel* right = explorer->getRightPanel();
+    TabButtons::State leftSaved = left->getTabButtons()->saveState();
+    TabButtons::State rightSaved = right->getTabButtons()->saveState();
+    FXString source = fixture + "/drag-source", local = fixture + "/drag-target";
+    assert(mkdir(source.text(), 0700) == 0 && mkdir(local.text(), 0700) == 0);
+    char other[] = "/dev/shm/swordfish-drop-XXXXXX";
+    assert(mkdtemp(other));
+    struct stat from, to;
+    assert(stat(source.text(), &from) == 0 && stat(other, &to) == 0 && from.st_dev != to.st_dev);
+    FXRegistry& settings = app.reg();
+    FXuint ask = settings.readUnsignedEntry("OPTIONS", "ask_before_copy", true);
+    FXuint confirm = settings.readUnsignedEntry("OPTIONS", "confirm_drag_and_drop", true);
+    for (FXint test = 0; test < 16; ++test)
+    {
+        FXint scenario = test % 7;
+        FXbool tabDrop = test >= 7;
+        FXbool asking = scenario >= 5;
+        settings.writeUnsignedEntry("OPTIONS", "ask_before_copy", asking);
+        settings.writeUnsignedEntry("OPTIONS", "confirm_drag_and_drop", false);
+        FXbool across = scenario == 1 || scenario == 3 || scenario == 6;
+        FXbool control = scenario == 2 || scenario == 4;
+        FXbool shift = scenario == 3 || scenario == 4;
+        FXbool moving = scenario == 0 || scenario == 3 || scenario == 5;
+        DropConfirmation prompt(app, moving ? "Move" : "Copy");
+        FXString target = across ? FXString(other) : local;
+        FXString name = "drag-fixture-" + FXStringVal(test) + ".txt";
+        writeConflictFile(source + "/" + name, "drag content");
+        left->navigatePane(source);
+        FXWindow* dropWidget = right->getList();
+        if (tabDrop)
+        {
+            TabButtons* tabs = right->getTabButtons();
+            tabs->restoreState(rightSaved);
+            right->navigatePane(source);
+            FXuint previous = tabs->getCurrentTab();
+            tabs->addTab(target);
+            FXuint tab = tabs->getCurrentTab();
+            tabs->setCurrentTab(previous);
+            FXWindow* frame = tabs->childAtIndex(tab);
+            assert(frame && frame->getFirst());
+            dropWidget = frame->getFirst();
+        }
+        else right->navigatePane(target);
+        left->getList()->handle(NULL, FXSEL(SEL_COMMAND, FileList::ID_REFRESH), NULL);
+        right->getList()->handle(NULL, FXSEL(SEL_COMMAND, FileList::ID_REFRESH), NULL);
+        app.addTimeout(&timer, 1, 200);
+        app.runModal();
+        captureTransferWindow(explorer->id(), ("drop-" + FXStringVal(test) + "-before").text());
+        FileList* list = left->getList();
+        FXint item = -1;
+        for (FXint i = 0; i < list->getNumItems(); ++i)
+            if (list->getItemFilename(i) == name) item = i;
+        assert(item >= 0);
+        list->killSelection();
+        list->selectItem(item);
+        list->setCurrentItem(item);
+        FXint y = 0;
+        while (y < list->getHeight() && list->getItemAt(60, y) != item) ++y;
+        assert(y < list->getHeight());
+        Window child;
+        int sx, sy, tx, ty;
+        assert(XTranslateCoordinates(display, list->id(), DefaultRootWindow(display), 60, y + 4, &sx, &sy, &child));
+        FXint dropX = tabDrop ? dropWidget->getWidth() / 2 : 100;
+        FXint dropY = tabDrop ? dropWidget->getHeight() / 2 : dropWidget->getHeight() - 45;
+        assert(XTranslateCoordinates(display, dropWidget->id(), DefaultRootWindow(display),
+                                     dropX, dropY, &tx, &ty, &child));
+        XRaiseWindow(display, explorer->id());
+        XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0, sx, sy);
+        if (control) assert(key(display, XKeysymToKeycode(display, XK_Control_L), True, 0));
+        if (shift) assert(key(display, XKeysymToKeycode(display, XK_Shift_L), True, 0));
+        assert(button(display, 1, True, 0));
+        XSync(display, False);
+        pumpTransferEvents(app, 50000000LL);
+        for (int step = 1; step <= 30; ++step)
+        {
+            XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0,
+                         sx + (tx - sx) * step / 30, sy + (ty - sy) * step / 30);
+            XSync(display, False);
+            pumpTransferEvents(app, 10000000LL);
+        }
+        if (test >= 14)
+        {
+            pumpTransferEvents(app, 1200000000LL);
+            assert(right->getDirectory() == target);
+        }
+        assert(list->isDragging());
+        assert(list->didAccept() == (scenario == 4 ? DRAG_LINK : moving ? DRAG_MOVE : DRAG_COPY));
+        captureTransferWindow(explorer->id(), ("drop-" + FXStringVal(test) + "-hover").text());
+        if (asking) app.addTimeout(&prompt, 1, 10);
+        assert(button(display, 1, False, 0));
+        XSync(display, False);
+        pumpTransferEvents(app, 100000000LL);
+        app.removeTimeout(&prompt, 1);
+        assert(prompt.seen == asking);
+        if (control) assert(key(display, XKeysymToKeycode(display, XK_Control_L), False, 0));
+        if (shift) assert(key(display, XKeysymToKeycode(display, XK_Shift_L), False, 0));
+        XSync(display, False);
+        if (scenario != 4)
+        {
+            waitTransferWindow(app, moving ? "Move Files" : "Copy Files", true, 1000000000LL);
+            waitTransferWindow(app, moving ? "Move Files" : "Copy Files", false, 5000000000LL);
+        }
+        assert(readConflictFile(target + "/" + name) == "drag content");
+        assert(FXStat::exists(source + "/" + name) == !moving);
+        assert(FXStat::isLink(target + "/" + name) == (scenario == 4));
+        assert(unlink((target + "/" + name).text()) == 0);
+        if (!moving) assert(unlink((source + "/" + name).text()) == 0);
+    }
+    settings.writeUnsignedEntry("OPTIONS", "ask_before_copy", ask);
+    settings.writeUnsignedEntry("OPTIONS", "confirm_drag_and_drop", confirm);
+    left->getTabButtons()->restoreState(leftSaved);
+    right->getTabButtons()->restoreState(rightSaved);
+    assert(rmdir(other) == 0);
+    dlclose(library);
+    puts("PASS: real pane and tab drops move within a device, copy across devices, honor Ctrl/Shift/link, and show matching confirmation/progress titles before and after hover activation");
+}
+
+// Right-drag an archive, choose Extract Here from the drop menu and watch the progress window
+typedef int (*ExtractFakeButton)(Display*, unsigned int, Bool, unsigned long);
+
+class ExtractDriver : public FXObject
+{
+    FXApp& app;
+    ExtractFakeButton button;
+    Display* display;
+    FXint phase = 0;
+public:
+    FXbool chosen = false, seenProgress = false, closedAlone = false;
+    FXTime shownAt = 0, closedAt = 0;
+    FXint lastProgress = -1;
+    ExtractDriver(FXApp& application, ExtractFakeButton fake, Display* x) : app(application), button(fake), display(x) {}
+    void start(FXint first = 0)
+    {
+        phase = first;
+        chosen = seenProgress = closedAlone = false;
+        shownAt = closedAt = 0;
+        lastProgress = -1;
+        app.addTimeout(this, 1, 20);
+    }
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXWindow* modal = app.getModalWindow();
+        if (phase == 0)
+        {
+            FXMenuPane* menu = dynamic_cast<FXMenuPane*>(modal);
+            FXMenuCommand* extract = NULL;
+            for (FXWindow* child = menu ? menu->getFirst() : NULL; child; child = child->getNext())
+            {
+                FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(child);
+                if (command && command->getText() == "Extract Here") extract = command;
+            }
+            if (!extract) { app.addTimeout(this, 1, 20); return 1; }
+            captureTransferWindow(menu->id(), "extract-drop-menu");
+            Window ignored;
+            int x, y;
+            assert(XTranslateCoordinates(display, extract->id(), DefaultRootWindow(display),
+                                         extract->getWidth() / 2, extract->getHeight() / 2, &x, &y, &ignored));
+            XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0, x, y);
+            XSync(display, False);
+            phase = 1;
+            app.addTimeout(this, 1, 150);
+            return 1;
+        }
+        if (phase == 1 || phase == 2)
+        {
+            assert(button(display, 1, phase == 1, 0));
+            XSync(display, False);
+            chosen = phase == 2;
+            phase++;
+            app.addTimeout(this, 1, phase == 2 ? 300 : 5);
+            return 1;
+        }
+        ExtractProgress* progress = dynamic_cast<ExtractProgress*>(modal);
+        assert(!dynamic_cast<MessageBox*>(modal));
+        if (progress && progress->shown())
+        {
+            FXProgressBar* bar = NULL;
+            std::vector<FXWindow*> pending(1, progress);
+            while (!pending.empty() && !bar)
+            {
+                FXWindow* window = pending.back();
+                pending.pop_back();
+                bar = dynamic_cast<FXProgressBar*>(window);
+                for (FXWindow* child = window->getFirst(); child; child = child->getNext()) pending.push_back(child);
+            }
+            assert(bar && progress->getTitle() == "Extract Archive");
+            if (!seenProgress)
+            {
+                seenProgress = true;
+                shownAt = FXThread::time();
+                captureTransferWindow(progress->id(), "extract-progress");
+            }
+            if ((FXint)bar->getProgress() != lastProgress && bar->getProgress() == 100)
+                captureTransferWindow(progress->id(), "extract-complete");
+            lastProgress = bar->getProgress();
+        }
+        else if (seenProgress)
+        {
+            closedAt = FXThread::time();
+            closedAlone = true;
+            return 1;
+        }
+        app.addTimeout(this, 1, 5);
+        return 1;
+    }
+};
+
+static void checkRightDropExtract(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
+{
+    void* library = dlopen("libXtst.so.6", RTLD_NOW | RTLD_LOCAL);
+    assert(library);
+    ExtractFakeButton button = reinterpret_cast<ExtractFakeButton>(dlsym(library, "XTestFakeButtonEvent"));
+    assert(button);
+    Display* display = static_cast<Display*>(app.getDisplay());
+    ExtractDriver driver(app, button, display);
+    // The fixture host PATH only holds stub tools; extraction needs the real tar
+    FXString hostPath = getenv("SWORDFISH_HOST_PATH") ? getenv("SWORDFISH_HOST_PATH") : "";
+    setenv("SWORDFISH_HOST_PATH", (hostPath + ":/usr/bin:/bin").text(), 1);
+    FilePanel* left = explorer->getLeftPanel();
+    FilePanel* right = explorer->getRightPanel();
+    TabButtons::State rightSaved = right->getTabButtons()->saveState();
+    FXString source = fixture + "/extract-source", target = fixture + "/extract-target";
+    FXString build = fixture + "/extract-build";
+    assert(mkdir(source.text(), 0700) == 0 && mkdir(target.text(), 0700) == 0);
+    assert(mkdir(build.text(), 0700) == 0 && mkdir((build + "/extracted-dir").text(), 0700) == 0);
+    writeConflictFile(build + "/extracted-a.txt", "archive file");
+    writeConflictFile(build + "/extracted-dir/inner.txt", "inner file");
+    assert(system(("head -c 8000000 /dev/urandom > " + xf_quote(build + "/extracted-big.bin") +
+                   " && tar -czf " + xf_quote(source + "/bundle.tar.gz") + " -C " + xf_quote(build) +
+                   " extracted-a.txt extracted-dir extracted-big.bin").text()) == 0);
+    for (FXint test = 0; test < 2; ++test)
+    {
+        FXbool tabDrop = test == 1;
+        FXString destination = target + "/" + FXStringVal(test);
+        assert(mkdir(destination.text(), 0700) == 0);
+        left->navigatePane(source);
+        FXWindow* dropWidget = right->getList();
+        if (tabDrop)
+        {
+            TabButtons* tabs = right->getTabButtons();
+            tabs->restoreState(rightSaved);
+            right->navigatePane(source);
+            FXuint previous = tabs->getCurrentTab();
+            tabs->addTab(destination);
+            FXuint tab = tabs->getCurrentTab();
+            tabs->setCurrentTab(previous);
+            FXWindow* frame = tabs->childAtIndex(tab);
+            assert(frame && frame->getFirst());
+            dropWidget = frame->getFirst();
+        }
+        else right->navigatePane(destination);
+        left->getList()->handle(NULL, FXSEL(SEL_COMMAND, FileList::ID_REFRESH), NULL);
+        right->getList()->handle(NULL, FXSEL(SEL_COMMAND, FileList::ID_REFRESH), NULL);
+        pumpTransferEvents(app, 200000000LL);
+        FileList* list = left->getList();
+        FXint item = -1;
+        for (FXint i = 0; i < list->getNumItems(); ++i)
+            if (list->getItemFilename(i) == "bundle.tar.gz") item = i;
+        assert(item >= 0);
+        list->killSelection();
+        FXint y = 0;
+        while (y < list->getHeight() && list->getItemAt(60, y) != item) ++y;
+        assert(y < list->getHeight());
+        Window child;
+        int sx, sy, tx, ty;
+        assert(XTranslateCoordinates(display, list->id(), DefaultRootWindow(display), 60, y + 4, &sx, &sy, &child));
+        FXint dropX = tabDrop ? dropWidget->getWidth() / 2 : 100;
+        FXint dropY = tabDrop ? dropWidget->getHeight() / 2 : dropWidget->getHeight() - 45;
+        assert(XTranslateCoordinates(display, dropWidget->id(), DefaultRootWindow(display), dropX, dropY,
+                                     &tx, &ty, &child));
+        XRaiseWindow(display, explorer->id());
+        XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0, sx, sy);
+        assert(button(display, 3, True, 0));
+        XSync(display, False);
+        pumpTransferEvents(app, 50000000LL);
+        for (int step = 1; step <= 30; ++step)
+        {
+            XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0,
+                         sx + (tx - sx) * step / 30, sy + (ty - sy) * step / 30);
+            XSync(display, False);
+            pumpTransferEvents(app, 10000000LL);
+        }
+        if (tabDrop) pumpTransferEvents(app, 1200000000LL);
+        assert(list->isDragging());
+        driver.start();
+        assert(button(display, 3, False, 0));
+        XSync(display, False);
+        FXTime until = FXThread::time() + 20000000000LL;
+        while (!driver.closedAlone && FXThread::time() < until) pumpTransferEvents(app, 20000000LL);
+        app.removeTimeout(&driver, 1);
+        assert(driver.chosen && driver.seenProgress && driver.closedAlone);
+        assert(driver.lastProgress == 100);
+        assert(driver.closedAt - driver.shownAt >= 700000000LL);
+        assert(readConflictFile(destination + "/extracted-a.txt") == "archive file");
+        assert(readConflictFile(destination + "/extracted-dir/inner.txt") == "inner file");
+        pumpTransferEvents(app, 800000000LL);
+        assert(right->getDirectory() == destination);
+        FileList* shown = right->getList();
+        FXbool file = false, folder = false;
+        for (FXint i = 0; i < shown->getNumItems(); ++i)
+        {
+            file = file || shown->getItemFilename(i) == "extracted-a.txt";
+            folder = folder || shown->getItemFilename(i) == "extracted-dir";
+        }
+        captureTransferWindow(explorer->id(), ("extract-after-" + FXStringVal(test)).text());
+        assert(file && folder);
+    }
+
+    // Context-menu Extract Here waits for the extractor and honours upper-case extensions
+    FXString menuDir = target + "/menu";
+    assert(mkdir(menuDir.text(), 0700) == 0);
+    assert(system(("cd " + xf_quote(build) + " && zip -qr " + xf_quote(menuDir + "/BUNDLE.ZIP") +
+                   " extracted-a.txt extracted-dir extracted-big.bin").text()) == 0);
+    left->navigatePane(menuDir);
+    right->navigatePane(menuDir);
+    left->getList()->handle(NULL, FXSEL(SEL_COMMAND, FileList::ID_REFRESH), NULL);
+    right->getList()->handle(NULL, FXSEL(SEL_COMMAND, FileList::ID_REFRESH), NULL);
+    pumpTransferEvents(app, 200000000LL);
+    left->setActive();
+    FileList* list = left->getList();
+    list->killSelection();
+    for (FXint i = 0; i < list->getNumItems(); ++i)
+        if (list->getItemFilename(i) == "BUNDLE.ZIP") list->selectItem(i);
+    assert(list->getNumSelectedItems() == 1);
+    driver.start(3);
+    left->handle(left, FXSEL(SEL_COMMAND, FilePanel::ID_EXTRACT_HERE), NULL);
+    pumpTransferEvents(app, 100000000LL);
+    app.removeTimeout(&driver, 1);
+    assert(driver.seenProgress && driver.closedAlone && driver.lastProgress == 100);
+    assert(driver.closedAt - driver.shownAt >= 700000000LL);
+    assert(readConflictFile(menuDir + "/extracted-dir/inner.txt") == "inner file");
+    for (FilePanel* panel : {left, right})
+    {
+        FXbool found = false;
+        for (FXint i = 0; i < panel->getList()->getNumItems(); ++i)
+            found = found || panel->getList()->getItemFilename(i) == "extracted-a.txt";
+        assert(found);
+    }
+    left->navigatePane(source);
+    right->getTabButtons()->restoreState(rightSaved);
+    setenv("SWORDFISH_HOST_PATH", hostPath.text(), 1);
+    assert(system(("rm -rf " + xf_quote(source) + " " + xf_quote(target) + " " + xf_quote(build)).text()) == 0);
+    dlclose(library);
+    puts("PASS: right-drag and context-menu Extract Here show a progress bar, close themselves after completion and the target pane or tab lists extracted items");
+}
+
+static void checkDeleteRefresh(XFileExplorer* explorer, const FXString& fixture)
+{
+    FilePanel* panel = explorer->getCurrentPanel();
+    FileList* list = panel->getList();
+    TabButtons::State saved = panel->getTabButtons()->saveState();
+    FXString directory = fixture + "/delete-refresh";
+    assert(mkdir(directory.text(), 0700) == 0);
+    panel->navigatePane(directory);
+    list->handle(list, FXSEL(SEL_COMMAND, FileList::ID_REFRESH), NULL);
+    // Model a stale remote snapshot whose rows disappear at the post-delete refresh.
+    for (FXint i = 0; i < 8; ++i) list->appendItem("stale-" + FXStringVal(i));
+    assert(mkdir((directory + "/victim").text(), 0700) == 0);
+    writeConflictFile(directory + "/victim/content.txt", "delete fixture");
+    FXint victim = list->appendItem("victim");
+    list->killSelection();
+    list->selectItem(victim);
+    list->setCurrentItem(victim);
+    FXRegistry& settings = panel->getApp()->reg();
+    FXuint confirm = settings.readUnsignedEntry("OPTIONS", "confirm_delete", true);
+    settings.writeUnsignedEntry("OPTIONS", "confirm_delete", false);
+    assert(panel->onCmdFileDelete(NULL, 0, NULL) == 1);
+    assert(!FXStat::exists(directory + "/victim"));
+    assert(list->getNumItems() == 1 && list->getCurrentItem() == 0);
+    settings.writeUnsignedEntry("OPTIONS", "confirm_delete", confirm);
+    panel->getTabButtons()->restoreState(saved);
+    puts("PASS: deleting from a stale listing safely reselects the surviving parent row after refresh");
+}
+
 int main(int argc, char** argv)
 {
     if (argc == 2 && FXString(argv[1]) == "--internal-transfer-worker")
@@ -2293,6 +2705,11 @@ int main(int argc, char** argv)
     explorer->show();
     FilePanel* panel = explorer->getCurrentPanel();
     FileList* files = panel->getList();
+    checkDeleteRefresh(explorer, fixture);
+    if (getenv("SWORDFISH_TEST_DELETE_ONLY")) std::_Exit(0);
+    checkDefaultDrops(app, explorer, fixture);
+    checkRightDropExtract(app, explorer, fixture);
+    if (getenv("SWORDFISH_TEST_DROPS_ONLY")) std::_Exit(0);
     if (getenv("SWORDFISH_TEST_COLUMNS_ONLY"))
     {
         checkColumnWidthPreferences(app, explorer, fixture);

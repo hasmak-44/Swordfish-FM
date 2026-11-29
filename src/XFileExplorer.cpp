@@ -39,6 +39,7 @@
 #include "MessageBox.h"
 #include "TextWindow.h"
 #include "CommandWindow.h"
+#include "ExtractProgress.h"
 #include "Places.h"
 #include "FileDialog.h"
 #include "help.h"
@@ -4564,6 +4565,7 @@ long XFileExplorer::onSigHarvest(FXObject*, FXSelector, void*)
     while ((child = waitpid(-1, &status, WNOHANG)) > 0)
     {
         if (CommandWindow::harvest(child, status)) continue;
+        if (ExtractProgress::harvest(child, status)) continue;
         if (Preview::harvest(child, status)) continue;
         if (RemoteDirectory::harvest(child, status)) continue;
         if (dirpanel && dirpanel->handleNetworkExit(child, status))

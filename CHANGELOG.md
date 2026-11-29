@@ -9,8 +9,11 @@ and close older Swordfish windows before trying a different build.
   including optional startup backup and configurable retention (default five).
   Backups cover `config/swordfish`, not the complete portable profile.
 - Added Never (default), Local Only and Always intermediate-file choices for
-  copy/move. Direct copies can leave partial destinations; destination symlinks
-  are staged where supported. Successful, cancelled and skipped transfers
+  copy/move. Cancel removes the unfinished direct or staged file; Local Only
+  checks the destination, including copies from a phone. Always also stages
+  MTP transfers. Cleanup failures and externally replaced outputs are reported.
+  Never cannot restore an existing destination's overwritten contents.
+  Destination symlinks are staged where supported. Successful, cancelled and skipped transfers
   without errors or warnings close their progress window after 750 ms.
 - Improved remote-transfer progress and responsiveness, and made SMB
   credentials available when automatic login stalls. Real SMB testing,
@@ -19,6 +22,16 @@ and close older Swordfish windows before trying a different build.
   progress, and avoided probing remote/FUSE Trash mounts.
 - Column width defaults apply only to new tabs in the selected pane; existing
   tabs retain their sizing choices. Fixed legacy Name-width resizing.
+- Unmodified drag/drop moves within one filesystem and copies between
+  filesystems; Ctrl, Shift and Ctrl+Shift keep their Copy, Move and Link choices.
+  This also applies to drops directly onto tab labels, including inactive tabs.
+  Confirmation and progress titles follow the chosen operation.
+- Archive extraction from the context menu, search results and right-drag
+  Extract Here now shows a progress window with Cancel, closes it 750 ms after
+  success and refreshes panes or tabs showing the destination. Context-menu
+  Extract Here also recognises upper-case extensions such as `.ZIP`.
+- Fixed permanent-delete reselection when a refreshed remote list temporarily
+  contains only its parent row. Real SMB deletion retesting remains required.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

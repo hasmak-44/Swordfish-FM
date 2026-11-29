@@ -1720,6 +1720,59 @@ FXDragAction xf_dragaction(FXApp* app, FXint rootx, FXint rooty, FXDragAction ac
     return action;
 }
 
+FXDragAction xf_defaultdropaction(const FXString& uris, const FXString& directory)
+{
+    struct stat destination;
+    if (xf_stat(directory.text(), &destination) != 0)
+    {
+        appLog(APP_LOG_ERRORS, "drop-filesystem-check-failed", directory + ": " + strerror(errno));
+        return DRAG_COPY;
+    }
+    FXbool found = false;
+    for (FXint start = 0; start < uris.length();)
+    {
+        FXint end = uris.find('\n', start);
+        if (end < 0) end = uris.length();
+        FXString uri = uris.mid(start, end - start);
+        if (uri.right(1) == "\r") uri.trunc(uri.length() - 1);
+        start = end + 1;
+        if (uri.empty() || uri[0] == '#') continue;
+        FXString path = FXURL::decode(FXURL::fileFromURL(uri));
+        struct stat source;
+        if (path.empty() || xf_lstat(path.text(), &source) != 0)
+        {
+            appLog(APP_LOG_ERRORS, "drop-filesystem-check-failed", uri);
+            return DRAG_COPY;
+        }
+        found = true;
+        if (source.st_dev != destination.st_dev) return DRAG_COPY;
+    }
+    if (!found) appLog(APP_LOG_ERRORS, "drop-filesystem-check-failed", "No source files");
+    return found ? DRAG_MOVE : DRAG_COPY;
+}
+
+FXDragAction xf_defaultdropaction(FXWindow* target, const FXString& directory, FXString& cachedDirectory,
+                                 FXDragAction& cachedAction)
+{
+    if (cachedDirectory != directory)
+    {
+        FXuchar* data = NULL;
+        FXuint length = 0;
+        if (target->getDNDData(FROM_DRAGNDROP, FXWindow::urilistType, data, length))
+        {
+            cachedAction = xf_defaultdropaction(FXString(reinterpret_cast<char*>(data), length), directory);
+            FXFREE(&data);
+        }
+        else
+        {
+            appLog(APP_LOG_ERRORS, "drop-data-read-failed", directory);
+            cachedAction = DRAG_COPY;
+        }
+        cachedDirectory = directory;
+    }
+    return cachedAction;
+}
+
 
 // Tiny off-screen window that stays mapped on every desktop
 class DragGrabWindow : public FXShell
