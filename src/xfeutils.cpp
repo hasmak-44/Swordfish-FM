@@ -42,6 +42,20 @@
 #include <X11/Xlib.h>
 #include <X11/XKBlib.h>
 
+namespace
+{
+FileRenameRecorder renameRecorder = NULL;
+}
+
+void xf_setRenameRecorder(FileRenameRecorder recorder)
+{
+    renameRecorder = recorder;
+}
+
+void xf_recordRename(const FXString& source, const FXString& target, FXbool overwritten)
+{
+    if (renameRecorder) renameRecorder(source, target, overwritten);
+}
 
 // Get available space on the file system where the file is located
 FXString xf_devicebusy(const FXString& mountpoint)

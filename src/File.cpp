@@ -2150,6 +2150,7 @@ int File::remove(const FXString& file)
 int File::rename(const FXString& source, const FXString& target)
 {
     FXString destination = target;
+    FXbool overwritten = false;
     // Source doesn't exist
     if (!xf_existfile(source))
     {
@@ -2179,6 +2180,7 @@ int File::rename(const FXString& source, const FXString& target)
             int answer = resolveConflict(source, destination, false, false);
             if (answer == OVWBOX_CLICKED_SKIP) return true;
             if (answer != OVWBOX_CLICKED_OVERWRITE) return answer;
+            overwritten = true;
         }
     }
 
@@ -2201,6 +2203,7 @@ int File::rename(const FXString& source, const FXString& target)
         }
         else
         {
+            xf_recordRename(source, destination, overwritten);
             return true;
         }
     }    
@@ -2213,6 +2216,7 @@ int File::rename(const FXString& source, const FXString& target)
         if (::rename(source.text(), destination.text()) == 0)
         {
             xf_cleanuptrashinfo(source);
+            xf_recordRename(source, destination, overwritten);
             return true;
         }
 

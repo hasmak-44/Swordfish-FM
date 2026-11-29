@@ -3830,7 +3830,7 @@ long PreferencesBox::onCmdChangeKeyBindings(FXObject*, FXSelector, void*)
     str = _("Select all") + TAB + key;
     glbBindingsDict->insert("select_all", str.text());
 
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Z");
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Shift-A");
     str = _("Deselect all") + TAB + key;
     glbBindingsDict->insert("deselect_all", str.text());
 
@@ -3993,7 +3993,7 @@ long PreferencesBox::onCmdChangeKeyBindings(FXObject*, FXSelector, void*)
     str = _("Add bookmark") + TAB + key;
     xfeBindingsDict->insert("add_bookmark", str.text());
 
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Y");
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Shift-Y");
     str = _("Synchronize panels") + TAB + key;
     xfeBindingsDict->insert("synchronize_panels", str.text());
 
@@ -4165,7 +4165,7 @@ long PreferencesBox::onCmdRestoreKeyBindings(FXObject*, FXSelector, void*)
     getApp()->reg().writeStringEntry("KEYBINDINGS", "open", "Ctrl-O");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "quit", "Ctrl-Q");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "select_all", "Ctrl-A");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Z");
+    getApp()->reg().writeStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Shift-A");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "invert_selection", "Ctrl-I");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "help", "F1");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "hidden_files", "Ctrl-F6");
@@ -4208,7 +4208,7 @@ long PreferencesBox::onCmdRestoreKeyBindings(FXObject*, FXSelector, void*)
     getApp()->reg().writeStringEntry("KEYBINDINGS", "move_to", "F6");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "symlink_to", "Ctrl-S");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "add_bookmark", "Ctrl-B");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Y");
+    getApp()->reg().writeStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Shift-Y");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "switch_panels", "Ctrl-K");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "go_to_trash", "Alt-Shift-T");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "empty_trash_can", "Ctrl-Del");

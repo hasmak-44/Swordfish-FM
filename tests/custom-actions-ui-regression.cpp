@@ -17,6 +17,7 @@
 #include "DirHistBox.h"
 #include "FileDialog.h"
 #include "icons.h"
+#include "File.h"
 #include "Theme.h"
 #include <algorithm>
 #include <cassert>
@@ -1145,9 +1146,9 @@ static void finishCommand(FXApp& app, CommandWindow* output)
     assert(!app.hasChore(output, CommandWindow::ID_WATCHPROCESS));
 }
 
-static void captureWindow(FXWindow* window, const char* name)
+static void captureWindow(FXWindow* window, const char* name, const char* outputDirectory = NULL)
 {
-    const char* directory = getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS");
+    const char* directory = outputDirectory ? outputDirectory : getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS");
     if (!directory) { return; }
     class CaptureDelay : public FXObject
     {
@@ -1166,6 +1167,26 @@ static void captureWindow(FXWindow* window, const char* name)
     command.format("import -window 0x%lx '%s/%s.png'", (unsigned long)window->id(), directory, name);
     assert(system(command.text()) == 0);
 }
+
+class CaptureAndDismissDialog : public FXObject
+{
+    FXApp& app;
+    const char* title;
+    const char* button;
+    const char* screenshot;
+public:
+    CaptureAndDismissDialog(FXApp& application, const char* caption, const char* text, const char* image) :
+        app(application), title(caption), button(text), screenshot(image) {}
+    long handle(FXObject*, FXSelector, void*)
+    {
+        FXTopWindow* window = dialog(app, title);
+        assert(window);
+        const char* directory = getenv("SWORDFISH_TEST_UNDO_REDO_SCREENSHOTS");
+        if (directory) captureWindow(window, screenshot, directory);
+        click(window, button);
+        return 1;
+    }
+};
 
 static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FXString& fixture)
 {
@@ -2541,6 +2562,167 @@ static void checkViewCustomToolbar(FXApp& app, XFileExplorer* window)
          "menu check and radio marks stay visible after a live theme switch");
 }
 
+static void checkFileOperationHistory(FXApp& app, XFileExplorer* window, const FXString& fixture)
+{
+    auto captureEditMenuStates = [&](const char* state)
+    {
+        const char* screenshotDirectory = getenv("SWORDFISH_TEST_UNDO_REDO_SCREENSHOTS");
+        if (!screenshotDirectory) return;
+        FXMenuTitle* editTitle = NULL;
+        for (FXMenuTitle* title : widgets<FXMenuTitle>(window))
+            if (title->getText().contains("Edit")) editTitle = title;
+        assert(editTitle);
+        const FXint oldX = window->getX(), oldY = window->getY();
+        const FXint oldWidth = window->getWidth(), oldHeight = window->getHeight();
+        const Theme original = Theme::current(&app);
+        const Theme themes[] = {
+            Theme("Light", "", FXRGB(238,238,238), FXRGB(100,100,100), FXRGB(255,255,255),
+                  FXRGB(20,20,20), FXRGB(45,90,140), FXRGB(255,255,255), FXRGB(250,250,250),
+                  FXRGB(20,20,20), FXRGB(230,235,240)),
+            Theme("Dark", "", FXRGB(35,42,52), FXRGB(90,100,110), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(55,95,140), FXRGB(255,255,255), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(35,43,55))
+        };
+        auto capture = [&](const FXString& name)
+        {
+            FXint x, y;
+            editTitle->translateCoordinatesTo(x, y, app.getRootWindow(), 0, editTitle->getHeight());
+            editTitle->getMenu()->popup(NULL, x, y);
+            pump(app, 100);
+            captureWindow(app.getRootWindow(), name.text(), screenshotDirectory);
+            editTitle->getMenu()->popdown();
+        };
+        for (unsigned color = 0; color < 2; ++color)
+        {
+            window->applyTheme(themes[color]);
+            for (FXint width : {1240, 800})
+            {
+                window->position(0, 0, width, width == 1240 ? 730 : 600);
+                pump(app, 100);
+                FXString name = FXString("undo-redo-") + state + (color ? "-dark-" : "-light-") +
+                                FXStringVal(width) + "-";
+                capture(name + "menu");
+            }
+        }
+        window->applyTheme(original);
+        window->position(oldX, oldY, oldWidth, oldHeight);
+        pump(app, 100);
+    };
+
+    const FXString original = fixture + "/undo-rename.txt";
+    const FXString renamed = fixture + "/redo-rename.txt";
+    {
+        std::ofstream file(original.text());
+        file << "rename history";
+        assert(file);
+    }
+    File rename(window, "Rename regression", RENAME, 1);
+    rename.create();
+    assert(rename.rename(original, renamed) == true);
+    assert(access(original.text(), F_OK) != 0 && access(renamed.text(), F_OK) == 0);
+    assert(window->onCmdUndoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(original.text(), F_OK) == 0 && access(renamed.text(), F_OK) != 0);
+    captureEditMenuStates("redo-ready");
+    assert(window->onCmdRedoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(original.text(), F_OK) != 0 && access(renamed.text(), F_OK) == 0);
+
+    const FXString batchFirst = fixture + "/undo-batch-first.txt";
+    const FXString batchSecond = fixture + "/undo-batch-second.txt";
+    const FXString batchFirstRenamed = fixture + "/redo-batch-first.txt";
+    const FXString batchSecondRenamed = fixture + "/redo-batch-second.txt";
+    {
+        std::ofstream first(batchFirst.text()), second(batchSecond.text());
+        first << "first"; second << "second";
+        assert(first && second);
+    }
+    window->beginFileOperationBatch("Rename");
+    assert(rename.rename(batchFirst, batchFirstRenamed) == true);
+    assert(rename.rename(batchSecond, batchSecondRenamed) == true);
+    window->endFileOperationBatch();
+    assert(window->onCmdUndoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(batchFirst.text(), F_OK) == 0 && access(batchSecond.text(), F_OK) == 0);
+    assert(access(batchFirstRenamed.text(), F_OK) != 0 && access(batchSecondRenamed.text(), F_OK) != 0);
+    assert(window->onCmdRedoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(batchFirst.text(), F_OK) != 0 && access(batchSecond.text(), F_OK) != 0);
+    assert(access(batchFirstRenamed.text(), F_OK) == 0 && access(batchSecondRenamed.text(), F_OK) == 0);
+
+    const FXString source = fixture + "/undo-move.txt";
+    const FXString targetDirectory = fixture + "/other";
+    const FXString target = targetDirectory + "/undo-move.txt";
+    assert(access(targetDirectory.text(), F_OK) == 0);
+    {
+        std::ofstream file(source.text());
+        file << "worker move history";
+        assert(file);
+    }
+    std::vector<TransferItem> items(1, TransferItem(source, targetDirectory));
+    assert(xf_startTransfer(window, MOVE, items));
+    assert(waitFor(app, [&]() { return access(source.text(), F_OK) != 0 && access(target.text(), F_OK) == 0; }));
+    FXPopup* editMenu = NULL;
+    for (FXMenuTitle* title : widgets<FXMenuTitle>(window))
+        if (title->getText().contains("Edit")) editMenu = title->getMenu();
+    assert(editMenu);
+    auto menuCommand = [&](FXuint id)
+    {
+        for (FXWindow* child = editMenu->getFirst(); child; child = child->getNext())
+            if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(child))
+                if (FXSELID(command->getSelector()) == id) return command;
+        return static_cast<FXMenuCommand*>(NULL);
+    };
+    auto moveUndoEnabled = [&]()
+    {
+        window->onUpdUndoRedoFileOperation(NULL, FXSEL(SEL_UPDATE, XFileExplorer::ID_FILE_UNDO), NULL);
+        FXMenuCommand* undo = menuCommand(XFileExplorer::ID_FILE_UNDO);
+        return undo && undo->isEnabled() && undo->getText().contains("Move");
+    };
+    assert(waitFor(app, moveUndoEnabled));
+    assert(window->onCmdUndoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(source.text(), F_OK) == 0 && access(target.text(), F_OK) != 0);
+    window->onUpdUndoRedoFileOperation(NULL, FXSEL(SEL_UPDATE, XFileExplorer::ID_FILE_UNDO), NULL);
+    FXMenuCommand* undo = menuCommand(XFileExplorer::ID_FILE_UNDO);
+    FXMenuCommand* redo = menuCommand(XFileExplorer::ID_FILE_REDO);
+    assert(undo && undo->isEnabled() && undo->getText().contains("Rename"));
+    assert(redo && redo->isEnabled() && redo->getText().contains("Move"));
+    captureEditMenuStates("undo-ready");
+
+    {
+        std::ofstream conflict(target.text());
+        conflict << "unrelated";
+        assert(conflict);
+    }
+    CaptureAndDismissDialog dismiss(app, "Undo/Redo conflict", "OK", "undo-redo-conflict");
+    app.addTimeout(&dismiss, 1, 50);
+    assert(window->onCmdRedoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(source.text(), F_OK) == 0 && access(target.text(), F_OK) == 0);
+    assert(unlink(target.text()) == 0);
+    assert(window->onCmdRedoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(source.text(), F_OK) != 0 && access(target.text(), F_OK) == 0);
+    window->recordFileMoves(std::vector<FileMoveRecord>(), true);
+    CaptureAndDismissDialog blocked(app, "Not undoable", "OK", "undo-redo-overwrite-barrier");
+    app.addTimeout(&blocked, 1, 50);
+    assert(window->onCmdUndoFileOperation(NULL, 0, NULL) == 1);
+    assert(access(source.text(), F_OK) != 0 && access(target.text(), F_OK) == 0);
+    captureEditMenuStates("blocked");
+    if (getenv("SWORDFISH_TEST_UNDO_REDO_SCREENSHOTS"))
+    {
+        const FXString longSource = fixture + "/long-label-source.txt";
+        const FXString longTarget = fixture + "/long-label-target.txt";
+        {
+            std::ofstream file(longSource.text());
+            file << "long label";
+            assert(file);
+        }
+        window->beginFileOperationBatch("Rename with a deliberately long operation description");
+        assert(rename.rename(longSource, longTarget) == true);
+        window->endFileOperationBatch();
+        captureEditMenuStates("long-label");
+        assert(unlink(longTarget.text()) == 0);
+    }
+    assert(unlink(renamed.text()) == 0 && unlink(batchFirstRenamed.text()) == 0 &&
+           unlink(batchSecondRenamed.text()) == 0 && unlink(target.text()) == 0);
+    puts("PASS: file-operation undo/redo groups renames, tracks worker moves, and blocks conflicts and overwrite barriers");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -2552,6 +2734,9 @@ int main(int argc, char** argv)
     homedir = FXSystem::getHomeDirectory(); xdgconfighome = homedir + "/config"; xdgdatahome = homedir + "/data";
     execpath = prefix + "/bin/swordfish";
     app.reg().writeStringEntry("SETTINGS", "iconpath", iconpath.text());
+    app.reg().writeStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Z");
+    app.reg().writeStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Y");
+    app.reg().writeStringEntry("KEYBINDINGS", "go_to_trash", "Alt-G");
     app.reg().writeUnsignedEntry("OPTIONS", "folder_size_mode", 0);
     app.reg().writeStringEntry("OPTIONS", "generaltoolbar_items",
         (FXString("XFileExplorer_") + FXStringVal((FXuint)XFileExplorer::ID_DIR_BACK_HIST) + "," +
@@ -2771,8 +2956,20 @@ int main(int argc, char** argv)
     }
     vector_FXString paths; paths.push_back(fixture); paths.push_back(fixture);
     XFileExplorer* window = new XFileExplorer(&app, paths, 3);
+    assert(FXString(app.reg().readStringEntry("KEYBINDINGS", "undo", "")) == "Ctrl-Z");
+    assert(FXString(app.reg().readStringEntry("KEYBINDINGS", "redo", "")) == "Ctrl-Y");
+    assert(FXString(app.reg().readStringEntry("KEYBINDINGS", "deselect_all", "")) == "Ctrl-Shift-A");
+    assert(FXString(app.reg().readStringEntry("KEYBINDINGS", "synchronize_panels", "")) == "Ctrl-Shift-Y");
+    assert(FXString(app.reg().readStringEntry("KEYBINDINGS", "go_to_trash", "")) == "Alt-G");
     mainWindow = window;
     app.create(); window->show(); pump(app, 1000);
+    puts("PASS: Undo/Redo shortcut defaults migrate conflicting legacy bindings without replacing custom bindings");
+    checkFileOperationHistory(app, window, fixture);
+    if (getenv("SWORDFISH_TEST_UNDO_REDO_ONLY"))
+    {
+        std::fflush(stdout);
+        std::_Exit(0);
+    }
     if (getenv("SWORDFISH_TEST_MAIN_TOOLBAR_ONLY"))
     {
         checkMainToolbarOverflow(app, window, fixture);
@@ -2818,10 +3015,10 @@ int main(int argc, char** argv)
         std::fflush(stdout);
         std::_Exit(0);
     }
-    checkScriptMenus(app, window);
     window->raise();
     window->setFocus();
     pump(app, 200);
+    checkScriptMenus(app, window);
     if (getenv("SWORDFISH_TEST_SCRIPTS_ONLY"))
     {
         std::fflush(stdout);

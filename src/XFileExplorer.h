@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <dirent.h>
 #include <map>
+#include <vector>
 
 #include "xfedefs.h"
 #include "xfeutils.h"
@@ -28,6 +29,7 @@
 #include "Preferences.h"
 #include "TextWindow.h"
 #include "SearchWindow.h"
+#include "Transfer.h"
 
 // Typedef for the map between program string identifiers and integer indexes
 typedef std::map<FXString, int> progsmap;
@@ -101,6 +103,8 @@ protected:
     FXMenuTitle* rpanelmenutitle = NULL;
     FXMenuTitle* scriptsmenutitle = NULL;
     FXMenuTitle* helpmenutitle = NULL;
+    FXMenuCommand* undoCommand = NULL;
+    FXMenuCommand* redoCommand = NULL;
     FXToolBar* generaltoolbar = NULL;
     FXToolBar* toolstoolbar = NULL;
     FXToolBar* paneltoolbar = NULL;
@@ -159,6 +163,18 @@ protected:
     int nbstartfiles = 0;                           // Number of files to open on startup
     FXMenuCommand* copynamesmc = NULL;
     FXMenuSeparator* bookmarkssep = NULL;
+    struct FileOperation
+    {
+        FXString label;
+        std::vector<FileMoveRecord> records;
+        std::vector<FXbool> undone;
+        FXbool blocked = false;
+    };
+    std::vector<FileOperation> fileOperations;
+    size_t fileOperationCursor = 0;
+    FXbool applyingFileOperation = false;
+    FileOperation pendingFileOperation;
+    FXuint fileOperationBatchDepth = 0;
 
     FXuint single_click = SINGLE_CLICK_NONE;        // Single click navigation
     FXbool file_tooltips = true;                    // File tooltips
@@ -246,10 +262,13 @@ public:
         ID_THEME_MANUAL,
         ID_PORTABLE_SETTINGS_CHECK,
         ID_BACKUP_CHECK,
+        ID_FILE_UNDO,
+        ID_FILE_REDO,
         ID_LAST
     };
 
 protected:
+    FXbool applyFileOperation(FXbool redo);
     XFileExplorer()
     {
     }
@@ -352,6 +371,9 @@ public:
     long onUpdFileRename(FXObject*, FXSelector, void*);
     long onCmdSynchronizePanels(FXObject*, FXSelector, void*);
     long onUpdSynchronizePanels(FXObject*, FXSelector, void*);
+    long onCmdUndoFileOperation(FXObject*, FXSelector, void*);
+    long onCmdRedoFileOperation(FXObject*, FXSelector, void*);
+    long onUpdUndoRedoFileOperation(FXObject*, FXSelector, void*);
     long onCmdSwitchPanels(FXObject*, FXSelector, void*);
     long onUpdSwitchPanels(FXObject*, FXSelector, void*);
     long onUpdSu(FXObject*, FXSelector, void*);
@@ -360,6 +382,10 @@ public:
     long onCmdChanged(FXObject*, FXSelector, void*);
 
 public:
+    void recordFileMoves(const std::vector<FileMoveRecord>&, FXbool blocked);
+    void recordFileRename(const FXString&, const FXString&, FXbool overwritten);
+    void beginFileOperationBatch(const FXString&);
+    void endFileOperationBatch();
     // Get associations
     FileDict* getAssociations()
     {

@@ -723,6 +723,9 @@ int xf_hassubdirs(const FXString);
 FXbool xf_existfile(const FXString&);
 FXbool xf_isdirectory(const FXString&);
 FXbool xf_isfile(const FXString&);
+typedef void (*FileRenameRecorder)(const FXString&, const FXString&, FXbool);
+void xf_setRenameRecorder(FileRenameRecorder);
+void xf_recordRename(const FXString&, const FXString&, FXbool);
 
 FXbool xf_isgroupmember(gid_t);
 FXbool xf_iswritable(const FXString&);

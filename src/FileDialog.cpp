@@ -381,7 +381,7 @@ FileSelector::FileSelector(FXComposite* p, FXObject* tgt, FXSelector sel, FXuint
         hotkey = xf_parseaccel(key);
         table->addAccel(hotkey, list, FXSEL(SEL_COMMAND, FileList::ID_SELECT_ALL));
 
-        key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Z");
+        key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Shift-A");
         hotkey = xf_parseaccel(key);
         table->addAccel(hotkey, list, FXSEL(SEL_COMMAND, FileList::ID_DESELECT_ALL));
 

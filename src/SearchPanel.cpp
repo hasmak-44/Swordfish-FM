@@ -4382,6 +4382,9 @@ x:
                 f = new File(this, _("Rename Files"), RENAME, num);
                 f->create();
 
+                XFileExplorer* explorer = static_cast<XFileExplorer*>(mainWindow);
+                explorer->beginFileOperationBatch(_("Rename"));
+
                 // Loop on the multiple files
                 for (int i = 0; i < numfiles; i++)
                 {
@@ -4421,6 +4424,7 @@ x:
                         }
                     }
                 }
+                explorer->endFileOperationBatch();
 
                 // Deselect all items
                 list->handle(sender, FXSEL(SEL_COMMAND, FileList::ID_DESELECT_ALL), NULL);

@@ -581,7 +581,7 @@ SearchWindow::SearchWindow(FXApp* app, const FXString& name, int x, int y, int w
     hotkey = xf_parseaccel(key);
     getAccelTable()->addAccel(hotkey, searchpanel, FXSEL(SEL_COMMAND, SearchPanel::ID_SELECT_INVERSE));
 
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Z");
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Shift-A");
     hotkey = xf_parseaccel(key);
     getAccelTable()->addAccel(hotkey, searchpanel, FXSEL(SEL_COMMAND, SearchPanel::ID_DESELECT_ALL));
 

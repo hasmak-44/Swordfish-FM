@@ -679,6 +679,10 @@ FXDEFMAP(XFileExplorer) XFileExplorerMap[] =
     FXMAPFUNC(SEL_SIGNAL, XFileExplorer::ID_QUIT, XFileExplorer::onQuit),
     FXMAPFUNC(SEL_CLOSE, 0, XFileExplorer::onQuit),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_FILE_SEARCH, XFileExplorer::onCmdFileSearch),
+    FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_FILE_UNDO, XFileExplorer::onCmdUndoFileOperation),
+    FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_FILE_REDO, XFileExplorer::onCmdRedoFileOperation),
+    FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_FILE_UNDO, XFileExplorer::onUpdUndoRedoFileOperation),
+    FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_FILE_REDO, XFileExplorer::onUpdUndoRedoFileOperation),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_DIR_FORWARD_HIST, XFileExplorer::onUpdDirForwardHist),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_DIR_BACK_HIST, XFileExplorer::onUpdDirBackHist),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_DIR_BACK, XFileExplorer::onUpdDirBack),
@@ -728,6 +732,8 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     // The former Ctrl-F1..F4 and Ctrl-F8 defaults are taken by desktop workspace switching
     static const char* const movedkeys[][3] =
     {
+        {"deselect_all", "Ctrl-Z", "Ctrl-Shift-A"},
+        {"synchronize_panels", "Ctrl-Y", "Ctrl-Shift-Y"},
         {"one_panel", "Ctrl-F1", "Alt-Shift-1"},
         {"tree_panel", "Ctrl-F2", "Alt-Shift-2"},
         {"two_panels", "Ctrl-F3", "Alt-Shift-3"},
@@ -1994,6 +2000,19 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     // Edit menu
     editmenu = new FXMenuPane(this);
 
+    undoCommand = new FXMenuCommand(editmenu, _("&Undo"), miniundoicon, this, ID_FILE_UNDO);
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "undo", "Ctrl-Z");
+    undoCommand->setAccelText(key);
+    hotkey = xf_parseaccel(key);
+    getAccelTable()->addAccel(hotkey, undoCommand, FXSEL(SEL_COMMAND, FXMenuCommand::ID_ACCEL));
+
+    redoCommand = new FXMenuCommand(editmenu, _("&Redo"), miniredoicon, this, ID_FILE_REDO);
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "redo", "Ctrl-Y");
+    redoCommand->setAccelText(key);
+    hotkey = xf_parseaccel(key);
+    getAccelTable()->addAccel(hotkey, redoCommand, FXSEL(SEL_COMMAND, FXMenuCommand::ID_ACCEL));
+    new FXMenuSeparator(editmenu);
+
     mc = new FXMenuCommand(editmenu, _("&Copy"), minicopyicon, this, XFileExplorer::ID_FILE_COPY);
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "copy", "Ctrl-C");
     mc->setAccelText(key);
@@ -2021,7 +2040,7 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     getAccelTable()->addAccel(hotkey, mc, FXSEL(SEL_COMMAND, FXMenuCommand::ID_ACCEL));
 
     mc = new FXMenuCommand(editmenu, _("&Deselect All"), miniunselicon, lpanel, FilePanel::ID_DESELECT_ALL);
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Z");
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Shift-A");
     mc->setAccelText(key);
     hotkey = xf_parseaccel(key);
     getAccelTable()->addAccel(hotkey, mc, FXSEL(SEL_COMMAND, FXMenuCommand::ID_ACCEL));
@@ -2199,7 +2218,7 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
 
     mc = new FXMenuCommand(toolsmenu, _("&Synchronize Panels"), minisyncpanelsicon, this,
                            XFileExplorer::ID_SYNCHRONIZE_PANELS);
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Y");
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Shift-Y");
     mc->setAccelText(key);
     hotkey = xf_parseaccel(key);
     getAccelTable()->addAccel(hotkey, mc, FXSEL(SEL_COMMAND, FXMenuCommand::ID_ACCEL));
@@ -5791,6 +5810,217 @@ long XFileExplorer::onUpdHorzVertPanels(FXObject* sender, FXSelector sel, void* 
         sender->handle(this, FXSEL(SEL_COMMAND, FXWindow::ID_DISABLE), ptr);
     }
 
+    return 1;
+}
+
+void XFileExplorer::recordFileMoves(const std::vector<FileMoveRecord>& records, FXbool blocked)
+{
+    if (applyingFileOperation || (records.empty() && !blocked)) return;
+    if (fileOperationCursor < fileOperations.size())
+        fileOperations.erase(fileOperations.begin() + fileOperationCursor, fileOperations.end());
+
+    FileOperation operation;
+    operation.label = _("Move");
+    operation.records = records;
+    operation.undone.assign(records.size(), false);
+    operation.blocked = blocked;
+    fileOperations.push_back(operation);
+    fileOperationCursor = fileOperations.size();
+    onUpdUndoRedoFileOperation(NULL, FXSEL(SEL_UPDATE, ID_FILE_UNDO), NULL);
+}
+
+void XFileExplorer::beginFileOperationBatch(const FXString& label)
+{
+    if (fileOperationBatchDepth++ != 0) return;
+    pendingFileOperation = FileOperation();
+    pendingFileOperation.label = label;
+}
+
+void XFileExplorer::endFileOperationBatch()
+{
+    if (fileOperationBatchDepth == 0 || --fileOperationBatchDepth != 0) return;
+    if (pendingFileOperation.records.empty() && !pendingFileOperation.blocked) return;
+    if (fileOperationCursor < fileOperations.size())
+        fileOperations.erase(fileOperations.begin() + fileOperationCursor, fileOperations.end());
+    fileOperations.push_back(pendingFileOperation);
+    fileOperationCursor = fileOperations.size();
+    pendingFileOperation = FileOperation();
+    onUpdUndoRedoFileOperation(NULL, FXSEL(SEL_UPDATE, ID_FILE_UNDO), NULL);
+}
+
+void XFileExplorer::recordFileRename(const FXString& source, const FXString& target, FXbool overwritten)
+{
+    if (applyingFileOperation) return;
+    auto inTrash = [&](const FXString& path)
+    {
+        return !trashfileslocation.empty() &&
+               (path == trashfileslocation || path.left(trashfileslocation.length() + 1) ==
+                trashfileslocation + PATHSEPSTRING);
+    };
+    if (inTrash(source) || inTrash(target)) return;
+
+    FileMoveRecord record;
+    record.source = source;
+    record.target = target;
+    record.rename = true;
+    struct stat info;
+    FXbool haveIdentity = lstat(target.text(), &info) == 0;
+    record.device = haveIdentity ? static_cast<uint64_t>(info.st_dev) : 0;
+    record.inode = haveIdentity ? static_cast<uint64_t>(info.st_ino) : 0;
+    record.type = haveIdentity ? static_cast<uint32_t>(info.st_mode & S_IFMT) : 0;
+
+    if (fileOperationBatchDepth)
+    {
+        pendingFileOperation.records.push_back(record);
+        pendingFileOperation.undone.push_back(false);
+        pendingFileOperation.blocked |= overwritten || !haveIdentity;
+        return;
+    }
+
+    if (fileOperationCursor < fileOperations.size())
+        fileOperations.erase(fileOperations.begin() + fileOperationCursor, fileOperations.end());
+    FileOperation operation;
+    operation.label = _("Rename");
+    operation.records.push_back(record);
+    operation.undone.push_back(false);
+    operation.blocked = overwritten || !haveIdentity;
+    fileOperations.push_back(operation);
+    fileOperationCursor = fileOperations.size();
+    onUpdUndoRedoFileOperation(NULL, FXSEL(SEL_UPDATE, ID_FILE_UNDO), NULL);
+}
+
+FXbool XFileExplorer::applyFileOperation(FXbool redo)
+{
+    if (redo ? fileOperationCursor >= fileOperations.size() : fileOperationCursor == 0) return false;
+    const size_t index = redo ? fileOperationCursor : fileOperationCursor - 1;
+    FileOperation& operation = fileOperations[index];
+    if (operation.blocked)
+    {
+        MessageBox::warning(this, BOX_OK, _("Not undoable"),
+                            _("This operation overwrote an existing item or could not be safely recorded."));
+        return true;
+    }
+
+    applyingFileOperation = true;
+    const FXint first = redo ? 0 : static_cast<FXint>(operation.records.size()) - 1;
+    const FXint end = redo ? operation.records.size() : -1;
+    const FXint step = redo ? 1 : -1;
+    for (FXint i = first; i != end; i += step)
+    {
+        FileMoveRecord& record = operation.records[i];
+        if (redo ? !operation.undone[i] : operation.undone[i]) continue;
+        const FXString& source = redo ? record.source : record.target;
+        const FXString& target = redo ? record.target : record.source;
+        struct stat current, destination;
+        if (lstat(source.text(), &current) != 0 ||
+            static_cast<uint64_t>(current.st_dev) != record.device ||
+            static_cast<uint64_t>(current.st_ino) != record.inode ||
+            static_cast<uint32_t>(current.st_mode & S_IFMT) != record.type)
+        {
+            applyingFileOperation = false;
+            MessageBox::warning(this, BOX_OK, _("Undo/Redo conflict"),
+                                _("The item changed or is no longer at the expected location:\n%s"), source.text());
+            return true;
+        }
+        if (lstat(target.text(), &destination) == 0 || errno != ENOENT)
+        {
+            applyingFileOperation = false;
+            MessageBox::warning(this, BOX_OK, _("Undo/Redo conflict"),
+                                _("The destination already exists or cannot be checked:\n%s"), target.text());
+            return true;
+        }
+
+        int result = -1;
+        if (record.rename)
+        {
+            File mover(this, _("Rename Files"), RENAME, 1);
+            mover.create();
+            result = mover.rename(source, target);
+        }
+        else
+        {
+            File mover(this, _("Move Files"), MOVE, 1);
+            mover.create();
+            FXulong size = 0;
+            FXString humanSize = mover.sourcesize(source, &size);
+            if (!mover.isCancelled())
+                result = mover.fmove(source, target, humanSize, size, xf_getcurrenttime());
+        }
+        if (result != true || lstat(target.text(), &current) != 0 ||
+            lstat(source.text(), &destination) == 0 || errno != ENOENT)
+        {
+            applyingFileOperation = false;
+            if (result == true)
+                MessageBox::warning(this, BOX_OK, _("Undo/Redo conflict"),
+                                    _("The operation did not complete at the expected paths."));
+            return true;
+        }
+        record.device = static_cast<uint64_t>(current.st_dev);
+        record.inode = static_cast<uint64_t>(current.st_ino);
+        record.type = static_cast<uint32_t>(current.st_mode & S_IFMT);
+        operation.undone[i] = redo ? false : true;
+    }
+    if (redo) ++fileOperationCursor;
+    else --fileOperationCursor;
+    applyingFileOperation = false;
+    onCmdRefresh(NULL, 0, NULL);
+    onUpdUndoRedoFileOperation(NULL, FXSEL(SEL_UPDATE, ID_FILE_UNDO), NULL);
+    return true;
+}
+
+long XFileExplorer::onCmdUndoFileOperation(FXObject*, FXSelector, void*)
+{
+    return applyFileOperation(false);
+}
+
+long XFileExplorer::onCmdRedoFileOperation(FXObject*, FXSelector, void*)
+{
+    return applyFileOperation(true);
+}
+
+long XFileExplorer::onUpdUndoRedoFileOperation(FXObject* sender, FXSelector sel, void*)
+{
+    if (!undoCommand || !redoCommand) return 1;
+    FXbool partialRedo = false;
+    if (fileOperationCursor < fileOperations.size())
+    {
+        FXbool hasUndone = false, hasNotUndone = false;
+        for (FXbool undone : fileOperations[fileOperationCursor].undone)
+        {
+            hasUndone |= undone;
+            hasNotUndone |= !undone;
+        }
+        partialRedo = hasUndone && hasNotUndone;
+    }
+    if (fileOperationCursor > 0 && !partialRedo)
+    {
+        const FileOperation& operation = fileOperations[fileOperationCursor - 1];
+        undoCommand->setText(operation.blocked ? _("Undo unavailable") : _("Undo ") + operation.label);
+        undoCommand->enable();
+    }
+    else
+    {
+        undoCommand->setText(_("Undo"));
+        undoCommand->disable();
+    }
+    if (fileOperationCursor < fileOperations.size())
+    {
+        const FileOperation& operation = fileOperations[fileOperationCursor];
+        redoCommand->setText(_("Redo ") + operation.label);
+        FXbool available = !operation.blocked;
+        FXbool hasUndone = false;
+        for (FXbool undone : operation.undone) hasUndone |= undone;
+        available = available && hasUndone;
+        if (available) redoCommand->enable();
+        else redoCommand->disable();
+    }
+    else
+    {
+        redoCommand->setText(_("Redo"));
+        redoCommand->disable();
+    }
+    (void)sender;
+    (void)sel;
     return 1;
 }
 

@@ -179,7 +179,7 @@
     * Paste from clipboard               - Ctrl-V
     * Close window                       - Ctrl-W
     * Cut to clipboard                   - Ctrl-X
-    * Deselect all                       - Ctrl-Z
+    * Deselect all                       - Ctrl-Shift-A
     * Display help                       - F1
     * Create new file                    - Ctrl-N
     * Create new folder                  - F7
@@ -198,6 +198,8 @@
 
  Below are the default X File Explorer key bindings. These key bindings are specific to the Xfe application.
 
+    * Undo file operation               - Ctrl-Z
+    * Redo file operation               - Ctrl-Y
     * Add bookmark                      - Ctrl-B
     * Filter files                      - Ctrl-D
     * Execute command                   - Ctrl-E
@@ -210,7 +212,7 @@
     * Symlink files to location         - Ctrl-S
     * Launch terminal                   - Ctrl-T
     * Unmount file system (Linux only)  - Ctrl-U
-    * Synchronize panels                - Ctrl-Y
+    * Synchronize panels                - Ctrl-Shift-Y
     * Create new window                 - F3
     * Edit                              - F4
     * Copy files to location            - F5

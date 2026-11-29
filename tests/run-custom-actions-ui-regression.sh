@@ -80,7 +80,11 @@ runner=()
 if [[ ${SWORDFISH_TEST_DEBUG:-0} == 1 ]]; then
     runner=(gdb --batch --return-child-result -ex run -ex bt --args)
 fi
+test_timeout=90s
+if [[ -n ${SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS:-} ]]; then
+    test_timeout=240s
+fi
 HOME="$run_dir/home" XAUTHORITY="$run_dir/authority" DISPLAY="localhost:$display_number" SWORDFISH_HOST_PATH="/usr/bin:/bin" \
 SWORDFISH_HOST_LD_LIBRARY_PATH="" SWORDFISH_HOST_GIO_MODULE_DIR="" \
 LD_LIBRARY_PATH="/nonexistent/swordfish-bundle" GIO_MODULE_DIR="/nonexistent/swordfish-modules" \
-timeout 90s "${runner[@]}" "$run_dir/regression" "$run_dir/fixture" "$run_dir/usr" "$icons"
+timeout "$test_timeout" "${runner[@]}" "$run_dir/regression" "$run_dir/fixture" "$run_dir/usr" "$icons"

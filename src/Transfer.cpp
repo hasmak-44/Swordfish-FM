@@ -452,6 +452,34 @@ FXbool sendPacket(int channel, char value)
     return false;
 }
 
+FXbool sendMoveRecord(int channel, const FXString& source, const FXString& target, const PathIdentity& identity)
+{
+    uint32_t sourceLength = source.length();
+    uint32_t targetLength = target.length();
+    std::vector<char> packet(1 + sizeof(sourceLength) + sizeof(targetLength) + sizeof(identity) +
+                             sourceLength + targetLength);
+    char* out = packet.data();
+    *out++ = 'M';
+    memcpy(out, &sourceLength, sizeof(sourceLength)); out += sizeof(sourceLength);
+    memcpy(out, &targetLength, sizeof(targetLength)); out += sizeof(targetLength);
+    memcpy(out, &identity, sizeof(identity)); out += sizeof(identity);
+    memcpy(out, source.text(), sourceLength); out += sourceLength;
+    memcpy(out, target.text(), targetLength);
+    ssize_t sent;
+    do sent = send(channel, packet.data(), packet.size(), MSG_NOSIGNAL);
+    while (sent < 0 && errno == EINTR);
+    return sent == static_cast<ssize_t>(packet.size());
+}
+
+FXbool sendBlockedMove(int channel)
+{
+    const char packet = 'B';
+    ssize_t sent;
+    do sent = send(channel, &packet, 1, MSG_NOSIGNAL);
+    while (sent < 0 && errno == EINTR);
+    return sent == 1;
+}
+
 struct Notifier
 {
     int channel;
@@ -777,6 +805,16 @@ int xf_runTransferWorker(int requestFd, int channel, char* executable)
                 break;
             }
             FXString trashPath;
+            FXString historyTarget = request.targetDirectories[i] && !item.restore ?
+                                     item.target + PATHSEPSTRING + FXPath::name(item.source) : item.target;
+            PathIdentity previousTarget;
+            if (!pathIdentity(historyTarget, false, previousTarget))
+            {
+                errors = true;
+                MessageBox::error(progress, BOX_OK, _("Transfer destination changed"),
+                                  _("Can't check the destination:\n%s"), strerror(errno));
+                break;
+            }
             if (useTrash && target == trashFiles)
             {
                 trashPath = xf_create_trashpathname(item.source, trashFiles);
@@ -835,6 +873,27 @@ int xf_runTransferWorker(int requestFd, int channel, char* executable)
             }
             if (!trashPath.empty()) xf_cleanuptrashinfo(trashPath);
             if (request.operation == MOVE) xf_cleanuptrashinfo(item.source);
+            const FXbool trashOperation = item.restore ||
+                (item.source.left(trashFiles.length()) == trashFiles &&
+                 (item.source.length() == trashFiles.length() ||
+                  item.source[trashFiles.length()] == PATHSEPCHAR));
+            if (request.operation == MOVE && result == true && access(item.source.text(), F_OK) != 0 &&
+                errno == ENOENT && trashPath.empty() && !trashOperation)
+            {
+                PathIdentity moved;
+                if (previousTarget.exists)
+                {
+                    if (!sendBlockedMove(channel)) errors = true;
+                }
+                else if (pathIdentity(historyTarget, false, moved) && moved.exists)
+                {
+                    if (!sendMoveRecord(channel, item.source, historyTarget, moved)) errors = true;
+                }
+                else
+                {
+                    if (!sendBlockedMove(channel)) errors = true;
+                }
+            }
             if (result != true && !progress->isCancelled())
             {
                 errors = true;
@@ -878,6 +937,8 @@ public:
     FXApp* getApp() const { return owner->getApp(); }
     void changed();
     void ended(TransferWatch*, FXbool);
+    void recordRename(const FXString&, const FXString&, FXbool);
+    static void recordRenameCurrent(const FXString&, const FXString&, FXbool);
     long onRefresh(FXObject*, FXSelector, void*);
 };
 
@@ -893,11 +954,15 @@ private:
     FXbool ready = false;
     FXbool finished = false;
     FXbool error = false;
+    FXbool blocked = false;
+    std::vector<FileMoveRecord> moveRecords;
 public:
     enum { ID_READ = 1, ID_LAST };
     TransferWatch(TransferManager* parent, int fd) : manager(parent), channel(fd) {}
     ~TransferWatch();
     FXbool start();
+    const std::vector<FileMoveRecord>& getMoveRecords() const { return moveRecords; }
+    FXbool hasBlockedMove() const { return blocked; }
     long onRead(FXObject*, FXSelector, void*);
 };
 
@@ -919,6 +984,7 @@ TransferManager::TransferManager(XFileExplorer* window) : owner(window)
 {
     current = this;
     xf_setTransferStarter(startTransfer);
+    xf_setRenameRecorder(recordRenameCurrent);
 }
 
 TransferManager::~TransferManager()
@@ -926,6 +992,7 @@ TransferManager::~TransferManager()
     if (current == this)
     {
         xf_setTransferStarter(NULL);
+        xf_setRenameRecorder(NULL);
         current = NULL;
     }
     owner->getApp()->removeTimeout(this, ID_REFRESH);
@@ -954,8 +1021,8 @@ long TransferWatch::onRead(FXObject*, FXSelector, void*)
 {
     for (int i = 0; i < 128; i++)
     {
-        char packet;
-        ssize_t count = recv(channel, &packet, 1, MSG_DONTWAIT);
+        char data[16384];
+        ssize_t count = recv(channel, data, sizeof(data), MSG_DONTWAIT);
         if (count < 0 && errno == EINTR) continue;
         if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return 1;
         if (count <= 0)
@@ -963,6 +1030,7 @@ long TransferWatch::onRead(FXObject*, FXSelector, void*)
             manager->ended(this, error || !ready || !finished || count < 0);
             return 1;
         }
+        char packet = data[0];
         switch (packet)
         {
         case 'C':
@@ -979,6 +1047,35 @@ long TransferWatch::onRead(FXObject*, FXSelector, void*)
         case 'E':
             error = true;
             break;
+        case 'B':
+            blocked = true;
+            break;
+        case 'M':
+        {
+            const size_t header = 1 + 2 * sizeof(uint32_t) + sizeof(PathIdentity);
+            if (static_cast<size_t>(count) < header) { error = true; break; }
+            const char* in = data + 1;
+            uint32_t sourceLength, targetLength;
+            memcpy(&sourceLength, in, sizeof(sourceLength)); in += sizeof(sourceLength);
+            memcpy(&targetLength, in, sizeof(targetLength)); in += sizeof(targetLength);
+            PathIdentity identity;
+            memcpy(&identity, in, sizeof(identity)); in += sizeof(identity);
+            if (sourceLength > 4096 || targetLength > 4096 ||
+                header + sourceLength + targetLength != static_cast<size_t>(count))
+            {
+                error = true;
+                break;
+            }
+            FileMoveRecord record;
+            record.source = FXString(in, sourceLength); in += sourceLength;
+            record.target = FXString(in, targetLength);
+            record.device = identity.device;
+            record.inode = identity.inode;
+            record.type = identity.type;
+            record.rename = false;
+            moveRecords.push_back(record);
+            break;
+        }
         default:
             error = true;
             break;
@@ -1004,6 +1101,7 @@ long TransferManager::onRefresh(FXObject*, FXSelector, void*)
 
 void TransferManager::ended(TransferWatch* watch, FXbool error)
 {
+    owner->recordFileMoves(watch->getMoveRecords(), watch->hasBlockedMove());
     watches.erase(std::remove(watches.begin(), watches.end(), watch), watches.end());
     delete watch;
     changed();
@@ -1013,6 +1111,17 @@ void TransferManager::ended(TransferWatch* watch, FXbool error)
         MessageBox::error(owner, BOX_OK, _("Transfer stopped"),
                           _("The transfer process stopped unexpectedly. Check the source and destination."));
     }
+
+}
+
+void TransferManager::recordRename(const FXString& source, const FXString& target, FXbool overwritten)
+{
+    owner->recordFileRename(source, target, overwritten);
+}
+
+void TransferManager::recordRenameCurrent(const FXString& source, const FXString& target, FXbool overwritten)
+{
+    if (current) current->recordRename(source, target, overwritten);
 }
 
 FXbool TransferManager::start(FXWindow* initiator, FXuint operation, const std::vector<TransferItem>& items)

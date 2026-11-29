@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 29 November 2026, through local transfer and deletion fixes
-(sections 3.128-3.145).
+Last updated: 29 November 2026, through the Undo/Redo implementation
+(section 3.149).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -4880,9 +4880,24 @@ Requested improvements remain pending:
   archivemount-ng benchmarks were faster, but write integrity/packaging blocked
   adoption; direct selected-entry extraction is the proposed longer-term path.
   No archive backend replacement has been made.
-- Undo/Redo in Edit, shortcuts and possibly toolbar. Safe operation scope and
-  reversibility must be agreed before implementing; do not promise reversal of
-  permanent deletion or arbitrary external actions.
+
+### 3.149. Session Undo/Redo for file renames and moves (29 November 2026, local work)
+
+Undo/Redo was implemented in Edit for successful file renames and moves. The
+history lasts only for the current application session; bulk renames form one
+history step. Undo and redo verify the recorded item's identity and refuse to
+overwrite an occupied destination. Operations that overwrite an existing item
+are marked non-undoable, and Trash moves/restores are excluded.
+
+Ctrl-Z and Ctrl-Y are Undo and Redo. Deselect All moved to Ctrl-Shift-A and
+Synchronize Panels to Ctrl-Shift-Y; only the exact old default bindings are
+migrated, so user-customized bindings remain unchanged. Permanent deletion and
+arbitrary external actions are not part of this history.
+
+The focused checks are in `tests/run-custom-actions-ui-regression.sh` (shortcut
+migration, grouped rename, asynchronous move, conflicts and overwrite barriers)
+and `tests/run-file-copy-regression.sh` (copy/move worker behavior). Both passed
+against the staged clean build.
 
 ## 4. The archive-command / false idle-timeout bug
 
