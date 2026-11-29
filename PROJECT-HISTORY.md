@@ -4802,9 +4802,39 @@ with the old Tools-menu placement. The later parts of the custom-actions UI
 suite already failed before this work (script-menu popup at
 `checkScriptMenus`, then the zoom-button toolbar check); that is unrelated and
 still open. Light/dark default/narrow screenshots passed an independent review.
-Live switching to a dark theme leaves FOX menu check boxes white until restart
-(their box colour is captured when menus are created); this affects all menu
-checks and is recorded as a separate issue.
+
+### 3.147. Live-theme menu marks and vanished clipboard requestors (29 November 2026, local work)
+
+Two issues found during 3.146 were fixed:
+
+- Menu check boxes and radio discs now follow a live theme switch. FOX captures
+  `FXMenuCheck` box and `FXMenuRadio` disc colours when menus are created and
+  draws the marks in the text colour, so after switching to a dark theme the
+  boxes stayed white and the light marks vanished until restart.
+  `xf_widgetcolors` now sets them to the area field colour, and
+  `Theme.cpp apply()` runs `themeImproveMenuContrast` on every themed menu
+  pane so the shadow-coloured outlines of unchecked boxes and rings keep at
+  least 3:1 contrast (context menus already did this).
+- The 12 `BadWindow` X errors (SendEvent/ChangeProperty) in the full
+  search-window suite came from `SelectionRequest` replies: a child Swordfish
+  process asked the test app for the clipboard and exited before the busy app
+  answered. Any real client can do the same. `FXApp::dispatchEvent` in
+  `foxhacks.cpp` now traps only `BadWindow` errors for that requestor while
+  replying, syncs, and restores the previous handler; only the outermost of
+  nested requests swaps handlers.
+
+Tests: `checkViewCustomToolbar` asserts box/disc colour, mark contrast and
+outline contrast after live dark and light switches; its narrow screenshots
+show Custom Toolbar unchecked. `checkVanishedSelectionRequestor` in the
+search-window suite requests the clipboard from a second connection whose
+windows are already destroyed, drains the event queue and asserts no
+`BadWindow` reaches the previous handler and that the handler is restored.
+Both fail without their fix. The full search-window suite now prints no X
+errors. `tests/run-theme-workflow-regression.sh` already failed at HEAD
+before this work: a stale Preferences filter assertion expects "copy suffix"
+to select File operations (that page was renamed in 3.75), and with it skipped
+a later background-image pixel check fails identically with and without these
+changes; both remain open.
 
 Requested improvements remain pending:
 

@@ -38,6 +38,10 @@ and close older Swordfish windows before trying a different build.
   longer changes folder widths and vice versa.
 - The Size column is left-aligned.
 - Show Custom Toolbar moved from the Tools menu to View > Custom Toolbar.
+- Menu check boxes and radio buttons stay visible after switching to a dark
+  theme without restarting.
+- Fixed "BadWindow" X error messages when another program requested the
+  clipboard and closed before Swordfish answered.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

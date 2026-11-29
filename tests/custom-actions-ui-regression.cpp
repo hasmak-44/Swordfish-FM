@@ -2466,27 +2466,51 @@ static void checkViewCustomToolbar(FXApp& app, XFileExplorer* window)
         assert(custom->shown() == !wasShown);
     }
     assert(custom->shown());
+    Theme original = Theme::current(&app);
+    Theme themes[] = {
+        Theme("Light", "", FXRGB(238,238,238), FXRGB(100,100,100), FXRGB(255,255,255),
+              FXRGB(20,20,20), FXRGB(45,90,140), FXRGB(255,255,255), FXRGB(250,250,250),
+              FXRGB(20,20,20), FXRGB(230,235,240)),
+        Theme("Dark", "", FXRGB(35,42,52), FXRGB(90,100,110), FXRGB(24,30,40),
+              FXRGB(230,235,240), FXRGB(55,95,140), FXRGB(255,255,255), FXRGB(24,30,40),
+              FXRGB(230,235,240), FXRGB(35,43,55))
+    };
+    // A live theme switch must recolour menu check boxes and radio discs, or their marks vanish
+    for (const Theme& theme : {themes[1], themes[0]})
+    {
+        window->applyTheme(theme);
+        FXint marks = 0;
+        for (FXWindow* child = viewMenu->getFirst(); child; child = child->getNext())
+        {
+            // Unchecked boxes and rings are drawn with only the shadow colour as an outline
+            if (FXMenuCheck* check = dynamic_cast<FXMenuCheck*>(child))
+                assert(themeContrast(check->getShadowColor(), check->getBoxColor()) >= 3.0);
+            if (FXMenuRadio* radio = dynamic_cast<FXMenuRadio*>(child))
+                assert(themeContrast(radio->getShadowColor(), radio->getRadioColor()) >= 3.0);
+            if (FXMenuCheck* check = dynamic_cast<FXMenuCheck*>(child))
+                assert(++marks && check->getBoxColor() == check->getBackColor() &&
+                       themeContrast(check->getTextColor(), check->getBoxColor()) >= 4.5);
+            if (FXMenuRadio* radio = dynamic_cast<FXMenuRadio*>(child))
+                assert(++marks && radio->getRadioColor() == radio->getBackColor() &&
+                       themeContrast(radio->getTextColor(), radio->getRadioColor()) >= 4.5);
+        }
+        assert(marks >= 5);
+    }
+    window->applyTheme(original);
     if (getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS"))
     {
         FXMenuTitle* viewTitle = NULL;
         for (FXMenuTitle* title : widgets<FXMenuTitle>(window))
             if (title->getMenu() == viewMenu) viewTitle = title;
-        Theme original = Theme::current(&app);
         const FXint x0 = window->getX(), y0 = window->getY(), w0 = window->getWidth(), h0 = window->getHeight();
-        Theme themes[] = {
-            Theme("Light", "", FXRGB(238,238,238), FXRGB(100,100,100), FXRGB(255,255,255),
-                  FXRGB(20,20,20), FXRGB(45,90,140), FXRGB(255,255,255), FXRGB(250,250,250),
-                  FXRGB(20,20,20), FXRGB(230,235,240)),
-            Theme("Dark", "", FXRGB(35,42,52), FXRGB(90,100,110), FXRGB(24,30,40),
-                  FXRGB(230,235,240), FXRGB(55,95,140), FXRGB(255,255,255), FXRGB(24,30,40),
-                  FXRGB(230,235,240), FXRGB(35,43,55))
-        };
         for (unsigned color = 0; color < 2; ++color)
         {
             window->applyTheme(themes[color]);
             for (FXint width : {1240, 800})
             {
                 window->position(0, 0, width, width == 1240 ? 730 : 600);
+                // The narrow shots show Custom Toolbar unchecked
+                if (width == 800) viewCheck->getTarget()->handle(viewCheck, FXSEL(SEL_COMMAND, viewCheck->getSelector()), NULL);
                 pump(app, 300);
                 FXint x, y;
                 viewTitle->translateCoordinatesTo(x, y, app.getRootWindow(), 0, viewTitle->getHeight());
@@ -2495,13 +2519,16 @@ static void checkViewCustomToolbar(FXApp& app, XFileExplorer* window)
                 FXString name = FXString(color ? "view-menu-dark-" : "view-menu-light-") + FXStringVal(width);
                 captureWindow(app.getRootWindow(), name.text());
                 viewMenu->popdown();
+                if (width == 800) viewCheck->getTarget()->handle(viewCheck, FXSEL(SEL_COMMAND, viewCheck->getSelector()), NULL);
             }
         }
         window->applyTheme(original);
         window->position(x0, y0, w0, h0);
         pump(app, 300);
+        assert(custom->shown());
     }
-    puts("PASS: View > Custom Toolbar reflects and toggles the custom toolbar; Tools no longer has the toggle");
+    puts("PASS: View > Custom Toolbar reflects and toggles the custom toolbar; Tools no longer has the toggle; "
+         "menu check and radio marks stay visible after a live theme switch");
 }
 
 int main(int argc, char** argv)

@@ -2054,6 +2054,56 @@ static void captureOnePanel(FXApp& app, XFileExplorer* explorer, const char* nam
     assert(explorer->getDirPanel()->shown() == tree && explorer->getRightPanel()->shown() == two);
 }
 
+static int vanishedRequestorErrors = 0;
+
+static int countVanishedRequestorErrors(Display*, XErrorEvent* error)
+{
+    if (error->error_code == BadWindow) ++vanishedRequestorErrors;
+    return 0;
+}
+
+// Another client may ask for our clipboard and close its window before we answer
+static void checkVanishedSelectionRequestor(FXApp& app)
+{
+    Display* display = (Display*)app.getDisplay();
+    FXMainWindow owner(&app, "clipboard owner", NULL, NULL, DECOR_NONE, 0, 0, 10, 10);
+    owner.create();
+    FXDragType types[] = {FXWindow::stringType, FXWindow::textType};
+    assert(owner.acquireClipboard(types, 2));
+    // FOX stamps ownership with its last event time, which the server may treat as stale
+    const Atom ownedClipboard = XInternAtom(display, "CLIPBOARD", False);
+    XSetSelectionOwner(display, ownedClipboard, owner.id(), CurrentTime);
+    assert(XGetSelectionOwner(display, ownedClipboard) == owner.id());
+    Display* other = XOpenDisplay(DisplayString(display));
+    assert(other);
+    const Atom clipboard = XInternAtom(other, "CLIPBOARD", False), targets = XInternAtom(other, "TARGETS", False);
+    const Atom utf8 = XInternAtom(other, "UTF8_STRING", False), property = XInternAtom(other, "SFM_PROBE", False);
+    for (Atom target : {targets, utf8, (Atom)XA_STRING})
+    {
+        Window requestor = XCreateSimpleWindow(other, DefaultRootWindow(other), 0, 0, 1, 1, 0, 0, 0);
+        XConvertSelection(other, clipboard, target, property, requestor, CurrentTime);
+        XDestroyWindow(other, requestor);
+    }
+    XSync(other, False);
+    XCloseDisplay(other);
+    XSync(display, False);
+    XErrorHandler previous = XSetErrorHandler(countVanishedRequestorErrors);
+    // Earlier checks can leave thousands of events queued; drain them so the requests are answered
+    for (int i = 0; i < 2000 && XPending(display) > 0; ++i)
+        for (int j = 0; j < 50; ++j) app.runOneEvent(false);
+    for (int i = 0; i < 20; ++i)
+    {
+        app.runOneEvent(false);
+        usleep(2000);
+    }
+    XSync(display, False);
+    // Answering must restore whichever handler was installed before
+    assert(XSetErrorHandler(previous) == countVanishedRequestorErrors);
+    owner.releaseClipboard();
+    assert(vanishedRequestorErrors == 0);
+    puts("PASS: clipboard requests from a client that has already closed its window are answered without X errors");
+}
+
 static void checkTrashColumnWidths(FXApp& app, XFileExplorer* explorer)
 {
     FilePanel* panel = explorer->getLeftPanel();
@@ -3121,6 +3171,7 @@ int main(int argc, char** argv)
     puts("PASS: Preferences edits left/right columns independently, Cancel discards, Accept applies immediately to every tab");
     checkColumnWidthPreferences(app, explorer, fixture);
     checkTrashColumnWidths(app, explorer);
+    checkVanishedSelectionRequestor(app);
     assert(explorer->onCmdUserManual(NULL, 0, NULL) == 1);
     for (int i = 0; i < 500 && access(browserLog.text(), F_OK) != 0; ++i)
     {

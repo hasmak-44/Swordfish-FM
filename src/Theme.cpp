@@ -124,7 +124,12 @@ void apply(FXWindow* window, const Theme& theme, const FXString& parentArea,
     if (FXMenuButton* button = dynamic_cast<FXMenuButton*>(window)) popup = button->getMenu();
     if (FXMenuTitle* title = dynamic_cast<FXMenuTitle*>(window)) popup = title->getMenu();
     if (FXMenuCascade* cascade = dynamic_cast<FXMenuCascade*>(window)) popup = cascade->getMenu();
-    if (popup) apply(popup, theme, "menus", fonts);
+    if (popup)
+    {
+        apply(popup, theme, "menus", fonts);
+        // Check box and radio outlines use the shadow colour, which can vanish on dark menus
+        if (FXMenuPane* pane = dynamic_cast<FXMenuPane*>(popup)) themeImproveMenuContrast(pane);
+    }
     window->update();
 }
 }

@@ -3817,6 +3817,9 @@ void xf_widgetcolors(FXWindow* window, FXColor base, FXColor field, FXColor text
         menu->setHiliteColor(border);
         menu->setShadowColor(makeShadowColor(base));
     }
+    // FOX draws check and radio marks in the text colour, so their boxes must follow the theme too
+    if (FXMenuCheck* check = dynamic_cast<FXMenuCheck*>(window)) check->setBoxColor(field);
+    if (FXMenuRadio* radio = dynamic_cast<FXMenuRadio*>(window)) radio->setRadioColor(field);
     if (FXScrollBar* bar = dynamic_cast<FXScrollBar*>(window))
     {
         bar->setBorderColor(border);

@@ -2330,6 +2330,21 @@ Atom fxsenddata(Display* display, Window window, Atom prop, Atom type, FXuchar* 
 }
 
 
+// A selection requestor may close its window before we answer; ignore only that window's BadWindow errors
+static Window selectionRequestor = None;
+static int selectionReplyDepth = 0;
+static XErrorHandler previousSelectionErrorHandler = NULL;
+
+static int selectionReplyErrorHandler(Display* display, XErrorEvent* error)
+{
+    if (error->error_code == BadWindow && error->resourceid == selectionRequestor)
+    {
+        return 0;
+    }
+    return previousSelectionErrorHandler ? previousSelectionErrorHandler(display, error) : 0;
+}
+
+
 // Reply to request for selection info
 Atom fxsendreply(Display* display, Window window, Atom selection, Atom prop, Atom target, FXuint time)
 {
@@ -2996,7 +3011,15 @@ bool FXApp::dispatchEvent(FXRawEvent& ev)
 
         // Selection Request
         case SelectionRequest:
+        {
             answer = None;
+            // Selection callbacks may run nested event loops, so only the outermost request swaps handlers
+            const Window outerRequestor = selectionRequestor;
+            selectionRequestor = ev.xselectionrequest.requestor;
+            if (selectionReplyDepth++ == 0)
+            {
+                previousSelectionErrorHandler = XSetErrorHandler(selectionReplyErrorHandler);
+            }
             if (ev.xselectionrequest.selection == XA_PRIMARY)
             {
                 if (selectionWindow)
@@ -3077,7 +3100,14 @@ bool FXApp::dispatchEvent(FXRawEvent& ev)
             }
             fxsendreply((Display*)display, ev.xselectionrequest.requestor, ev.xselectionrequest.selection, answer,
                         ev.xselectionrequest.target, ev.xselectionrequest.time);
+            XSync((Display*)display, False);
+            if (--selectionReplyDepth == 0)
+            {
+                XSetErrorHandler(previousSelectionErrorHandler);
+            }
+            selectionRequestor = outerRequestor;
             return true;
+        }
 
         // Selection Notify
         case SelectionNotify:
