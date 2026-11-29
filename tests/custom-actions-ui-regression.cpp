@@ -1044,6 +1044,15 @@ public:
     }
 };
 
+// Custom toolbar folder buttons, without its overflow menu button
+static std::vector<FXMenuButton*> folderButtons(FXWindow* toolbar)
+{
+    std::vector<FXMenuButton*> result;
+    for (FXMenuButton* button : widgets<FXMenuButton>(toolbar))
+        if (button->getTipText() != "More Custom Actions") result.push_back(button);
+    return result;
+}
+
 static std::vector<FXArrowButton*> paneHistoryButtons(FilePanel* panel)
 {
     std::vector<FXArrowButton*> result;
@@ -1646,8 +1655,8 @@ static void checkScriptMenus(FXApp& app, XFileExplorer* window)
         {
             scriptsMenu->popup(NULL, 30, 30);
         }
-        pump(app, 150);
-        assert(scriptsMenu->shown());
+        // Menu-title clicks are delivered through xdotool and may arrive late
+        assert(waitFor(app, [&]() { return scriptsMenu->shown(); }));
         FXWindow* parent = scriptsMenu;
         if (nested)
         {
@@ -1904,11 +1913,12 @@ public:
             assert(utilities->getText().find("Utilities") == 0 && utilities->isExpanded());
             const FXint rowHeight = utilities->getHeight(tree);
             assert(rowHeight < 30 && tree->hitItem(utilities, 6, rowHeight / 2) == 3);
-            mouseClick(tree, 1, 6, rowHeight / 2); pump(app, 100);
-            assert(!utilities->isExpanded());
+            // xdotool clicks can arrive after a fixed pump, so wait for the toggle
+            mouseClick(tree, 1, 6, rowHeight / 2);
+            assert(waitFor(app, [&]() { return !utilities->isExpanded(); }));
             captureWindow(editor, "actions-editor-collapsed");
-            mouseClick(tree, 1, 6, rowHeight / 2); pump(app, 100);
-            assert(utilities->isExpanded());
+            mouseClick(tree, 1, 6, rowHeight / 2);
+            assert(waitFor(app, [&]() { return utilities->isExpanded(); }));
             tree->collapseTree(findTreeItem(tree->getFirstItem(), "Nested"));
             tree->setCurrentItem(utilities);
             click(editor, "Add Separator");
@@ -2818,6 +2828,9 @@ int main(int argc, char** argv)
         std::_Exit(0);
     }
     {
+        // Narrow windows move trailing toolbar buttons into the overflow menu
+        const FXint toolbarWidth = window->getWidth(), toolbarHeight = window->getHeight();
+        window->resize(1240, toolbarHeight); pump(app, 300);
         FXToolBar* general = NULL;
         FXButton* zoom = NULL;
         for (FXToolBar* bar : widgets<FXToolBar>(window))
@@ -2834,6 +2847,7 @@ int main(int argc, char** argv)
             }
         }
         assert(general && zoom && zoom->shown() && zoom->getIcon());
+        window->resize(toolbarWidth, toolbarHeight); pump(app, 300);
         FXWindow* first = general->getFirst();
         while (first && !dynamic_cast<FXToolBarGrip*>(first)) { first = first->getNext(); }
         assert(first && first->getNext() &&
@@ -2876,6 +2890,8 @@ int main(int argc, char** argv)
     FilePanel* left = window->getLeftPanel(); FilePanel* right = window->getRightPanel();
     left->setDirectory(fixture); right->setDirectory(fixture + "/other");
     {
+        // Run the pending relative-width update now so menu placement uses final button positions
+        app.forceRefresh(); window->layout();
         std::vector<FXArrowButton*> leftHistory = paneHistoryButtons(left);
         std::vector<FXArrowButton*> rightHistory = paneHistoryButtons(right);
         FXArrowButton* toolbarBack = NULL;
@@ -3176,17 +3192,17 @@ int main(int argc, char** argv)
     assert(iconsOnly.done);
     for (FXMenuPane* menu : widgets<FXMenuPane>(app.getRootWindow())) { assert(!menu->shown()); }
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 1);
-    for (FXMenuButton* button : widgets<FXMenuButton>(custom))
+    for (FXMenuButton* button : folderButtons(custom))
     { assert(button->getText().empty() && button->getIcon() && button->getTipText() == "Utilities"); }
     // Right-clicking an action button reaches the same menu through the action menu target
-    FXMenuButton* iconOnlyFolder = widgets<FXMenuButton>(custom)[0];
+    FXMenuButton* iconOnlyFolder = folderButtons(custom)[0];
     ToolbarMenuAutomation titlesOnly(app, "Titles Only", "Icons Only", "Small Icons (16 px)");
     app.addTimeout(&titlesOnly, 1, 300);
     mouseClick(iconOnlyFolder, 3);
     pump(app, 300);
     assert(titlesOnly.done);
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 2);
-    for (FXMenuButton* button : widgets<FXMenuButton>(custom))
+    for (FXMenuButton* button : folderButtons(custom))
     { assert(button->getText() == "Utilities" && !button->getIcon()); }
     ToolbarMenuAutomation largeIcons(app, "Large Icons (32 px)", "Titles Only", "Small Icons (16 px)");
     app.addTimeout(&largeIcons, 1, 300);
@@ -3202,7 +3218,7 @@ int main(int argc, char** argv)
     pump(app, 100);
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 1) == 0);
     assert(xf_toolbariconsize(&app, "customtoolbariconsize") == 16);
-    for (FXMenuButton* button : widgets<FXMenuButton>(custom))
+    for (FXMenuButton* button : folderButtons(custom))
     { assert(button->getText() == "Utilities" && button->getIcon()); }
     DismissDialog editFromToolbar(app, "Custom Actions", "Cancel");
     app.addTimeout(&editFromToolbar, 1, 200);
@@ -3417,7 +3433,7 @@ int main(int argc, char** argv)
         {
             const FXint side = minirunicon->getHeight() * size / 16;
             FXIcon* folderIcon = NULL;
-            for (FXMenuButton* button : widgets<FXMenuButton>(custom))
+            for (FXMenuButton* button : folderButtons(custom))
                 if (button->getText() == "Utilities") { folderIcon = button->getIcon(); }
             FXIcon* actionIcon = NULL;
             FXIcon* editorIcon = NULL;
@@ -3475,7 +3491,7 @@ int main(int argc, char** argv)
         app.addTimeout(&iconsStyle, 1, 30);
         assert(preferences.execute(PLACEMENT_OWNER) == 1);
         assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 1);
-        for (FXMenuButton* button : widgets<FXMenuButton>(custom)) { assert(button->getText().empty()); }
+        for (FXMenuButton* button : folderButtons(custom)) { assert(button->getText().empty()); }
         ToolbarSizePreferenceAutomation bothStyle(preferences, 0, 0, true, true, 0);
         app.addTimeout(&bothStyle, 1, 30);
         assert(preferences.execute(PLACEMENT_OWNER) == 1);

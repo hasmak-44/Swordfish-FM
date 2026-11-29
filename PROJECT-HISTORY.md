@@ -4800,8 +4800,8 @@ in `getColumnSizing`/`setColumnSizing` is removed; `checkViewCustomToolbar`
 in `tests/custom-actions-ui-regression.cpp` runs right after startup and fails
 with the old Tools-menu placement. The later parts of the custom-actions UI
 suite already failed before this work (script-menu popup at
-`checkScriptMenus`, then the zoom-button toolbar check); that is unrelated and
-still open. Light/dark default/narrow screenshots passed an independent review.
+`checkScriptMenus`, then the zoom-button toolbar check); those were fixed in
+3.148. Light/dark default/narrow screenshots passed an independent review.
 
 ### 3.147. Live-theme menu marks and vanished clipboard requestors (29 November 2026, local work)
 
@@ -4834,7 +4834,44 @@ errors. `tests/run-theme-workflow-regression.sh` already failed at HEAD
 before this work: a stale Preferences filter assertion expects "copy suffix"
 to select File operations (that page was renamed in 3.75), and with it skipped
 a later background-image pixel check fails identically with and without these
-changes; both remain open.
+changes; both were fixed in 3.148.
+
+### 3.148. Theme-workflow and custom-actions UI suites green again (29 November 2026, local work)
+
+Both suites had failed since before 3.146. Every cause was in the tests; no
+application code changed:
+
+- Theme workflow: the Preferences filter check now searches "suffix used for
+  file copying" and expects the File operations category with the "Copy and
+  move" tab. The background-image check now samples the first shown
+  `ThemeToolBar` larger than 1×1 (`findShownClass`); the first one in widget
+  order is a hidden toolbar of this fixture.
+- Custom-actions UI:
+  - The Scripts menu-title click and the editor's expand-box clicks arrive
+    through xdotool after a fixed 100–150 ms pump, so those checks now wait
+    with `waitFor`.
+  - The zoom-button check widens the window to 1240 px first, because the
+    panel toolbar moves trailing buttons into its `>>` overflow (commit
+    `689dcbf`) at the test's width.
+  - The pane-history checks call `app.forceRefresh()` first.
+    `XFileExplorer::onUpdShowPanels` rescales the tree and panel widths in the
+    idle GUI-update pass after a window width change, and the non-blocking
+    test pump could leave that pending, moving the history button 45 px after
+    its menu was placed.
+  - `folderButtons()` excludes the custom toolbar's "More Custom Actions"
+    overflow button from the folder-button style checks.
+- Both runners now install `tests/fake-swordfish-network.sh` next to the test
+  binary, since the app starts the helper from its own executable's folder.
+  The fake is a USB monitor that reports no devices and prints `DONE` every
+  10 s, which satisfies the 35 s watchdog. Other modes fail loudly. This
+  removed the `swordfish-network: No such file or directory` noise and keeps
+  host volumes out of these tests.
+
+`bash tests/run-theme-workflow-regression.sh` (25 PASS) and
+`SWORDFISH_TEST_WM=1 bash tests/run-custom-actions-ui-regression.sh` (42 PASS,
+three consecutive runs) now pass with no stray output. The search-window
+suite still prints the helper message; it is left for the planned
+search-module replacement.
 
 Requested improvements remain pending:
 

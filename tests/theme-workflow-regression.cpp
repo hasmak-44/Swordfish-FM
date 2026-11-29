@@ -84,6 +84,15 @@ static FXWindow* findClass(FXWindow* parent, const FXString& name)
     return NULL;
 }
 
+static FXWindow* findShownClass(FXWindow* parent, const FXString& name)
+{
+    if (!parent->shown()) return NULL;
+    if (parent->getClassName() == name && parent->getWidth() > 1 && parent->getHeight() > 1) return parent;
+    for (FXWindow* child = parent->getFirst(); child; child = child->getNext())
+        if (FXWindow* result = findShownClass(child, name)) return result;
+    return NULL;
+}
+
 static FXButton* findButton(FXWindow* parent, const FXString& text)
 {
     FXButton* button = dynamic_cast<FXButton*>(parent);
@@ -758,9 +767,14 @@ public:
             assert(category.icon && category.selectedIcon);
         preferences.settingsFilter->setText("copied");
         preferences.onFilter(NULL, 0, NULL);
-        preferences.settingsFilter->setText("copy suffix");
+        preferences.settingsFilter->setText("suffix used for file copying");
         preferences.onFilter(NULL, 0, NULL);
         assert(preferences.currentCategory == PreferencesBox::FILE_OPERATIONS);
+        {
+            FXTabBook* tabs = preferences.categories[PreferencesBox::FILE_OPERATIONS].tabs;
+            FXTabItem* tab = dynamic_cast<FXTabItem*>(tabs->childAtIndex(2 * tabs->getCurrent()));
+            assert(tab && tab->getText() == "Copy and move");
+        }
         preferences.settingsFilter->setText("no such setting 7391");
         preferences.onFilter(NULL, 0, NULL);
         for (const auto& category : preferences.categories) assert(!category.button->shown());
@@ -2673,7 +2687,7 @@ public:
         pump(app);
         assert(liveBackground() == rose);
         FXWindow* sidebar = findClass(&window, "SidebarTree");
-        FXWindow* toolbar = findClass(&window, "ThemeToolBar");
+        FXWindow* toolbar = findShownClass(&window, "ThemeToolBar");
         assert(sidebar && toolbar && showsPixelSoon(app, sidebar, rose) && showsPixelSoon(app, toolbar, rose));
         assert(preferences.getBackColor() == DialogColors::background);
         FXWindow* activeTab = NULL;

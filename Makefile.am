@@ -98,7 +98,7 @@ EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h
              tests/portable-profile-guard-regression.cpp tests/portable-profile-ui-regression.py \
              tests/run-portable-profile-regression.sh \
              tests/run-command-link-regression.sh \
-             tests/fake-remote-directory.py tests/native-directory-helper-regression.py \
+             tests/fake-remote-directory.py tests/fake-swordfish-network.sh tests/native-directory-helper-regression.py \
              tests/portable-launcher-regression.py textures/generate-textures.py icons/preferences/render-icons.py \
              ABOUT-NLS TODO BUGS swordfishrc.in *.desktop.in.in \
                  $(top_srcdir)/icons/*

@@ -14,6 +14,9 @@ ln -s "$root/themes" "$scratch/usr/share/swordfish/themes"
 ln -s "$root/docs/manual" "$scratch/usr/share/swordfish/manual"
 printf '#!/bin/sh\nprintf "%%s\\n" "$1" >> "$SWORDFISH_TEST_MANUAL_CAPTURE"\n' > "$scratch/manual-launcher/xdg-open"
 chmod +x "$scratch/manual-launcher/xdg-open"
+# The app starts its helper from the folder of the running executable
+cp "$root/tests/fake-swordfish-network.sh" "$scratch/usr/bin/swordfish-network"
+chmod +x "$scratch/usr/bin/swordfish-network"
 printf 'preview fixture\n' > "$scratch/fixture/real-preview-file.txt"
 objcopy --redefine-sym main=swordfish_main "$root/src/main.o" "$scratch/main.o"
 objects=()
