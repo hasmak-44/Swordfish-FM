@@ -476,9 +476,6 @@ void IconItem::drawDetails(IconList* list, FXDC& dc, int x, int y, int, int h) c
     int iw = 0, ih = 0, tw = 0, th = 0, yt, beg, end, tbeg, hi, drw, space, used, dw, xx, dx = 0;
     FXbool highlight;
 
-    // Icon list type
-    FXuint options = list->getListType();
-
     if (header->getNumItems() == 0)
     {
         return;
@@ -643,42 +640,20 @@ void IconItem::drawDetails(IconList* list, FXDC& dc, int x, int y, int, int h) c
                 drw = end - tbeg;
                 tw = font->getTextWidth(&label[tbeg], drw);
 
-                // Right justify the file size column
-                if (!(options & ICONLIST_STANDARD) && (header->getItemText(hi) == _("Size")))
+                if (tw > space - 4)
                 {
-                    if (tw > space - 20)
+                    while ((tw = font->getTextWidth(&label[tbeg], drw)) + dw > space - 4 && drw > 1)
                     {
-                        while ((tw = font->getTextWidth(&label[tbeg], drw)) + dw > space - 4 && drw > 1)
-                        {
-                            drw--;
-                        }
-                        dc.setClipRectangle(xx, y, space, h);
-                        dc.drawText(xx + 2, yt + font->getFontAscent() + 2, &label[tbeg], drw);
-                        dc.drawText(xx + tw + 2, yt + font->getFontAscent() + 2, "...", 3);
-                        dc.clearClipRectangle();
+                        drw--;
                     }
-                    else
-                    {
-                        dc.drawText(xx + space - tw - 20, yt + font->getFontAscent() + 2, &label[tbeg], drw);
-                    }
+                    dc.setClipRectangle(xx, y, space, h);
+                    dc.drawText(xx + 2, yt + font->getFontAscent() + 2, &label[tbeg], drw);
+                    dc.drawText(xx + tw + 2, yt + font->getFontAscent() + 2, "...", 3);
+                    dc.clearClipRectangle();
                 }
                 else
                 {
-                    if (tw > space - 4)
-                    {
-                        while ((tw = font->getTextWidth(&label[tbeg], drw)) + dw > space - 4 && drw > 1)
-                        {
-                            drw--;
-                        }
-                        dc.setClipRectangle(xx, y, space, h);
-                        dc.drawText(xx + 2, yt + font->getFontAscent() + 2, &label[tbeg], drw);
-                        dc.drawText(xx + tw + 2, yt + font->getFontAscent() + 2, "...", 3);
-                        dc.clearClipRectangle();
-                    }
-                    else
-                    {
-                        dc.drawText(xx + 2, yt + font->getFontAscent() + 2, &label[tbeg], drw);
-                    }
+                    dc.drawText(xx + 2, yt + font->getFontAscent() + 2, &label[tbeg], drw);
                 }
             }
             xx += space;

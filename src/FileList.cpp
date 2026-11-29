@@ -741,13 +741,26 @@ FileList::ColumnSizing FileList::defaultColumnSizing() const
            loadColumnSizing(getApp()->reg(), columnSettingsSection.text(), "default", defaults);
 }
 
+FileList::ColumnSizing FileList::trashColumnSizing(FXSettings& settings)
+{
+    ColumnSizing defaults;
+    defaults.widths[ID_COL_NAME] = 250;
+    defaults.widths[ID_COL_SIZE] = 100;
+    defaults.widths[ID_COL_TYPE] = 160;
+    defaults.widths[ID_COL_DELDATE] = 160;
+    defaults.widths[ID_COL_ORIGPATH] = 300;
+    return loadColumnSizing(settings, "TRASH COLUMNS", "default", defaults);
+}
+
 FileList::ColumnSizing FileList::getColumnSizing()
 {
     ColumnSizing sizing;
     sizing.mode = columnSizingMode;
     sizing.widths = normalColumnWidths;
-    for (FXint column = 0; column < getNumHeaders(); ++column)
-        sizing.widths[getHeaderId(column)] = getHeaderSize(column);
+    // Trash headers have their own widths; keep them out of the folder sizing
+    if (!inTrash)
+        for (FXint column = 0; column < getNumHeaders(); ++column)
+            sizing.widths[getHeaderId(column)] = getHeaderSize(column);
     return sizing;
 }
 
@@ -760,7 +773,7 @@ void FileList::setColumnSizing(const ColumnSizing& sizing)
     }
     columnSizingMode = sizing.mode;
     for (const auto& column : sizing.widths) normalColumnWidths[column.first] = column.second;
-    for (FXint column = 0; column < getNumHeaders(); ++column)
+    for (FXint column = 0; !inTrash && column < getNumHeaders(); ++column)
     {
         auto size = sizing.widths.find(getHeaderId(column));
         if (size != sizing.widths.end()) setHeaderSize(column, size->second);
@@ -777,7 +790,8 @@ void FileList::recalc()
 
 FXbool FileList::applyColumnWidths()
 {
-    if (columnSizingMode == ColumnSizing::AUTO_FIT &&
+    FXuint mode = inTrash ? trashSizingMode : columnSizingMode;
+    if (mode == ColumnSizing::AUTO_FIT &&
         !(options & (ICONLIST_MINI_ICONS | ICONLIST_BIG_ICONS)))
     {
         if (columnFitDirty || columnFitWidths.size() != static_cast<size_t>(getNumHeaders()))
@@ -792,7 +806,7 @@ FXbool FileList::applyColumnWidths()
         }
         columnFitDirty = false;
     }
-    return columnSizingMode != ColumnSizing::LEGACY;
+    return mode != ColumnSizing::LEGACY;
 }
 
 void FileList::setColumnLayout(const std::vector<FXuint>& columns)
@@ -7500,6 +7514,8 @@ void FileList::listItems(FXbool force)
                     normalColumnWidths[id] = widths[id];
                 }
 
+                ColumnSizing trashSizing = trashColumnSizing(getApp()->reg());
+                trashSizingMode = trashSizing.mode;
                 while (getNumHeaders() > 0) removeHeader(0);
                 for (FXuint i = 0; i < nbColsTrash; i++)
                 {
@@ -7516,6 +7532,8 @@ void FileList::listItems(FXbool force)
                         label = _("Original Location");
                         width = origpath_size;
                     }
+                    if (trashSizingMode == ColumnSizing::MANUAL && trashSizing.widths.count(id))
+                        width = trashSizing.widths[id];
                     appendHeader(label, NULL, width);
                 }
             }

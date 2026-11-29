@@ -2433,6 +2433,77 @@ static void checkAppearanceConditions(XFileExplorer* window, const FXString& fix
     puts("PASS: all 32 appearance-condition combinations across eight selections in both panes; toolbar/main-menu enablement, nested groups and filtered context menus");
 }
 
+static void checkViewCustomToolbar(FXApp& app, XFileExplorer* window)
+{
+    FXToolBar* custom = NULL;
+    for (FXToolBar* bar : widgets<FXToolBar>(window))
+        for (FXMenuButton* button : widgets<FXMenuButton>(bar))
+            if (button->getText().find("Utilities") == 0) custom = bar;
+    FXPopup* viewMenu = NULL;
+    FXPopup* toolsMenu = NULL;
+    for (FXMenuTitle* title : widgets<FXMenuTitle>(window))
+    {
+        if (title->getText() == "View") viewMenu = title->getMenu();
+        if (title->getText() == "Tools") toolsMenu = title->getMenu();
+    }
+    assert(custom && viewMenu && toolsMenu);
+    FXMenuCheck* viewCheck = NULL;
+    for (FXWindow* child = viewMenu->getFirst(); child; child = child->getNext())
+        if (FXMenuCheck* check = dynamic_cast<FXMenuCheck*>(child))
+            if (check->getText() == "Custom Toolbar") viewCheck = check;
+    for (FXWindow* child = toolsMenu->getFirst(); child; child = child->getNext())
+        if (FXMenuCheck* check = dynamic_cast<FXMenuCheck*>(child))
+            assert(check->getText().find("Custom Toolbar") < 0);
+    assert(viewCheck && viewCheck->getTarget() == window->getCustomActions());
+    assert(custom->shown());
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        viewCheck->getTarget()->handle(viewCheck, FXSEL(SEL_UPDATE, viewCheck->getSelector()), NULL);
+        assert(viewCheck->getCheck() == custom->shown());
+        FXbool wasShown = custom->shown();
+        viewCheck->getTarget()->handle(viewCheck, FXSEL(SEL_COMMAND, viewCheck->getSelector()), NULL);
+        pump(app, 50);
+        assert(custom->shown() == !wasShown);
+    }
+    assert(custom->shown());
+    if (getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS"))
+    {
+        FXMenuTitle* viewTitle = NULL;
+        for (FXMenuTitle* title : widgets<FXMenuTitle>(window))
+            if (title->getMenu() == viewMenu) viewTitle = title;
+        Theme original = Theme::current(&app);
+        const FXint x0 = window->getX(), y0 = window->getY(), w0 = window->getWidth(), h0 = window->getHeight();
+        Theme themes[] = {
+            Theme("Light", "", FXRGB(238,238,238), FXRGB(100,100,100), FXRGB(255,255,255),
+                  FXRGB(20,20,20), FXRGB(45,90,140), FXRGB(255,255,255), FXRGB(250,250,250),
+                  FXRGB(20,20,20), FXRGB(230,235,240)),
+            Theme("Dark", "", FXRGB(35,42,52), FXRGB(90,100,110), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(55,95,140), FXRGB(255,255,255), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(35,43,55))
+        };
+        for (unsigned color = 0; color < 2; ++color)
+        {
+            window->applyTheme(themes[color]);
+            for (FXint width : {1240, 800})
+            {
+                window->position(0, 0, width, width == 1240 ? 730 : 600);
+                pump(app, 300);
+                FXint x, y;
+                viewTitle->translateCoordinatesTo(x, y, app.getRootWindow(), 0, viewTitle->getHeight());
+                viewMenu->popup(NULL, x, y);
+                pump(app, 200);
+                FXString name = FXString(color ? "view-menu-dark-" : "view-menu-light-") + FXStringVal(width);
+                captureWindow(app.getRootWindow(), name.text());
+                viewMenu->popdown();
+            }
+        }
+        window->applyTheme(original);
+        window->position(x0, y0, w0, h0);
+        pump(app, 300);
+    }
+    puts("PASS: View > Custom Toolbar reflects and toggles the custom toolbar; Tools no longer has the toggle");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -2696,6 +2767,7 @@ int main(int argc, char** argv)
         std::fflush(stdout);
         std::_Exit(0);
     }
+    checkViewCustomToolbar(app, window);
     if (!getenv("SWORDFISH_TEST_APPEARANCE_ONLY") && !getenv("SWORDFISH_TEST_SCRIPTS_ONLY"))
         checkToolbarOverflow(app, window, fixture);
     if (getenv("SWORDFISH_TEST_OVERFLOW_ONLY"))
@@ -3060,8 +3132,6 @@ int main(int argc, char** argv)
     assert(left->getNumSelectedItems() == 2);
     folders[0]->getTarget()->handle(folders[0], FXSEL(SEL_UPDATE, folders[0]->getSelector()), NULL);
     assert(folders[0]->isEnabled());
-    actions->handle(NULL, FXSEL(SEL_COMMAND, CustomActionsUI::ID_TOGGLE), NULL); assert(!custom->shown());
-    actions->handle(NULL, FXSEL(SEL_COMMAND, CustomActionsUI::ID_TOGGLE), NULL); assert(custom->shown());
     custom->layout();
     FXButton* editorButton = NULL;
     for (FXButton* button : widgets<FXButton>(custom))

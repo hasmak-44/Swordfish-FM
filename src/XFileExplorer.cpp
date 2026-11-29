@@ -2042,6 +2042,8 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     new FXMenuCheck(viewmenu, _("&General Toolbar"), generaltoolbar, FXWindow::ID_TOGGLESHOWN);
     new FXMenuCheck(viewmenu, _("&Tools Toolbar"), toolstoolbar, FXWindow::ID_TOGGLESHOWN);
     new FXMenuCheck(viewmenu, _("&Panel Toolbar"), paneltoolbar, FXWindow::ID_TOGGLESHOWN);
+    // Targeted once the custom actions controller exists below
+    FXMenuCheck* customtoolbarcheck = new FXMenuCheck(viewmenu, _("&Custom Toolbar"));
     // Address-bar placement is selected in Settings, not independently toggled.
     new FXMenuCheck(viewmenu, _("&Status Bar"), this, XFileExplorer::ID_TOGGLE_STATUS);
 
@@ -2230,6 +2232,8 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
 
 #endif
     customactions = new CustomActionsUI(this, topdock, toolsmenu, menubar);
+    customtoolbarcheck->setTarget(customactions);
+    customtoolbarcheck->setSelector(CustomActionsUI::ID_TOGGLE);
     toolsmenutitle = new FXMenuTitle(menubar, _("&Tools"), NULL, toolsmenu);
 
     // Trash menu

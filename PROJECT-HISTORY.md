@@ -4776,13 +4776,38 @@ a tab label plus context-menu Extract Here on `BUNDLE.ZIP`; it fails with the
 extension bug restored. A 300 MB archive showed smooth progress, and Cancel left
 no extractor processes. Single-file decompressors (`.gz`, `.bz2`, ...) still
 write beside their source, as before, and were not retested. These fixes
-were committed locally (not pushed) on 29 November 2026; the paused
-improvements below were left uncommitted.
+were committed locally (not pushed) on 29 November 2026.
+
+### 3.146. Trash widths, Size alignment and Custom Toolbar menu (29 November 2026, local work)
+
+Three small improvements from the same report were then finished:
+
+- Trash column widths are independent. Preferences > File List > Column widths
+  has a third pane choice, Trash, showing only Name, Size, Type, Original
+  Location and Trashed On, stored in the `TRASH COLUMNS` registry section with
+  its own automatic/manual mode (`FileList::trashColumnSizing`,
+  `trashSizingMode`). `getColumnSizing`/`setColumnSizing` ignore headers while
+  a list shows Trash, so folder widths and Trash widths no longer leak into
+  each other when a tab enters Trash or Preferences re-applies folder widths.
+- `IconList::drawDetails` no longer right-justifies the Size column.
+- The Custom Toolbar toggle moved from the Tools menu to View, under Panel
+  Toolbar; it still targets `CustomActionsUI::ID_TOGGLE`, whose update handler
+  sets the checkmark. The toolbar's own right-click menu keeps its toggle.
+
+Tests: `checkTrashColumnWidths` in `tests/search-window-regression.cpp` (also
+in the `SWORDFISH_TEST_COLUMNS_ONLY` fast path) fails if either Trash guard
+in `getColumnSizing`/`setColumnSizing` is removed; `checkViewCustomToolbar`
+in `tests/custom-actions-ui-regression.cpp` runs right after startup and fails
+with the old Tools-menu placement. The later parts of the custom-actions UI
+suite already failed before this work (script-menu popup at
+`checkScriptMenus`, then the zoom-button toolbar check); that is unrelated and
+still open. Light/dark default/narrow screenshots passed an independent review.
+Live switching to a dark theme leaves FOX menu check boxes white until restart
+(their box colour is captured when menus are created); this affects all menu
+checks and is recorded as a separate issue.
 
 Requested improvements remain pending:
 
-- Separate manually configured Trash column widths.
-- Left-align Size; move Show Custom Toolbar from Tools to View.
 - Archive-folder extraction performance. Earlier work is preserved in
   [archive-workflow-ideas.md](docs/design/archive-workflow-ideas.md):
   archivemount-ng benchmarks were faster, but write integrity/packaging blocked

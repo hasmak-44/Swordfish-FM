@@ -32,6 +32,12 @@ and close older Swordfish windows before trying a different build.
   Extract Here also recognises upper-case extensions such as `.ZIP`.
 - Fixed permanent-delete reselection when a refreshed remote list temporarily
   contains only its parent row. Real SMB deletion retesting remains required.
+- Trash has its own column widths. Preferences > File List > Column widths
+  offers Trash beside the left and right panels, listing only Trash's columns
+  (Name, Size, Type, Original Location, Trashed On); resizing Trash columns no
+  longer changes folder widths and vice versa.
+- The Size column is left-aligned.
+- Show Custom Toolbar moved from the Tools menu to View > Custom Toolbar.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

@@ -184,6 +184,7 @@ protected:
     FXuint origpath_size = 0;
     std::map<FXuint, FXuint> normalColumnWidths;
     FXuint columnSizingMode = 0;
+    FXuint trashSizingMode = 0;
     FXbool columnFitDirty = true;
     std::vector<FXint> columnFitWidths;
     FXWindow* focuswindow = NULL;                       // Window used to test focus
@@ -529,6 +530,8 @@ public:
     void setColumnSizing(const ColumnSizing&);
     static void saveColumnSizing(FXSettings&, const char*, const FXString&, const ColumnSizing&);
     static ColumnSizing loadColumnSizing(FXSettings&, const char*, const FXString&, const ColumnSizing&);
+    // Trash defaults are shared by both panels and apply when a list enters Trash
+    static ColumnSizing trashColumnSizing(FXSettings&);
     FXString columnSettingsSection;
     virtual long showColumnMenu(FXEvent*);
     virtual void moveColumn(FXint, FXint);

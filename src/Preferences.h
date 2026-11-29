@@ -112,6 +112,7 @@ private:
     friend class ProgramSettingsSmokeTest;
     friend class PaneColumnsRegression;
     friend class ColumnWidthsRegression;
+    friend class TrashWidthsRegression;
 #if defined(linux) && defined(XFE_AUTOMOUNTER)
     FXGroupBox* automountgroup = NULL;
 #endif
@@ -234,11 +235,18 @@ private:
     FXListBox* columnPane = NULL;
     FXListBox* widthPane = NULL;
     FXCheckButton* autoColumnWidths = NULL;
-    FXSpinner* columnWidths[NMAX_COLS] = {};
-    FXbool paneAutoWidths[2] = {};
-    FXbool paneWidthChanges[2] = {};
-    FXint paneManualWidths[2][NMAX_COLS] = {};
+    FXLabel* columnWidthsNote = NULL;
+    // Indexed by column id - ID_COL_NAME; the last two rows are Trash only
+    FXSpinner* columnWidths[NMAX_COLS + 2] = {};
+    FXLabel* columnWidthLabels[NMAX_COLS + 2] = {};
+    // Width selections: left panel, right panel, Trash
+    FXbool paneAutoWidths[3] = {};
+    FXbool paneWidthChanges[3] = {};
+    FXint paneManualWidths[3][NMAX_COLS + 2] = {};
     FXint selectedColumnPane = 0;
+    FXint selectedWidthPane = 0;
+    void loadPaneWidths();
+    void storePaneWidths();
     std::vector<FXuint> paneColumns[2];
     void loadPaneColumns();
     void storePaneColumns();

@@ -1738,19 +1738,24 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     widthPane = new FXListBox(widthsPage, this, ID_COLUMN_PANE, FRAME_SUNKEN | FRAME_THICK | LAYOUT_FILL_X);
     widthPane->appendItem(_("Left / Top Panel"));
     widthPane->appendItem(_("Right / Bottom Panel"));
-    widthPane->setNumVisible(2);
+    widthPane->appendItem(_("Trash"));
+    widthPane->setNumVisible(3);
     autoColumnWidths = new FXCheckButton(widthsPage, _("Automatically fit columns to the widest item"),
                                          this, ID_COLUMN_WIDTH, JUSTIFY_LEFT | ICON_BEFORE_TEXT | LAYOUT_FILL_X);
-    new FXLabel(widthsPage, _("Clear automatic fitting to edit widths.\nChanges affect only new tabs in this panel."),
-                NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
+    columnWidthsNote = new FXLabel(widthsPage,
+                                   _("Clear automatic fitting to edit widths.\nChanges affect only new tabs in this panel."),
+                                   NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
     group = new FXGroupBox(widthsPage, _("Default column widths"),
                            GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
     matrix = new FXMatrix(group, 2, MATRIX_BY_COLUMNS | LAYOUT_FILL_X);
     new FXLabel(matrix, _("Column"), NULL, JUSTIFY_LEFT);
     new FXLabel(matrix, _("Width (pixels)"), NULL, JUSTIFY_LEFT);
-    for (FXuint column = 0; column < NMAX_COLS; ++column)
+    for (FXuint column = 0; column < NMAX_COLS + 2; ++column)
     {
-        new FXLabel(matrix, getHeaderName(FileList::ID_COL_NAME + column), NULL, JUSTIFY_LEFT | LAYOUT_CENTER_Y);
+        FXuint id = FileList::ID_COL_NAME + column;
+        FXString name = id == FileList::ID_COL_ORIGPATH ? _("Original Location") :
+                        id == FileList::ID_COL_DELDATE ? _("Trashed On") : getHeaderName(id);
+        columnWidthLabels[column] = new FXLabel(matrix, name, NULL, JUSTIFY_LEFT | LAYOUT_CENTER_Y);
         columnWidths[column] = new FXSpinner(matrix, 6, this, ID_COLUMN_WIDTH, FRAME_SUNKEN | FRAME_THICK);
         columnWidths[column]->setRange(32, 10000);
     }
@@ -4254,14 +4259,20 @@ long PreferencesBox::onCmdRestoreKeyBindings(FXObject*, FXSelector, void*)
 void PreferencesBox::storePaneColumns()
 {
     paneColumns[selectedColumnPane].assign(idCol, idCol + nbCols);
-    if (paneAutoWidths[selectedColumnPane] != autoColumnWidths->getCheck())
-        paneWidthChanges[selectedColumnPane] = true;
-    paneAutoWidths[selectedColumnPane] = autoColumnWidths->getCheck();
-    for (FXuint column = 0; column < NMAX_COLS; ++column)
+    storePaneWidths();
+}
+
+void PreferencesBox::storePaneWidths()
+{
+    if (paneAutoWidths[selectedWidthPane] != autoColumnWidths->getCheck())
+        paneWidthChanges[selectedWidthPane] = true;
+    paneAutoWidths[selectedWidthPane] = autoColumnWidths->getCheck();
+    for (FXuint column = 0; column < NMAX_COLS + 2; ++column)
     {
+        if (!columnWidths[column]->shown()) continue;
         FXint size = columnWidths[column]->getValue();
-        if (size != paneManualWidths[selectedColumnPane][column]) paneWidthChanges[selectedColumnPane] = true;
-        paneManualWidths[selectedColumnPane][column] = size;
+        if (size != paneManualWidths[selectedWidthPane][column]) paneWidthChanges[selectedWidthPane] = true;
+        paneManualWidths[selectedWidthPane][column] = size;
     }
 }
 
@@ -4281,11 +4292,35 @@ void PreferencesBox::loadPaneColumns()
     for (FXuint id : paneColumns[selectedColumnPane]) listcol->appendItem(getHeaderName(id));
     listcol->disableItem(0);
     if (nbCols > 1) listcol->selectItem(1);
-    autoColumnWidths->setCheck(paneAutoWidths[selectedColumnPane]);
-    for (FXuint column = 0; column < NMAX_COLS; ++column)
+    loadPaneWidths();
+}
+
+void PreferencesBox::loadPaneWidths()
+{
+    FXbool trash = selectedWidthPane == 2;
+    autoColumnWidths->setCheck(paneAutoWidths[selectedWidthPane]);
+    columnWidthsNote->setText(trash ?
+                              _("Clear automatic fitting to edit widths.\nChanges apply the next time a panel opens Trash.") :
+                              _("Clear automatic fitting to edit widths.\nChanges affect only new tabs in this panel."));
+    for (FXuint column = 0; column < NMAX_COLS + 2; ++column)
     {
-        columnWidths[column]->setValue(paneManualWidths[selectedColumnPane][column]);
+        FXuint id = FileList::ID_COL_NAME + column;
+        FXbool trashColumn = id == FileList::ID_COL_NAME || id == FileList::ID_COL_SIZE || id == FileList::ID_COL_TYPE ||
+                             id == FileList::ID_COL_ORIGPATH || id == FileList::ID_COL_DELDATE;
+        FXbool visible = trash ? trashColumn : column < NMAX_COLS;
+        if (visible)
+        {
+            columnWidthLabels[column]->show();
+            columnWidths[column]->show();
+        }
+        else
+        {
+            columnWidthLabels[column]->hide();
+            columnWidths[column]->hide();
+        }
+        columnWidths[column]->setValue(paneManualWidths[selectedWidthPane][column]);
     }
+    columnWidths[0]->getParent()->recalc();
     onUpdColumnWidths(NULL, 0, NULL);
 }
 
@@ -4295,28 +4330,40 @@ void PreferencesBox::resetPaneColumns()
     paneColumns[0] = explorer->getLeftPanel()->getList()->getColumnLayout();
     paneColumns[1] = explorer->getRightPanel()->getList()->getColumnLayout();
     FileList* lists[] = {explorer->getLeftPanel()->getList(), explorer->getRightPanel()->getList()};
-    for (FXuint pane = 0; pane < 2; ++pane)
+    for (FXuint pane = 0; pane < 3; ++pane)
     {
         paneWidthChanges[pane] = false;
         // Show the saved defaults, not widths adjusted in the current tab
-        FileList::ColumnSizing defaults = lists[pane]->defaultColumnSizing();
+        FileList::ColumnSizing defaults = pane < 2 ? lists[pane]->defaultColumnSizing() :
+                                          FileList::trashColumnSizing(getApp()->reg());
         paneAutoWidths[pane] = defaults.mode != FileList::ColumnSizing::MANUAL;
-        for (FXuint column = 0; column < NMAX_COLS; ++column)
-            paneManualWidths[pane][column] = defaults.widths[FileList::ID_COL_NAME + column];
+        for (FXuint column = 0; column < NMAX_COLS + 2; ++column)
+        {
+            auto width = defaults.widths.find(FileList::ID_COL_NAME + column);
+            paneManualWidths[pane][column] = width != defaults.widths.end() ? static_cast<FXint>(width->second) : 120;
+        }
     }
     selectedColumnPane = explorer->getCurrentPanel() == explorer->getRightPanel() ? 1 : 0;
+    selectedWidthPane = selectedColumnPane;
     columnPane->setCurrentItem(selectedColumnPane);
-    widthPane->setCurrentItem(selectedColumnPane);
+    widthPane->setCurrentItem(selectedWidthPane);
     loadPaneColumns();
 }
 
 long PreferencesBox::onCmdColumnPane(FXObject* sender, FXSelector, void*)
 {
+    FXint pane = sender == widthPane ? widthPane->getCurrentItem() : columnPane->getCurrentItem();
     storePaneColumns();
-    selectedColumnPane = sender == widthPane ? widthPane->getCurrentItem() : columnPane->getCurrentItem();
-    columnPane->setCurrentItem(selectedColumnPane);
-    widthPane->setCurrentItem(selectedColumnPane);
-    loadPaneColumns();
+    selectedWidthPane = pane;
+    widthPane->setCurrentItem(selectedWidthPane);
+    // Trash has fixed columns, so it only changes the width selection
+    if (pane < 2)
+    {
+        selectedColumnPane = pane;
+        columnPane->setCurrentItem(selectedColumnPane);
+        loadPaneColumns();
+    }
+    else loadPaneWidths();
     return 1;
 }
 
@@ -4325,7 +4372,7 @@ long PreferencesBox::onUpdColumnWidths(FXObject*, FXSelector, void*)
     FXbool automatic = autoColumnWidths->getCheck();
     FXColor ink = automatic ? themeBlend(DialogColors::field, DialogColors::text, 0.55) : DialogColors::text;
     FXColor edge = automatic ? ink : DialogColors::outline;
-    for (FXuint column = 0; column < NMAX_COLS; ++column)
+    for (FXuint column = 0; column < NMAX_COLS + 2; ++column)
     {
         if (!automatic) columnWidths[column]->enable();
         else columnWidths[column]->disable();
@@ -4340,7 +4387,7 @@ long PreferencesBox::onUpdColumnWidths(FXObject*, FXSelector, void*)
 
 long PreferencesBox::onCmdColumnWidths(FXObject*, FXSelector, void*)
 {
-    paneWidthChanges[selectedColumnPane] = true;
+    paneWidthChanges[selectedWidthPane] = true;
     return onUpdColumnWidths(NULL, 0, NULL);
 }
 
@@ -4741,6 +4788,15 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
         for (FXuint column = 0; column < NMAX_COLS; ++column)
             sizing.widths[FileList::ID_COL_NAME + column] = paneManualWidths[pane][column];
         FileList::saveColumnSizing(getApp()->reg(), section, "default", sizing);
+    }
+    if (paneWidthChanges[2])
+    {
+        FileList::ColumnSizing sizing;
+        sizing.mode = paneAutoWidths[2] ? FileList::ColumnSizing::AUTO_FIT : FileList::ColumnSizing::MANUAL;
+        const FXuint trashColumns[] = {FileList::ID_COL_NAME, FileList::ID_COL_SIZE, FileList::ID_COL_TYPE,
+                                       FileList::ID_COL_ORIGPATH, FileList::ID_COL_DELDATE};
+        for (FXuint id : trashColumns) sizing.widths[id] = paneManualWidths[2][id - FileList::ID_COL_NAME];
+        FileList::saveColumnSizing(getApp()->reg(), "TRASH COLUMNS", "default", sizing);
     }
 
 #if defined(linux) && defined(XFE_AUTOMOUNTER)

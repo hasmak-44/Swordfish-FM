@@ -1569,7 +1569,6 @@ CustomActionsUI::CustomActionsUI(XFileExplorer* window, FXDockSite* dock, FXMenu
     mainTitle = new FXMenuTitle(bar, _("Custom &Actions"), NULL, mainPane);
     new FXMenuSeparator(tools);
     new FXMenuCommand(tools, _("Custom Actions..."), minirunicon, this, ID_EDIT);
-    new FXMenuCheck(tools, _("Show Custom Toolbar"), this, ID_TOGGLE);
     rebuild();
     if (!storageRoot.empty())
     {

@@ -205,7 +205,7 @@ folder exposes its descendants as a dropdown; checked descendants are not
 duplicated outside it. Separators divide toolbar groups. Unavailable context
 actions are hidden; toolbar actions are disabled. Context submenus always
 include an editing entry, even with no configured/applicable actions.
-**Tools → Show Custom Toolbar** toggles this independent toolbar; its far-right
+**View → Custom Toolbar** toggles this independent toolbar; its far-right
 **Settings** button opens the editor with an **Edit Custom Actions** tooltip.
 Custom-action toolbar contents remain separate from the built-in toolbars.
 In **Preferences → Appearance → Toolbar → Tool Bar Icon Size**, choose the **16 px**,

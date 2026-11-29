@@ -1947,6 +1947,188 @@ public:
     }
 };
 
+// Select Trash in Preferences > Column widths, edit its own widths and accept
+class TrashWidthsRegression : public FXObject
+{
+    PreferencesBox* preferences;
+public:
+    FXbool checked = false;
+    explicit TrashWidthsRegression(PreferencesBox* box) : preferences(box) {}
+    static void applyScreenshotTheme(PreferencesBox& box, XFileExplorer* explorer)
+    {
+        for (const Theme& theme : box.Themes)
+            if (theme.name == (getenv("SWORDFISH_TEST_COLUMNS_DARK") ? "Dark" : "Clearlooks"))
+                explorer->applyTheme(theme);
+    }
+    static FXuint row(FXuint id) { return id - FileList::ID_COL_NAME; }
+    FXint visibleRows(std::vector<FXString>* names = NULL)
+    {
+        FXint count = 0;
+        for (FXuint column = 0; column < NMAX_COLS + 2; ++column)
+        {
+            assert(preferences->columnWidthLabels[column]->shown() == preferences->columnWidths[column]->shown());
+            if (!preferences->columnWidths[column]->shown()) continue;
+            ++count;
+            if (names) names->push_back(preferences->columnWidthLabels[column]->getText());
+        }
+        return count;
+    }
+    void screenshot(const char* name)
+    {
+        FXApp* app = preferences->getApp();
+        app->repaint();
+        app->flush(true);
+        captureTransferWindow(preferences->id(), name);
+    }
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        assert(preferences->widthPane->getNumItems() == 3 && preferences->widthPane->getItemText(2) == "Trash");
+        FXint leftName = preferences->paneManualWidths[0][0];
+        preferences->widthPane->setCurrentItem(2);
+        preferences->onCmdColumnPane(preferences->widthPane, 0, NULL);
+        std::vector<FXString> names;
+        assert(visibleRows(&names) == 5);
+        assert(std::find(names.begin(), names.end(), "Trashed On") != names.end() &&
+               std::find(names.begin(), names.end(), "Original Location") != names.end() &&
+               std::find(names.begin(), names.end(), "Permissions") == names.end());
+        assert(preferences->columnWidthsNote->getText().find("Trash") >= 0);
+        // Folder columns keep their own pane selection
+        assert(preferences->columnPane->getCurrentItem() < 2);
+        preferences->autoColumnWidths->setCheck(false);
+        preferences->columnWidths[row(FileList::ID_COL_NAME)]->setValue(301);
+        preferences->columnWidths[row(FileList::ID_COL_ORIGPATH)]->setValue(333);
+        preferences->columnWidths[row(FileList::ID_COL_DELDATE)]->setValue(177);
+        preferences->onCmdColumnWidths(NULL, 0, NULL);
+        preferences->widthPane->setCurrentItem(0);
+        preferences->onCmdColumnPane(preferences->widthPane, 0, NULL);
+        assert(visibleRows() == NMAX_COLS && preferences->columnWidths[0]->getValue() == leftName);
+        preferences->widthPane->setCurrentItem(2);
+        preferences->onCmdColumnPane(preferences->widthPane, 0, NULL);
+        assert(!preferences->autoColumnWidths->getCheck() &&
+               preferences->columnWidths[row(FileList::ID_COL_NAME)]->getValue() == 301 &&
+               preferences->columnWidths[row(FileList::ID_COL_DELDATE)]->getValue() == 177);
+        if (getenv("SWORDFISH_TEST_TRANSFER_SCREENSHOTS"))
+        {
+            preferences->show(PLACEMENT_OWNER);
+            preferences->selectCategory(PreferencesBox::FILE_LIST);
+            FXTabBook* tabs = preferences->categories[PreferencesBox::FILE_LIST].tabs;
+            for (FXWindow* child = tabs->getFirst(); child; child = child->getNext())
+            {
+                FXTabItem* tab = dynamic_cast<FXTabItem*>(child);
+                if (tab && tab->getText() == "Column widths") tabs->setCurrent(tabs->indexOfChild(child) / 2);
+            }
+            preferences->layout();
+            pumpTransferEvents(*preferences->getApp(), 200000000LL);
+            screenshot("trash-widths");
+            preferences->resize(620, 440);
+            preferences->layout();
+            pumpTransferEvents(*preferences->getApp(), 200000000LL);
+            screenshot("trash-widths-narrow");
+        }
+        checked = true;
+        preferences->onCmdAccept(NULL, 0, NULL);
+        return 1;
+    }
+};
+
+static void captureOnePanel(FXApp& app, XFileExplorer* explorer, const char* name)
+{
+    const FXbool tree = explorer->getDirPanel()->shown(), two = explorer->getRightPanel()->shown();
+    const FXuint previous = tree ? (two ? XFileExplorer::ID_SHOW_FOLDERS_TWO_PANELS : XFileExplorer::ID_SHOW_FOLDERS_ONE_PANEL)
+                                 : (two ? XFileExplorer::ID_SHOW_TWO_PANELS : XFileExplorer::ID_SHOW_ONE_PANEL);
+    const FXint x = explorer->getX(), y = explorer->getY(), w = explorer->getWidth(), h = explorer->getHeight();
+    explorer->handle(NULL, FXSEL(SEL_COMMAND, XFileExplorer::ID_SHOW_ONE_PANEL), NULL);
+    explorer->position(0, 0, 1240, 600);
+    explorer->raise();
+    pumpTransferEvents(app, 300000000LL);
+    // Update handlers retitle the panel menus; lay out afterwards so the menu bar has no stale gap
+    app.forceRefresh();
+    explorer->layout();
+    pumpTransferEvents(app, 100000000LL);
+    app.repaint();
+    app.flush(true);
+    captureTransferWindow(explorer->id(), name);
+    explorer->handle(NULL, FXSEL(SEL_COMMAND, previous), NULL);
+    explorer->position(x, y, w, h);
+    pumpTransferEvents(app, 100000000LL);
+    assert(explorer->getDirPanel()->shown() == tree && explorer->getRightPanel()->shown() == two);
+}
+
+static void checkTrashColumnWidths(FXApp& app, XFileExplorer* explorer)
+{
+    FilePanel* panel = explorer->getLeftPanel();
+    FileList* list = panel->getList();
+    TabButtons::State saved = panel->getTabButtons()->saveState();
+    FXString folder = list->getDirectory();
+    FXString trash = xf_trashdatahome() + PATHSEPSTRING TRASHFILESPATH;
+    assert(system(("mkdir -p " + xf_quote(trash)).text()) == 0);
+    writeConflictFile(trash + "/trashed-width-check.txt", "trash");
+    FXbool leftDefault = app.reg().existingEntry("LEFT PANEL", "column_modedefault");
+    FXString leftMode = app.reg().readStringEntry("LEFT PANEL", "column_modedefault", "");
+    FileList::ColumnSizing folderSizing = list->getColumnSizing();
+    folderSizing.mode = FileList::ColumnSizing::MANUAL;
+    folderSizing.widths[FileList::ID_COL_NAME] = 222;
+    list->setColumnSizing(folderSizing);
+
+    const FXbool screenshots = getenv("SWORDFISH_TEST_TRANSFER_SCREENSHOTS") != NULL;
+    const std::vector<FXString> samples = {trash + "/large-trashed-archive.tar", folder + "/size-sample-large.bin",
+                                           folder + "/size-sample-small.txt"};
+    if (screenshots)
+        for (size_t i = 0; i < samples.size(); ++i)
+            writeConflictFile(samples[i], FXString('x', i == 2 ? 42 : 1234567 / (FXint)(i + 1)).text());
+    PreferencesBox preferences(explorer);
+    Theme originalTheme = Theme::current(&app);
+    if (screenshots) TrashWidthsRegression::applyScreenshotTheme(preferences, explorer);
+    preferences.create();
+    TrashWidthsRegression driver(&preferences);
+    app.addTimeout(&driver, 1, 10);
+    preferences.execute(PLACEMENT_OWNER);
+    assert(driver.checked);
+    assert(app.reg().readUnsignedEntry("TRASH COLUMNS", "column_modedefault", 0) == FileList::ColumnSizing::MANUAL);
+    assert(app.reg().readUnsignedEntry("TRASH COLUMNS",
+                                       ("widthdefault_" + FXStringVal(FileList::ID_COL_DELDATE)).text(), 0) == 177);
+    assert(app.reg().existingEntry("LEFT PANEL", "column_modedefault") == leftDefault &&
+           FXString(app.reg().readStringEntry("LEFT PANEL", "column_modedefault", "")) == leftMode);
+
+    list->setDirectory(trash);
+    list->scan(true);
+    list->layout();
+    assert(list->getNumHeaders() == 5);
+    assert(list->getHeaderSize(list->getHeaderIndex(FileList::ID_COL_NAME)) == 301);
+    assert(list->getHeaderSize(list->getHeaderIndex(FileList::ID_COL_ORIGPATH)) == 333);
+    assert(list->getHeaderSize(list->getHeaderIndex(FileList::ID_COL_DELDATE)) == 177);
+    if (screenshots)
+    {
+        preferences.hide();
+        captureOnePanel(app, explorer, "trash-list");
+    }
+    // Resizing a Trash column leaves the folder widths alone
+    list->setHeaderSize(0, 288);
+    list->onHeaderChanged(NULL, 0, NULL);
+    list->onConfigure(NULL, 0, NULL);
+    assert(list->getHeaderSize(0) == 288);
+    assert(list->getColumnSizing().widths[FileList::ID_COL_NAME] == 222);
+    // Re-applying folder widths (as Preferences does for every tab) leaves Trash headers alone
+    list->setColumnSizing(folderSizing);
+    assert(list->getHeaderSize(0) == 288);
+    list->setDirectory(folder);
+    list->scan(true);
+    list->layout();
+    assert(list->getHeaderIndex(FileList::ID_COL_DELDATE) < 0 && list->getHeaderSize(0) == 222);
+    if (screenshots)
+    {
+        captureOnePanel(app, explorer, "size-left-aligned");
+        explorer->applyTheme(originalTheme);
+    }
+
+    app.reg().deleteSection("TRASH COLUMNS");
+    assert(unlink((trash + "/trashed-width-check.txt").text()) == 0);
+    if (screenshots)
+        for (const FXString& sample : samples) assert(unlink(sample.text()) == 0);
+    panel->getTabButtons()->restoreState(saved);
+    puts("PASS: Preferences offers Trash column widths; they apply when a panel opens Trash and stay separate from folder widths");
+}
+
 static void checkColumnWidthPreferences(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
 {
     FileList* left = explorer->getLeftPanel()->getList();
@@ -2713,6 +2895,7 @@ int main(int argc, char** argv)
     if (getenv("SWORDFISH_TEST_COLUMNS_ONLY"))
     {
         checkColumnWidthPreferences(app, explorer, fixture);
+        checkTrashColumnWidths(app, explorer);
         std::fflush(stdout);
         std::_Exit(0);
     }
@@ -2937,6 +3120,7 @@ int main(int argc, char** argv)
     files->setDirectory(data);
     puts("PASS: Preferences edits left/right columns independently, Cancel discards, Accept applies immediately to every tab");
     checkColumnWidthPreferences(app, explorer, fixture);
+    checkTrashColumnWidths(app, explorer);
     assert(explorer->onCmdUserManual(NULL, 0, NULL) == 1);
     for (int i = 0; i < 500 && access(browserLog.text(), F_OK) != 0; ++i)
     {
