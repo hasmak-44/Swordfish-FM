@@ -1494,7 +1494,16 @@ long FileSearch::onCmdUnreadable(FXObject*, FXSelector, void*)
     const size_t shown = FXMIN(folders.size(), shownmax);
     for (size_t i = 0; i < shown; i++)
     {
-        list += FXString(folders[i].c_str()) + "\n";
+        // Keep each path within one message line so long paths cannot hide the summary
+        FXString path(folders[i].c_str());
+        const FXint maxchars = MAX_MESSAGE_LENGTH - 6;
+        if (path.count() > maxchars)
+        {
+            const FXint head = path.validate(maxchars / 2 - 2);
+            const FXint tail = path.validate(path.length() - (maxchars / 2 - 1));
+            path = path.left(head) + "..." + path.right(path.length() - tail);
+        }
+        list += path + "\n";
     }
     if (count > shown)
     {
