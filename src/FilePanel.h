@@ -13,6 +13,7 @@
 #include "HistInputDialog.h"
 #include "ArchInputDialog.h"
 #include "DirPanel.h"
+#include "BackgroundImage.h"
 
 
 // Typedef for the map between program string identifiers and integer indexes
@@ -26,7 +27,7 @@ struct FileDropRequest
     std::vector<FXString> sources;
 };
 
-class FilePanel : public FXVerticalFrame
+class FilePanel : public FXVerticalFrame, public BackgroundImageOwner
 {
     FXDECLARE(FilePanel)
 protected:
@@ -528,6 +529,11 @@ public:
         if (window == statusbar) return "status";
         if (window == tabbar) return "tabs";
         return FXString::null;
+    }
+    // The status bar keeps its solid theme colour so its text stays readable over busy images
+    FXbool allowsBackgroundImage(const FXWindow* window) const override
+    {
+        return !statusbar || (window != statusbar && !window->isChildOf(statusbar));
     }
 
     // Set ignore case
