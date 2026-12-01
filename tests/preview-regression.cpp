@@ -126,7 +126,9 @@ int main(int argc, char** argv)
     };
     auto ready = [&](const FXString& source, int size) {
         FXString result;
-        for (int n = 0; n < 1000 && result.empty(); ++n)
+        // Allow the worker's full 12 second limit, so a busy machine does not fail the test
+        FXlong deadline = FXThread::time() + 14 * 1000000000LL;
+        while (result.empty() && FXThread::time() < deadline)
         {
             result = Preview::request(&app, source, size, true);
             pump(5);

@@ -861,7 +861,7 @@ long OpenWithResponder::handle(FXObject*, FXSelector, void*)
         testApp->addTimeout(this, 1, 20);
         return 1;
     }
-    showedType = findText(dialog, "Open Song One.mp3 (audio/mpeg) with:") != NULL;
+    showedType = findText(dialog, "Open Song One.mp3\n(audio/mpeg) with:") != NULL;
     dialog->setText(command);
     if (remember) dialog->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_TOGGLE_OPTION), NULL);
     dialog->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
@@ -1349,9 +1349,14 @@ int main(int argc, char** argv)
     pump(app, 1700);
     assert(parent->getNumChildren() == 793 && !busyCursor);
     remoteTree->setDirectory(remote + "/folder-792/subfolder", false);
-    pump(app, 600);
+    const FXTime deepPathDeadline = FXThread::time() + 3000000000LL;
+    do { pump(app, 20); }
+    while ((busyCursor || RemoteDirectory::loading(remoteTree)) && FXThread::time() < deepPathDeadline);
     assert(remoteTree->getDirectory() == remote + "/folder-792/subfolder");
-    assert(!busyCursor && remoteFilesystemCalls == 0);
+    if (busyCursor || RemoteDirectory::loading(remoteTree) || remoteFilesystemCalls)
+        fprintf(stderr, "Remote deep path: busy=%d loading=%d filesystem calls=%d\n", busyCursor,
+                RemoteDirectory::loading(remoteTree), remoteFilesystemCalls);
+    assert(!busyCursor && !RemoteDirectory::loading(remoteTree) && remoteFilesystemCalls == 0);
     RemoteDirectory::release(remoteTree);
     puts("PASS: legacy Tree batches and asynchronous deep-path synchronization without per-entry filesystem calls");
 

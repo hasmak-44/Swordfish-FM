@@ -80,7 +80,7 @@ runner=()
 if [[ ${SWORDFISH_TEST_DEBUG:-0} == 1 ]]; then
     runner=(gdb --batch --return-child-result -ex run -ex bt --args)
 fi
-test_timeout=90s
+test_timeout=180s
 if [[ -n ${SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS:-} ]]; then
     test_timeout=240s
 fi

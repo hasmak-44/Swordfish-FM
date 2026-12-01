@@ -52,7 +52,7 @@ The codebase is organized around an XFE-style single-application GUI rather than
 - `src/main.cpp` boots the app and initializes the FOX/X11 environment.
 - `src/XFileExplorer.{h,cpp}` is the main window and top-level controller for menus, toolbars, tabs, window layout, bookmarks, and panel state.
 - `src/FilePanel.{h,cpp}`, `src/DirPanel.{h,cpp}`, and `src/FileList.{h,cpp}` implement the file browsing panes and their behavior.
-- `src/SearchWindow.*`, `src/TextWindow.*`, `src/CommandWindow.*`, and the dialog helpers under `src/` handle search results, text viewing/editing, command execution, and other modal workflows.
+- `src/FileSearch.*`, `src/SearchEngine.*`, `src/TextWindow.*`, `src/CommandWindow.*`, and the dialog helpers under `src/` handle filename search, text viewing/editing, command execution, and other modal workflows.
 - `icons/` and the top-level resource files provide default theme/icon assets and desktop metadata; `portable/` contains the relocatable Linux bundle and launcher logic.
 - `automount/` and integration files around the repo handle desktop mount support and platform-specific behavior.
 

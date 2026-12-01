@@ -95,6 +95,7 @@ FXbool xf_editFiles(FXWindow* owner, const vector_FXString& paths, const FXStrin
 
 // Returns false when the launch was cancelled or handled here (Open With, Settings, system default once).
 FXbool xf_prepareAssociation(FXWindow* owner, const FXString& command, const FXString& path,
-                             FXuint openWithId, FXObject* preferencesTarget, FXuint preferencesId);
+                             FXuint openWithId, FXObject* preferencesTarget, FXuint preferencesId,
+                             FXbool waitCursorActive = false);
 
 #endif

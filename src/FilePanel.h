@@ -32,6 +32,7 @@ class FilePanel : public FXVerticalFrame
 protected:
     FilePanel* current = NULL;
     FileList* list = NULL;
+    FileList* actionlist = NULL;                          // List served by handleOnList(), e.g. search results
     FilePanel* next = NULL;
     DirPanel* dirpanel = NULL;
     PathLinker* pathlink = NULL;
@@ -91,6 +92,20 @@ protected:
     FXColor attenclr = FXRGB(0, 0, 0);
     FXbool sameFileType = false;                           // Flag indicating that two selected items have
                                                            // the same file type (files or directories)
+
+    // The list the file actions apply to and the window their dialogs belong to
+    FileList* targetList() const
+    {
+        return actionlist ? actionlist : list;
+    }
+    FXWindow* dialogOwner()
+    {
+        return actionlist ? (FXWindow*)actionlist->getShell() : (FXWindow*)this;
+    }
+    FXString targetDirectory() const;
+    void deselectParentItem(FileList* l);
+    FXbool checkTargetParents(FileList* l);
+    void refreshAfterAction(FileList* l);
 public:
 
     FilePanel(FXWindow* owner, const char*, FXComposite*, DirPanel*, FXuint*, FXuint, FXuint name_size = 200,
@@ -119,7 +134,10 @@ public:
     void showActiveIcon(FXbool);
     void execFile(FXString, FXbool explicitAction = false);
     void runInTerminal(FXString);
-    int readScriptDir(FXWindow*, FXMenuPane*, FXString, std::vector<FXMenuPane*>&);
+    enum ArchiveMenuKind { MENU_NOT_ARCHIVE, MENU_ARCHIVE, MENU_COMPRESSED, MENU_PACKAGE };
+    static ArchiveMenuKind archiveMenuKind(const FXString& name);
+    int readScriptDir(FXWindow*, FXMenuPane*, FXString, std::vector<FXMenuPane*>&,
+                      FXObject* target = NULL, FXSelector selector = 0);
     void createArchiveFromDrop(const FXString&, const std::vector<FXString>&);
     void extractArchiveFromDrop(const FXString&, const FXString&);
     void refreshPanelsShowing(const FXString&);
@@ -310,7 +328,7 @@ public:
     long onCmdFileToPlace(FXObject*, FXSelector, void*);
     long onCmdContextRename(FXObject*, FXSelector, void*);
     long onUpdContextRename(FXObject*, FXSelector, void*);
-    long bulkRename(FXObject*, const FXString&, const FXString&, int);
+    long bulkRename(FXObject*, const FXString&, const std::vector<FXString>&);
     int bulkRenameFolderItem() const;
     long onCmdFileTrash(FXObject*, FXSelector, void*);
     long onCmdFileRestore(FXObject*, FXSelector, void*);
@@ -375,6 +393,9 @@ public:
 #endif
 
 public:
+
+    // Run a file action (open, copy, trash, properties...) on the selection of another list
+    long handleOnList(FileList* l, FXObject* sender, FXSelector sel, void* ptr = NULL);
 
     // Change path text
     void setPathText(FXString title)

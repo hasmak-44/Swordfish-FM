@@ -44,7 +44,7 @@
 #include "FileDialog.h"
 #include "help.h"
 #include "DirHistBox.h"
-#include "SearchWindow.h"
+#include "FileSearch.h"
 #include "XFileExplorer.h"
 #include "Theme.h"
 #include "CustomActionsUI.h"
@@ -2489,234 +2489,9 @@ void XFileExplorer::saveConfig(FXbool restarting)
         getApp()->reg().writeStringEntry("DIR PANEL", "sort_func", sort_func.text());
         getApp()->reg().writeUnsignedEntry("DIR PANEL", "hidden_dir", dirpanel->shownHiddenFiles());
 
-        // Search panel options
-        if (searchwindow)
+        if (filesearch)
         {
-            // Search dialog properties
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "search_xpos", (FXuint)searchwindow->getX());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "search_ypos", (FXuint)searchwindow->getY());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "search_width", (FXuint)searchwindow->getWidth());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "search_height", (FXuint)searchwindow->getHeight());
-
-            // Search panel options
-            if (!restarted)
-            {
-                saveColumnWidths(getApp()->reg(), searchwindow, "SEARCH PANEL");
-            }
-            FXint directoryColumn = searchwindow->getHeaderIndex(FileList::ID_COL_DIRNAME);
-            if (directoryColumn >= 0)
-                getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "dir_size",
-                                                   searchwindow->getHeaderSize(directoryColumn));
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "showthumbnails",
-                                               (FXuint)searchwindow->shownThumbnails());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "find_ignorecase",
-                                               (FXuint)searchwindow->getFindIgnoreCase());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "find_hidden", (FXuint)searchwindow->getFindHidden());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "grep_ignorecase",
-                                               (FXuint)searchwindow->getGrepIgnoreCase());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "moreoptions", (FXuint)searchwindow->shownMoreOptions());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "liststyle", (FXuint)searchwindow->getListStyle());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "dirs_first", (FXuint)searchwindow->getDirsFirst());
-            getApp()->reg().writeUnsignedEntry("SEARCH PANEL", "ignore_case", (FXuint)searchwindow->getIgnoreCase());
-
-            // Get and write sort function for search window
-            if (searchwindow->getSortFunc() == FileList::ascendingCase)
-            {
-                sort_func = "ascendingCase";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingCaseMix)
-            {
-                sort_func = "ascendingCaseMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingCase)
-            {
-                sort_func = "descendingCase";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingCaseMix)
-            {
-                sort_func = "descendingCaseMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascending)
-            {
-                sort_func = "ascending";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingMix)
-            {
-                sort_func = "ascendingMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descending)
-            {
-                sort_func = "descending";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingMix)
-            {
-                sort_func = "descendingMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingDirCase)
-            {
-                sort_func = "ascendingDirCase";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingDirCaseMix)
-            {
-                sort_func = "ascendingDirCaseMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingDirCase)
-            {
-                sort_func = "descendingDirCase";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingDirCaseMix)
-            {
-                sort_func = "descendingDirCaseMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingDir)
-            {
-                sort_func = "ascendingDir";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingDirMix)
-            {
-                sort_func = "ascendingDirMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingDir)
-            {
-                sort_func = "descendingDir";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingDirMix)
-            {
-                sort_func = "descendingDirMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingSize)
-            {
-                sort_func = "ascendingSize";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingSizeMix)
-            {
-                sort_func = "ascendingSizeMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingSize)
-            {
-                sort_func = "descendingSize";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingSizeMix)
-            {
-                sort_func = "descendingSizeMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingType)
-            {
-                sort_func = "ascendingType";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingTypeMix)
-            {
-                sort_func = "ascendingTypeMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingType)
-            {
-                sort_func = "descendingType";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingTypeMix)
-            {
-                sort_func = "descendingTypeMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingExt)
-            {
-                sort_func = "ascendingExt";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingExtMix)
-            {
-                sort_func = "ascendingExtMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingExt)
-            {
-                sort_func = "descendingExt";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingExtMix)
-            {
-                sort_func = "descendingExtMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingDate)
-            {
-                sort_func = "ascendingDate";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingDateMix)
-            {
-                sort_func = "ascendingDateMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingDate)
-            {
-                sort_func = "descendingDate";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingDateMix)
-            {
-                sort_func = "descendingDateMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingUser)
-            {
-                sort_func = "ascendingUser";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingUserMix)
-            {
-                sort_func = "ascendingUserMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingUser)
-            {
-                sort_func = "descendingUser";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingUserMix)
-            {
-                sort_func = "descendingUserMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingGroup)
-            {
-                sort_func = "ascendingGroup";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingGroupMix)
-            {
-                sort_func = "ascendingGroupMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingGroup)
-            {
-                sort_func = "descendingGroup";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingGroupMix)
-            {
-                sort_func = "descendingGroupMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingPerms)
-            {
-                sort_func = "ascendingPerms";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingPermsMix)
-            {
-                sort_func = "ascendingPermsMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingPerms)
-            {
-                sort_func = "descendingPerms";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingPermsMix)
-            {
-                sort_func = "descendingPermsMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingLink)
-            {
-                sort_func = "ascendingLink";
-            }
-            else if (searchwindow->getSortFunc() == FileList::ascendingLinkMix)
-            {
-                sort_func = "ascendingLinkMix";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingLink)
-            {
-                sort_func = "descendingLink";
-            }
-            else if (searchwindow->getSortFunc() == FileList::descendingLinkMix)
-            {
-                sort_func = "descendingLinkMix";
-            }
-            else
-            {
-                sort_func = "ascendingCase";
-            }
-            getApp()->reg().writeStringEntry("SEARCH PANEL", "sort_func", sort_func.text());
+            filesearch->saveSettings();
         }
 
         // Left panel options
@@ -3555,12 +3330,6 @@ void XFileExplorer::create()
         position(getX(), getY(), width, height);
     }
 
-    // Search dialog geometry
-    search_xpos = getApp()->reg().readUnsignedEntry("SEARCH PANEL", "search_xpos", 100);
-    search_ypos = getApp()->reg().readUnsignedEntry("SEARCH PANEL", "search_ypos", 100);
-    search_width = getApp()->reg().readUnsignedEntry("SEARCH PANEL", "search_width", 800);
-    search_height = getApp()->reg().readUnsignedEntry("SEARCH PANEL", "search_height", 600);
-
     FXMainWindow::create();
     appStartupMark("window-resources-created");
 
@@ -4386,7 +4155,7 @@ XFileExplorer::~XFileExplorer()
     delete rundialog;
     delete prefsdialog;
     delete helpwindow;
-    delete searchwindow;
+    delete filesearch;
     delete bookmarkssep;
     delete bookmarksmenutitle;
     delete bookmarksmenu;
@@ -6660,18 +6429,17 @@ long XFileExplorer::onCmdConnectToServer(FXObject*, FXSelector, void*)
 long XFileExplorer::onCmdFileSearch(FXObject*, FXSelector, void*)
 {
     // Display search box
-    if (searchwindow == NULL)
+    if (filesearch == NULL)
     {
-        searchwindow = new SearchWindow(getApp(), _("Search Files and Folders"),
-                                        search_xpos, search_ypos, search_width, search_height, 0, 0, 0, 0, 0, 0);
+        filesearch = new FileSearch(getApp(), _("Search Files and Folders"));
     }
 
     // Non modal window
-    searchwindow->create();
-    searchwindow->show(PLACEMENT_DEFAULT);
+    filesearch->create();
+    filesearch->show(PLACEMENT_DEFAULT);
 
     // Set search path in search window
-    searchwindow->setSearchPath(lpanel->getCurrent()->getDirectory());
+    filesearch->setSearchPath(lpanel->getCurrent()->getDirectory());
     static FXbool searchTimed = false;
     if (!searchTimed)
     {
@@ -6686,7 +6454,7 @@ long XFileExplorer::onCmdFileSearch(FXObject*, FXSelector, void*)
 // Update file search button
 long XFileExplorer::onUpdFileSearch(FXObject* sender, FXSelector, void*)
 {
-    if (searchwindow != NULL && searchwindow->shown())
+    if (filesearch != NULL && filesearch->shown())
     {
         sender->handle(this, FXSEL(SEL_COMMAND, FXWindow::ID_DISABLE), NULL);
     }

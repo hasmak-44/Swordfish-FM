@@ -1092,6 +1092,7 @@ FXDEFMAP(IconList) IconListMap[] =
     FXMAPFUNC(SEL_TIMEOUT, FXWindow::ID_AUTOSCROLL, IconList::onAutoScroll),
     FXMAPFUNC(SEL_TIMEOUT, IconList::ID_TIPTIMER, IconList::onTipTimer),
     FXMAPFUNC(SEL_TIMEOUT, IconList::ID_LOOKUPTIMER, IconList::onLookupTimer),
+    FXMAPFUNC(SEL_TIMEOUT, IconList::ID_REDUCE_SELECTION, IconList::onReduceSelection),
     FXMAPFUNC(SEL_UNGRABBED, 0, IconList::onUngrabbed),
     FXMAPFUNC(SEL_KEYPRESS, 0, IconList::onKeyPress),
     FXMAPFUNC(SEL_KEYRELEASE, 0, IconList::onKeyRelease),
@@ -2747,6 +2748,7 @@ void IconList::setItemText(int index, const FXString& text)
     if (items[index]->getText() != text)
     {
         items[index]->setText(text);
+        ++itemRevision;
         recalc();
     }
 }
@@ -4451,6 +4453,7 @@ long IconList::onLookupTimer(FXObject*, FXSelector, void*)
 long IconList::onKeyPress(FXObject*, FXSelector, void* ptr)
 {
     FXEvent* event = (FXEvent*)ptr;
+    flushSelectionReduce();
     int index = current;
 
     flags &= ~FLAG_TIP;
@@ -4896,6 +4899,8 @@ long IconList::onLeftBtnPress(FXObject*, FXSelector, void* ptr)
     FXEvent* event = (FXEvent*)ptr;
     int index, code;
 
+    // A second click opens the whole selection, so keep it
+    cancelSelectionReduce();
     flags &= ~FLAG_TIP;
     handle(this, FXSEL(SEL_FOCUS_SELF, 0), ptr);
     if (isEnabled())
@@ -5056,9 +5061,15 @@ long IconList::onLeftBtnRelease(FXObject*, FXSelector, void* ptr)
                     }
                     else if (!(event->state & SHIFTMASK))
                     {
-                        if (state)
+                        // A plain click on an item of a multiple selection selects only that item, once it is
+                        // clear that it is not the first click of a double click
+                        if (state && (event->click_count == 1) && hasMultipleSelection())
                         {
-                            //killSelection(true);
+                            reduceitem = items[current];
+                            getApp()->addTimeout(this, ID_REDUCE_SELECTION, getApp()->getClickSpeed());
+                        }
+                        else if (state)
+                        {
                             selectItem(current, true);
                         }
                     }
@@ -5113,6 +5124,7 @@ long IconList::onLeftBtnRelease(FXObject*, FXSelector, void* ptr)
 long IconList::onRightBtnPress(FXObject*, FXSelector, void* ptr)
 {
     FXEvent* event = (FXEvent*)ptr;
+    flushSelectionReduce();
 
     endInlineEdit(true);
     flags &= ~FLAG_TIP;
@@ -5383,6 +5395,7 @@ void IconList::endInlineEdit(FXbool commit)
     FXbool hadFocus = inlineEditorHasFocus();
     inlineEditor->killFocus();
     inlineEditor->hide();
+    inlineCommitIndex = inlineIndex;
     inlineIndex = -1;
     if (hadFocus)
     {
@@ -5393,6 +5406,7 @@ void IconList::endInlineEdit(FXbool commit)
     {
         inlineTarget->tryHandle(this, FXSEL(SEL_COMMAND, inlineMessage), (void*)&text);
     }
+    inlineCommitIndex = -1;
     inlineLabel = "";
     inlineClosing = false;
 }
@@ -5516,6 +5530,7 @@ int IconList::setItem(int index, IconItem* item, FXbool notify)
 
     // Add new
     items[index] = item;
+    ++itemRevision;
 
     // Redo layout
     recalc();
@@ -5533,6 +5548,7 @@ int IconList::setItem(int index, const FXString& text, FXIcon* big, FXIcon* mini
 // Insert item
 int IconList::insertItem(int index, IconItem* item, FXbool notify)
 {
+    cancelSelectionReduce();
     int old = current;
 
     // Must have item
@@ -5551,6 +5567,7 @@ int IconList::insertItem(int index, IconItem* item, FXbool notify)
 
     // Add item to list
     items.insert(index, item);
+    ++itemRevision;
 
     // Adjust indices
     if (anchor >= index)
@@ -5694,6 +5711,7 @@ int IconList::moveItem(int newindex, int oldindex, FXbool notify)
         item = items[oldindex];
         items.erase(oldindex);
         items.insert(newindex, item);
+        ++itemRevision;
 
         // Move item down
         if (newindex < oldindex)
@@ -5794,6 +5812,7 @@ IconItem* IconList::extractItem(int index, FXbool notify)
 
     // Remove from list
     items.erase(index);
+    ++itemRevision;
 
     // Adjust indices
     if ((anchor > index) || (anchor >= items.no()))
@@ -5846,6 +5865,7 @@ IconItem* IconList::extractItem(int index, FXbool notify)
 // Remove node from list
 void IconList::removeItem(int index, FXbool notify)
 {
+    cancelSelectionReduce();
     int old = current;
 
     // Must be in range
@@ -5866,6 +5886,7 @@ void IconList::removeItem(int index, FXbool notify)
 
     // Remove from list
     items.erase(index);
+    ++itemRevision;
 
     // Adjust indices
     if ((anchor > index) || (anchor >= items.no()))
@@ -5915,6 +5936,7 @@ void IconList::removeItem(int index, FXbool notify)
 // Remove all items
 void IconList::clearItems(FXbool notify)
 {
+    cancelSelectionReduce();
     int old = current;
 
     // Delete items
@@ -5929,6 +5951,7 @@ void IconList::clearItems(FXbool notify)
 
     // Free array
     items.clear();
+    ++itemRevision;
 
     // Adjust indices
     current = -1;
@@ -6200,12 +6223,61 @@ void IconList::load(FXStream& store)
 }
 
 
+void IconList::cancelSelectionReduce()
+{
+    getApp()->removeTimeout(this, ID_REDUCE_SELECTION);
+    reduceitem = NULL;
+}
+
+
+// Keys and the context menu act on what the pending plain click selected
+void IconList::flushSelectionReduce()
+{
+    if (reduceitem)
+    {
+        getApp()->removeTimeout(this, ID_REDUCE_SELECTION);
+        onReduceSelection(this, FXSEL(SEL_TIMEOUT, ID_REDUCE_SELECTION), NULL);
+    }
+}
+
+
+FXbool IconList::hasMultipleSelection() const
+{
+    int n = 0;
+    for (int i = 0; i < items.no(); i++)
+    {
+        if (items[i]->isSelected() && (++n > 1))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+
+// Plain click on a multiple selection was not followed by a second click
+long IconList::onReduceSelection(FXObject*, FXSelector, void*)
+{
+    int item = (reduceitem != NULL) ? items.find(reduceitem) : -1;
+    reduceitem = NULL;
+    if ((0 <= item) && items[item]->isSelected() && hasMultipleSelection())
+    {
+        killSelection(true);
+        selectItem(item, true);
+        setCurrentItem(item, true);
+        setAnchorItem(item);
+    }
+    return 1;
+}
+
+
 // Cleanup
 IconList::~IconList()
 {
     clearBackgroundEffect();
     getApp()->removeTimeout(this, ID_TIPTIMER);
     getApp()->removeTimeout(this, ID_LOOKUPTIMER);
+    getApp()->removeTimeout(this, ID_REDUCE_SELECTION);
     getApp()->removeChore(this, ID_INLINE_COMMIT);
     getApp()->removeChore(this, ID_INLINE_CANCEL);
     clearItems(false);

@@ -223,6 +223,7 @@ class FXAPI IconList : public FXScrollArea
 protected:
     FXHeader* header = NULL;                        // Header control
     IconItemList items;                             // Item list
+    FXulong itemRevision = 0;
     int nrows = 0;                                  // Number of rows
     int ncols = 0;                                  // Number of columns
     int anchor = 0;                                 // Anchor item
@@ -253,6 +254,7 @@ protected:
     FXString lookup;                                // Lookup string
     FXString help;                                  // Help text
     FXbool state = false;                           // State of item
+    IconItem* reduceitem = NULL;                    // Item that a plain click on a multiple selection will keep
     FXbool allowTooltip = false;                    // Allow tooltip in single click mode
     FXuint numsortheader = 0;                       // Index of the sorted column
     double headerpct[NMAX_COLS + 2];                // Header sizes, relatively to the list width (in percent)
@@ -279,6 +281,7 @@ protected:
     FXSelector inlineMessage = 0;
     FXString inlineLabel;                           // First label field of the item being edited
     int inlineIndex = -1;
+    int inlineCommitIndex = -1;                     // Item whose new name is being committed
     FXbool inlineClosing = false;
 
     // Optional theme background effect (gradient, pattern and/or texture), cached per window size.
@@ -347,6 +350,10 @@ public:
     long onQueryTip(FXObject*, FXSelector, void*);
     long onQueryHelp(FXObject*, FXSelector, void*);
     long onTipTimer(FXObject*, FXSelector, void*);
+    long onReduceSelection(FXObject*, FXSelector, void*);
+    FXbool hasMultipleSelection() const;
+    void cancelSelectionReduce();
+    void flushSelectionReduce();
     long onCmdselectAll(FXObject*, FXSelector, void*);
     long onCmdDeselectAll(FXObject*, FXSelector, void*);
     long onCmdSelectInverse(FXObject*, FXSelector, void*);
@@ -400,6 +407,10 @@ public:
     {
         return inlineLabel;
     }
+    int getInlineEditIndex() const
+    {
+        return inlineCommitIndex;
+    }
     FXbool startInlineEdit(int index, const FXString& text, int selstart, int selend);
     void endInlineEdit(FXbool commit);
     FXbool forwardInlineEditorKey(FXObject*, FXSelector, void*);
@@ -430,6 +441,7 @@ public:
         ID_INLINE_EDITOR,
         ID_INLINE_COMMIT,
         ID_INLINE_CANCEL,
+        ID_REDUCE_SELECTION,
         ID_LAST
     };
 public:

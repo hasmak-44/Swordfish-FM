@@ -11,8 +11,7 @@
 #include "FileList.h"
 #include "CommandWindow.h"
 #include "Preferences.h"
-#include "SearchWindow.h"
-#include "SearchPanel.h"
+#include "FileSearch.h"
 #include "startupnotification.h"
 #include "DirHistBox.h"
 #include "FileDialog.h"
@@ -1530,21 +1529,14 @@ public:
     }
 };
 
-class ScriptSearchWindow : public SearchWindow
-{
-public:
-    explicit ScriptSearchWindow(FXApp* app) : SearchWindow(app, "Script search regression", 0, 0, 640, 480) {}
-    SearchPanel* results() { return searchpanel; }
-};
-
 class ScriptSearchAutomation : public FXObject
 {
     FXApp& app;
-    SearchPanel* panel;
+    FileSearch* panel;
     FXString path;
 public:
     bool handled = false;
-    ScriptSearchAutomation(FXApp& application, SearchPanel* p, const FXString& script) :
+    ScriptSearchAutomation(FXApp& application, FileSearch* p, const FXString& script) :
         app(application), panel(p), path(script) {}
     long handle(FXObject*, FXSelector, void*) override
     {
@@ -1827,15 +1819,12 @@ static void checkScriptMenus(FXApp& app, XFileExplorer* window)
         pump(app, 200);
     }
 
-    ScriptSearchWindow search(&app);
+    FileSearch search(&app, "Script search regression", 0, 0, 640, 480);
+    search.setSearchPath(leftDirectory);
     search.create(); search.show(PLACEMENT_OWNER); pump(app, 200);
-    SearchPanel* results = search.results();
-    results->setSearchPath(leftDirectory);
     FXString selected = searchFile;
-    assert(results->appendItem(selected));
-    std::vector<FileList*> lists = widgets<FileList>(results);
-    assert(lists.size() == 1);
-    FileList* list = lists[0];
+    FileList* list = search.getResults();
+    list->appendSearchResults(&selected, 1);
     list->killSelection();
     FXbool found = false;
     for (FXint i = 0; i < list->getNumItems(); ++i)
@@ -1843,17 +1832,17 @@ static void checkScriptMenus(FXApp& app, XFileExplorer* window)
         if (list->getItemFullPathname(i) == searchFile) { list->selectItem(i); found = true; break; }
     }
     assert(found);
-    ScriptSearchAutomation searchAutomation(app, results, scriptPath);
+    ScriptSearchAutomation searchAutomation(app, &search, scriptPath);
     app.addTimeout(&searchAutomation, 1, 30);
     FXEvent searchEvent = {}; searchEvent.state = SHIFTMASK; searchEvent.code = KEY_F10;
-    results->onCmdPopupMenu(NULL, FXSEL(SEL_COMMAND, SearchPanel::ID_POPUP_MENU), &searchEvent);
+    search.onResultsPopup(NULL, FXSEL(SEL_COMMAND, FileSearch::ID_RESULTS), &searchEvent);
     assert(searchAutomation.handled);
     verifyOutput(leftDirectory, {searchFile});
-    assert(nestedMenuCount(results) == 0);
+    assert(nestedMenuCount(&search) == 0);
     puts("PASS: scripts receive the full path of a nested search result");
 
-    FXMenuPane searchMenu(results);
-    FXMenuCommand searchCommand(&searchMenu, scriptPath, miniexecicon, results, SearchPanel::ID_RUN_SCRIPT);
+    FXMenuPane searchMenu(&search);
+    FXMenuCommand searchCommand(&searchMenu, scriptPath, miniexecicon, &search, FileSearch::ID_RUN_SCRIPT);
     searchCommand.setHelpText(scriptPath);
     searchMenu.create();
 
@@ -1866,7 +1855,7 @@ static void checkScriptMenus(FXApp& app, XFileExplorer* window)
     FXMenuCommand* fileCommand = scriptCommand(scriptsMenu, scriptPath);
     assert(fileCommand);
     scriptsMenu->popdown();
-    results->setSearchPath(unavailable);
+    search.setSearchPath(unavailable);
     const FXString initialDirectory = FXSystem::getCurrentDirectory();
     assert(rename(unavailable.text(), renamed.text()) == 0);
     ScriptDirectoryFailure fileFailure(app, unavailable);

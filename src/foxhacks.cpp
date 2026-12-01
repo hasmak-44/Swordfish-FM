@@ -4112,7 +4112,7 @@ FXMenuSeparator::FXMenuSeparator(FXComposite* p, FXuint opts) :
 //
 // Hack of FxString
 // This hack allocates a much longer string
-// This is used in the SearchPanel when the path length is huge
+// This accommodates long file paths.
 //
 
 // Print formatted string a-la vprintf

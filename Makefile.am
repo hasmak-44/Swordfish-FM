@@ -90,6 +90,7 @@ EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h
              tests/preview-regression.cpp tests/run-preview-regression.sh \
              tests/network-discovery-regression.cpp tests/run-network-discovery-regression.sh \
              tests/folder-expansion-regression.cpp tests/run-folder-expansion-regression.sh \
+             tests/search-engine-regression.cpp tests/run-search-engine-regression.sh \
              tests/search-window-regression.cpp tests/run-search-window-regression.sh \
              tests/theme-workflow-regression.cpp tests/run-theme-workflow-regression.sh \
              tests/system-integration-regression.cpp tests/run-system-integration-regression.sh \

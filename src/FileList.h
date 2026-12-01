@@ -28,11 +28,11 @@ class FXAPI FileItem : public IconItem
 {
     FXDECLARE(FileItem)
     friend class FileList;
-    friend class SearchPanel;
 protected:
     FileAssoc* assoc = NULL;                       // File association record
     FileItem* link = NULL;                         // Link to next item
     FileItem* parentitem = NULL;                   // Expanded parent folder item, if nested
+    FXString searchPath;                           // Exact pathname, independent of displayed columns
     FXulong size = 0;                              // File size
     FXlong foldersort = -1;                        // Folder size sort key (-1 if unknown)
     FXTime date = 0;                               // File date (mtime)
@@ -157,6 +157,14 @@ protected:
     FXuint matchmode = 0;                               // File wildcard match mode
     FXTime timestamp = 0;                               // Time when last refreshed
     FXuint counter = 0;                                 // Refresh counter
+    int searchRefreshPos = 0;                           // Next item checked by the rolling search refresh
+    FXbool searchSorting = false;
+    FXulong searchSortRevision = 0;
+    IconListSortFunc searchSortFunction = NULL;
+    int searchSortGap = 0;
+    int searchSortIndex = 0;
+    void prepareSortColumns();
+    void refreshSort();
     FXuint boostcount = 0;                              // Remaining seconds of full rescans after a mount or script
     std::set<std::string> expandedset;                  // Expanded sub folders (paths relative to the directory)
     std::map<std::string, std::set<std::string> > expandedmemory; // Expanded folders remembered per directory
@@ -185,6 +193,7 @@ protected:
     std::map<FXuint, FXuint> normalColumnWidths;
     FXuint columnSizingMode = 0;
     FXuint trashSizingMode = 0;
+    FXuint stretchColumnId = 0;                         // Column filling the spare width in manual sizing
     FXbool columnFitDirty = true;
     std::vector<FXint> columnFitWidths;
     FXWindow* focuswindow = NULL;                       // Window used to test focus
@@ -246,7 +255,8 @@ protected:
     }
     virtual IconItem* createItem(const FXString& text, FXIcon* big, FXIcon* mini, void* ptr);
 
-    FXbool updateItems(FXbool);
+    // Refresh items [first, first + count) of a search list (count < 0 means all)
+    FXbool updateItems(FXbool force, int first = 0, int count = -1);
     void   listItems(FXbool);
     void   clearDropHover();
     int    dropScrollStep(int y);
@@ -258,8 +268,18 @@ private:
 public:
     // Stop all folder-size scans and wait (bounded) until none still has a folder open
     static FXbool stopFolderScans(FXuint timeoutms);
+    // Append found paths to a search list; items get their details, icons and labels at once
+    void setSearchResultPath(int index, const FXString& path);
+    void appendSearchResults(const FXString* paths, int count);
+    FXbool isSearchSorting() const { return searchSorting; }
+    // Other background folder walks (e.g. file search) join the same abort mechanism:
+    // stop when the generation changes, and count as active while a folder may be open
+    static int folderScanGenerationNow();
+    static void folderScanBegin();
+    static void folderScanEnd();
     long onCmdRefresh(FXObject*, FXSelector, void*);
     long onCmdRefreshTimer(FXObject*, FXSelector, void*);
+    long onSearchSortTimer(FXObject*, FXSelector, void*);
     long onRemoteChanged(FXObject*, FXSelector, void*);
     long onLeftBtnPress(FXObject*, FXSelector, void*);
     long onLeftBtnRelease(FXObject*, FXSelector, void*);
@@ -500,6 +520,7 @@ public:
         ID_COLUMN_TOGGLE_LAST = ID_COLUMN_TOGGLE + 11,
         ID_DRAG_ARCHIVE,
         ID_DRAG_EXTRACT,
+        ID_SEARCH_SORT,
         ID_LAST
     };
 public:
@@ -519,6 +540,13 @@ public:
     void bindColumnSettings(const char* section, const char* legacyTabs);
     FXbool applyColumnWidths() override;
     void recalc() override;
+
+    // In manual sizing, let the column with this id take the width left by the other columns
+    void setStretchColumn(FXuint id)
+    {
+        stretchColumnId = id;
+        recalc();
+    }
     struct ColumnSizing
     {
         enum Mode { LEGACY, AUTO_FIT, MANUAL };

@@ -943,10 +943,11 @@ static void shareAuthentication()
     {
         *static_cast<int*>(data) = result;
     }), &reply);
-    int stage = 0;
-    sharePassword(operation, "", "", "", G_ASK_PASSWORD_ANONYMOUS_SUPPORTED, &stage);
+    DirectoryLoad load = {};
+    int& stage = load.stage;
+    sharePassword(operation, "", "", "", G_ASK_PASSWORD_ANONYMOUS_SUPPORTED, &load);
     assert(stage == 1 && g_mount_operation_get_anonymous(operation) && reply == G_MOUNT_OPERATION_HANDLED);
-    sharePassword(operation, "", "", "", G_ASK_PASSWORD_ANONYMOUS_SUPPORTED, &stage);
+    sharePassword(operation, "", "", "", G_ASK_PASSWORD_ANONYMOUS_SUPPORTED, &load);
     assert(stage == 2 && !g_mount_operation_get_anonymous(operation) && reply == G_MOUNT_OPERATION_HANDLED);
     assert(strcmp(g_mount_operation_get_username(operation), "guest") == 0);
 
@@ -959,7 +960,7 @@ static void shareAuthentication()
     assert(savedInput >= 0 && dup2(fileno(input), STDIN_FILENO) >= 0);
     for (const char* password : {"", "pa$s'word"})
     {
-        sharePassword(operation, "", "", "", G_ASK_PASSWORD_ANONYMOUS_SUPPORTED, &stage);
+        sharePassword(operation, "", "", "", G_ASK_PASSWORD_ANONYMOUS_SUPPORTED, &load);
         assert(!g_mount_operation_get_anonymous(operation) && reply == G_MOUNT_OPERATION_HANDLED);
         assert(strcmp(g_mount_operation_get_username(operation), "test-user") == 0);
         assert(strcmp(g_mount_operation_get_domain(operation), "WORKGROUP") == 0);

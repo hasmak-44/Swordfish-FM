@@ -275,7 +275,10 @@ int main()
     }
 
     const std::string originalDesktop = readFile(desktopPath);
-    if (!check(writeFile(desktopPath, originalDesktop + "# user modification\n"),
+    // Reformatted launchers stay recognised; one that no longer carries the marker or the recorded Exec line is foreign
+    const std::string modifiedDesktop = "[Desktop Entry]\nType=Application\nName=Swordfish File Manager\n"
+                                        "Exec=\"/opt/other/bin/editor\" %U\n";
+    if (!check(writeFile(desktopPath, modifiedDesktop),
                "modified desktop entry fixture should be writable") ||
         !check(!SystemIntegration::readSelection(selection, error),
                "modified owned desktop entry must report a verification error") ||
@@ -290,14 +293,14 @@ int main()
     selection.commandPath = home + "/.local/bin/swordfish";
     if (!check(!SystemIntegration::applySelection(selection, error, warning),
                "modified owned desktop entry must not be overwritten") ||
-        !check(readFile(desktopPath) == originalDesktop + "# user modification\n",
+        !check(readFile(desktopPath) == modifiedDesktop,
                "modified owned desktop entry must be preserved"))
     {
         return 1;
     }
     if (!check(!SystemIntegration::applySelection(SystemIntegration::Selection(), error, warning),
                "modified owned desktop entry must not be deleted on deselect") ||
-        !check(readFile(desktopPath) == originalDesktop + "# user modification\n",
+        !check(readFile(desktopPath) == modifiedDesktop,
                "modified owned desktop entry must survive deselection"))
     {
         return 1;

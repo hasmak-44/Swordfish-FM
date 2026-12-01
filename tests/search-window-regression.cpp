@@ -1,5 +1,6 @@
 #include "config.h"
 #include <fx.h>
+#include <FXInputDialog.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xproto.h>
@@ -19,9 +20,17 @@
 #include "xfeutils.h"
 #include "DragPreview.h"
 #include "FileList.h"
+#include "FileSearch.h"
+#include "FileDialog.h"
+#include "BrowseInputDialog.h"
+#include "RenameDialog.h"
+#include "ArchInputDialog.h"
+#include "ComboBox.h"
+#include "CommandWindow.h"
 #include "TextWindow.h"
-#include "SearchWindow.h"
 #include "XFileExplorer.h"
+#include "ExecuteBox.h"
+#include "Execution.h"
 #include "MessageBox.h"
 #include "Preferences.h"
 #include "TabButtons.h"
@@ -32,6 +41,7 @@
 #include <dlfcn.h>
 #include <fstream>
 #include <algorithm>
+#include <atomic>
 #include <iterator>
 #include <vector>
 #include <sys/stat.h>
@@ -43,6 +53,23 @@ extern "C" int swordfish_main(int, char**);
 
 static FXString crossDeviceSource;
 static int crossDeviceRenames;
+static bool trackWaitCursor;
+static int waitCursorBalance;
+
+extern "C" void __real__ZN2FX5FXApp15beginWaitCursorEv(FXApp*);
+extern "C" void __real__ZN2FX5FXApp13endWaitCursorEv(FXApp*);
+
+extern "C" void __wrap__ZN2FX5FXApp15beginWaitCursorEv(FXApp* app)
+{
+    if (trackWaitCursor) ++waitCursorBalance;
+    __real__ZN2FX5FXApp15beginWaitCursorEv(app);
+}
+
+extern "C" void __wrap__ZN2FX5FXApp13endWaitCursorEv(FXApp* app)
+{
+    if (trackWaitCursor) --waitCursorBalance;
+    __real__ZN2FX5FXApp13endWaitCursorEv(app);
+}
 
 extern "C" int rename(const char* source, const char* destination) noexcept
 {
@@ -248,44 +275,486 @@ static FXTabBook* findPreferencesTabs(FXWindow* window)
     return NULL;
 }
 
-class TestSearch : public SearchWindow
+class LiveSearchTest : public FileSearch
 {
 public:
-    TestSearch(FXApp* app) : SearchWindow(app, "Search regression", 0, 0, 640, 480) {}
+    explicit LiveSearchTest(FXApp* app) : FileSearch(app, "Live search regression") {}
 
-    SearchPanel* results() { return searchpanel; }
-
-    FXString collect(const FXString& command)
+    void setQuery(const FXString& text) { query->setText(text); }
+    FXString queryText() const { return query->getText(); }
+    FXString startStopText() const { return startstop->getText(); }
+    FXString statusText() const { return status->getText(); }
+    FXString unreadableText() const { return unreadable->getText(); }
+    FXLabel* statusLabel() const { return status; }
+    void setRegex(bool enabled) { regex->setCheck(enabled); }
+    void showLimitStatus()
     {
-        assert(execCmd(command) == 1);
-        application->removeInput(out[0], INPUT_READ);
-        ::close(in[1]);
-        FXString result;
-        char buffer[4096];
-        ssize_t size;
-        while ((size = read(out[0], buffer, sizeof(buffer))) != 0)
-        {
-            if (size < 0 && errno == EINTR) continue;
-            assert(size > 0);
-            result.append(buffer, size);
-        }
-        ::close(out[0]);
-        int status;
-        assert(waitpid(pid, &status, 0) == pid);
-        assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-        pid = -1;
-        return result;
+        searching = false;
+        stopped = false;
+        limited = true;
+        checked = 1234567890ULL;
+        elapsed = 123000000000LL;
+        unreadable->setText("1 folder could not be read");
+        unreadable->show();
+        unreadable->getParent()->recalc();
+        SearchProgress progress;
+        showProgress(progress);
+    }
+    const std::vector<std::string>& excludedFolders() const { return excluded; }
+    FXList* managerList() const { return manageList; }
+    size_t savedCount() const { return savedsearches.size(); }
+    FXString savedName(size_t index) const { return savedsearches.at(index).name; }
+    void applySaved(size_t index) { onCmdSavedSearch(savedcommands.at(index), 0, NULL); }
+    bool pending()
+    {
+        return searching || engine.running() || incomingpos < incoming.size() || results->isSearchSorting() ||
+               getApp()->hasTimeout(this, ID_DEBOUNCE) || getApp()->hasTimeout(this, ID_POLL);
+    }
+    bool queryState(SearchQuery& state, FXString& problem) { return buildQuery(state, problem); }
+    void setAdvancedFilters()
+    {
+        typecheck[0]->setCheck(false);
+        typecheck[2]->setCheck(true);
+        otherext->setText("cfg");
+        datecombo->setCurrentItem(5);
+        datefrom->setText("2020-01-01");
+        dateto->setText("2030-12-31");
+        minsize->setText("0");
+        maxsize->setText("8");
+        hiddenfiles->setCheck(true);
+        matchcase->setCheck(true);
+        regex->setCheck(true);
+        followlinks->setCheck(true);
+        samedrive->setCheck(false);
+    }
+    void setDateRange(const FXString& from, const FXString& to)
+    {
+        datefrom->setText(from);
+        dateto->setText(to);
+    }
+    void setMinimumSize(const FXString& value) { minsize->setText(value); }
+};
+
+static void waitForLiveSearch(FXApp& app, LiveSearchTest& search)
+{
+    const FXTime deadline = FXThread::time() + 10000000000LL;
+    do
+    {
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    while (search.pending() && FXThread::time() < deadline);
+    assert(!search.pending());
+}
+
+static bool searchHasPath(FileList* list, const FXString& path)
+{
+    for (FXint i = 0; i < list->getNumItems(); ++i)
+        if (list->getItemPathname(i) == path) return true;
+    return false;
+}
+
+class SearchInputAutomation : public FXObject
+{
+    FXApp& app;
+    FXString title;
+    FXString value;
+public:
+    bool handled = false;
+    SearchInputAutomation(FXApp& application, const FXString& caption, const FXString& text) :
+        app(application), title(caption), value(text) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXInputDialog* dialog = dynamic_cast<FXInputDialog*>(app.getModalWindow());
+        assert(dialog && dialog->getTitle() == title);
+        dialog->setText(value);
+        dialog->handle(this, FXSEL(SEL_COMMAND, FXDialogBox::ID_ACCEPT), NULL);
+        handled = true;
+        return 1;
     }
 };
 
-static FileList* findList(FXWindow* window)
+class SearchFolderChooser : public FXObject
 {
-    if (FileList* list = dynamic_cast<FileList*>(window)) return list;
-    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+    FXApp& app;
+    FXString folder;
+public:
+    bool handled = false;
+    SearchFolderChooser(FXApp& application, const FXString& path) : app(application), folder(path) {}
+    long handle(FXObject*, FXSelector, void*) override
     {
-        if (FileList* list = findList(child)) return list;
+        FileDialog* chooser = dynamic_cast<FileDialog*>(app.getModalWindow());
+        assert(chooser && chooser->getTitle() == "Exclude Folder");
+        chooser->setFilename(folder);
+        assert(chooser->getFilename() == folder);
+        chooser->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        handled = true;
+        return 1;
     }
-    return NULL;
+};
+
+class SearchExcludedAutomation : public FXObject
+{
+    FXApp& app;
+    LiveSearchTest& search;
+    FXString folder;
+    bool add;
+public:
+    bool handled = false;
+    SearchExcludedAutomation(FXApp& application, LiveSearchTest& window, const FXString& path, bool adding) :
+        app(application), search(window), folder(path), add(adding) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXDialogBox* dialog = dynamic_cast<FXDialogBox*>(app.getModalWindow());
+        assert(dialog && dialog->getTitle() == "Excluded Folders");
+        if (add)
+        {
+            SearchFolderChooser chooser(app, folder);
+            app.addTimeout(&chooser, 1, 10);
+            search.onCmdAddExcludedFolder(NULL, 0, NULL);
+            assert(chooser.handled);
+            assert(search.managerList()->getNumItems() == 1);
+        }
+        else
+        {
+            assert(search.managerList()->getNumItems() == 1);
+            search.managerList()->setCurrentItem(0);
+            search.onCmdRemoveExcludedFolder(NULL, 0, NULL);
+            assert(search.managerList()->getNumItems() == 0);
+        }
+        dialog->handle(this, FXSEL(SEL_COMMAND, FXDialogBox::ID_CANCEL), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class SearchManageAutomation : public FXObject
+{
+    FXApp& app;
+    LiveSearchTest& search;
+public:
+    bool handled = false;
+    SearchManageAutomation(FXApp& application, LiveSearchTest& window) : app(application), search(window) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXDialogBox* dialog = dynamic_cast<FXDialogBox*>(app.getModalWindow());
+        assert(dialog && dialog->getTitle() == "Manage Saved Searches");
+        assert(search.managerList()->getNumItems() == 2);
+        search.managerList()->setCurrentItem(0);
+        SearchInputAutomation rename(app, "Rename Saved Search", "Renamed & saved");
+        app.addTimeout(&rename, 1, 10);
+        search.onCmdRenameSavedSearch(NULL, 0, NULL);
+        assert(rename.handled && search.managerList()->getItemText(0) == "Renamed & saved");
+        search.managerList()->setCurrentItem(1);
+        search.onCmdRemoveSavedSearch(NULL, 0, NULL);
+        assert(search.managerList()->getNumItems() == 1);
+        dialog->handle(this, FXSEL(SEL_COMMAND, FXDialogBox::ID_CANCEL), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class SearchUnreadableAutomation : public FXObject
+{
+    FXApp& app;
+public:
+    bool handled = false;
+    explicit SearchUnreadableAutomation(FXApp& application) : app(application) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
+        assert(dialog && dialog->getTitle() == "Folders Not Searched");
+        assert(dialog->getText().contains("These folders could not be read:"));
+        assert(dialog->getText().contains("and 973 more"));
+        dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class CloseSearchPopup : public FXObject
+{
+    FXApp& app;
+public:
+    bool handled = false;
+    explicit CloseSearchPopup(FXApp& application) : app(application) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        for (FXWindow* child = app.getRootWindow()->getFirst(); child; child = child->getNext())
+        {
+            FXMenuPane* menu = dynamic_cast<FXMenuPane*>(child);
+            if (menu && menu->shown())
+            {
+                menu->popdown();
+                handled = true;
+                return 1;
+            }
+        }
+        app.addTimeout(this, 1, 10);
+        return 1;
+    }
+};
+
+static std::atomic<bool> searchScanAtEnd(false);
+static std::atomic<bool> searchScanMayFinish(false);
+
+static void blockSearchScanEnd()
+{
+    searchScanAtEnd = true;
+    while (!searchScanMayFinish) usleep(1000);
+}
+
+static void checkLiveSearch(FXApp& app, const FXString& fixture)
+{
+    app.reg().deleteSection("FILE SEARCH");
+    const FXString root = fixture + "/live-search", excluded = root + "/skip\nfolder",
+                   alternate = fixture + "/alternate-search";
+    assert(mkdir(root.text(), 0700) == 0);
+    assert(mkdir(excluded.text(), 0700) == 0);
+    assert(mkdir(alternate.text(), 0700) == 0);
+    const FXString first = root + "/needle-one.txt";
+    const FXString tabbed = root + "/needle\tsecond.txt";
+    const FXString skipped = excluded + "/needle-skipped.txt";
+    const FXString alternateFile = alternate + "/needle-alternate.txt";
+    { std::ofstream file(first.text()); file << "one"; }
+    { std::ofstream file(tabbed.text()); file << "two"; }
+    { std::ofstream file(skipped.text()); file << "three"; }
+    { std::ofstream file(alternateFile.text()); file << "four"; }
+
+    LiveSearchTest* search = new LiveSearchTest(&app);
+    assert(search->getWidth() == FXMIN(1100, app.getRootWindow()->getDefaultWidth()));
+    assert(search->getHeight() == FXMIN(720, app.getRootWindow()->getDefaultHeight()));
+    search->setSearchPath(root);
+    search->create();
+    search->show(PLACEMENT_DEFAULT);
+    search->setQuery("needle");
+    search->onCmdQuery(NULL, 0, NULL);
+    assert(search->startStopText().contains("Stop"));
+    waitForLiveSearch(app, *search);
+    assert(search->startStopText().contains("Search"));
+    FileList* list = search->getResults();
+    assert(list->getNumItems() == 3);
+    assert(searchHasPath(list, first) && searchHasPath(list, tabbed) && searchHasPath(list, skipped));
+    for (FXint i = 1; i < list->getNumItems(); ++i)
+        assert(list->getSortFunc()(list->getItem(i - 1), list->getItem(i)) <= 0);
+
+    FXString longdir = root;
+    for (int i = 0; i < 3; ++i)
+    {
+        FXString part;
+        for (int j = 0; j < 100; ++j) part += "x";
+        longdir += "/" + part + FXStringVal(i);
+        assert(mkdir(longdir.text(), 0700) == 0);
+    }
+    { std::ofstream file((longdir + "/longonly.txt").text()); file << "long path"; }
+    search->setQuery("longonly");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(list->getNumItems() == 1);
+    const FXint folderColumn = list->getHeaderIndex(FileList::ID_COL_DIRNAME);
+    assert(list->getItemText(0).section('\t', folderColumn) == longdir);
+    list->onHeaderResize(NULL, 0, (void*)(FXival)folderColumn);
+    assert(list->getHeaderSize(folderColumn) >=
+           list->getFont()->getTextWidth(longdir.text(), longdir.length()));
+    list->setHeaderSize(folderColumn, 340);
+    list->onHeaderChanged(NULL, 0, (void*)(FXival)folderColumn);
+    assert(list->getHeaderSize(folderColumn) == 340);
+    search->setQuery("needle");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+
+    const FXTime layoutDeadline = FXThread::time() + 300000000LL;
+    while (FXThread::time() < layoutDeadline) { app.runOneEvent(false); usleep(1000); }
+    list->killSelection();
+    list->selectItem(0);
+    FXint x = -1, y = -1;
+    for (FXint yy = 0; yy < list->getHeight() && y < 0; ++yy)
+        for (FXint xx = 0; xx < list->getWidth(); xx += 5)
+            if (list->getItemAt(xx, yy) == 1) { x = xx; y = yy; break; }
+    if (x < 0 || y < 0)
+        fprintf(stderr, "Search result list has no visible second row (%d x %d)\n", list->getWidth(), list->getHeight());
+    assert(x >= 0 && y >= 0);
+    XWarpPointer(static_cast<Display*>(app.getDisplay()), None, list->id(), 0, 0, 0, 0, x, y);
+    XSync(static_cast<Display*>(app.getDisplay()), False);
+    FXEvent event = {};
+    event.win_x = x;
+    event.win_y = y;
+    list->onRightBtnPress(NULL, 0, &event);
+    CloseSearchPopup popup(app);
+    app.addTimeout(&popup, 1, 10);
+    list->onRightBtnRelease(NULL, 0, &event);
+    assert(popup.handled && list->isItemSelected(0) && list->isItemSelected(1));
+
+    searchScanAtEnd = false;
+    searchScanMayFinish = false;
+    SearchEngine::setScanHooks(NULL, NULL, blockSearchScanEnd);
+    search->onCmdQuery(NULL, 0, NULL);
+    const FXTime scanDeadline = FXThread::time() + 5000000000LL;
+    while (!searchScanAtEnd && FXThread::time() < scanDeadline) { app.runOneEvent(false); usleep(1000); }
+    assert(searchScanAtEnd);
+    const FXTime stopStart = FXThread::time();
+    search->onCmdStartStop(NULL, 0, NULL);
+    assert(FXThread::time() - stopStart < 100000000LL);
+    assert(search->startStopText().contains("Search"));
+    searchScanMayFinish = true;
+    waitForLiveSearch(app, *search);
+    assert(list->getNumItems() == 2 && searchHasPath(list, first) && searchHasPath(list, tabbed));
+    SearchEngine::setScanHooks(FileList::folderScanGenerationNow, FileList::folderScanBegin,
+                               FileList::folderScanEnd);
+
+    search->setRegex(true);
+    search->setQuery("[");
+    search->onCmdQuery(NULL, 0, NULL);
+    assert(search->startStopText().contains("Search"));
+    assert(search->statusText().find("Can't start the search: ") == 0);
+    search->setRegex(false);
+
+    FXString missing = longdir;
+    for (int i = 0; i < 20; ++i) missing += "/missing-folder";
+    search->setSearchPath(missing);
+    search->setQuery("needle");
+    search->onCmdQuery(NULL, 0, NULL);
+    const FXTime statusDeadline = FXThread::time() + 300000000LL;
+    while (FXThread::time() < statusDeadline) { app.runOneEvent(false); usleep(1000); }
+    FXLabel* label = search->statusLabel();
+    FXWindow* close = label->getParent()->getFirst();
+    assert(label->getX() + label->getWidth() <= close->getX());
+    assert(close->getX() + close->getWidth() <= close->getParent()->getWidth());
+    assert(label->getTipText() == search->statusText());
+
+    search->setSearchPath(alternate);
+    waitForLiveSearch(app, *search);
+    assert(list->getNumItems() == 1 && searchHasPath(list, alternateFile));
+    search->setSearchPath(root);
+    waitForLiveSearch(app, *search);
+    assert(list->getNumItems() == 3);
+
+    SearchExcludedAutomation add(app, *search, excluded, true);
+    app.addTimeout(&add, 1, 10);
+    search->onCmdExcludedFolders(NULL, 0, NULL);
+    assert(add.handled);
+    waitForLiveSearch(app, *search);
+    assert(list->getNumItems() == 2 && !searchHasPath(list, skipped));
+
+    search->setAdvancedFilters();
+    SearchInputAutomation save(app, "Save Search", "Finance & Reports");
+    app.addTimeout(&save, 1, 10);
+    search->onCmdSaveSearch(NULL, 0, NULL);
+    assert(save.handled && search->savedCount() == 1);
+    search->setQuery("other");
+    SearchInputAutomation saveOther(app, "Save Search", "Other");
+    app.addTimeout(&saveOther, 1, 10);
+    search->onCmdSaveSearch(NULL, 0, NULL);
+    assert(saveOther.handled && search->savedCount() == 2);
+    SearchManageAutomation manage(app, *search);
+    app.addTimeout(&manage, 1, 10);
+    search->onCmdManageSearches(NULL, 0, NULL);
+    assert(manage.handled && search->savedCount() == 1 && search->savedName(0) == "Renamed & saved");
+
+    list->setColumnLayout({FileList::ID_COL_NAME, FileList::ID_COL_SIZE, FileList::ID_COL_DIRNAME,
+                           FileList::ID_COL_DATE, FileList::ID_COL_USER, FileList::ID_COL_LINK});
+    list->setHeaderSize(list->getHeaderIndex(FileList::ID_COL_SIZE), 287);
+    list->setHeaderSize(list->getHeaderIndex(FileList::ID_COL_DIRNAME), 340);
+    list->setHeaderSize(list->getHeaderIndex(FileList::ID_COL_DATE), 233);
+    list->onToggleColumn(NULL, FXSEL(SEL_COMMAND, FileList::ID_COLUMN_TOGGLE +
+                         FileList::ID_COL_DATE - FileList::ID_COL_NAME), NULL);
+    const std::vector<FXuint> columns = list->getColumnLayout();
+    search->onCmdClose(NULL, 0, NULL);
+    delete search;
+    const FXString config = fixture + "/live-search.rc";
+    assert(app.reg().unparseFile(config));
+    app.reg().deleteSection("FILE SEARCH");
+    assert(app.reg().parseFile(config, true));
+
+    LiveSearchTest* restored = new LiveSearchTest(&app);
+    restored->create();
+    restored->show(PLACEMENT_DEFAULT);
+    assert(restored->savedCount() == 1 && restored->savedName(0) == "Renamed & saved");
+    assert(restored->excludedFolders().size() == 1 && restored->excludedFolders()[0] == excluded.text());
+    list = restored->getResults();
+    assert(list->getColumnLayout() == columns);
+    assert(list->getHeaderSize(list->getHeaderIndex(FileList::ID_COL_SIZE)) == 287);
+    assert(list->getHeaderSize(list->getHeaderIndex(FileList::ID_COL_DIRNAME)) == 340);
+    list->onToggleColumn(NULL, FXSEL(SEL_COMMAND, FileList::ID_COLUMN_TOGGLE +
+                         FileList::ID_COL_DATE - FileList::ID_COL_NAME), NULL);
+    assert(list->getHeaderSize(list->getHeaderIndex(FileList::ID_COL_DATE)) == 233);
+    restored->applySaved(0);
+    waitForLiveSearch(app, *restored);
+    SearchQuery state;
+    FXString problem;
+    assert(restored->queryState(state, problem));
+    assert(state.root == root.text() && state.text == "needle");
+    assert(state.types == (SearchQuery::TYPE_DOCUMENTS | SearchQuery::TYPE_OTHER));
+    assert(state.otherexts.size() == 1 && state.otherexts[0] == "cfg");
+    assert(state.hidden && state.matchcase && state.regex && state.followlinks && !state.samedrive);
+    assert(state.minsize == 0 && state.maxsize == 8 * 1048576LL);
+    assert(state.modifiedfrom && state.modifiedto && state.excluded.size() == 1 &&
+           state.excluded[0] == excluded.text());
+    assert(list->getNumItems() == 2 && searchHasPath(list, tabbed));
+
+    SearchExcludedAutomation remove(app, *restored, excluded, false);
+    app.addTimeout(&remove, 1, 10);
+    restored->onCmdExcludedFolders(NULL, 0, NULL);
+    assert(remove.handled);
+    waitForLiveSearch(app, *restored);
+    assert(list->getNumItems() == 3 && searchHasPath(list, skipped));
+    restored->setDateRange("2025-02-31", "2030-12-31");
+    state = SearchQuery();
+    assert(!restored->queryState(state, problem));
+    restored->setDateRange("2030-01-01", "2020-01-01");
+    state = SearchQuery();
+    assert(!restored->queryState(state, problem));
+    restored->setDateRange("2020-01-01", "2030-12-31");
+    restored->setMinimumSize("1e100");
+    state = SearchQuery();
+    assert(!restored->queryState(state, problem));
+    restored->position(0, 0, 811, 540);
+    restored->showLimitStatus();
+    const FXTime limitDeadline = FXThread::time() + 300000000LL;
+    while (FXThread::time() < limitDeadline) { app.runOneEvent(false); usleep(1000); }
+    FXLabel* limitLabel = restored->statusLabel();
+    FXString limitMessage = "Stopped at 200,000 results; narrow the search";
+    assert(restored->statusText().find(limitMessage) == 0);
+    assert(limitLabel->getFont()->getTextWidth(limitMessage.text(), limitMessage.length()) +
+           limitLabel->getPadLeft() + limitLabel->getPadRight() <= limitLabel->getWidth());
+    assert(limitLabel->getX() + limitLabel->getWidth() <= limitLabel->getParent()->getFirst()->getX());
+    restored->onCmdClose(NULL, 0, NULL);
+    delete restored;
+    app.reg().deleteSection("FILE SEARCH");
+    puts("PASS: live search preserves exact paths and additive right-click selection; exclusions, saved searches and columns survive reload");
+}
+
+static void checkUnreadableSearchFolders(FXApp& app, const FXString& fixture)
+{
+    if (geteuid() == 0) return;
+    const FXString root = fixture + "/unreadable-search";
+    assert(mkdir(root.text(), 0700) == 0);
+    for (int i = 0; i < 1003; ++i)
+    {
+        const FXString path = root + "/dir-" + FXStringVal(i);
+        assert(mkdir(path.text(), 0700) == 0);
+        assert(chmod(path.text(), 0) == 0);
+    }
+    LiveSearchTest* search = new LiveSearchTest(&app);
+    search->setSearchPath(root);
+    search->create();
+    search->show(PLACEMENT_DEFAULT);
+    search->setQuery("no-matches");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(search->unreadableText().contains("1,003 folders could not be read"));
+    SearchUnreadableAutomation dialog(app);
+    app.addTimeout(&dialog, 1, 10);
+    search->onCmdUnreadable(NULL, 0, NULL);
+    assert(dialog.handled);
+    search->onCmdClose(NULL, 0, NULL);
+    delete search;
+    for (int i = 0; i < 1003; ++i)
+    {
+        const FXString path = root + "/dir-" + FXStringVal(i);
+        assert(chmod(path.text(), 0700) == 0);
+    }
+    puts("PASS: unreadable-folder status and details report counts above the retained path limit");
 }
 
 class ArchivePrompt : public FXObject
@@ -358,28 +827,26 @@ public:
     }
 };
 
-static void checkRenameMenu(SearchPanel* panel, const FXString& fixture)
+static void checkRenameMenu(FileSearch* search, const FXString& fixture)
 {
-    FXString first = fixture + "/data/match.txt", second = fixture + "/data/other.txt";
-    assert(panel->appendItem(first));
-    assert(panel->appendItem(second));
-    FileList* list = findList(panel);
-    assert(list);
-    FXMenuPane menu(panel);
-    FXMenuCommand* single = new FXMenuCommand(&menu, "Rename", NULL, panel, SearchPanel::ID_CONTEXT_RENAME);
-    FXMenuCommand* bulk = new FXMenuCommand(&menu, "Bulk Rename...", NULL, panel, SearchPanel::ID_CONTEXT_BULK_RENAME);
+    FXString paths[] = {fixture + "/data/match.txt", fixture + "/data/other.txt"};
+    FileList* list = search->getResults();
+    list->appendSearchResults(paths, 2);
+    FXMenuPane menu(search);
+    FXMenuCommand* single = new FXMenuCommand(&menu, "Rename", NULL, search, FileSearch::ID_RENAME);
+    FXMenuCommand* bulk = new FXMenuCommand(&menu, "Bulk Rename...", NULL, search, FileSearch::ID_BULK_RENAME);
     for (int count = 0; count <= 2; ++count)
     {
         list->killSelection();
         for (int i = 0; i < count; ++i) list->selectItem(i);
-        panel->handle(single, FXSEL(SEL_UPDATE, SearchPanel::ID_CONTEXT_RENAME), NULL);
-        panel->handle(bulk, FXSEL(SEL_UPDATE, SearchPanel::ID_CONTEXT_BULK_RENAME), NULL);
+        search->handle(single, FXSEL(SEL_UPDATE, FileSearch::ID_RENAME), NULL);
+        search->handle(bulk, FXSEL(SEL_UPDATE, FileSearch::ID_BULK_RENAME), NULL);
         assert(single->isEnabled() == (count == 1));
         assert(bulk->isEnabled() == (count > 1));
-        const FXuint disabled = count == 1 ? SearchPanel::ID_CONTEXT_BULK_RENAME : SearchPanel::ID_CONTEXT_RENAME;
-        panel->handle(single, FXSEL(SEL_COMMAND, disabled), NULL);
+        const FXuint disabled = count == 1 ? FileSearch::ID_BULK_RENAME : FileSearch::ID_RENAME;
+        search->handle(single, FXSEL(SEL_COMMAND, disabled), NULL);
     }
-    list->killSelection();
+    list->clearItems();
     puts("PASS: search Rename and Bulk Rename are enabled only for their intended selection counts");
 }
 
@@ -2807,6 +3274,573 @@ static void checkDeleteRefresh(XFileExplorer* explorer, const FXString& fixture)
     puts("PASS: deleting from a stale listing safely reselects the surviving parent row after refresh");
 }
 
+class SearchDestinationAutomation : public FXObject
+{
+    FXApp& app;
+    FileSearch* owner;
+    FXString destination;
+public:
+    bool handled = false;
+    SearchDestinationAutomation(FXApp& application, FileSearch* search, const FXString& target) :
+        app(application), owner(search), destination(target) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        BrowseInputDialog* dialog = dynamic_cast<BrowseInputDialog*>(app.getModalWindow());
+        assert(dialog && dialog->getOwner() == owner);
+        dialog->setText(destination);
+        dialog->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class SearchExecuteCancelAutomation : public FXObject
+{
+    FXApp& app;
+public:
+    bool handled = false;
+    explicit SearchExecuteCancelAutomation(FXApp& application) : app(application) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        ExecuteBox* dialog = dynamic_cast<ExecuteBox*>(app.getModalWindow());
+        assert(dialog);
+        dialog->handle(this, FXSEL(SEL_COMMAND, ExecuteBox::ID_CLICKED_CANCEL), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class SearchUnavailableCancelAutomation : public FXObject
+{
+    FXApp& app;
+public:
+    bool handled = false;
+    explicit SearchUnavailableCancelAutomation(FXApp& application) : app(application) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXDialogBox* dialog = dynamic_cast<FXDialogBox*>(app.getModalWindow());
+        assert(dialog && dialog->getTitle() == "Application Unavailable");
+        dialog->handle(this, FXSEL(SEL_COMMAND, 3), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+static FXTextField* findField(FXWindow* window, FXuint selector)
+{
+    FXTextField* field = dynamic_cast<FXTextField*>(window);
+    if (field && field->getSelector() == selector) return field;
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (FXTextField* result = findField(child, selector)) return result;
+    return NULL;
+}
+
+static IconList* findRenameList(FXWindow* window)
+{
+    if (IconList* list = dynamic_cast<IconList*>(window)) return list;
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (IconList* result = findRenameList(child)) return result;
+    return NULL;
+}
+
+static FXText* findCommandText(FXWindow* window)
+{
+    if (FXText* text = dynamic_cast<FXText*>(window)) return text;
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (FXText* result = findCommandText(child)) return result;
+    return NULL;
+}
+
+class SearchBulkRenameAutomation : public FXObject
+{
+    FXApp& app;
+    FileSearch* owner;
+public:
+    bool handled = false;
+    SearchBulkRenameAutomation(FXApp& application, FileSearch* search) : app(application), owner(search) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        RenameDialog* dialog = dynamic_cast<RenameDialog*>(app.getModalWindow());
+        assert(dialog && dialog->getOwner() == owner);
+        FXTextField* find = findField(dialog, RenameDialog::ID_SEARCH_TEXT);
+        FXTextField* replace = findField(dialog, RenameDialog::ID_REPLACE_TEXT);
+        assert(find && replace);
+        find->setText("batch");
+        replace->setText("renamed");
+        dialog->updateListReplace();
+        IconList* list = findRenameList(dialog);
+        assert(list && list->getNumItems() == 2);
+        for (int i = 0; i < list->getNumItems(); ++i)
+        {
+            assert(list->getItemText(i).contains('\t') == 2);
+            assert(list->getItemText(i).find('\n') < 0);
+            assert(static_cast<FXString*>(list->getItemData(i))->find("batch") >= 0);
+        }
+        dialog->handle(this, FXSEL(SEL_COMMAND, RenameDialog::ID_ACCEPT), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class SearchArchiveAutomation : public FXObject
+{
+    FXApp& app;
+    FileSearch* owner;
+    FXString archive;
+public:
+    bool handled = false;
+    SearchArchiveAutomation(FXApp& application, FileSearch* search, const FXString& path) :
+        app(application), owner(search), archive(path) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        ArchInputDialog* dialog = dynamic_cast<ArchInputDialog*>(app.getModalWindow());
+        assert(dialog && dialog->getOwner() == owner);
+        dialog->setText(archive);
+        dialog->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class SearchExtractDestinationAutomation : public FXObject
+{
+    FXApp& app;
+    FXString folder;
+public:
+    bool handled = false;
+    SearchExtractDestinationAutomation(FXApp& application, const FXString& path) : app(application), folder(path) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FileDialog* chooser = dynamic_cast<FileDialog*>(app.getModalWindow());
+        assert(chooser && chooser->getTitle() == "Select a Destination Folder");
+        chooser->setFilename(folder);
+        chooser->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+static void checkSearchFileActions(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
+{
+    const FXString root = fixture + "/search-actions";
+    const FXString sourceA = root + "/a", sourceB = root + "/b\tfolder";
+    const FXString copy = root + "/copy", links = root + "/links", moved = root + "/moved";
+    for (const FXString& dir : {root, sourceA, sourceB, copy, links, moved})
+        assert(mkdir(dir.text(), 0700) == 0);
+    const FXString nameA = "needle\tfirst.txt", nameB = "needle\nsecond.txt";
+    const FXString pathA = sourceA + "/" + nameA, pathB = sourceB + "/" + nameB;
+    { std::ofstream file(pathA.text()); file << "first search source"; }
+    { std::ofstream file(pathB.text()); file << "second search source"; }
+
+    FilePanel* panel = explorer->getCurrentPanel();
+    FileList* pane = panel->getList();
+    const int paneItems = pane->getNumItems();
+    const FXuint startupNotification = app.reg().readUnsignedEntry("OPTIONS", "use_startup_notification", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "use_startup_notification", false);
+    LiveSearchTest* search = new LiveSearchTest(&app);
+    search->setSearchPath(root);
+    search->create();
+    search->show(PLACEMENT_DEFAULT);
+    search->setQuery("needle");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    FileList* results = search->getResults();
+    assert(results->getNumItems() == 2);
+    for (int i = 0; i < results->getNumItems(); ++i) results->selectItem(i);
+    assert(results->isItemSelected(0));
+
+    const FXString recorder = fixture + "/search-action-recorder";
+    writeConflictFile(recorder, "#!/bin/sh\nprintf '%s\\0' \"$@\" >> \"$SWORDFISH_TEST_ACTION_LOG\"\n");
+    assert(chmod(recorder.text(), 0700) == 0);
+    const FXString oldViewer = app.reg().readStringEntry("PROGS", "txtviewer", DEFAULT_TXTVIEWER);
+    const FXString oldEditor = app.reg().readStringEntry("PROGS", "txteditor", DEFAULT_TXTEDITOR);
+    const FXString oldComparator = app.reg().readStringEntry("PROGS", "filecomparator", DEFAULT_FILECOMPARATOR);
+    const FXbool hadEditAssociation = app.reg().existingEntry("EDIT_ASSOCIATIONS", "txt");
+    const FXString oldEditAssociation = app.reg().readStringEntry("EDIT_ASSOCIATIONS", "txt", "");
+    app.reg().writeStringEntry("PROGS", "txtviewer", xf_quote(recorder).text());
+    app.reg().writeStringEntry("PROGS", "txteditor", xf_quote(recorder).text());
+    app.reg().writeStringEntry("PROGS", "filecomparator", xf_quote(recorder).text());
+    app.reg().writeStringEntry("EDIT_ASSOCIATIONS", "txt", xf_quote(recorder).text());
+    auto verifyArguments = [&](FXuint action, const FXString& log)
+    {
+        assert(setenv("SWORDFISH_TEST_ACTION_LOG", log.text(), 1) == 0);
+        ErrorResponder errors(app);
+        errors.start();
+        search->handle(search, FXSEL(SEL_COMMAND, action), NULL);
+        if (errors.shown) fprintf(stderr, "Unexpected search action error: %s\n", errors.text.text());
+        assert(errors.shown == 0);
+        std::string arguments;
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (FXThread::time() < deadline)
+        {
+            if (xf_existfile(log))
+            {
+                arguments = readConflictFile(log);
+                if (std::count(arguments.begin(), arguments.end(), '\0') >= 2) break;
+            }
+            app.runOneEvent(false);
+            usleep(1000);
+        }
+        std::vector<std::string> actual;
+        for (size_t start = 0, end; (end = arguments.find('\0', start)) != std::string::npos; start = end + 1)
+            actual.push_back(arguments.substr(start, end - start));
+        std::sort(actual.begin(), actual.end());
+        std::vector<std::string> expected = {pathA.text(), pathB.text()};
+        std::sort(expected.begin(), expected.end());
+        assert(actual == expected);
+    };
+    verifyArguments(FileSearch::ID_VIEW, fixture + "/search-view-arguments");
+    verifyArguments(FileSearch::ID_EDIT, fixture + "/search-edit-arguments");
+    verifyArguments(FileSearch::ID_COMPARE, fixture + "/search-compare-arguments");
+    results->killSelection();
+    waitCursorBalance = 0;
+    trackWaitCursor = true;
+    panel->handleOnList(results, search, FXSEL(SEL_COMMAND, FilePanel::ID_COMPARE));
+    trackWaitCursor = false;
+    assert(waitCursorBalance == 0);
+    for (int i = 0; i < results->getNumItems(); ++i) results->selectItem(i);
+    app.reg().writeStringEntry("PROGS", "filecomparator", "/nonexistent-swordfish-test-comparator");
+    {
+        ErrorResponder missingComparator(app);
+        missingComparator.start();
+        waitCursorBalance = 0;
+        trackWaitCursor = true;
+        search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_COMPARE), NULL);
+        trackWaitCursor = false;
+        assert(missingComparator.shown == 1 && missingComparator.text.contains("comparator"));
+        assert(waitCursorBalance == 0);
+    }
+    for (FXbool active : {false, true})
+    {
+        SearchUnavailableCancelAutomation cancel(app);
+        app.addTimeout(&cancel, 1, 10);
+        waitCursorBalance = 0;
+        trackWaitCursor = true;
+        if (active) app.beginWaitCursor();
+        const FXbool available = xf_prepareAssociation(search, "/nonexistent-swordfish-test-app", pathA,
+                                                        FilePanel::ID_OPEN_WITH, explorer,
+                                                        XFileExplorer::ID_PREFS, active);
+        if (active) app.endWaitCursor();
+        trackWaitCursor = false;
+        if (!cancel.handled || available || waitCursorBalance != 0)
+            fprintf(stderr, "Unavailable app cursor balance: active=%d handled=%d available=%d balance=%d\n",
+                    active, cancel.handled, available, waitCursorBalance);
+        assert(cancel.handled && !available && waitCursorBalance == 0);
+    }
+    app.reg().writeStringEntry("PROGS", "txtviewer", oldViewer.text());
+    app.reg().writeStringEntry("PROGS", "txteditor", oldEditor.text());
+    app.reg().writeStringEntry("PROGS", "filecomparator", oldComparator.text());
+    if (hadEditAssociation) app.reg().writeStringEntry("EDIT_ASSOCIATIONS", "txt", oldEditAssociation.text());
+    else app.reg().deleteEntry("EDIT_ASSOCIATIONS", "txt");
+    unsetenv("SWORDFISH_TEST_ACTION_LOG");
+
+    const FXString savedHostPath = getenv("SWORDFISH_HOST_PATH");
+    setenv("SWORDFISH_HOST_PATH", "/usr/bin:/bin", 1);
+    search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_COMPARE_SIZES), NULL);
+    CommandWindow* sizes = NULL;
+    FXString sizeOutput;
+    const FXTime sizeDeadline = FXThread::time() + 5000000000LL;
+    while (FXThread::time() < sizeDeadline)
+    {
+        for (FXWindow* child = app.getRootWindow()->getFirst(); child; child = child->getNext())
+        {
+            CommandWindow* candidate = dynamic_cast<CommandWindow*>(child);
+            if (candidate && candidate->getTitle() == "Sizes of Selected Items")
+            {
+                sizes = candidate;
+                break;
+            }
+        }
+        FXText* output = sizes ? findCommandText(sizes) : NULL;
+        if (output)
+        {
+            sizeOutput = output->getText();
+            if (sizeOutput.find("\t" + pathA) >= 0 && sizeOutput.find("\t" + pathB) >= 0 &&
+                sizeOutput.find("\ttotal") >= 0) break;
+        }
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    if (!sizes || sizeOutput.find("\t" + pathA) < 0 || sizeOutput.find("\t" + pathB) < 0 ||
+        sizeOutput.find("\ttotal") < 0)
+        fprintf(stderr, "Compare sizes output: %s\n", sizeOutput.text());
+    assert(sizes && sizeOutput.find("\t" + pathA) >= 0 && sizeOutput.find("\t" + pathB) >= 0 &&
+           sizeOutput.find("\ttotal") >= 0);
+    sizes->handle(sizes, FXSEL(SEL_COMMAND, CommandWindow::ID_CLOSE), NULL);
+    setenv("SWORDFISH_HOST_PATH", savedHostPath.text(), 1);
+    puts("PASS: view, edit, compare and compare sizes use exact search paths across folders, including control characters");
+
+    auto action = [&](FXuint id, const FXString& destination)
+    {
+        SearchDestinationAutomation choose(app, search, destination);
+        app.addTimeout(&choose, 1, 10);
+        search->handle(search, FXSEL(SEL_COMMAND, id), NULL);
+        assert(choose.handled);
+    };
+    auto waitFor = [&](const FXString& first, const FXString& second)
+    {
+        const FXTime deadline = FXThread::time() + 15000000000LL;
+        while ((!FXStat::exists(first) || !FXStat::exists(second)) && FXThread::time() < deadline)
+            pumpTransferEvents(app, 10000000LL);
+        assert(FXStat::exists(first) && FXStat::exists(second));
+    };
+
+    action(FileSearch::ID_COPY_TO, copy);
+    waitFor(copy + "/" + nameA, copy + "/" + nameB);
+    assert(readConflictFile(copy + "/" + nameA) == "first search source");
+    assert(readConflictFile(copy + "/" + nameB) == "second search source");
+    assert(FXStat::exists(pathA) && FXStat::exists(pathB));
+    assert(pane->getNumItems() == paneItems);
+
+    action(FileSearch::ID_LINK_TO, links);
+    struct stat info;
+    assert(lstat((links + "/" + nameA).text(), &info) == 0 && S_ISLNK(info.st_mode));
+    assert(lstat((links + "/" + nameB).text(), &info) == 0 && S_ISLNK(info.st_mode));
+
+    action(FileSearch::ID_MOVE_TO, moved);
+    waitFor(moved + "/" + nameA, moved + "/" + nameB);
+    assert(!FXStat::exists(pathA) && !FXStat::exists(pathB));
+    assert(readConflictFile(moved + "/" + nameA) == "first search source");
+    assert(readConflictFile(moved + "/" + nameB) == "second search source");
+    pumpTransferEvents(app, 1000000000LL);
+
+    const FXString executable = sourceB + "/needle\trun\nscript.sh";
+    const FXString executionLog = fixture + "/search-execution";
+    writeConflictFile(executable, "#!/bin/sh\nprintf ran > \"$SWORDFISH_TEST_ACTION_LOG\"\n");
+    assert(chmod(executable.text(), 0700) == 0);
+    assert(setenv("SWORDFISH_TEST_ACTION_LOG", executionLog.text(), 1) == 0);
+    const FXuint scriptAction = app.reg().readUnsignedEntry("OPTIONS", "script_action", 0);
+    app.reg().writeUnsignedEntry("OPTIONS", "script_action", 0);
+    search->setQuery("needle run script");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(results->getNumItems() == 1 && results->getItemPathname(0) == executable);
+    results->selectItem(0);
+    search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_EXECUTE), NULL);
+    const FXTime executionDeadline = FXThread::time() + 5000000000LL;
+    while (!xf_existfile(executionLog) && FXThread::time() < executionDeadline)
+        pumpTransferEvents(app, 10000000LL);
+    assert(readConflictFile(executionLog) == "ran");
+    app.reg().writeUnsignedEntry("OPTIONS", "script_action", 1);
+    for (FXuint command : {FileSearch::ID_EXECUTE, FileSearch::ID_OPEN_DEFAULT, FileSearch::ID_OPEN})
+    {
+        SearchExecuteCancelAutomation cancel(app);
+        app.addTimeout(&cancel, 1, 10);
+        waitCursorBalance = 0;
+        trackWaitCursor = true;
+        search->handle(search, FXSEL(SEL_COMMAND, command), NULL);
+        trackWaitCursor = false;
+        assert(cancel.handled && waitCursorBalance == 0);
+    }
+    writeConflictFile(executable, "#!/nonexistent-swordfish-test-interpreter\n");
+    app.reg().writeUnsignedEntry("OPTIONS", "script_action", 0);
+    {
+        ErrorResponder missingInterpreter(app);
+        missingInterpreter.start();
+        waitCursorBalance = 0;
+        trackWaitCursor = true;
+        search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_EXECUTE), NULL);
+        trackWaitCursor = false;
+        assert(missingInterpreter.shown == 1 && waitCursorBalance == 0);
+    }
+    app.reg().writeUnsignedEntry("OPTIONS", "script_action", scriptAction);
+    unsetenv("SWORDFISH_TEST_ACTION_LOG");
+    puts("PASS: execute launches the exact selected result and command dialogs preserve wait-cursor nesting");
+
+    const FXString renamedA = sourceA + "/renamed-first\tname.txt";
+    const FXString renamedB = sourceB + "/renamed-second\nname.txt";
+    { std::ofstream file((sourceA + "/batch-first\tname.txt").text()); file << "first rename"; }
+    { std::ofstream file((sourceB + "/batch-second\nname.txt").text()); file << "second rename"; }
+    search->setQuery("batch");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(results->getNumItems() == 2);
+    for (int i = 0; i < results->getNumItems(); ++i) results->selectItem(i);
+    SearchBulkRenameAutomation rename(app, search);
+    app.addTimeout(&rename, 1, 10);
+    search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_BULK_RENAME), NULL);
+    assert(rename.handled);
+    assert(readConflictFile(renamedA) == "first rename");
+    assert(readConflictFile(renamedB) == "second rename");
+    assert(results->getNumItems() == 0);
+
+    search->setQuery("renamed");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(results->getNumItems() == 2);
+    for (int i = 0; i < results->getNumItems(); ++i) results->selectItem(i);
+    const FXString archive = root + "/combined.zip";
+    const FXString hostPath = getenv("SWORDFISH_HOST_PATH");
+    setenv("SWORDFISH_HOST_PATH", "/usr/bin:/bin", 1);
+    SearchArchiveAutomation createArchive(app, search, archive);
+    app.addTimeout(&createArchive, 1, 10);
+    search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_ADD_ARCHIVE), NULL);
+    assert(createArchive.handled);
+    pumpTransferEvents(app, 1000000000LL);
+    assert(system(("unzip -tq " + xf_quote(archive) + " >/dev/null").text()) == 0);
+    const FXString archiveOutput = root + "/archive-output";
+    assert(system(("unzip -p " + xf_quote(archive) + " " + xf_quote("a/" + FXPath::name(renamedA)) + " > " +
+                   xf_quote(archiveOutput)).text()) == 0);
+    assert(readConflictFile(archiveOutput) == "first rename");
+    assert(system(("unzip -p " + xf_quote(archive) + " " +
+                   xf_quote(FXPath::name(sourceB) + "/" + FXPath::name(renamedB)) + " > " +
+                   xf_quote(archiveOutput)).text()) == 0);
+    assert(readConflictFile(archiveOutput) == "second rename");
+
+    const FXString zip = sourceA + "/needle\tarchive.zip";
+    const FXString archiveMember = sourceB + "/archive-content.txt";
+    writeConflictFile(archiveMember, "archive content");
+    assert(system(("zip -q -j " + xf_quote(zip) + " " + xf_quote(archiveMember)).text()) == 0);
+    search->setQuery("needle archive");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(results->getNumItems() == 1 && results->getItemPathname(0) == zip);
+    results->selectItem(0);
+    search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_EXTRACT_HERE), NULL);
+    assert(readConflictFile(sourceA + "/archive-content.txt") == "archive content");
+    search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_EXTRACT_FOLDER), NULL);
+    assert(readConflictFile(sourceA + "/needle\tarchive/archive-content.txt") == "archive content");
+    SearchExtractDestinationAutomation extractDestination(app, copy);
+    app.addTimeout(&extractDestination, 1, 10);
+    search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_EXTRACT), NULL);
+    assert(extractDestination.handled);
+    assert(readConflictFile(copy + "/archive-content.txt") == "archive content");
+    setenv("SWORDFISH_HOST_PATH", hostPath.text(), 1);
+
+    search->onCmdClose(NULL, 0, NULL);
+    delete search;
+    app.reg().writeUnsignedEntry("OPTIONS", "use_startup_notification", startupNotification);
+    puts("PASS: search file actions and archive operations use selected paths, not the active pane");
+}
+
+static void checkSearchPerformance(FXApp& app, const FXString& fixture)
+{
+    const FXString root = fixture + "/search-performance";
+    assert(mkdir(root.text(), 0700) == 0);
+    const int count = 30000;
+    for (int i = count - 1; i >= 0; --i)
+    {
+        char name[64];
+        snprintf(name, sizeof(name), "/needle-%05d.txt", i);
+        const FXString path = root + name;
+        const int file = open(path.text(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        assert(file >= 0);
+        close(file);
+    }
+
+    LiveSearchTest* search = new LiveSearchTest(&app);
+    search->setSearchPath(root);
+    search->create();
+    search->show(PLACEMENT_DEFAULT);
+    search->setQuery("needle");
+    pumpTransferEvents(app, 200000000LL);
+    const FXTime started = FXThread::time();
+    search->onCmdQuery(NULL, 0, NULL);
+    FXTime first = 0, worst = FXThread::time() - started;
+    int worstAt = 0;
+    const FXTime deadline = started + 60000000000LL;
+    while (search->pending() && FXThread::time() < deadline)
+    {
+        const FXTime before = FXThread::time();
+        app.runOneEvent(false);
+        const FXTime now = FXThread::time(), duration = now - before;
+        if (duration > worst)
+        {
+            worst = duration;
+            worstAt = search->getResults()->getNumItems();
+        }
+        if (!first && search->getResults()->getNumItems()) first = now - started;
+        usleep(1000);
+    }
+    assert(!search->pending() && search->getResults()->getNumItems() == count);
+    for (int i = 1; i < search->getResults()->getNumItems(); ++i)
+        assert(search->getResults()->getSortFunc()(search->getResults()->getItem(i - 1),
+                                                   search->getResults()->getItem(i)) <= 0);
+    printf("Search performance, %d results: first %.1f ms; longest GUI event %.1f ms at %d results; total %.1f ms\n",
+           count, first / 1e6, worst / 1e6, worstAt, (FXThread::time() - started) / 1e6);
+    assert(first > 0 && first < 100000000LL);
+    assert(worst < 50000000LL);
+
+    FileList* results = search->getResults();
+    const FXString selected = results->getItemPathname(0);
+    results->selectItem(0);
+    results->setCurrentItem(0);
+    results->setAnchorItem(0);
+    const FXTime sortStart = FXThread::time();
+    results->onCmdSortByName(NULL, 0, NULL);
+    FXTime worstSort = FXThread::time() - sortStart;
+    while (results->isSearchSorting() && FXThread::time() < deadline)
+    {
+        const FXTime before = FXThread::time();
+        app.runOneEvent(false);
+        worstSort = FXMAX(worstSort, FXThread::time() - before);
+        usleep(1000);
+    }
+    assert(!results->isSearchSorting());
+    for (int i = 1; i < results->getNumItems(); ++i)
+        assert(results->getSortFunc()(results->getItem(i - 1), results->getItem(i)) <= 0);
+    assert(results->getItemPathname(results->getCurrentItem()) == selected);
+    assert(results->isItemSelected(results->getCurrentItem()));
+    printf("Search column sort: longest GUI event %.1f ms\n", worstSort / 1e6);
+    assert(worstSort < 50000000LL);
+
+    const FXTime restart = FXThread::time();
+    search->onCmdQuery(NULL, 0, NULL);
+    assert(FXThread::time() - restart < 50000000LL);
+    while (search->pending() && search->getResults()->getNumItems() < 20000 && FXThread::time() < deadline)
+    {
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    assert(search->pending() && search->getResults()->getNumItems() >= 20000);
+    const FXTime stopStart = FXThread::time();
+    search->onCmdStartStop(NULL, 0, NULL);
+    const FXTime stopDuration = FXThread::time() - stopStart;
+    printf("Search stop with %d results: %.1f ms\n", search->getResults()->getNumItems(), stopDuration / 1e6);
+    assert(stopDuration < 100000000LL);
+    waitForLiveSearch(app, *search);
+    search->onCmdClose(NULL, 0, NULL);
+    delete search;
+}
+
+static void checkSearchResultLimit(FXApp& app, const FXString& fixture)
+{
+    const FXString root = fixture + "/search-limit";
+    assert(mkdir(root.text(), 0700) == 0);
+    const int count = 200003;
+    for (int i = 0; i < count; ++i)
+    {
+        const FXString path = root + "/needle-" + FXStringVal(i);
+        const int file = open(path.text(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        assert(file >= 0);
+        close(file);
+    }
+    LiveSearchTest* search = new LiveSearchTest(&app);
+    search->setSearchPath(root);
+    search->create();
+    search->show(PLACEMENT_DEFAULT);
+    search->setQuery("needle");
+    search->onCmdQuery(NULL, 0, NULL);
+    const FXTime deadline = FXThread::time() + 160000000000LL;
+    while (search->pending() && FXThread::time() < deadline)
+    {
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    assert(!search->pending());
+    assert(search->getResults()->getNumItems() == 200000);
+    assert(search->statusText().find("Stopped at 200,000 results; narrow the search") == 0);
+    assert(search->startStopText().contains("Search"));
+    search->setQuery("no-matches");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(search->getResults()->getNumItems() == 0);
+    assert(search->statusText().find("0 found") == 0);
+    search->onCmdClose(NULL, 0, NULL);
+    delete search;
+    puts("PASS: a real search stops at 200,000 results, displays the limit, and resets it on the next search");
+}
+
 int main(int argc, char** argv)
 {
     if (argc == 2 && FXString(argv[1]) == "--internal-transfer-worker")
@@ -2874,14 +3908,59 @@ int main(int argc, char** argv)
             }
         }
         assert(restored->getLeftPanel()->shown() && restored->getRightPanel()->shown());
+        if (getenv("SWORDFISH_TEST_RESTORE_SESSION"))
+        {
+            restored->onCmdFileSearch(NULL, 0, NULL);
+            FileList* searchFiles = restored->getFileSearchWindow()->getResults();
+            assert((searchFiles->getColumnLayout() == std::vector<FXuint>{
+                FileList::ID_COL_NAME, FileList::ID_COL_SIZE, FileList::ID_COL_DIRNAME}));
+            assert(searchFiles->getHeaderSize(searchFiles->getHeaderIndex(FileList::ID_COL_SIZE)) == 287);
+        }
         std::fflush(stdout);
         std::_Exit(0);
     }
     mainWindow = new FXMainWindow(&app, "Main regression");
     app.create();
+    if (getenv("SWORDFISH_TEST_SEARCH_PERF"))
+    {
+        checkSearchPerformance(app, fixture);
+        std::_Exit(0);
+    }
+    if (getenv("SWORDFISH_TEST_SEARCH_LIMIT"))
+    {
+        checkSearchResultLimit(app, fixture);
+        std::_Exit(0);
+    }
+    app.reg().writeIntEntry("FILE SEARCH", "x", 60);
+    app.reg().writeIntEntry("FILE SEARCH", "y", 50);
+    app.reg().writeIntEntry("FILE SEARCH", "width", 900);
+    app.reg().writeIntEntry("FILE SEARCH", "height", 650);
+    FileSearch* geometrySearch = new FileSearch(&app, "Search geometry regression");
+    assert(geometrySearch->getX() == 60 && geometrySearch->getY() == 50);
+    assert(geometrySearch->getWidth() == 900 && geometrySearch->getHeight() == 650);
+    geometrySearch->create();
+    geometrySearch->show(PLACEMENT_DEFAULT);
+    assert(geometrySearch->getX() == 60 && geometrySearch->getY() == 50);
+    assert(geometrySearch->getWidth() == 900 && geometrySearch->getHeight() == 650);
+    geometrySearch->position(120, 90, 760, 540);
+    geometrySearch->onCmdClose(NULL, 0, NULL);
+    FXint savedX = app.reg().readIntEntry("FILE SEARCH", "x", -1);
+    FXint savedY = app.reg().readIntEntry("FILE SEARCH", "y", -1);
+    FXint savedWidth = app.reg().readIntEntry("FILE SEARCH", "width", -1);
+    FXint savedHeight = app.reg().readIntEntry("FILE SEARCH", "height", -1);
+    assert(savedX == 120 && savedY == 90 && savedWidth == 760 && savedHeight == 540);
+    FileSearch* restoredSearch = new FileSearch(&app, "Restored search geometry regression");
+    assert(restoredSearch->getX() == savedX && restoredSearch->getY() == savedY);
+    assert(restoredSearch->getWidth() == savedWidth && restoredSearch->getHeight() == savedHeight);
+    delete restoredSearch;
+    delete geometrySearch;
+    puts("PASS: file search window geometry is saved and restored");
+    checkLiveSearch(app, fixture);
+    checkUnreadableSearchFolders(app, fixture);
+    if (getenv("SWORDFISH_TEST_SEARCH_ONLY")) std::_Exit(0);
     checkFileConflicts(app, mainWindow, fixture);
     checkCopyVerification(app, mainWindow, fixture);
-    TestSearch* search = new TestSearch(&app);
+    LiveSearchTest* search = new LiveSearchTest(&app);
     search->create();
     search->show(PLACEMENT_SCREEN);
     checkIcon(search);
@@ -2893,22 +3972,28 @@ int main(int argc, char** argv)
     dialog->show(PLACEMENT_OWNER);
     checkIcon(dialog);
     puts("PASS: search and child windows expose the complete Swordfish taskbar icon");
-    checkRenameMenu(search->results(), fixture);
+    checkRenameMenu(search, fixture);
 
     const FXString poison = fixture + "/poison";
     setenv("LD_LIBRARY_PATH", poison.text(), 1);
     setenv("SWORDFISH_HOST_LD_LIBRARY_PATH", "", 1);
     setenv("SWORDFISH_HOST_PATH", "/usr/bin:/bin", 1);
-    FXString command = "find " + xf_quote(fixture + "/data") +
-                       " -type f -exec grep -q needle '{}' \\; -print";
-    assert(search->collect(command) == fixture + "/data/match.txt\n");
+    search->setSearchPath(fixture + "/data");
+    search->setQuery("match");
+    search->onCmdQuery(NULL, 0, NULL);
+    waitForLiveSearch(app, *search);
+    assert(search->getResults()->getNumItems() == 1);
+    assert(search->getResults()->getItemPathname(0) == fixture + "/data/match.txt");
     assert(FXString(getenv("LD_LIBRARY_PATH")) == poison);
-    puts("PASS: search find/grep ignore incompatible bundled libraries, without changing the parent");
+    puts("PASS: filename search works with incompatible host libraries, without changing the parent");
 
+    FXString hostOutput;
     setenv("SWORDFISH_HOST_LD_LIBRARY_PATH", "/host/library path", 1);
-    assert(search->collect("printf '%s' \"$LD_LIBRARY_PATH\"") == "/host/library path");
+    assert(xf_hostcommandoutput("sh -c 'printf \"%s\" \"$LD_LIBRARY_PATH\"'", hostOutput));
+    assert(hostOutput == "/host/library path");
     unsetenv("SWORDFISH_HOST_LD_LIBRARY_PATH");
-    assert(search->collect("printf '%s' \"$LD_LIBRARY_PATH\"") == poison);
+    assert(xf_hostcommandoutput("sh -c 'printf \"%s\" \"$LD_LIBRARY_PATH\"'", hostOutput));
+    assert(hostOutput == poison);
     puts("PASS: explicit host library paths and nonportable environments are preserved");
     unsetenv("LD_LIBRARY_PATH");
     setenv("SWORDFISH_HOST_LD_LIBRARY_PATH", "", 1);
@@ -2937,6 +4022,8 @@ int main(int argc, char** argv)
     explorer->show();
     FilePanel* panel = explorer->getCurrentPanel();
     FileList* files = panel->getList();
+    checkSearchFileActions(app, explorer, fixture);
+    if (getenv("SWORDFISH_TEST_SEARCH_ACTIONS_ONLY")) std::_Exit(0);
     checkDeleteRefresh(explorer, fixture);
     if (getenv("SWORDFISH_TEST_DELETE_ONLY")) std::_Exit(0);
     checkDefaultDrops(app, explorer, fixture);
@@ -2952,13 +4039,13 @@ int main(int argc, char** argv)
     checkColumns(files);
     checkIndependentTransfers(app, explorer, prefix, fixture);
     {
-        FileList* results = findList(search->results());
+        FileList* results = search->getResults();
         std::vector<FXuint> original = results->getColumnLayout();
         results->setColumnLayout({FileList::ID_COL_NAME, FileList::ID_COL_DIRNAME, FileList::ID_COL_SIZE});
         results->moveColumn(2, 1);
         assert(results->getHeaderId(1) == FileList::ID_COL_SIZE);
         FXString extra = data + "/match.txt";
-        assert(search->results()->appendItem(extra));
+        results->appendSearchResults(&extra, 1);
         FXint last = results->getNumItems() - 1;
         assert(results->getItemText(last).section('\t', 2) == data);
         assert(results->getItemFullPathname(last) == extra);
@@ -3336,13 +4423,13 @@ int main(int argc, char** argv)
         puts("PASS: an ISO without Unix ownership opens as a folder readable by the user");
     }
     explorer->onCmdFileSearch(NULL, 0, NULL);
-    SearchWindow* savedSearch = explorer->getSearchWindow();
+    FileSearch* savedSearch = explorer->getFileSearchWindow();
     assert(savedSearch);
-    FileList* searchFiles = findList(savedSearch);
+    FileList* searchFiles = savedSearch->getResults();
     assert(searchFiles);
     searchFiles->setColumnLayout({FileList::ID_COL_NAME, FileList::ID_COL_DIRNAME, FileList::ID_COL_SIZE});
     searchFiles->moveColumn(2, 1);
-    searchFiles->setHeaderSize(2, 287);
+    searchFiles->setHeaderSize(searchFiles->getHeaderIndex(FileList::ID_COL_SIZE), 287);
     FilePanel* savedPanels[] = {explorer->getLeftPanel(), explorer->getRightPanel()};
     const char* savedSections[] = {"LEFT TABS", "RIGHT TABS"};
     for (FXint pane = 0; pane < 2; ++pane)
@@ -3364,7 +4451,8 @@ int main(int argc, char** argv)
     explorer->saveConfig();
     FXSettings savedSession;
     assert(savedSession.parseFile(xdgconfighome + "/swordfish/" + app.getAppName() + "rc", true));
-    assert(savedSession.readUnsignedEntry("SEARCH PANEL", "dir_size", 0) == 287);
+    FXString searchSizeKey = "widthdefault_" + FXStringVal(FileList::ID_COL_SIZE);
+    assert(savedSession.readUnsignedEntry("FILE SEARCH", searchSizeKey.text(), 0) == 287);
     assert(savedSession.readUnsignedEntry("OPTIONS", "panel_view", 99) == 3);
     pid_t restoreChild = fork();
     assert(restoreChild >= 0);
@@ -3377,7 +4465,7 @@ int main(int argc, char** argv)
     int restoreStatus;
     assert(waitpid(restoreChild, &restoreStatus, 0) == restoreChild);
     assert(WIFEXITED(restoreStatus) && WEXITSTATUS(restoreStatus) == 0);
-    puts("PASS: full shutdown save and fresh-process startup restore both panes, tabs, active tabs and changed columns; search directory width follows its column");
+    puts("PASS: full shutdown save and fresh-process startup restore both panes, tabs, active tabs and changed columns; search columns save independently");
     std::fflush(stdout);
     // Match the existing widget suite: application-global teardown is not under test.
     std::_Exit(0);

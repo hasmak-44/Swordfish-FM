@@ -3,6 +3,7 @@
 #include <set>
 #include <algorithm>
 #include <vector>
+#include <memory>
 #include "i18n.h"
 
 #include "AppLogger.h"
@@ -1643,6 +1644,7 @@ long FilePanel::onClipboardRequest(FXObject* sender, FXSelector sel, void* ptr)
 // Copy or cut to clipboard (and add copy / add cut)
 long FilePanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
 {
+    FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
 
     // Clear clipboard if normal copy or cut
@@ -1667,7 +1669,7 @@ long FilePanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
     }
 
     // Items number in the file list
-    int num = current->list->getNumSelectedItems();
+    int num = l->getNumSelectedItems();
 
     if (num == 0)
     {
@@ -1677,17 +1679,14 @@ long FilePanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
     else if (num >= 1)
     {
         // Possibly deselect the '..' directory
-        if (current->list->isItemSelected(0))
-        {
-            current->list->deselectItem(0);
-        }
+        deselectParentItem(l);
 
         // Construct the uri list of files and fill the clipboard with it
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                clipboard += FXURL::encode(::xf_filetouri(current->list->getItemPathname(u))) + "\n";
+                clipboard += FXURL::encode(::xf_filetouri(l->getItemPathname(u))) + "\n";
             }
         }
     }
@@ -1713,12 +1712,13 @@ long FilePanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
 // Copy full paths as text, not file-transfer clipboard data.
 long FilePanel::onCmdCopyName(FXObject*, FXSelector sel, void*)
 {
+    FileList* l = current->targetList();
     // Clear clipboard and set clipboard type
     clipboard.clear();
     clipboard_type = COPYNAME_CLIPBOARD;
 
     // Items number in the file list
-    int num = current->list->getNumSelectedItems();
+    int num = l->getNumSelectedItems();
 
     if (num == 0)
     {
@@ -1728,17 +1728,14 @@ long FilePanel::onCmdCopyName(FXObject*, FXSelector sel, void*)
     else if (num >= 1)
     {
         // Possibly deselect the '..' directory
-        if (current->list->isItemSelected(0))
-        {
-            current->list->deselectItem(0);
-        }
+        deselectParentItem(l);
 
         // Construct the uri list of files and fill the clipboard with it
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                clipboard += current->list->getItemPathname(u) + "\n";
+                clipboard += l->getItemPathname(u) + "\n";
             }
         }
     }
@@ -1970,7 +1967,7 @@ long FilePanel::onCmdPaste(FXObject*, FXSelector sel, void*)
 // Run a file in a terminal
 void FilePanel::runInTerminal(FXString filepath)
 {
-    if (!xf_executeFile(current, filepath, current->list->getDirectory(), startlocation,
+    if (!xf_executeFile(current, filepath, current->targetDirectory(), startlocation,
                         EXECUTION_EXPLICIT, true))
     {
         current->handle(this, FXSEL(SEL_COMMAND, ID_EDIT_WITH), NULL);
@@ -1981,7 +1978,7 @@ void FilePanel::runInTerminal(FXString filepath)
 // Execute file with an optional confirm dialog
 void FilePanel::execFile(FXString filepath, FXbool explicitAction)
 {
-    if (!xf_executeFile(current, filepath, current->list->getDirectory(), startlocation,
+    if (!xf_executeFile(current, filepath, current->targetDirectory(), startlocation,
                         explicitAction ? EXECUTION_EXPLICIT : EXECUTION_OPEN))
     {
         current->handle(this, FXSEL(SEL_COMMAND, ID_EDIT_WITH), NULL);
@@ -1993,18 +1990,19 @@ void FilePanel::execFile(FXString filepath, FXbool explicitAction)
 long FilePanel::onCmdExecute(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     int num, itm;
-    num = current->list->getNumSelectedItems(&itm);
+    num = l->getNumSelectedItems(&itm);
     if (num == 0)
     {
         return 0;
     }
 
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
-            FXString pathname = current->list->getItemPathname(u);
+            FXString pathname = l->getItemPathname(u);
             execFile(pathname, true);
         }
     }
@@ -2014,12 +2012,13 @@ long FilePanel::onCmdExecute(FXObject*, FXSelector, void*)
 long FilePanel::onCmdRunAsAdministrator(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     int item;
-    FXint selected = current->list->getNumSelectedItems(&item);
-    FXString path = selected == 1 ? current->list->getItemPathname(item) : FXString::null;
+    FXint selected = l->getNumSelectedItems(&item);
+    FXString path = selected == 1 ? l->getItemPathname(item) : FXString::null;
     if (xf_administratorActionAvailable(selected, path))
     {
-        if (!xf_executeFile(current, path, current->list->getDirectory(), startlocation,
+        if (!xf_executeFile(current, path, current->targetDirectory(), startlocation,
                             EXECUTION_ADMINISTRATOR))
         {
             current->handle(this, FXSEL(SEL_COMMAND, ID_EDIT_WITH), NULL);
@@ -2033,18 +2032,19 @@ long FilePanel::onCmdRunAsAdministrator(FXObject*, FXSelector, void*)
 long FilePanel::onCmdRunInTerminal(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     int num, itm;
-    num = current->list->getNumSelectedItems(&itm);
+    num = l->getNumSelectedItems(&itm);
     if (num == 0)
     {
         return 0;
     }
 
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
-            FXString pathname = current->list->getItemPathname(u);
+            FXString pathname = l->getItemPathname(u);
             runInTerminal(pathname);
         }
     }
@@ -2056,8 +2056,9 @@ long FilePanel::onCmdRunInTerminal(FXObject*, FXSelector, void*)
 long FilePanel::onCmdOpenDefaultApp(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     int num, itm;
-    num = current->list->getNumSelectedItems(&itm);
+    num = l->getNumSelectedItems(&itm);
     if (num == 0)
     {
         return 0;
@@ -2076,11 +2077,11 @@ long FilePanel::onCmdOpenDefaultApp(FXObject*, FXSelector, void*)
 
     FileDict* assocdict = new FileDict(getApp());
 
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
-            FXString pathname = current->list->getItemPathname(u);
+            FXString pathname = l->getItemPathname(u);
             FXString cmd;
             FileAssoc* association = NULL;
             if (xf_islink(pathname))
@@ -2097,6 +2098,7 @@ long FilePanel::onCmdOpenDefaultApp(FXObject*, FXSelector, void*)
             {
                 getApp()->endWaitCursor();
                 execFile(pathname);
+                getApp()->beginWaitCursor();
                 continue;
             }
             if (association && !association->command.empty())
@@ -2140,15 +2142,15 @@ long FilePanel::onCmdOpenDefaultApp(FXObject*, FXSelector, void*)
                 }
             }
             if (!xf_prepareAssociation(current, cmd, pathname,
-                                        ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS))
+                                        ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS, true))
             {
                 continue;
             }
             FXString fullcmd = cmd + " " + xf_quote(pathname);
 #ifdef STARTUP_NOTIFICATION
-            runcmd(fullcmd, cmd, current->list->getDirectory(), startlocation, true, "");
+            runcmd(fullcmd, cmd, current->targetDirectory(), startlocation, true, "");
 #else
-            runcmd(fullcmd, current->list->getDirectory(), startlocation);
+            runcmd(fullcmd, current->targetDirectory(), startlocation);
 #endif
         }
     }
@@ -2361,7 +2363,7 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
 
                         // If command exists, run it
                         FXbool commandExists = xf_prepareAssociation(current, cmdname, pathname,
-                                               ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS);
+                                               ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS, true);
                         cmd = cmdname + " " + xf_quote(pathname);
                         logFileOpen("double-click-associated", getApp(), pathname, association, cmdname, cmd,
                                     commandExists);
@@ -2379,7 +2381,9 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
                     {
                         logFileOpen("double-click-executable", getApp(), pathname, NULL, pathname,
                                     xf_quote(pathname), true);
+                        getApp()->endWaitCursor();
                         execFile(pathname);
+                        getApp()->beginWaitCursor();
                     }
                     // Or call the "Open with..." dialog
                     else
@@ -2387,6 +2391,7 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
                         logFileOpen("double-click-open-with", getApp(), pathname, NULL, "", "", false);
                         getApp()->endWaitCursor();
                         current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
+                        getApp()->beginWaitCursor();
                     }
                 }
                 // If no association but executable
@@ -2394,7 +2399,9 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
                 {
                     logFileOpen("double-click-executable", getApp(), pathname, NULL, pathname,
                                 xf_quote(pathname), true);
+                    getApp()->endWaitCursor();
                     execFile(pathname);
+                    getApp()->beginWaitCursor();
                 }
                 // Other cases
                 else
@@ -2402,6 +2409,7 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
                     logFileOpen("double-click-open-with", getApp(), pathname, NULL, "", "", false);
                     getApp()->endWaitCursor();
                     current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
+                    getApp()->beginWaitCursor();
                 }
 
                 delete assocdict;
@@ -2571,7 +2579,7 @@ long FilePanel::onCmdItemClicked(FXObject* sender, FXSelector sel, void* ptr)
 
                             // If command exists, run it
                             if (xf_prepareAssociation(current, cmdname, pathname,
-                                                      ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS))
+                                                      ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS, true))
                             {
                                 cmd = cmdname + " " + xf_quote(pathname);
 #ifdef STARTUP_NOTIFICATION
@@ -2584,25 +2592,31 @@ long FilePanel::onCmdItemClicked(FXObject* sender, FXSelector sel, void* ptr)
                         // Or execute the file
                         else if (xf_executionKind(pathname) != EXECUTION_DOCUMENT)
                         {
+                            getApp()->endWaitCursor();
                             execFile(pathname);
+                            getApp()->beginWaitCursor();
                         }
                         // Or call the "Open with..." dialog
                         else
                         {
                             getApp()->endWaitCursor();
                             current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
+                            getApp()->beginWaitCursor();
                         }
                     }
                     // If no association but executable
                     else if (xf_executionKind(pathname) != EXECUTION_DOCUMENT)
                     {
+                        getApp()->endWaitCursor();
                         execFile(pathname);
+                        getApp()->beginWaitCursor();
                     }
                     // Other cases
                     else
                     {
                         getApp()->endWaitCursor();
                         current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
+                        getApp()->beginWaitCursor();
                     }
 
                     delete assocdict;
@@ -2737,9 +2751,10 @@ void FilePanel::openServerShares(const FXString& host)
 
 FXbool FilePanel::requiresMountedShare()
 {
-    if (!RemoteDirectory::isServer(current->list->getDirectory())) return false;
-    appLog(APP_LOG_UI, "share-browser-operation-unavailable", current->list->getDirectory());
-    if (RemoteDirectory::isMedia(current->list->getDirectory()))
+    FileList* l = current->targetList();
+    if ((l->getListType() & FILELIST_SEARCH) || !RemoteDirectory::isServer(l->getDirectory())) return false;
+    appLog(APP_LOG_UI, "share-browser-operation-unavailable", l->getDirectory());
+    if (RemoteDirectory::isMedia(l->getDirectory()))
     {
         MessageBox::warning(this, BOX_OK, _("Media server"),
                             _("Media servers are read-only. Use Download to save a copy of a file."));
@@ -2748,6 +2763,98 @@ FXbool FilePanel::requiresMountedShare()
     MessageBox::warning(this, BOX_OK, _("Shared folders"),
                         _("Open a shared folder before performing file operations."));
     return true;
+}
+
+long FilePanel::handleOnList(FileList* l, FXObject* sender, FXSelector sel, void* ptr)
+{
+    FilePanel* panel = current ? current : this;
+    FileList* old = panel->actionlist;
+    panel->actionlist = l;
+    long ret = panel->handle(sender, sel, ptr);
+    panel->actionlist = old;
+    return ret;
+}
+
+
+// Working folder for commands: search results have no folder of their own, so use the selected item's
+FXString FilePanel::targetDirectory() const
+{
+    FileList* l = targetList();
+    if (!(l->getListType() & FILELIST_SEARCH))
+    {
+        return l->getDirectory();
+    }
+    int item = l->getCurrentItem();
+    if ((item < 0) || (item >= l->getNumItems()) || !l->isItemSelected(item))
+    {
+        for (item = 0; item < l->getNumItems(); item++)
+        {
+            if (l->isItemSelected(item))
+            {
+                break;
+            }
+        }
+    }
+    if (item < l->getNumItems())
+    {
+        return FXPath::directory(l->getItemPathname(item));
+    }
+    return startlocation;
+}
+
+
+// The '..' item is never part of a file operation
+void FilePanel::deselectParentItem(FileList* l)
+{
+    if ((l->getNumItems() > 0) && l->isItemSelected(0) && (l->getItemFilename(0) == ".."))
+    {
+        l->deselectItem(0);
+    }
+}
+
+
+// Items are removed from their own folder, which must be writable
+FXbool FilePanel::checkTargetParents(FileList* l)
+{
+    std::set<std::string> checked;
+    for (int u = 0; u < l->getNumItems(); u++)
+    {
+        if (!l->isItemSelected(u) || (l->getItemFilename(u) == ".."))
+        {
+            continue;
+        }
+        FXString dir = FXPath::directory(l->getItemPathname(u));
+        if (!checked.insert(dir.text()).second)
+        {
+            continue;
+        }
+        if (!xf_iswritable(dir))
+        {
+            MessageBox::error(dialogOwner(), BOX_OK_SU, _("Error"), _("Can't write to %s: Permission denied"),
+                              dir.text());
+            return false;
+        }
+    }
+    return true;
+}
+
+
+// Show the result of a file operation; search results that are gone are dropped and the panels
+// notice the change on their own refresh, so their selection is kept
+void FilePanel::refreshAfterAction(FileList* l)
+{
+    if (!(l->getListType() & FILELIST_SEARCH))
+    {
+        onCmdRefresh(0, 0, 0);
+        return;
+    }
+    for (int u = l->getNumItems() - 1; u >= 0; u--)
+    {
+        if (l->isItemSelected(u) && !xf_existfile(l->getItemPathname(u)))
+        {
+            l->removeItem(u);
+        }
+    }
 }
 
 static FXString mediaMimeType(const FXString& name)
@@ -3428,12 +3535,11 @@ long FilePanel::onCmdContextRename(FXObject* sender, FXSelector sel, void* ptr)
         {
             return xf_comparenat(a.text(), b.text(), true) < 0;
         });
-        FXString src;
-        for (size_t i = 0; i < names.size(); i++)
+        for (FXString& name : names)
         {
-            src += folder + PATHSEPSTRING + names[i] + "\n";
+            name = folder + PATHSEPSTRING + name;
         }
-        return bulkRename(sender, _("Rename"), src, (int)names.size());
+        return bulkRename(sender, _("Rename"), names);
     }
     if ((FXSELID(sel) == ID_CONTEXT_RENAME) ? count == 1 : count > 1)
     {
@@ -3456,28 +3562,29 @@ long FilePanel::onUpdContextRename(FXObject* sender, FXSelector sel, void* ptr)
 }
 
 // Rename several items with the bulk Rename dialog
-// src holds one full path per line
-long FilePanel::bulkRename(FXObject* sender, const FXString& title, const FXString& src, int num)
+long FilePanel::bulkRename(FXObject* sender, const FXString& title, const std::vector<FXString>& src)
 {
+    FileList* l = current->targetList();
     FXString source, target;
     File* f = NULL;
     int ret;
+    const int num = src.size();
 
     // Read Rename Dialog geometry
     FXuint width = getApp()->reg().readUnsignedEntry("OPTIONS", "rename_width", 800);
     FXuint height = getApp()->reg().readUnsignedEntry("OPTIONS", "rename_height", 600);
 
     // Rename dialog
-    RenameDialog* renamedialog = new RenameDialog(this, title, src, num, false, width, height);  // Hide folder names
+    RenameDialog* renamedialog = new RenameDialog(dialogOwner(), title, src, actionlist != NULL, width, height);
     renamedialog->execute(PLACEMENT_OWNER);
 
     // Rename files
-    FXString tgt = renamedialog->getTarget();
-    if (tgt != "")
+    const std::vector<FXString>& tgt = renamedialog->getTargets();
+    if (!tgt.empty())
     {
         getApp()->beginWaitCursor();
 
-        f = new File(this, _("Rename Files"), RENAME, num);
+        f = new File(dialogOwner(), _("Rename Files"), RENAME, num);
         f->create();
 
         XFileExplorer* explorer = static_cast<XFileExplorer*>(mainWindow);
@@ -3487,8 +3594,8 @@ long FilePanel::bulkRename(FXObject* sender, const FXString& title, const FXStri
         for (int i = 0; i < num; i++)
         {
             // Individual source and target files
-            source = src.section('\n', i);
-            target = tgt.section('\n', i);
+            source = src[i];
+            target = tgt[i];
 
             if (target != "" && target != source)
             {
@@ -3505,7 +3612,7 @@ long FilePanel::bulkRename(FXObject* sender, const FXString& title, const FXStri
                 // If action is cancelled in progress dialog
                 if (f->isCancelled())
                 {
-                    MessageBox::warning(this, BOX_OK, _("Warning"), _("Rename file operation cancelled!"));
+                    MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("Rename file operation cancelled!"));
                     break;
                 }
                 // An known error has occurred
@@ -3517,7 +3624,7 @@ long FilePanel::bulkRename(FXObject* sender, const FXString& title, const FXStri
                 // An unknown error has occurred
                 if (ret == 0)
                 {
-                    MessageBox::error(this, BOX_OK, _("Error"),
+                    MessageBox::error(dialogOwner(), BOX_OK, _("Error"),
                                       _("An error has occurred during the rename file operation!"));
                     break;
                 }
@@ -3525,8 +3632,8 @@ long FilePanel::bulkRename(FXObject* sender, const FXString& title, const FXStri
         }
         explorer->endFileOperationBatch();
 
-        // Deselect all items
-        list->handle(sender, FXSEL(SEL_COMMAND, FileList::ID_DESELECT_ALL), NULL);
+        if (actionlist) current->refreshAfterAction(l);
+        l->handle(sender, FXSEL(SEL_COMMAND, FileList::ID_DESELECT_ALL), NULL);
 
         getApp()->endWaitCursor();
         delete f;
@@ -3576,29 +3683,29 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
     const FXbool pasting = fromPaste;
     fromPaste = false;
     if (requiresMountedShare()) return 0;
+    FileList* l = current->targetList();
     int num;
     FXString src, targetdir, target, name, source;
     std::vector<FXString> sourcePaths;
-    int firstitem = 0, lastitem = 0;
+    int firstitem = -1, lastitem = 0;
 
-    // Focus on this panel list
-    current->list->setFocus();
+    l->setFocus();
 
     // Rename a single item in place
-    if ((FXSELID(sel) == ID_FILE_RENAME) && !pasting && (current->list->getNumSelectedItems() == 1))
+    if ((FXSELID(sel) == ID_FILE_RENAME) && !pasting && (l->getNumSelectedItems() == 1))
     {
-        int index = current->list->getCurrentItem();
-        if ((index < 0) || !current->list->isItemSelected(index))
+        int index = l->getCurrentItem();
+        if ((index < 0) || !l->isItemSelected(index))
         {
-            for (index = 0; index < current->list->getNumItems(); index++)
+            for (index = 0; index < l->getNumItems(); index++)
             {
-                if (current->list->isItemSelected(index))
+                if (l->isItemSelected(index))
                 {
                     break;
                 }
             }
         }
-        if ((index < current->list->getNumItems()) && current->list->beginInlineRename(index))
+        if ((index < l->getNumItems()) && l->beginInlineRename(index))
         {
             return 1;
         }
@@ -3627,12 +3734,12 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         }
 
         // If there is a selected directory in file panel, use it as target directory
-        if (current->list->getNumSelectedItems() == 1)
+        if (l->getNumSelectedItems() == 1)
         {
-            int item = current->list->getCurrentItem();
-            if (current->list->isItemDirectory(item))
+            int item = l->getCurrentItem();
+            if (l->isItemDirectory(item))
             {
-                targetdir = list->getItemPathname(item);
+                targetdir = l->getItemPathname(item);
             }
         }
     }
@@ -3640,7 +3747,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
     else
     {
         // Number of selected items
-        num = current->list->getNumSelectedItems();
+        num = l->getNumSelectedItems();
 
         // If no item, return
         if (num <= 0)
@@ -3649,22 +3756,19 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         }
 
         // Possibly deselect the '..' directory
-        if (current->list->isItemSelected(0))
-        {
-            current->list->deselectItem(0);
-        }
+        deselectParentItem(l);
 
         // Obtain the list of source files and the target directory
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                if (firstitem == 0)
+                if (firstitem < 0)
                 {
                     firstitem = u;
                 }
                 lastitem = u;
-                sourcePaths.push_back(current->list->getItemPathname(u));
+                sourcePaths.push_back(l->getItemPathname(u));
             }
         }
         num = sourcePaths.size();
@@ -3673,7 +3777,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
 
         if (!current->next->shown() || (FXSELID(sel) == ID_FILE_RENAME))
         {
-            targetdir = current->list->getDirectory();
+            targetdir = current->targetDirectory();
         }
         if (!forcedTargetDir.empty())
         {
@@ -3690,9 +3794,13 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         }
         src += path + "\n";
     }
+    if (FXSELID(sel) == ID_FILE_RENAME && num > 1)
+    {
+        return bulkRename(sender, _("Rename"), sourcePaths);
+    }
 
     // Number of items in the FileList
-    int numitems = current->list->getNumItems();
+    int numitems = l->getNumItems();
 
     // Name and directory of the first source file
     source = sourcePaths.front();
@@ -3728,7 +3836,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
 
             // Source and target are identical => add a suffix to the name
             FXString tgt = xf_cleanpath(target);                                                 // Remove trailing / if any
-            if ((xf_isidentical(source, tgt) && (tgt != current->list->getDirectory())) ||         // Check we are not within target
+            if ((xf_isidentical(source, tgt) && (tgt != current->targetDirectory())) ||            // Check we are not within target
                 (xf_isdirectory(source) && (source == tgt + PATHSEPSTRING + FXPath::name(source))))
             {
                 target = xf_buildcopyname(source, xf_isdirectory(source), copysuffix, copysuffix_pos);
@@ -3871,15 +3979,23 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
             }
             else
             {
-                if (operationdialogsingle == NULL)
+                std::unique_ptr<BrowseInputDialog> ownedDialog;
+                BrowseInputDialog* dlg = operationdialogsingle;
+                if (actionlist)
                 {
-                    operationdialogsingle = new BrowseInputDialog(this, "", "", title, _("To:"), icon,
-                                                                  BROWSE_INPUT_MIXED);
+                    ownedDialog.reset(new BrowseInputDialog(dialogOwner(), "", "", title, _("To:"), icon,
+                                                            BROWSE_INPUT_MIXED));
+                    dlg = ownedDialog.get();
                 }
-                operationdialogsingle->setTitle(title);
-                operationdialogsingle->setIcon(icon);
-                operationdialogsingle->setMessage(message);
-                operationdialogsingle->setText(target);
+                else if (operationdialogsingle == NULL)
+                {
+                    operationdialogsingle = dlg = new BrowseInputDialog(this, "", "", title, _("To:"), icon,
+                                                                        BROWSE_INPUT_MIXED);
+                }
+                dlg->setTitle(title);
+                dlg->setIcon(icon);
+                dlg->setMessage(message);
+                dlg->setText(target);
 
                 // Select file name without path
                 if (FXSELID(sel) == ID_FILE_SYMLINK)
@@ -3887,13 +4003,13 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
                     int pos = target.rfind(PATHSEPSTRING);
                     if (pos >= 0)
                     {
-                        operationdialogsingle->setSelection(pos + 1, target.length());
+                        dlg->setSelection(pos + 1, target.length());
                     }
                 }
 
-                operationdialogsingle->setDirectory(targetdir);
-                int rc = operationdialogsingle->execute(PLACEMENT_CURSOR);
-                target = operationdialogsingle->getText();
+                dlg->setDirectory(targetdir);
+                int rc = dlg->execute(PLACEMENT_CURSOR);
+                target = dlg->getText();
                 if (!rc)
                 {
                     return 0;
@@ -3904,19 +4020,27 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         {
             if (FXSELID(sel) != ID_FILE_RENAME) // No such dialog for multiple rename
             {
-                if (operationdialogmultiple == NULL)
+                std::unique_ptr<BrowseInputDialog> ownedDialog;
+                BrowseInputDialog* dlg = operationdialogmultiple;
+                if (actionlist)
                 {
-                    operationdialogmultiple = new BrowseInputDialog(this, "", "", title, _("To folder:"), icon,
-                                                                    BROWSE_INPUT_FOLDER);
+                    ownedDialog.reset(new BrowseInputDialog(dialogOwner(), "", "", title, _("To folder:"), icon,
+                                                            BROWSE_INPUT_FOLDER));
+                    dlg = ownedDialog.get();
                 }
-                operationdialogmultiple->setTitle(title);
-                operationdialogmultiple->setIcon(icon);
-                operationdialogmultiple->setMessage(message);
-                operationdialogmultiple->setText(target);
-                operationdialogmultiple->CursorEnd();
-                operationdialogmultiple->setDirectory(targetdir);
-                int rc = operationdialogmultiple->execute(PLACEMENT_CURSOR);
-                target = operationdialogmultiple->getText();
+                else if (operationdialogmultiple == NULL)
+                {
+                    operationdialogmultiple = dlg = new BrowseInputDialog(this, "", "", title, _("To folder:"), icon,
+                                                                          BROWSE_INPUT_FOLDER);
+                }
+                dlg->setTitle(title);
+                dlg->setIcon(icon);
+                dlg->setMessage(message);
+                dlg->setText(target);
+                dlg->CursorEnd();
+                dlg->setDirectory(targetdir);
+                int rc = dlg->execute(PLACEMENT_CURSOR);
+                target = dlg->getText();
                 if (!rc)
                 {
                     return 0;
@@ -3933,7 +4057,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Update target and target parent directory
-    target = xf_filepath(target, FXSELID(sel) == ID_FILE_RENAME ? dir : current->list->getDirectory());
+    target = xf_filepath(target, FXSELID(sel) == ID_FILE_RENAME ? dir : current->targetDirectory());
     if (xf_isdirectory(target))
     {
         targetdir = target;
@@ -3943,9 +4067,10 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         targetdir = FXPath::directory(target);
     }
 
-    FXString operationDetails;
+    FXString operationDetails, loggedsrc = src;
+    loggedsrc.trimEnd();
     operationDetails.format("operation=%s item_count=%d source=\"%s\" target=\"%s\"",
-                            command.text(), num, src.text(), target.text());
+                            command.text(), num, loggedsrc.text(), target.text());
     appLog(APP_LOG_FILE_OPERATIONS, "operation-requested", operationDetails);
 
     // Target parent directory doesn't exist
@@ -4001,7 +4126,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
     {
         std::vector<TransferItem> items;
         for (const FXString& path : sourcePaths) items.push_back(TransferItem(path, target));
-        return xf_startTransfer(this, command == "copy" ? COPY : MOVE, items) ? 1 : 0;
+        return xf_startTransfer(dialogOwner(), command == "copy" ? COPY : MOVE, items) ? 1 : 0;
     }
 
     FXString hsourcesize;
@@ -4029,7 +4154,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
             f->create();
 
             // Get total source size and start time
-            hsourcesize = f->sourcesize(src, &sourcesize);
+            hsourcesize = f->sourcesize(sourcePaths, &sourcesize);
             tstart = xf_getcurrenttime();
 
             // If action is cancelled in progress dialog
@@ -4099,7 +4224,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
             f->create();
 
             // Get total source size and start time
-            hsourcesize = f->sourcesize(src, &sourcesize);
+            hsourcesize = f->sourcesize(sourcePaths, &sourcesize);
             tstart = xf_getcurrenttime();
 
             // If action is cancelled in progress dialog
@@ -4184,7 +4309,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
             f->create();
 
             // Get total source size and start time
-            hsourcesize = f->sourcesize(src, &sourcesize);
+            hsourcesize = f->sourcesize(sourcePaths, &sourcesize);
             tstart = xf_getcurrenttime();
 
             // If action is cancelled in progress dialog
@@ -4201,7 +4326,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
             f->create();
 
             // Get total source size
-            hsourcesize = f->sourcesize(src, &sourcesize);
+            hsourcesize = f->sourcesize(sourcePaths, &sourcesize);
             tstart = xf_getcurrenttime();
 
             // If action is cancelled in progress dialog
@@ -4216,12 +4341,6 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         {
             f = new File(this, _("Symlink"), SYMLINK, num);
             f->create();
-        }
-        else if (command == "rename")
-        {
-            getApp()->endWaitCursor();
-
-            return bulkRename(sender, title, src, num);
         }
         // Shouldn't happen
         else
@@ -4261,13 +4380,7 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
                 stopListRefresh = false;
             }
 
-            // Individual source file
-            //~ source = src.section('\n', i);
-
-            // NB: src string is altered by strtok()
-            char* token;
-            (i == 0 ? token = strtok((char*)src.text(), "\n") : token = strtok(NULL, "\n"));
-            source = FXString(token);
+            source = sourcePaths[i];
 
             // File could have already been moved above in the tree
             if (!xf_existfile(source))
@@ -4431,22 +4544,33 @@ out:
         delete f;
     }
 
-    // Force panels refresh
-    next->onCmdRefresh(0, 0, 0);
-    current->onCmdRefresh(0, 0, 0);
-
-    // Enable previous or last selected item for keyboard navigation
-    if (((FXSELID(sel) == ID_FILE_MOVETO) || (FXSELID(sel) == ID_FILE_RENAME)) &&
-        (current->list->getNumItems() < numitems))
+    if (actionlist)
     {
-        firstitem = (firstitem < 1) ? 0 : firstitem - 1;
-        current->list->enableItem(firstitem);
-        current->list->setCurrentItem(firstitem);
+        current->refreshAfterAction(l);
     }
     else
     {
-        current->list->enableItem(lastitem);
-        current->list->setCurrentItem(lastitem);
+        next->onCmdRefresh(0, 0, 0);
+        current->onCmdRefresh(0, 0, 0);
+    }
+
+    // Enable previous or last selected item for keyboard navigation
+    if (((FXSELID(sel) == ID_FILE_MOVETO) || (FXSELID(sel) == ID_FILE_RENAME)) &&
+        (l->getNumItems() < numitems))
+    {
+        firstitem = (firstitem < 1) ? 0 : firstitem - 1;
+        if (l->getNumItems() > 0)
+        {
+            firstitem = FXMIN(firstitem, l->getNumItems() - 1);
+            l->enableItem(firstitem);
+            l->setCurrentItem(firstitem);
+        }
+    }
+    else if (l->getNumItems() > 0)
+    {
+        lastitem = FXMIN(lastitem, l->getNumItems() - 1);
+        l->enableItem(lastitem);
+        l->setCurrentItem(lastitem);
     }
 
     return 1;
@@ -4456,24 +4580,36 @@ out:
 // Rename the item edited in place in the file list
 long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
 {
+    // The edited list is this panel's own, unless the rename comes from another list through handleOnList()
+    FileList* l = targetList();
     if (!ptr || requiresMountedShare())
     {
         return 1;
     }
     FXString name = *((FXString*)ptr);
-    FXString item = list->getInlineEditItem();
+    FXString item = l->getInlineEditItem();
     if (item.empty())
     {
         return 1;
     }
-    FXString source = FXPath::absolute(list->getDirectory(), item);
+    FXString source = FXPath::absolute(l->getDirectory(), item);
+    const int index = l->getInlineEditIndex();
+    const FXbool search = (l->getListType() & FILELIST_SEARCH) != 0;
+    if (search)
+    {
+        if ((index < 0) || (index >= l->getNumItems()) || (l->getItemFilename(index) != item))
+        {
+            return 1;
+        }
+        source = l->getItemPathname(index);
+    }
     if (name.empty() || (name == FXPath::name(source)))
     {
         return 1;
     }
     if ((name == ".") || (name == "..") || (name.find(PATHSEPCHAR) >= 0))
     {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Invalid file name: %s"), name.text());
+        MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Invalid file name: %s"), name.text());
         return 1;
     }
     FXString targetdir = FXPath::directory(source);
@@ -4486,11 +4622,12 @@ long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
 
     if (!xf_iswritable(targetdir))
     {
-        MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't write to %s: Permission denied"), targetdir.text());
+        MessageBox::error(dialogOwner(), BOX_OK_SU, _("Error"), _("Can't write to %s: Permission denied"),
+                          targetdir.text());
         return 1;
     }
 
-    File* f = new File(this, _("Rename Files"), RENAME, 1);
+    File* f = new File(dialogOwner(), _("Rename Files"), RENAME, 1);
     f->create();
     FXbool ret = f->rename(source, target);
 
@@ -4502,20 +4639,30 @@ long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
     }
     delete f;
 
-    next->onCmdRefresh(0, 0, 0);
-    onCmdRefresh(0, 0, 0);
+    if (search)
+    {
+        if (ret)
+        {
+            l->setSearchResultPath(index, target);
+        }
+    }
+    else
+    {
+        next->onCmdRefresh(0, 0, 0);
+        onCmdRefresh(0, 0, 0);
+    }
 
     // Keep the renamed item selected
     FXString selected = ret ? target : source;
-    for (int u = 0; u < list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (list->getItemPathname(u) == selected)
+        if (l->getItemPathname(u) == selected)
         {
-            list->killSelection();
-            list->selectItem(u);
-            list->setCurrentItem(u);
-            list->setAnchorItem(u);
-            list->makeItemVisible(u);
+            l->killSelection();
+            l->selectItem(u);
+            l->setCurrentItem(u);
+            l->setAnchorItem(u);
+            l->makeItemVisible(u);
             break;
         }
     }
@@ -4526,32 +4673,32 @@ long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
 // Trash files from the file list or the tree list
 long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
 {
+    FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
     int firstitem = 0;
     File* f = NULL;
 
-    current->list->setFocus();
-    FXString dir = current->list->getDirectory();
+    l->setFocus();
+    FXString dir = current->targetDirectory();
 
     FXbool confirm_trash = getApp()->reg().readUnsignedEntry("OPTIONS", "confirm_trash", true);
 
-    // If we don't have permission to write to the parent directory
-    if (!xf_iswritable(dir))
+    // If we don't have permission to write to the parent folders
+    if (!checkTargetParents(l))
     {
-        MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't write to %s: Permission denied"), dir.text());
         return 0;
     }
 
     // If we don't have permission to write to the trash directory
     if (!xf_iswritable(trashfileslocation))
     {
-        MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't write to trash location %s: Permission denied"),
-                          trashfileslocation.text());
+        MessageBox::error(dialogOwner(), BOX_OK_SU, _("Error"),
+                          _("Can't write to trash location %s: Permission denied"), trashfileslocation.text());
         return 0;
     }
 
     // Items number in the file list
-    int num = current->list->getNumSelectedItems();
+    int num = l->getNumSelectedItems();
 
     // If nothing selected, return
     if (num == 0)
@@ -4561,21 +4708,18 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
     FXString trashDetails;
     trashDetails.format("item_count=%d directory=\"%s\"", num, dir.text());
     appLog(APP_LOG_FILE_OPERATIONS, "trash-requested", trashDetails);
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
-            appLog(APP_LOG_FILE_OPERATIONS, "trash-item", current->list->getItemPathname(u));
+            appLog(APP_LOG_FILE_OPERATIONS, "trash-item", l->getItemPathname(u));
         }
     }
     // If exist selected files, use them
     if (num >= 1)
     {
         // Possibly deselect the '..' directory
-        if (current->list->isItemSelected(0))
-        {
-            current->list->deselectItem(0);
-        }
+        deselectParentItem(l);
 
         if (confirm_trash)
         {
@@ -4583,11 +4727,11 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
             if (num == 1)
             {
                 FXString pathname;
-                for (int u = 0; u < current->list->getNumItems(); u++)
+                for (int u = 0; u < l->getNumItems(); u++)
                 {
-                    if (current->list->isItemSelected(u))
+                    if (l->isItemSelected(u))
                     {
-                        pathname = current->list->getItemPathname(u);
+                        pathname = l->getItemPathname(u);
                     }
                 }
                 if (xf_isdirectory(pathname))
@@ -4604,7 +4748,7 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
                 message.format(_("Move %s selected items to trash can?"), FXStringVal(num).text());
             }
 
-            MessageBox box(this, _("Confirm Trash"), message, bigdeleteicon,
+            MessageBox box(dialogOwner(), _("Confirm Trash"), message, bigdeleteicon,
                            BOX_OK_CANCEL | DECOR_TITLE | DECOR_BORDER);
             if (box.execute(PLACEMENT_CURSOR) != BOX_CLICKED_OK)
             {
@@ -4616,9 +4760,9 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
         getApp()->beginWaitCursor();
 
         // File object
-        f = new File(this, _("Move to Trash"), DELETE, num);
+        f = new File(dialogOwner(), _("Move to Trash"), DELETE, num);
         f->create();
-        list->setAllowRefresh(false);
+        l->setAllowRefresh(false);
 
         // Overwrite initialisations
         FXbool overwrite = false;
@@ -4629,9 +4773,9 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
         FXString filename, pathname;
         int i = 0;
         stopListRefresh = false;
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
                 // Get index of first selected item
                 if (firstitem == 0)
@@ -4649,8 +4793,8 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
                 }
 
                 // Get file name and path
-                filename = current->list->getItemFilename(u);
-                pathname = current->list->getItemPathname(u);
+                filename = l->getItemFilename(u);
+                pathname = l->getItemPathname(u);
 
                 // If we don't have permission to write to the file
                 if (!xf_iswritable(pathname))
@@ -4664,7 +4808,8 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
 
                         if (num == 1)
                         {
-                            OverwriteBox* dlg = new OverwriteBox(this, _("Confirm Trash"), msg, OVWBOX_SINGLE_FILE);
+                            OverwriteBox* dlg = new OverwriteBox(dialogOwner(), _("Confirm Trash"), msg,
+                                                                 OVWBOX_SINGLE_FILE);
                             FXuint answer = dlg->execute(PLACEMENT_OWNER);
                             delete dlg;
                             if (answer == 1)
@@ -4678,7 +4823,7 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
                         }
                         else
                         {
-                            OverwriteBox* dlg = new OverwriteBox(this, _("Confirm Trash"), msg);
+                            OverwriteBox* dlg = new OverwriteBox(dialogOwner(), _("Confirm Trash"), msg);
                             FXuint answer = dlg->execute(PLACEMENT_OWNER);
                             delete dlg;
                             switch (answer)
@@ -4730,7 +4875,7 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
                             if ((ret == 0) && !f->isCancelled())
                             {
                                 f->hideProgressDialog();
-                                MessageBox::error(this, BOX_OK, _("Error"),
+                                MessageBox::error(dialogOwner(), BOX_OK, _("Error"),
                                                   _("An error has occurred during the move to trash operation!"));
                                 break;
                             }
@@ -4759,7 +4904,7 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
                         if ((ret == 0) && !f->isCancelled())
                         {
                             f->hideProgressDialog();
-                            MessageBox::error(this, BOX_OK, _("Error"),
+                            MessageBox::error(dialogOwner(), BOX_OK, _("Error"),
                                               _("An error has occurred during the move to trash operation!"));
                             break;
                         }
@@ -4768,7 +4913,8 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
                     if (f->isCancelled())
                     {
                         f->hideProgressDialog();
-                        MessageBox::warning(this, BOX_OK, _("Warning"), _("Move to trash file operation cancelled!"));
+                        MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"),
+                                            _("Move to trash file operation cancelled!"));
                         break;
                     }
                 }
@@ -4779,15 +4925,18 @@ end:
         delete f;
     }
     // Force FilePanel and DirPanel refresh
-    list->setAllowRefresh(true);
+    l->setAllowRefresh(true);
     stopListRefresh = false;
     dirpanel->setAllowDirsizeRefresh(true);
-    onCmdRefresh(0, 0, 0);
+    refreshAfterAction(l);
 
     // Enable last item before the first selected item (for keyboard navigation)
-    firstitem = (firstitem < 1) ? 0 : firstitem - 1;
-    current->list->enableItem(firstitem);
-    current->list->setCurrentItem(firstitem);
+    if (l->getNumItems() > 0)
+    {
+        firstitem = FXCLAMP(0, firstitem - 1, l->getNumItems() - 1);
+        l->enableItem(firstitem);
+        l->setCurrentItem(firstitem);
+    }
 
     return 1;
 }
@@ -4991,25 +5140,25 @@ end:
 // Definitively delete files from the file list or the tree list (no trash can)
 long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
 {
+    FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
     int firstitem = 0;
     File* f = NULL;
 
-    current->list->setFocus();
-    FXString dir = current->list->getDirectory();
+    l->setFocus();
+    FXString dir = current->targetDirectory();
 
     FXbool confirm_del = getApp()->reg().readUnsignedEntry("OPTIONS", "confirm_delete", true);
     FXbool confirm_del_emptydir = getApp()->reg().readUnsignedEntry("OPTIONS", "confirm_delete_emptydir", true);
 
-    // If we don't have permission to write to the parent directory
-    if (!xf_iswritable(dir))
+    // If we don't have permission to write to the parent folders
+    if (!checkTargetParents(l))
     {
-        MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't write to %s: Permission denied"), dir.text());
         return 0;
     }
 
     // Items number in the file list
-    int num = current->list->getNumSelectedItems();
+    int num = l->getNumSelectedItems();
 
     // If nothing selected, return
     if (num == 0)
@@ -5019,21 +5168,18 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
     FXString deleteDetails;
     deleteDetails.format("item_count=%d directory=\"%s\"", num, dir.text());
     appLog(APP_LOG_FILE_OPERATIONS, "permanent-delete-requested", deleteDetails);
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
-            appLog(APP_LOG_FILE_OPERATIONS, "permanent-delete-item", current->list->getItemPathname(u));
+            appLog(APP_LOG_FILE_OPERATIONS, "permanent-delete-item", l->getItemPathname(u));
         }
     }
     // If exist selected files, use them
     if (num >= 1)
     {
         // Possibly deselect the '..' directory
-        if (current->list->isItemSelected(0))
-        {
-            current->list->deselectItem(0);
-        }
+        deselectParentItem(l);
 
         if (confirm_del)
         {
@@ -5041,11 +5187,11 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
             if (num == 1)
             {
                 FXString pathname;
-                for (int u = 0; u < current->list->getNumItems(); u++)
+                for (int u = 0; u < l->getNumItems(); u++)
                 {
-                    if (current->list->isItemSelected(u))
+                    if (l->isItemSelected(u))
                     {
-                        pathname = current->list->getItemPathname(u);
+                        pathname = l->getItemPathname(u);
                     }
                 }
                 if (xf_isdirectory(pathname))
@@ -5061,7 +5207,7 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
             {
                 message.format(_("Definitively delete %s selected items?"), FXStringVal(num).text());
             }
-            MessageBox box(this, _("Confirm Delete"), message, bigdeletepermicon,
+            MessageBox box(dialogOwner(), _("Confirm Delete"), message, bigdeletepermicon,
                            BOX_OK_CANCEL | DECOR_TITLE | DECOR_BORDER);
             if (box.execute(PLACEMENT_CURSOR) != BOX_CLICKED_OK)
             {
@@ -5072,9 +5218,9 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
         getApp()->beginWaitCursor();
 
         // File object
-        f = new File(this, _("Delete Files"), DELETE, num);
+        f = new File(dialogOwner(), _("Delete Files"), DELETE, num);
         f->create();
-        list->setAllowRefresh(false);
+        l->setAllowRefresh(false);
 
         // Overwrite initialisations
         FXbool overwrite = false;
@@ -5087,9 +5233,9 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
         FXString filename, pathname;
         int i = 0;
         stopListRefresh = false;
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
                 // Get index of first selected item
                 if (firstitem == 0)
@@ -5107,8 +5253,8 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
                 }
 
                 // Get file name and path
-                filename = current->list->getItemFilename(u);
-                pathname = current->list->getItemPathname(u);
+                filename = l->getItemFilename(u);
+                pathname = l->getItemPathname(u);
 
                 // Confirm empty directory deletion
                 if (confirm_del & confirm_del_emptydir & ask_del_empty)
@@ -5126,7 +5272,8 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
 
                         if (num == 1)
                         {
-                            OverwriteBox* dlg = new OverwriteBox(this, _("Confirm Delete"), msg, OVWBOX_SINGLE_FILE);
+                            OverwriteBox* dlg = new OverwriteBox(dialogOwner(), _("Confirm Delete"), msg,
+                                                                 OVWBOX_SINGLE_FILE);
                             FXuint answer = dlg->execute(PLACEMENT_OWNER);
                             delete dlg;
 
@@ -5137,7 +5284,7 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
                         }
                         else
                         {
-                            OverwriteBox* dlg = new OverwriteBox(this, _("Confirm Delete"), msg);
+                            OverwriteBox* dlg = new OverwriteBox(dialogOwner(), _("Confirm Delete"), msg);
                             FXuint answer = dlg->execute(PLACEMENT_OWNER);
                             delete dlg;
                             switch (answer)
@@ -5184,7 +5331,8 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
 
                         if (num == 1)
                         {
-                            OverwriteBox* dlg = new OverwriteBox(this, _("Confirm Delete"), msg, OVWBOX_SINGLE_FILE);
+                            OverwriteBox* dlg = new OverwriteBox(dialogOwner(), _("Confirm Delete"), msg,
+                                                                 OVWBOX_SINGLE_FILE);
                             FXuint answer = dlg->execute(PLACEMENT_OWNER);
                             delete dlg;
                             if (answer == 1)
@@ -5198,7 +5346,7 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
                         }
                         else
                         {
-                            OverwriteBox* dlg = new OverwriteBox(this, _("Confirm Delete"), msg);
+                            OverwriteBox* dlg = new OverwriteBox(dialogOwner(), _("Confirm Delete"), msg);
                             FXuint answer = dlg->execute(PLACEMENT_OWNER);
                             delete dlg;
                             switch (answer)
@@ -5256,7 +5404,7 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
                     if (f->isCancelled())
                     {
                         f->hideProgressDialog();
-                        MessageBox::warning(this, BOX_OK, _("Warning"), _("Delete file operation cancelled!"));
+                        MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("Delete file operation cancelled!"));
                         break;
                     }
                 }
@@ -5267,17 +5415,17 @@ end:
         delete f;
     }
     // Force FilePanel and DirPanel refresh
-    list->setAllowRefresh(true);
+    l->setAllowRefresh(true);
     stopListRefresh = false;
     dirpanel->setAllowDirsizeRefresh(true);
-    onCmdRefresh(0, 0, 0);
+    refreshAfterAction(l);
 
     // A remote refresh can temporarily leave only the parent row.
-    if (current->list->getNumItems() > 0)
+    if (l->getNumItems() > 0)
     {
-        firstitem = FXCLAMP(0, firstitem - 1, current->list->getNumItems() - 1);
-        current->list->enableItem(firstitem);
-        current->list->setCurrentItem(firstitem);
+        firstitem = FXCLAMP(0, firstitem - 1, l->getNumItems() - 1);
+        l->enableItem(firstitem);
+        l->setCurrentItem(firstitem);
     }
 
     return 1;
@@ -5288,17 +5436,18 @@ end:
 long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     if (FXSELID(sel) == ID_EDIT)
     {
         vector_FXString paths;
-        for (int i = 0; i < current->list->getNumItems(); i++)
+        for (int i = 0; i < l->getNumItems(); i++)
         {
-            if (current->list->isItemSelected(i) && xf_isfile(current->list->getItemPathname(i)))
+            if (l->isItemSelected(i) && xf_isfile(l->getItemPathname(i)))
             {
-                paths.push_back(current->list->getItemPathname(i));
+                paths.push_back(l->getItemPathname(i));
             }
         }
-        if (!xf_editFiles(current, paths, current->list->getDirectory(), startlocation,
+        if (!xf_editFiles(current, paths, current->targetDirectory(), startlocation,
                           ID_EDIT_WITH, mainWindow, XFileExplorer::ID_PREFS))
         {
             current->handle(this, FXSEL(SEL_COMMAND, ID_EDIT_WITH), NULL);
@@ -5313,7 +5462,7 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
     FXbool same = true;
     FXbool first = true;
 
-    current->list->setFocus();
+    l->setFocus();
 
     FXString txtviewer = getApp()->reg().readStringEntry("PROGS", "txtviewer", DEFAULT_TXTVIEWER);
     FXString txteditor = getApp()->reg().readStringEntry("PROGS", "txteditor", DEFAULT_TXTEDITOR);
@@ -5328,12 +5477,12 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
     FileDict* assocdict = new FileDict(getApp());
 
     // Check if all files have the same association
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
             // Increment number of selected items
-            pathname = current->list->getItemPathname(u);
+            pathname = l->getItemPathname(u);
             if (xf_islink(pathname))
             {
                 association = assocdict->findFileBinding(xf_readlink(pathname).text());
@@ -5472,6 +5621,8 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
             // Broken link
             else if (xf_istextfile(pathname) == -1)
             {
+                delete assocdict;
+                getApp()->endWaitCursor();
                 return 1;
             }
             // No association
@@ -5499,27 +5650,27 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
         {
             cmd = cmdname + itemslist;
 #ifdef STARTUP_NOTIFICATION
-            runcmd(cmd, cmdname, current->list->getDirectory(), startlocation, usesn, snexcepts);
+            runcmd(cmd, cmdname, current->targetDirectory(), startlocation, usesn, snexcepts);
 #else
-            runcmd(cmd, current->list->getDirectory(), startlocation);
+            runcmd(cmd, current->targetDirectory(), startlocation);
 #endif
         }
         // If command does not exist, call the "Open with..." dialog
         else
         {
             getApp()->endWaitCursor();
-            MessageBox::warning(this, BOX_OK, _("Warning"), _("Program %s not found"), cmdname.text());
+            MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("Program %s not found"), cmdname.text());
             current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
         }
     }
     // Files have different associations : handle them separately
     else
     {
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                pathname = current->list->getItemPathname(u);
+                pathname = l->getItemPathname(u);
 
                 // Only View / Edit regular files (not directories)
                 if (xf_isfile(pathname))
@@ -5613,16 +5764,17 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
                             {
                                 cmd = cmdname + " " + xf_quote(pathname);
 #ifdef STARTUP_NOTIFICATION
-                                runcmd(cmd, cmdname, current->list->getDirectory(), startlocation, usesn, snexcepts);
+                                runcmd(cmd, cmdname, current->targetDirectory(), startlocation, usesn, snexcepts);
 #else
-                                runcmd(cmd, current->list->getDirectory(), startlocation);
+                                runcmd(cmd, current->targetDirectory(), startlocation);
 #endif
                             }
                             // If command does not exist, call the "Open with..." dialog
                             else
                             {
                                 getApp()->endWaitCursor();
-                                MessageBox::warning(this, BOX_OK, _("Warning"), _("Program %s not found"), cmdname.text());
+                                MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("Program %s not found"),
+                                                    cmdname.text());
                                 current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
                             }
                         }
@@ -5646,16 +5798,17 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
                         {
                             cmd = cmdname + " " + xf_quote(pathname);
 #ifdef STARTUP_NOTIFICATION
-                            runcmd(cmd, cmdname, current->list->getDirectory(), startlocation, usesn, snexcepts);
+                            runcmd(cmd, cmdname, current->targetDirectory(), startlocation, usesn, snexcepts);
 #else
-                            runcmd(cmd, current->list->getDirectory(), startlocation);
+                            runcmd(cmd, current->targetDirectory(), startlocation);
 #endif
                         }
                         // If command does not exist, call the "Open with..." dialog
                         else
                         {
                             getApp()->endWaitCursor();
-                            MessageBox::warning(this, BOX_OK, _("Warning"), _("Program %s not found"), cmdname.text());
+                            MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("Program %s not found"),
+                                                cmdname.text());
                             current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
                         }
                     }
@@ -5675,13 +5828,13 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
 long FilePanel::onCmdCompare(FXObject*, FXSelector sel, void*)
 {
     if (requiresMountedShare()) return 1;
-    current->list->setFocus();
-    int num = current->list->getNumSelectedItems();
+    FileList* l = current->targetList();
+    l->setFocus();
+    int num = l->getNumSelectedItems();
 
     // Only one or two selected items can be handled
     if ((num != 1) && (num != 2))
     {
-        getApp()->endWaitCursor();
         return 0;
     }
 
@@ -5698,40 +5851,48 @@ long FilePanel::onCmdCompare(FXObject*, FXSelector sel, void*)
     if (num == 1)
     {
         // Get the selected item
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                pathname = current->list->getItemPathname(u);
+                pathname = l->getItemPathname(u);
                 itemslist += xf_quote(pathname) + " ";
             }
         }
 
         // Open a dialog to select the other item to be compared
-        if (comparedialog == NULL)
+        std::unique_ptr<BrowseInputDialog> ownedDialog;
+        BrowseInputDialog* dlg = comparedialog;
+        if (actionlist)
         {
-            comparedialog = new BrowseInputDialog(this, "", "", _("Compare"), _("With:"),
-                                                  bigcompareicon, BROWSE_INPUT_FILE);
+            ownedDialog.reset(new BrowseInputDialog(dialogOwner(), "", "", _("Compare"), _("With:"),
+                                                    bigcompareicon, BROWSE_INPUT_FILE));
+            dlg = ownedDialog.get();
         }
-        comparedialog->setIcon(bigcompareicon);
-        comparedialog->setMessage(pathname);
-        comparedialog->setText("");
-        comparedialog->setDirectory(current->list->getDirectory());
+        else if (comparedialog == NULL)
+        {
+            comparedialog = dlg = new BrowseInputDialog(this, "", "", _("Compare"), _("With:"),
+                                                        bigcompareicon, BROWSE_INPUT_FILE);
+        }
+        dlg->setIcon(bigcompareicon);
+        dlg->setMessage(pathname);
+        dlg->setText("");
+        dlg->setDirectory(current->targetDirectory());
         
         // Select browse input type
         if (xf_isdirectory(pathname))
         {
-            comparedialog->setBrowseType(BROWSE_INPUT_FOLDER);
+            dlg->setBrowseType(BROWSE_INPUT_FOLDER);
         }
         else
         {
-            comparedialog->setBrowseType(BROWSE_INPUT_FILE);            
+            dlg->setBrowseType(BROWSE_INPUT_FILE);
         }
         
-        int rc = comparedialog->execute(PLACEMENT_CURSOR);
+        int rc = dlg->execute(PLACEMENT_CURSOR);
 
         // Get item path and add it to the list
-        FXString str = comparedialog->getText();
+        FXString str = dlg->getText();
         itemslist += xf_quote(str);
         if (!rc || (str == ""))
         {
@@ -5742,40 +5903,36 @@ long FilePanel::onCmdCompare(FXObject*, FXSelector sel, void*)
     else if (num == 2)
     {
         // Get the two selected items
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                pathname = current->list->getItemPathname(u);
+                pathname = l->getItemPathname(u);
                 itemslist += xf_quote(pathname) + " ";
             }
         }
     }
 
-    // Wait cursor
-    getApp()->beginWaitCursor();
-
     // If command exists, run it
     cmdname = filecomparator;
     if (xf_existcommand(cmdname))
     {
+        getApp()->beginWaitCursor();
         cmd = cmdname + itemslist;
 #ifdef STARTUP_NOTIFICATION
-        runcmd(cmd, cmdname, current->list->getDirectory(), startlocation, usesn, snexcepts);
+        runcmd(cmd, cmdname, current->targetDirectory(), startlocation, usesn, snexcepts);
 #else
-        runcmd(cmd, current->list->getDirectory(), startlocation);
+        runcmd(cmd, current->targetDirectory(), startlocation);
 #endif
+        getApp()->endWaitCursor();
     }
     // If command does not exist, issue an error message
     else
     {
-        getApp()->endWaitCursor();
-        MessageBox::error(this, BOX_OK, _("Error"),
+        MessageBox::error(dialogOwner(), BOX_OK, _("Error"),
                           _("Program %s not found. Please define a file / folder comparator program in the Preferences dialog!"),
                           cmdname.text());
     }
-
-    getApp()->endWaitCursor();
 
     return 1;
 }
@@ -5784,14 +5941,15 @@ long FilePanel::onCmdCompare(FXObject*, FXSelector sel, void*)
 // File or directory properties
 long FilePanel::onCmdProperties(FXObject* sender, FXSelector, void*)
 {
+    FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
     int ret;
     int num, itm;
 
-    current->list->setFocus();
+    l->setFocus();
 
     // If no selected files in the file list, use the selected folder from the tree list (if any)
-    num = current->list->getNumSelectedItems(&itm);
+    num = l->getNumSelectedItems(&itm);
     if (num == 0)
     {
         return 0;
@@ -5800,34 +5958,31 @@ long FilePanel::onCmdProperties(FXObject* sender, FXSelector, void*)
     else if (num == 1)
     {
         // Possibly deselect the '..' directory
-        if (current->list->isItemSelected(0))
-        {
-            current->list->deselectItem(0);
-        }
+        deselectParentItem(l);
 
-        FXString pathname = current->list->getItemPathname(itm);
+        FXString pathname = l->getItemPathname(itm);
         FXString path = FXPath::directory(pathname);
         FXString filename = FXPath::name(pathname);
-        PropertiesBox* attrdlg = new PropertiesBox(this, filename, path);
+        PropertiesBox* attrdlg = new PropertiesBox(dialogOwner(), filename, path);
         attrdlg->create();
         attrdlg->show(PLACEMENT_OWNER);
     }
     // There are multiple selected files in the file list
     else if (num > 1)
     {
-        ret = chdir(current->list->getDirectory().text());
+        ret = chdir(current->targetDirectory().text());
         if (ret < 0)
         {
             int errcode = errno;
             if (errcode)
             {
-                MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s: %s"),
-                                  current->list->getDirectory().text(), strerror(errcode));
+                MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Can't enter folder %s: %s"),
+                                  current->targetDirectory().text(), strerror(errcode));
             }
             else
             {
-                MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"),
-                                  current->list->getDirectory().text());
+                MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Can't enter folder %s"),
+                                  current->targetDirectory().text());
             }
 
             return 0;
@@ -5837,24 +5992,21 @@ long FilePanel::onCmdProperties(FXObject* sender, FXSelector, void*)
         FXString* paths = new FXString[num];
 
         // Possibly deselect the '..' directory
-        if (current->list->isItemSelected(0))
-        {
-            current->list->deselectItem(0);
-        }
+        deselectParentItem(l);
 
         int i = 0;
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                FXString pathname = current->list->getItemPathname(u);
+                FXString pathname = l->getItemPathname(u);
                 files[i] = FXPath::name(pathname);
                 paths[i] = FXPath::directory(pathname);
                 i++;
             }
         }
 
-        PropertiesBox* attrdlg = new PropertiesBox(this, files, num, paths);
+        PropertiesBox* attrdlg = new PropertiesBox(dialogOwner(), files, num, paths);
         attrdlg->create();
         attrdlg->show(PLACEMENT_OWNER);
 
@@ -5864,12 +6016,12 @@ long FilePanel::onCmdProperties(FXObject* sender, FXSelector, void*)
             int errcode = errno;
             if (errcode)
             {
-                MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s: %s"), startlocation.text(),
-                                  strerror(errcode));
+                MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Can't enter folder %s: %s"),
+                                  startlocation.text(), strerror(errcode));
             }
             else
             {
-                MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"), startlocation.text());
+                MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Can't enter folder %s"), startlocation.text());
             }
 
             return 0;
@@ -6226,16 +6378,17 @@ long FilePanel::onCmdAddBookmark(FXObject*, FXSelector, void*)
 // Open single or multiple files
 long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
 {
-    if (RemoteDirectory::isServer(current->list->getDirectory()))
+    FileList* l = current->targetList();
+    if (RemoteDirectory::isServer(l->getDirectory()))
         return current->onCmdItemDoubleClicked(this, FXSEL(SEL_COMMAND, ID_OPEN),
-            reinterpret_cast<void*>(static_cast<FXival>(current->list->getCurrentItem())));
+            reinterpret_cast<void*>(static_cast<FXival>(l->getCurrentItem())));
     // Wait cursor
     getApp()->beginWaitCursor();
 
     FileAssoc* association;
 
-    current->list->setFocus();
-    if (current->list->getNumSelectedItems() == 0)
+    l->setFocus();
+    if (l->getNumSelectedItems() == 0)
     {
         getApp()->endWaitCursor();
         return 0;
@@ -6261,11 +6414,11 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
     // Ignored items
     FXString ignoreditems = "";
 
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
-            FXString pathname = current->list->getItemPathname(u);
+            FXString pathname = l->getItemPathname(u);
 
             // If directory, skip it
             if (xf_isdirectory(pathname))
@@ -6331,7 +6484,7 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
                 if (cmd != "")
                 {
                     if (!xf_prepareAssociation(current, cmd, pathname,
-                                                ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS))
+                                                ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS, true))
                     {
                         continue;
                     }
@@ -6369,17 +6522,20 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
             else if (xf_executionKind(pathname) != EXECUTION_DOCUMENT)
             {
                 logFileOpen("open-menu-executable", getApp(), pathname, NULL, pathname, xf_quote(pathname), true);
+                getApp()->endWaitCursor();
                 execFile(pathname);
+                getApp()->beginWaitCursor();
             }
             // Or call the "Open with..." dialog
             else
             {
                 logFileOpen("open-menu-open-with", getApp(), pathname, NULL, "", "", false);
                 // One item, call the "Open with..." dialog
-                if (current->list->getNumSelectedItems() == 1)
+                if (l->getNumSelectedItems() == 1)
                 {
                     getApp()->endWaitCursor();
                     current->handle(this, FXSEL(SEL_COMMAND, ID_OPEN_WITH), NULL);
+                    getApp()->beginWaitCursor();
                 }
                 // More than one item, add items to the ignored list
                 else
@@ -6407,9 +6563,9 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
         {
             FXString cmd = cmdname + " " + itemslist[i];
 #ifdef STARTUP_NOTIFICATION
-            runcmd(cmd, cmdname, current->list->getDirectory(), startlocation, usesn, snexcepts);
+            runcmd(cmd, cmdname, current->targetDirectory(), startlocation, usesn, snexcepts);
 #else
-            runcmd(cmd, current->list->getDirectory(), startlocation);
+            runcmd(cmd, current->targetDirectory(), startlocation);
 #endif
         }
     }
@@ -6419,7 +6575,7 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
     {
         FXString message;
         message.format(_("The following files have no association and were ignored:\n\n%s"), ignoreditems.text());
-        MessageBox::warning(this, BOX_OK, _("Warning"), "%s", message.text());
+        MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), "%s", message.text());
     }
 
     delete assocdict;
@@ -6432,37 +6588,49 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
 // Open with
 long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
 {
+    FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
     FXbool editing = FXSELID(sel) == ID_EDIT_WITH;
-    current->list->setFocus();
+    l->setFocus();
 
-    if (current->list->getNumSelectedItems() == 0)
+    if (l->getNumSelectedItems() == 0)
     {
         return 0;
     }
 
     FXString cmd = "", cmdname;
-    if (opendialog == NULL)
+    // Actions from another window get their own dialog, so it belongs to that window
+    std::unique_ptr<HistInputDialog> ownedDialog;
+    HistInputDialog* dlg = opendialog;
+    if (actionlist)
     {
-        opendialog = new HistInputDialog(this, "", _("Open selected file(s) with:"), _("Open With"), "",
-                                         bigfileopenicon, false, true, HIST_INPUT_EXECUTABLE_FILE, true, _("A&ssociate"));
+        ownedDialog.reset(new HistInputDialog(dialogOwner(), "", _("Open selected file(s) with:"), _("Open With"), "",
+                                              bigfileopenicon, false, true, HIST_INPUT_EXECUTABLE_FILE, true,
+                                              _("A&ssociate")));
+        dlg = ownedDialog.get();
     }
-    opendialog->setText(cmd);
-    opendialog->setTitle(editing ? _("Edit With") : _("Open With"));
-    opendialog->setMessage(editing ? _("Choose an installed application to edit the selected file(s):") :
+    else if (opendialog == NULL)
+    {
+        opendialog = dlg = new HistInputDialog(this, "", _("Open selected file(s) with:"), _("Open With"), "",
+                                               bigfileopenicon, false, true, HIST_INPUT_EXECUTABLE_FILE, true,
+                                               _("A&ssociate"));
+    }
+    dlg->setText(cmd);
+    dlg->setTitle(editing ? _("Edit With") : _("Open With"));
+    dlg->setMessage(editing ? _("Choose an installed application to edit the selected file(s):") :
                                     _("Open selected file(s) with:"));
     FXString associationExtension;
     FXString firstPath;
     FXbool firstExtension = true;
-    for (int u = 0; u < current->list->getNumItems(); ++u)
+    for (int u = 0; u < l->getNumItems(); ++u)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
             if (firstPath.empty())
             {
-                firstPath = current->list->getItemPathname(u);
+                firstPath = l->getItemPathname(u);
             }
-            FXString ext = FileDict::associationExtension(current->list->getItemFilename(u));
+            FXString ext = FileDict::associationExtension(l->getItemFilename(u));
             if (firstExtension)
             {
                 associationExtension = ext;
@@ -6475,26 +6643,26 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
             }
         }
     }
-    opendialog->setAssociationOption(associationExtension, editing);
-    opendialog->setOpenWithContext(firstPath, current->list->getNumSelectedItems());
+    dlg->setAssociationOption(associationExtension, editing);
+    dlg->setOpenWithContext(firstPath, l->getNumSelectedItems());
 
     // Dialog with history list and associate checkbox
-    opendialog->CursorEnd();
-    opendialog->selectAll();
-    opendialog->clearItems();
+    dlg->CursorEnd();
+    dlg->selectAll();
+    dlg->clearItems();
     for (int i = 0; i < OpenNum; i++)
     {
-        opendialog->appendItem(OpenHistory[i]);
+        dlg->appendItem(OpenHistory[i]);
     }
-    opendialog->setDirectory(ROOTDIR);
-    opendialog->sortItems();
-    opendialog->appendInstalledApplications();
-    if (opendialog->execute())
+    dlg->setDirectory(ROOTDIR);
+    dlg->sortItems();
+    dlg->appendInstalledApplications();
+    if (dlg->execute())
     {
-        FXString basecmd = opendialog->getText().trim();
+        FXString basecmd = dlg->getText().trim();
         if (basecmd == "")
         {
-            MessageBox::warning(this, BOX_OK, _("Warning"), _("File name is empty, operation cancelled"));
+            MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("File name is empty, operation cancelled"));
             return 0;
         }
 
@@ -6502,11 +6670,11 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
 
         FXString fullcmd = basecmd;
 
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                FXString pathname = current->list->getItemPathname(u);
+                FXString pathname = l->getItemPathname(u);
                 fullcmd += " " + xf_quote(pathname);
             }
         }
@@ -6523,7 +6691,7 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
         // If command exists, run it
         if (xf_existcommand(cmdname))
         {
-            if (opendialog->getOption() && !associationExtension.empty())
+            if (dlg->getOption() && !associationExtension.empty())
             {
                 if (editing)
                 {
@@ -6540,23 +6708,23 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
                 fullcmd = xf_hostcommand(fullcmd);
             }
 #ifdef STARTUP_NOTIFICATION
-            runcmd(fullcmd, cmdname, current->list->getDirectory(), startlocation, usesn, snexcepts);
+            runcmd(fullcmd, cmdname, current->targetDirectory(), startlocation, usesn, snexcepts);
 #else
-            runcmd(fullcmd, current->list->getDirectory(), startlocation);
+            runcmd(fullcmd, current->targetDirectory(), startlocation);
 #endif
         }
         // If command does not exist, call the "Open with..." dialog
         else
         {
             getApp()->endWaitCursor();
-            MessageBox::warning(this, BOX_OK, _("Warning"), _("Program %s not found"), cmdname.text());
+            MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("Program %s not found"), cmdname.text());
             current->handle(this, FXSEL(SEL_COMMAND, editing ? ID_EDIT_WITH : ID_OPEN_WITH), NULL);
             return 1;
         }
 
         // Update history list
-        OpenNum = opendialog->getHistorySize();
-        cmd = opendialog->getText();
+        OpenNum = dlg->getHistorySize();
+        cmd = dlg->getText();
 
         // Check if cmd is a new string, i.e. is not already in history
         FXbool newstr = true;
@@ -6576,10 +6744,10 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
         }
 
         // Restore original history order
-        opendialog->clearItems();
+        dlg->clearItems();
         for (int i = 0; i < OpenNum; i++)
         {
-            opendialog->appendItem(OpenHistory[i]);
+            dlg->appendItem(OpenHistory[i]);
         }
 
         // New string
@@ -6589,8 +6757,8 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
             xf_strlcpy(OpenHistory[0], cmd.text(), cmd.length() + 1);
             for (int i = 1; i < OpenNum; i++)
             {
-                xf_strlcpy(OpenHistory[i], opendialog->getHistoryItem(i - 1).text(),
-                         opendialog->getHistoryItem(i - 1).length() + 1);
+                xf_strlcpy(OpenHistory[i], dlg->getHistoryItem(i - 1).text(),
+                         dlg->getHistoryItem(i - 1).length() + 1);
             }
         }
 
@@ -6598,7 +6766,7 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
     }
 
     // If list has been cleared, set history size to zero
-    if (opendialog->getHistorySize() == 0)
+    if (dlg->getHistorySize() == 0)
     {
         OpenNum = 0;
     }
@@ -6717,6 +6885,27 @@ static FXString cascadeLabel(const FXString& translated)
         label.trim();
     }
     return label;
+}
+
+FilePanel::ArchiveMenuKind FilePanel::archiveMenuKind(const FXString& name)
+{
+    const FXString ext1 = name.rafter('.', 1).lower();
+    const FXString ext2 = name.rafter('.', 2).lower();
+    if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") ||
+        (ext2 == "tar.z") || (ext1 == "tar") || (ext1 == "tgz") || (ext1 == "tbz2") || (ext1 == "tbz") ||
+        (ext1 == "tzst") || (ext1 == "taz") || (ext1 == "txz") || (ext1 == "zip") || (ext1 == "7z") ||
+        (ext1 == "lzh") || (ext1 == "rar") || (ext1 == "ace") || (ext1 == "arj"))
+    {
+        return MENU_ARCHIVE;
+    }
+    if ((ext1 == "gz") || (ext1 == "bz2") || (ext1 == "zst") || (ext1 == "xz") || (ext1 == "z"))
+    {
+        return MENU_COMPRESSED;
+    }
+#if defined(linux)
+    if ((ext1 == "rpm") || (ext1 == "deb")) return MENU_PACKAGE;
+#endif
+    return MENU_NOT_ARCHIVE;
 }
 
 
@@ -6989,31 +7178,11 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
 
         // Open: how to open or run the selection
         const FXbool isfile = current->list->getItem(itm) && current->list->isItemFile(itm);
-        enum { MENU_NOT_ARCHIVE, MENU_ARCHIVE, MENU_COMPRESSED, MENU_PACKAGE } archiveKind = MENU_NOT_ARCHIVE;
-        FXString itemname = isfile ? current->list->getItemText(itm).section('\t', 0) : FXString::null;
-        FXString ext1 = itemname.rafter('.', 1).lower();
+        FXString itemname = isfile ? current->list->getItemFilename(itm) : FXString::null;
         FXString ext2 = itemname.rafter('.', 2).lower();
         FXbool tar2 = (ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") ||
                       (ext2 == "tar.z");
-        if (isfile && (num == 1))
-        {
-            if (tar2 || (ext1 == "tar") || (ext1 == "tgz") || (ext1 == "tbz2") || (ext1 == "tbz") ||
-                (ext1 == "tzst") || (ext1 == "taz") || (ext1 == "txz") || (ext1 == "zip") || (ext1 == "7z") ||
-                (ext1 == "lzh") || (ext1 == "rar") || (ext1 == "ace") || (ext1 == "arj"))
-            {
-                archiveKind = MENU_ARCHIVE;
-            }
-            else if ((ext1 == "gz") || (ext1 == "bz2") || (ext1 == "zst") || (ext1 == "xz") || (ext1 == "z"))
-            {
-                archiveKind = MENU_COMPRESSED;
-            }
-#if defined(linux)
-            else if ((ext1 == "rpm") || (ext1 == "deb"))
-            {
-                archiveKind = MENU_PACKAGE;
-            }
-#endif
-        }
+        ArchiveMenuKind archiveKind = isfile && num == 1 ? archiveMenuKind(itemname) : MENU_NOT_ARCHIVE;
         const FXbool ar = archiveKind != MENU_NOT_ARCHIVE;
 
         if (num == 1 && current->list->isItemDirectory(itm))
@@ -7192,10 +7361,15 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
 // Read all executable file names that are located into the script directory
 // Sort entries alphabetically, directories first
 int FilePanel::readScriptDir(FXWindow* owner, FXMenuPane* scriptsmenu, FXString dir,
-                             std::vector<FXMenuPane*>& ownedPanes)
+                             std::vector<FXMenuPane*>& ownedPanes, FXObject* target, FXSelector selector)
 {
     DIR* dp;
     struct dirent** namelist;
+    if (!target)
+    {
+        target = this;
+        selector = ID_RUN_SCRIPT;
+    }
 
     // Open directory
     if ((dp = opendir(dir.text())) == NULL)
@@ -7233,7 +7407,7 @@ int FilePanel::readScriptDir(FXWindow* owner, FXMenuPane* scriptsmenu, FXString 
                         FXMenuPane* submenu = new FileContextMenuPane(owner, scriptsmenu);
                         ownedPanes.push_back(submenu);
                         new FXMenuCascade(scriptsmenu, namelist[k]->d_name, NULL, submenu);
-                        readScriptDir(owner, submenu, pathname, ownedPanes);
+                        readScriptDir(owner, submenu, pathname, ownedPanes, target, selector);
                     }
                 }
             }
@@ -7257,8 +7431,8 @@ int FilePanel::readScriptDir(FXWindow* owner, FXMenuPane* scriptsmenu, FXString 
             if (!xf_isdirectory(pathname) && xf_isreadexecutable(pathname))
             {
                 FXMenuCommand* command = new FXMenuCommand(
-                    scriptsmenu, namelist[k]->d_name + FXString("\t\t") + pathname, miniexecicon, this,
-                    FilePanel::ID_RUN_SCRIPT);
+                    scriptsmenu, namelist[k]->d_name + FXString("\t\t") + pathname, miniexecicon, target,
+                    selector);
                 command->setHelpText(pathname);
             }
             free(namelist[k]);
@@ -7519,50 +7693,32 @@ void FilePanel::refreshPanelsShowing(const FXString& dir)
 
 
 // Add files or directory to an archive
-long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
+long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
+    const FXString workdir = (actionlist && ptr) ? *static_cast<const FXString*>(ptr) : current->targetDirectory();
     int ret;
     FXString name, ext1, ext2, cmd, archive = "";
     File* f;
 
-    ret = chdir(current->list->getDirectory().text());
-    if (ret < 0)
-    {
-        int errcode = errno;
-        if (errcode)
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s: %s"), list->getDirectory().text(),
-                              strerror(errcode));
-        }
-        else
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"), list->getDirectory().text());
-        }
-
-        return 0;
-    }
-
     // Possibly deselect the '..' directory
-    if (current->list->isItemSelected(0))
-    {
-        current->list->deselectItem(0);
-    }
+    deselectParentItem(l);
 
     // Return if nothing is selected
-    if (current->list->getNumSelectedItems() == 0)
+    if (l->getNumSelectedItems() == 0)
     {
         return 0;
     }
 
     // If only one item is selected, use its name as a starting guess for the archive name
-    if (current->list->getNumSelectedItems() == 1)
+    if (l->getNumSelectedItems() == 1)
     {
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
-                name = current->list->getItemFilename(u);
+                name = l->getItemFilename(u);
                 break;
             }
         }
@@ -7570,7 +7726,7 @@ long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
     }
 
     // Initial archive name with full path and default extension
-    FXString archpath = current->list->getDirectory();
+    FXString archpath = workdir;
     if (archpath == PATHSEPSTRING)
     {
         archive = archpath + archive + ".tar.gz";
@@ -7581,27 +7737,34 @@ long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
     }
 
     // Archive dialog
-    if (archdialog == NULL)
+    std::unique_ptr<ArchInputDialog> ownedDialog;
+    ArchInputDialog* dlg = archdialog;
+    if (actionlist)
     {
-        archdialog = new ArchInputDialog(this, "");
+        ownedDialog.reset(new ArchInputDialog(dialogOwner(), ""));
+        dlg = ownedDialog.get();
     }
-    archdialog->setText(archive);
-    archdialog->CursorEnd();
-
-    if (archdialog->execute())
+    else if (archdialog == NULL)
     {
-        if (archdialog->getText() == "")
+        archdialog = dlg = new ArchInputDialog(this, "");
+    }
+    dlg->setText(archive);
+    dlg->CursorEnd();
+
+    if (dlg->execute())
+    {
+        if (dlg->getText() == "")
         {
-            MessageBox::warning(this, BOX_OK, _("Warning"), _("File name is empty, operation cancelled"));
+            MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("File name is empty, operation cancelled"));
             return 0;
         }
 
         // Get string and preserve escape characters
-        archive = xf_quote(archdialog->getText());
+        archive = xf_quote(dlg->getText());
 
         // Get extensions of the archive name
-        ext1 = archdialog->getText().rafter('.', 1).lower();
-        ext2 = archdialog->getText().rafter('.', 2).lower();
+        ext1 = dlg->getText().rafter('.', 1).lower();
+        ext2 = dlg->getText().rafter('.', 2).lower();
 
         // Handle different archive formats
         if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst"))
@@ -7651,26 +7814,37 @@ long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
             cmd = "tar -acvf " + archive + " ";
         }
 
-        for (int u = 0; u < current->list->getNumItems(); u++)
+        for (int u = 0; u < l->getNumItems(); u++)
         {
-            if (current->list->isItemSelected(u))
+            if (l->isItemSelected(u))
             {
                 // Don't include '..' in the list
-                name = current->list->getItemFilename(u);
+                name = l->getItemFilename(u);
                 if (name != "..")
                 {
+                    if (actionlist) name = FXPath::relative(workdir, l->getItemPathname(u));
+                    else if (l->isInTrash()) name = l->getItemPathname(u);
+                    if (!name.empty() && name[0] == '-') name.prepend("./");
                     cmd += " ";
-                    cmd = cmd + xf_quote(current->list->isInTrash() ? current->list->getItemPathname(u) : name);
+                    cmd = cmd + xf_quote(name);
                     cmd += " ";
                 }
             }
+        }
+
+        ret = chdir(workdir.text());
+        if (ret < 0)
+        {
+            MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Can't enter folder %s: %s"),
+                              workdir.text(), strerror(errno));
+            return 0;
         }
 
         // Wait cursor
         getApp()->beginWaitCursor();
 
         // File object
-        f = new File(this, _("Create archive"), ARCHIVE);
+        f = new File(dialogOwner(), _("Create archive"), ARCHIVE);
         f->create();
 
         // Create archive
@@ -7690,6 +7864,7 @@ long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
             }
 
             delete f;
+            getApp()->endWaitCursor();
             return 0;
         }
 
@@ -7697,7 +7872,7 @@ long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
         getApp()->endWaitCursor();
 
         // Force panel refresh
-        onCmdRefresh(0, 0, 0);
+        if (!actionlist) onCmdRefresh(0, 0, 0);
     }
     return 1;
 }
@@ -7707,11 +7882,12 @@ long FilePanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
 long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     FXString name, ext1, ext2, cmd, dir, archive;
     File* f;
 
     // File selection dialog
-    FileDialog browse(this, _("Select a Destination Folder"));
+    FileDialog browse(dialogOwner(), _("Select a Destination Folder"));
     const char* patterns[] =
     {
         _("All Files"), "*", NULL
@@ -7721,15 +7897,15 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
     browse.setSelectMode(SELECT_FILE_DIRECTORY);
 
     int item;
-    current->list->getNumSelectedItems(&item);
-    if (current->list->getItem(item))
+    l->getNumSelectedItems(&item);
+    if (l->getItem(item))
     {
         // Archive name and extensions
-        name = current->list->getItemText(item).text();
+        name = l->getItemFilename(item);
 
-        ext1 = name.section('\t', 0).rafter('.', 1).lower();
-        ext2 = name.section('\t', 0).rafter('.', 2).lower();
-        archive = current->list->getItemPathname(item);
+        ext1 = name.rafter('.', 1).lower();
+        ext2 = name.rafter('.', 2).lower();
+        archive = l->getItemPathname(item);
         name = xf_quote(archive);
 
         // Handle different archive formats
@@ -7806,7 +7982,7 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 
             if (xf_iswritable(dir))
             {
-                f = new File(this, _("Extract Archive"), EXTRACT);
+                f = new File(dialogOwner(), _("Extract Archive"), EXTRACT);
                 f->create();
                 f->extract(archive, dir, cmd);
                 delete f;
@@ -7821,7 +7997,7 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
     }
 
     // Force panel refresh
-    onCmdRefresh(0, 0, 0);
+    if (!actionlist) onCmdRefresh(0, 0, 0);
 
     return 1;
 }
@@ -7831,29 +8007,28 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     FXString name, pathname, ext1, ext2, cmd, dirname, dirpath, cdir;
     File* f;
 
-    // Current directory
-    cdir = current->list->getDirectory();
-
     int item;
-    current->list->getNumSelectedItems(&item);
-    if (current->list->getItem(item))
+    l->getNumSelectedItems(&item);
+    if (l->getItem(item))
     {
+        cdir = (l->getListType() & FILELIST_SEARCH) ? FXPath::directory(l->getItemPathname(item)) : l->getDirectory();
         // Archive name and extensions
-        name = current->list->getItemText(item).text();
-        ext1 = name.section('\t', 0).rafter('.', 1).lower();
-        ext2 = name.section('\t', 0).rafter('.', 2).lower();
+        name = l->getItemFilename(item);
+        ext1 = name.rafter('.', 1).lower();
+        ext2 = name.rafter('.', 2).lower();
 
         // Destination folder name
         if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") || (ext2 == "tar.z"))
         {
-            dirname = name.section('\t', 0).rbefore('.', 2);
+            dirname = name.rbefore('.', 2);
         }
         else
         {
-            dirname = name.section('\t', 0).rbefore('.', 1);
+            dirname = name.rbefore('.', 1);
         }
 
         // Create the new dir according to the current umask
@@ -7879,7 +8054,7 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
         }
 
         // Archive pathname
-        FXString archive = current->list->getItemPathname(item);
+        FXString archive = l->getItemPathname(item);
         pathname = xf_quote(archive);
 
         // Handle different archive formats
@@ -7948,7 +8123,7 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
         // Final extract command
         cmd += pathname + " ";
 
-        f = new File(this, _("Extract Archive"), EXTRACT);
+        f = new File(dialogOwner(), _("Extract Archive"), EXTRACT);
         f->create();
         f->extract(archive, dirpath, cmd);
         delete f;
@@ -7956,7 +8131,7 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
     }
 
     // Force panel refresh
-    onCmdRefresh(0, 0, 0);
+    if (!actionlist) onCmdRefresh(0, 0, 0);
 
     return 1;
 }
@@ -7966,23 +8141,22 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
 long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     FXString name, ext1, ext2, cmd, cdir;
     File* f;
 
-    // Current directory
-    cdir = current->list->getDirectory();
-
     int item;
-    current->list->getNumSelectedItems(&item);
-    if (current->list->getItem(item))
+    l->getNumSelectedItems(&item);
+    if (l->getItem(item))
     {
+        cdir = (l->getListType() & FILELIST_SEARCH) ? FXPath::directory(l->getItemPathname(item)) : l->getDirectory();
         if (xf_iswritable(cdir))
         {
             // Archive name and extensions
-            name = current->list->getItemText(item).text();
-            ext1 = name.section('\t', 0).rafter('.', 1).lower();
-            ext2 = name.section('\t', 0).rafter('.', 2).lower();
-            FXString archive = current->list->getItemPathname(item);
+            name = l->getItemFilename(item);
+            ext1 = name.rafter('.', 1).lower();
+            ext2 = name.rafter('.', 2).lower();
+            FXString archive = l->getItemPathname(item);
             name = xf_quote(archive);
 
             // Handle different archive formats
@@ -8052,7 +8226,7 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
             // Final extract command
             cmd += name + " ";
 
-            f = new File(this, _("Extract Archive"), EXTRACT);
+            f = new File(dialogOwner(), _("Extract Archive"), EXTRACT);
             f->create();
             f->extract(archive, cdir, cmd);
             delete f;
@@ -8065,7 +8239,7 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
     }
 
     // Force panel refresh
-    onCmdRefresh(0, 0, 0);
+    if (!actionlist) onCmdRefresh(0, 0, 0);
 
     return 1;
 }
@@ -8339,22 +8513,29 @@ long FilePanel::onUpdToggleThumbnails(FXObject* sender, FXSelector sel, void* pt
 
 
 // Run script
-long FilePanel::onCmdRunScript(FXObject* sender, FXSelector sel, void*)
+long FilePanel::onCmdRunScript(FXObject* sender, FXSelector, void* ptr)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
+    FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(sender);
+    if (!command || command->getHelpText().empty())
+    {
+        MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("No script was provided"));
+        return 1;
+    }
     // Wait cursor
     getApp()->beginWaitCursor();
 
     FXString pathname, cmd, itemslist = " ";
-    FXString scriptpath = dynamic_cast<FXMenuCommand*>(sender)->getHelpText();
+    FXString scriptpath = command->getHelpText();
 
     // Construct selected files list
-    current->list->setFocus();
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    l->setFocus();
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u) && current->list->getItemFilename(u) != "..")
+        if (l->isItemSelected(u) && l->getItemFilename(u) != "..")
         {
-            pathname = current->list->getItemPathname(u);
+            pathname = l->getItemPathname(u);
 
             // List of selected items
             itemslist += xf_quote(pathname) + " ";
@@ -8365,20 +8546,21 @@ long FilePanel::onCmdRunScript(FXObject* sender, FXSelector sel, void*)
     cmd = xf_quote(scriptpath) + itemslist + " &";
     cmd = xf_hostcommand(cmd);
 
-    // Go to the current directory
-    int ret = chdir(current->list->getDirectory().text());
+    // Search scripts use the search root, even when selected results are nested
+    FXString workdir = (actionlist && ptr) ? *static_cast<const FXString*>(ptr) : current->targetDirectory();
+    int ret = chdir(workdir.text());
     if (ret < 0)
     {
         int errcode = errno;
         if (errcode)
         {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s: %s"),
-                              current->list->getDirectory().text(), strerror(errcode));
+            MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Can't enter folder %s: %s"),
+                              workdir.text(), strerror(errcode));
         }
         else
         {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"),
-                              current->list->getDirectory().text());
+            MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Can't enter folder %s"),
+                              workdir.text());
         }
         getApp()->endWaitCursor();
         return 1;
@@ -8929,10 +9111,13 @@ long FilePanel::onUpdUnmount(FXObject* sender, FXSelector sel, void*)
 long FilePanel::onCmdPkgQuery(FXObject* sender, FXSelector sel, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     FXString cmd;
 
     // Name of the current selected file
-    FXString file = current->list->getCurrentFile();
+    int item;
+    if (l->getNumSelectedItems(&item) != 1) return 0;
+    FXString file = l->getItemPathname(item);
 
     // Read package format
     FXuint pkg_format = getApp()->reg().readUnsignedEntry("SETTINGS", "package_format", DEB_PKG);
@@ -8948,7 +9133,7 @@ long FilePanel::onCmdPkgQuery(FXObject* sender, FXSelector sel, void*)
     }
     else
     {
-        MessageBox::error(this, BOX_OK, _("Error"), _("No compatible package manager (rpm or dpkg) found!"));
+        MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("No compatible package manager (rpm or dpkg) found!"));
         return 0;
     }
 
@@ -8962,7 +9147,8 @@ long FilePanel::onCmdPkgQuery(FXObject* sender, FXSelector sel, void*)
     FILE* pcmd = popen(cmd.text(), "r");
     if (!pcmd)
     {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Failed command: %s"), cmd.text());
+        getApp()->endWaitCursor();
+        MessageBox::error(dialogOwner(), BOX_OK, _("Error"), _("Failed command: %s"), cmd.text());
         return 0;
     }
 
@@ -8979,7 +9165,7 @@ long FilePanel::onCmdPkgQuery(FXObject* sender, FXSelector sel, void*)
     if ((pclose(pcmd) == -1) && (errno != ECHILD)) // ECHILD can be set if the child was caught by sigHarvest
     {
         getApp()->endWaitCursor();
-        MessageBox::error(this, BOX_OK, _("Error"), "%s", text);
+        MessageBox::error(dialogOwner(), BOX_OK, _("Error"), "%s", text);
         return 0;
     }
     getApp()->endWaitCursor();
@@ -9014,12 +9200,12 @@ long FilePanel::onCmdPkgQuery(FXObject* sender, FXSelector sel, void*)
     if (str == "")
     {
         message.format(_("File %s does not belong to any package."), file.text());
-        MessageBox::information(this, BOX_OK, _("Information"), "%s", message.text());
+        MessageBox::information(dialogOwner(), BOX_OK, _("Information"), "%s", message.text());
     }
     else
     {
         message.format(_("File %s belongs to the package: %s"), file.text(), str.text());
-        MessageBox::information(this, BOX_OK, _("Information"), "%s", message.text());
+        MessageBox::information(dialogOwner(), BOX_OK, _("Information"), "%s", message.text());
     }
 
     return 1;
@@ -9064,13 +9250,18 @@ long FilePanel::onUpdPkgQuery(FXObject* sender, FXSelector sel, void*)
 long FilePanel::onCmdDirUsage(FXObject* sender, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    FileList* l = current->targetList();
     FXString name, command, itemslist = " ";
-    FXString cmd1 = "/usr/bin/du --apparent-size -k -s ";
+    FXString cmd1 = "/usr/bin/du --apparent-size -k -s -0 -- ";
     FXString cmd2 =
-        " 2> /dev/null | /usr/bin/sort -rn | /usr/bin/cut -f2 | /usr/bin/xargs -d '\n' /usr/bin/du --apparent-size --total --si -s 2> /dev/null";
+        " 2> /dev/null | /usr/bin/sort -zrn | /usr/bin/cut -z -f2- | /usr/bin/xargs -0 -r "
+        "/usr/bin/du --apparent-size --total --si -s -- 2> /dev/null";
+
+    deselectParentItem(l);
+    if (l->getNumSelectedItems() == 0) return 0;
 
     // Enter current directory
-    int ret = chdir(current->getDirectory().text());
+    int ret = actionlist ? 0 : chdir(current->getDirectory().text());
 
     if (ret < 0)
     {
@@ -9088,28 +9279,16 @@ long FilePanel::onCmdDirUsage(FXObject* sender, FXSelector, void*)
         return 0;
     }
 
-    // Possibly deselect the '..' directory
-    if (current->list->isItemSelected(0))
-    {
-        current->list->deselectItem(0);
-    }
-
-    // Return if nothing is selected
-    if (current->list->getNumSelectedItems() == 0)
-    {
-        return 0;
-    }
-
     // Construct selected files list
-    current->list->setFocus();
-    for (int u = 0; u < current->list->getNumItems(); u++)
+    l->setFocus();
+    for (int u = 0; u < l->getNumItems(); u++)
     {
-        if (current->list->isItemSelected(u))
+        if (l->isItemSelected(u))
         {
-            name = current->list->getItemFilename(u);
+            name = l->getItemFilename(u);
 
             // List of selected items
-            itemslist += xf_quote(current->list->isInTrash() ? current->list->getItemPathname(u) : name) + " ";
+            itemslist += xf_quote(actionlist || l->isInTrash() ? l->getItemPathname(u) : name) + " ";
         }
     }
 
@@ -9124,7 +9303,7 @@ long FilePanel::onCmdDirUsage(FXObject* sender, FXSelector, void*)
     // The CommandWindow object will delete itself when closed!
 
     // Return to start location
-    ret = chdir(startlocation.text());
+    ret = actionlist ? 0 : chdir(startlocation.text());
     if (ret < 0)
     {
         int errcode = errno;

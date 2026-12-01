@@ -407,6 +407,7 @@ FXDEFMAP(FileList) FileListMap[] =
     FXMAPFUNC(SEL_TIMEOUT, FileList::ID_RENAME_TIMER, FileList::onRenameTimer),
     FXMAPFUNC(SEL_KEYPRESS, 0, FileList::onKeyPress),
     FXMAPFUNC(SEL_TIMEOUT, FileList::ID_REFRESH_TIMER, FileList::onCmdRefreshTimer),
+    FXMAPFUNC(SEL_TIMEOUT, FileList::ID_SEARCH_SORT, FileList::onSearchSortTimer),
     FXMAPFUNC(SEL_TIMEOUT, FileList::ID_OPEN_TIMER, FileList::onOpenTimer),
     FXMAPFUNC(SEL_TIMEOUT, FileList::ID_DROP_SCROLL_TIMER, FileList::onDropScrollTimer),
     FXMAPFUNC(SEL_DND_ENTER, 0, FileList::onDNDEnter),
@@ -806,6 +807,29 @@ FXbool FileList::applyColumnWidths()
         }
         columnFitDirty = false;
     }
+    if ((mode == ColumnSizing::MANUAL) && stretchColumnId && !inTrash &&
+        !(options & (ICONLIST_MINI_ICONS | ICONLIST_BIG_ICONS)))
+    {
+        // Space for the vertical scroll bar is always reserved so the column does not jump when it appears
+        FXint others = 0, stretch = -1;
+        for (FXint i = 0; i < getNumHeaders(); ++i)
+        {
+            if (getHeaderId(i) == stretchColumnId)
+            {
+                stretch = i;
+            }
+            else
+            {
+                others += getHeaderSize(i);
+            }
+        }
+        FXint avail = width - vertical->getDefaultWidth() - getBackgroundGutter();
+        FXint size = FXMAX(120, avail - others);
+        if ((stretch >= 0) && (width > 1) && (size != getHeaderSize(stretch)))
+        {
+            setHeaderSize(stretch, size);
+        }
+    }
     return mode != ColumnSizing::LEGACY;
 }
 
@@ -908,7 +932,7 @@ void FileList::bindColumnSettings(const char* section, const char* legacyTabs)
     ColumnSizing defaults = defaultColumnSizing();
     if (defaults.mode != ColumnSizing::LEGACY) setColumnSizing(defaults);
     FXString saved = getApp()->reg().readStringEntry(section, "column_layout", "");
-    if (saved.empty())
+    if (saved.empty() && legacyTabs && *legacyTabs)
     {
         FXuint selected = getApp()->reg().readUnsignedEntry(legacyTabs, "current_tab", 0);
         if (selected < NMAX_TABS)
@@ -922,12 +946,27 @@ void FileList::bindColumnSettings(const char* section, const char* legacyTabs)
     for (FXint i = 0; i <= saved.contains(','); ++i)
     {
         FXString value = saved.section(',', i);
-        if (value.length() != 1 || value[0] < '0' || value[0] > '8')
+        FXuint offset = 0;
+        if (value.empty() || value.length() > 2)
         {
             appLog(APP_LOG_ERRORS, "pane-column-layout-invalid", section);
             return;
         }
-        columns.push_back(ID_COL_NAME + value[0] - '0');
+        for (FXint j = 0; j < value.length(); ++j)
+        {
+            if (value[j] < '0' || value[j] > '9')
+            {
+                appLog(APP_LOG_ERRORS, "pane-column-layout-invalid", section);
+                return;
+            }
+            offset = offset * 10 + value[j] - '0';
+        }
+        if (offset > ID_COL_DIRNAME - ID_COL_NAME)
+        {
+            appLog(APP_LOG_ERRORS, "pane-column-layout-invalid", section);
+            return;
+        }
+        columns.push_back(ID_COL_NAME + offset);
     }
     setColumnLayout(columns);
 }
@@ -1105,6 +1144,7 @@ FileList::~FileList()
     if (remoteBusy) xf_setwaitcursor(getApp(), END_CURSOR);
     zoomLists.erase(std::remove(zoomLists.begin(), zoomLists.end(), this), zoomLists.end());
     getApp()->removeTimeout(this, ID_REFRESH_TIMER);
+    getApp()->removeTimeout(this, ID_SEARCH_SORT);
     getApp()->removeTimeout(this, ID_OPEN_TIMER);
     getApp()->removeTimeout(this, ID_FOLDERSIZE_TIMER);
     getApp()->removeTimeout(this, ID_RENAME_TIMER);
@@ -1189,6 +1229,24 @@ FXString FileList::formatFolderSize(const FolderSizeInfo& info) const
     snprintf(buf, sizeof(buf), "%llu", (unsigned long long)info.size);
     FXString size = xf_humansize(buf);
     return (folderSizeMode == 2) ? size : size + ", " + count;
+}
+
+
+int FileList::folderScanGenerationNow()
+{
+    return g_atomic_int_get(&folderScanGeneration);
+}
+
+
+void FileList::folderScanBegin()
+{
+    g_atomic_int_inc(&folderScansActive);
+}
+
+
+void FileList::folderScanEnd()
+{
+    g_atomic_int_dec_and_test(&folderScansActive);
 }
 
 
@@ -1714,6 +1772,7 @@ long FileList::onCmdDragExtract(FXObject*, FXSelector, void*)
 
 long FileList::onRightBtnPress(FXObject* sender, FXSelector sel, void* ptr)
 {
+    flushSelectionReduce();
     FXEvent* event = static_cast<FXEvent*>(ptr);
     int index = getItemAt(event->win_x, event->win_y, event->state);
     rightButtonDown = false;
@@ -1722,7 +1781,11 @@ long FileList::onRightBtnPress(FXObject* sender, FXSelector sel, void* ptr)
     if ((index >= 0) && items[index]->isEnabled())
     {
         setCurrentItem(index, true);
-        if (!isItemSelected(index)) selectItem(index, true);
+        if (!isItemSelected(index))
+        {
+            // Add an unselected item so it can be included in a right-button drag
+            selectItem(index, true);
+        }
         rightButtonDown = isItemSelected(index) && items[index]->isDraggable() &&
                           (getItemFilename(index) != "..");
     }
@@ -2661,7 +2724,7 @@ long FileList::onCmdSortByName(FXObject*, FXSelector, void*)
         }
     }
     setSortHeader(name_index);
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -2710,7 +2773,7 @@ long FileList::onCmdSortByDirName(FXObject*, FXSelector, void*)
 
     setSortHeader(dirname_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -2745,7 +2808,7 @@ long FileList::onCmdSortByType(FXObject*, FXSelector, void*)
 
     setSortHeader(type_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -2790,7 +2853,7 @@ long FileList::onCmdSortBySize(FXObject*, FXSelector, void*)
 
     setSortHeader(size_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -2835,7 +2898,7 @@ long FileList::onCmdSortByExt(FXObject*, FXSelector, void*)
 
     setSortHeader(ext_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -2894,7 +2957,7 @@ long FileList::onCmdSortByOrigpath(FXObject*, FXSelector, void*)
 
     setSortHeader(origpath_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -2939,7 +3002,7 @@ long FileList::onCmdSortByDeldate(FXObject*, FXSelector, void*)
 
     setSortHeader(deldate_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -2981,7 +3044,7 @@ long FileList::onCmdSortByDate(FXObject*, FXSelector, void*)
 
     setSortHeader(date_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -3026,7 +3089,7 @@ long FileList::onCmdSortByUser(FXObject*, FXSelector, void*)
 
     setSortHeader(user_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -3071,7 +3134,7 @@ long FileList::onCmdSortByGroup(FXObject*, FXSelector, void*)
 
     setSortHeader(group_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -3116,7 +3179,7 @@ long FileList::onCmdSortByPerms(FXObject*, FXSelector, void*)
 
     setSortHeader(perms_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -3174,7 +3237,7 @@ long FileList::onCmdSortByLink(FXObject*, FXSelector, void*)
 
     setSortHeader(link_index);
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -3449,7 +3512,7 @@ long FileList::onCmdSortReverse(FXObject*, FXSelector, void*)
         sortfunc = ascendingDeldateMix;
     }
 
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -3778,7 +3841,7 @@ long FileList::onCmdSortCase(FXObject*, FXSelector, void*)
             }
         }
     }
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -4122,7 +4185,7 @@ long FileList::onCmdDirsFirst(FXObject*, FXSelector, void*)
             sortfunc = descendingDeldate;
         }
     }
-    scan(true);
+    refreshSort();
     return 1;
 }
 
@@ -6207,7 +6270,14 @@ long FileList::onUpdZoom(FXObject* sender, FXSelector sel, void*)
     return 1;
 }
 
-void FileList::sortItems()
+void FileList::refreshSort()
+{
+    if (options & FILELIST_SEARCH) sortItems();
+    else scan(true);
+}
+
+
+void FileList::prepareSortColumns()
 {
     name_index = getHeaderIndex(ID_COL_NAME);
     size_index = getHeaderIndex(ID_COL_SIZE);
@@ -6221,6 +6291,27 @@ void FileList::sortItems()
     dirname_index = getHeaderIndex(ID_COL_DIRNAME);
     origpath_index = getHeaderIndex(ID_COL_ORIGPATH);
     deldate_index = getHeaderIndex(ID_COL_DELDATE);
+}
+
+
+void FileList::sortItems()
+{
+    prepareSortColumns();
+    if (options & FILELIST_SEARCH)
+    {
+        getApp()->removeTimeout(this, ID_SEARCH_SORT);
+        searchSorting = false;
+        if (sortfunc && items.no() > 512)
+        {
+            searchSorting = true;
+            searchSortRevision = itemRevision;
+            searchSortFunction = sortfunc;
+            for (searchSortGap = 1; searchSortGap <= items.no() / 9; searchSortGap = 3 * searchSortGap + 1) {}
+            searchSortIndex = searchSortGap;
+            getApp()->addTimeout(this, ID_SEARCH_SORT, 1);
+            return;
+        }
+    }
     IconList::sortItems();
     if (!displaythumbnails || (options & FILELIST_SEARCH))
     {
@@ -6248,6 +6339,66 @@ void FileList::sortItems()
         if (items[i] == extentItem) extent = i;
     }
     update();
+}
+
+
+long FileList::onSearchSortTimer(FXObject*, FXSelector, void*)
+{
+    if (!searchSorting) return 1;
+    if (isInlineEditing() || getApp()->getModalWindow())
+    {
+        getApp()->addTimeout(this, ID_SEARCH_SORT, 20);
+        return 1;
+    }
+    if (itemRevision != searchSortRevision || sortfunc != searchSortFunction)
+    {
+        sortItems();
+        return 1;
+    }
+
+    prepareSortColumns();
+    int* positions[] = {&current, &anchor, &extent, &viewable};
+    IconItem* tracked[ARRAYNUMBER(positions)];
+    for (size_t i = 0; i < ARRAYNUMBER(positions); ++i)
+        tracked[i] = *positions[i] >= 0 && *positions[i] < items.no() ? items[*positions[i]] : NULL;
+
+    const FXlong deadline = FXThread::time() + 8000000LL;
+    FXbool changed = false;
+    while (searchSortGap > 0 && FXThread::time() < deadline)
+    {
+        if (searchSortIndex >= items.no())
+        {
+            searchSortGap /= 3;
+            searchSortIndex = searchSortGap;
+            continue;
+        }
+        IconItem* item = items[searchSortIndex];
+        int index = searchSortIndex;
+        while (index >= searchSortGap && sortfunc(items[index - searchSortGap], item) > 0)
+        {
+            items[index] = items[index - searchSortGap];
+            index -= searchSortGap;
+            changed = true;
+        }
+        items[index] = item;
+        ++searchSortIndex;
+    }
+    if (changed)
+    {
+        for (int i = 0; i < items.no(); ++i)
+            for (size_t j = 0; j < ARRAYNUMBER(positions); ++j)
+                if (items[i] == tracked[j]) *positions[j] = i;
+        update();
+    }
+    if (searchSortGap > 0)
+    {
+        getApp()->addTimeout(this, ID_SEARCH_SORT, 1);
+    }
+    else
+    {
+        searchSorting = false;
+    }
+    return 1;
 }
 
 
@@ -6353,7 +6504,12 @@ FXString FileList::getItemFilename(int index) const
         fprintf(stderr, "%s::getItemFilename: index out of range.\n", getClassName());
         exit(EXIT_FAILURE);
     }
-    FXString label = items[index]->getText();
+    const FileItem* item = (const FileItem*)items[index];
+    if ((options & FILELIST_SEARCH) && !item->searchPath.empty())
+    {
+        return FXPath::name(item->searchPath);
+    }
+    FXString label = item->getText();
     return label.section('\t', 0);
 }
 
@@ -6367,7 +6523,8 @@ FXString FileList::getItemPathname(int index) const
         exit(EXIT_FAILURE);
     }
     FXString label = items[index]->getText();
-    if (inTrash && label.section('\t', 0) != "..")
+    // Search results keep their full path in the last column
+    if ((options & FILELIST_SEARCH) || (inTrash && label.section('\t', 0) != ".."))
     {
         return getItemFullPathname(index);
     }
@@ -6382,6 +6539,20 @@ FXString FileList::getItemPathname(int index) const
 }
 
 
+// Point a search result at another path, e.g. after it was renamed
+void FileList::setSearchResultPath(int index, const FXString& path)
+{
+    if (!(options & FILELIST_SEARCH) || (index < 0) || (index >= items.no()))
+    {
+        return;
+    }
+    ((FileItem*)items[index])->searchPath = path;
+    setItemText(index, FXPath::name(path) + "\t\t\t\t\t\t\t\t\t\t\t" + path);
+    updateItems(true, index, 1);
+    sortItems();
+}
+
+
 // Get full pathname from item at index, as obtained from the label string
 FXString FileList::getItemFullPathname(int index) const
 {
@@ -6390,7 +6561,12 @@ FXString FileList::getItemFullPathname(int index) const
         fprintf(stderr, "%s::getItemFullPathname: index out of range.\n", getClassName());
         exit(EXIT_FAILURE);
     }
-    FXString label = items[index]->getText();
+    const FileItem* item = (const FileItem*)items[index];
+    if ((options & FILELIST_SEARCH) && !item->searchPath.empty())
+    {
+        return item->searchPath;
+    }
+    FXString label = item->getText();
     return label.rafter('\t');
 }
 
@@ -6535,6 +6711,7 @@ void FileList::toggleExpand(int index, int forcestate)
 long FileList::onLeftBtnPress(FXObject* sender, FXSelector sel, void* ptr)
 {
     FXEvent* event = (FXEvent*)ptr;
+    cancelSelectionReduce();
 
     getApp()->removeTimeout(this, ID_RENAME_TIMER);
     renameClickIndex = -1;
@@ -6623,8 +6800,8 @@ FXbool FileList::beginInlineRename(int index)
 {
     getApp()->removeTimeout(this, ID_RENAME_TIMER);
     renameClickIndex = -1;
-    if (!hasInlineEditTarget() || (index < 0) || (index >= items.no()) || (options & FILELIST_SEARCH) ||
-        RemoteDirectory::handles(directory))
+    if (!hasInlineEditTarget() || (index < 0) || (index >= items.no()) ||
+        (!(options & FILELIST_SEARCH) && RemoteDirectory::handles(directory)))
     {
         return false;
     }
@@ -6649,6 +6826,7 @@ FXbool FileList::beginInlineRename(int index)
 // Right and Left keys expand and collapse the current folder
 long FileList::onKeyPress(FXObject* sender, FXSelector sel, void* ptr)
 {
+    flushSelectionReduce();
     FXEvent* event = (FXEvent*)ptr;
 
     getApp()->removeTimeout(this, ID_RENAME_TIMER);
@@ -6723,7 +6901,24 @@ void FileList::scan(FXbool force)
     // Special case where the file list is a search list
     if (options & FILELIST_SEARCH)
     {
-        FXbool updated = updateItems(force);
+        // Large result lists are checked a slice at a time so the refresh never stalls the window
+        const int slice = 2000;
+        FXbool updated;
+        if (force || getNumItems() <= slice)
+        {
+            updated = updateItems(force);
+            searchRefreshPos = 0;
+        }
+        else
+        {
+            if (searchRefreshPos >= getNumItems())
+            {
+                searchRefreshPos = 0;
+            }
+            const int before = getNumItems();
+            updated = updateItems(false, searchRefreshPos, slice);
+            searchRefreshPos += slice - (before - getNumItems());
+        }
         if (updated)
         {
             sortItems(); // Only sort if search list was updated
@@ -6930,7 +7125,7 @@ void FileList::setItemLabels(FXuint* idCol, FXuint* idColTrash, FXbool inTrash, 
 
 
 // Update the list (used in a search list)
-FXbool FileList::updateItems(FXbool force)
+FXbool FileList::updateItems(FXbool force, int first, int count)
 {
     FXString grpid, usrid, perms, linkpath, mod, ext, del;
     FXString filename, dirname, pathname;
@@ -6943,8 +7138,16 @@ FXbool FileList::updateItems(FXbool force)
     FXbool isLink, isBrokenLink, isLinkToDir;
     FXbool updated = false;
 
-    // Loop over the item list
-    for (int u = 0; u < getNumItems(); u++)
+    // Name lookups read the system user and group files, so do each one once per update
+    std::map<uid_t, FXString> usernames;
+    std::map<gid_t, FXString> groupnames;
+
+    // Creating an item renders its shared icons, so in a batch each icon only needs it once
+    std::set<FXIcon*> createdicons;
+
+    // Loop over the requested items (removed items shorten the range)
+    int last = (count < 0) ? getNumItems() : FXMIN(getNumItems(), first + count);
+    for (int u = first; u < last; u++)
     {
         // Current item
         item = (FileItem*)getItem(u);
@@ -6957,6 +7160,7 @@ FXbool FileList::updateItems(FXbool force)
         {
             removeItem(u, true);
             u--;
+            last--;
             continue;
         }
         isLink = S_ISLNK(linfo.st_mode);
@@ -6999,10 +7203,20 @@ FXbool FileList::updateItems(FXbool force)
             updated = true;
 
             // Obtain user name
-            usrid = FXSystem::userName(linfo.st_uid);
+            auto knownuser = usernames.find(linfo.st_uid);
+            if (knownuser == usernames.end())
+            {
+                knownuser = usernames.insert(std::make_pair(linfo.st_uid, FXSystem::userName(linfo.st_uid))).first;
+            }
+            usrid = knownuser->second;
 
             // Obtain group name
-            grpid = FXSystem::groupName(linfo.st_gid);
+            auto knowngroup = groupnames.find(linfo.st_gid);
+            if (knowngroup == groupnames.end())
+            {
+                knowngroup = groupnames.insert(std::make_pair(linfo.st_gid, FXSystem::groupName(linfo.st_gid))).first;
+            }
+            grpid = knowngroup->second;
 
             // Permissions (caution : we don't use the FXSystem::modeString() function because
             // it seems to be incompatible with the info.st_mode format)
@@ -7044,6 +7258,7 @@ FXbool FileList::updateItems(FXbool force)
                 {
                     removeItem(u, true);
                     u--;
+                    last--;
                     continue;
                 }
             }
@@ -7352,15 +7567,13 @@ FXbool FileList::updateItems(FXbool force)
             // Update item label
             // NB : Item del is empty if we are not in trash can
             //      Item pathname is not displayed but is used in the tooltip
-            if (dirname.length() > 256)
-            {
-                dirname = dirname.trunc(256) + "[...]"; // Truncate directory path name to 256 characters
-                                                        // to prevent overflow
-            }
-
             // Order labels
             setItemLabels(idCol, idColTrash, false, filename, dirname, hsize, filetype, ext, mod, usrid, grpid, perms,
                           linkpath, "", del, pathname, labels);
+            for (int i = 0; i < NMAX_COLS + 2; ++i)
+            {
+                labels[i].substitute('\t', ' ');
+            }
 
             // Set labels
             item->label.format("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s",
@@ -7370,7 +7583,12 @@ FXbool FileList::updateItems(FXbool force)
         }
 
         // Finally don't forget to create the item!
-        item->create();
+        const FXbool newbig = createdicons.insert(item->getBigIcon()).second;
+        const FXbool newmini = createdicons.insert(item->getMiniIcon()).second;
+        if (newbig || newmini)
+        {
+            item->create();
+        }
 
         // Refresh the GUI if an image has to be drawn and recompute the icon height
         /*
@@ -7394,6 +7612,24 @@ FXbool FileList::updateItems(FXbool force)
     }
 
     return updated;
+}
+
+
+void FileList::appendSearchResults(const FXString* paths, int count)
+{
+    if (count <= 0)
+    {
+        return;
+    }
+    const int first = getNumItems();
+    for (int i = 0; i < count; i++)
+    {
+        // Keep the exact path separately: a filename can itself contain a tab
+        int index = appendItem(FXPath::name(paths[i]) + "\t\t\t\t\t\t\t\t\t\t\t" + paths[i],
+                               minidocicon, minidocicon, NULL, false);
+        ((FileItem*)getItem(index))->searchPath = paths[i];
+    }
+    updateItems(true, first, count);
 }
 
 

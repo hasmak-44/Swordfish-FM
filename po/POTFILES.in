@@ -13,6 +13,7 @@ src/File.cpp
 src/FileDialog.cpp
 src/FileList.cpp
 src/FilePanel.cpp
+src/FileSearch.cpp
 src/FontDialog.cpp
 src/IconList.cpp
 src/InputDialog.cpp
@@ -25,8 +26,6 @@ src/Places.cpp
 src/Preferences.cpp
 src/Properties.cpp
 src/RenameDialog.cpp
-src/SearchPanel.cpp
-src/SearchWindow.cpp
 src/TabButtons.cpp
 src/TextWindow.cpp
 src/Transfer.cpp

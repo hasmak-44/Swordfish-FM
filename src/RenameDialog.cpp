@@ -35,24 +35,31 @@ extern FXuint clipboard_type;
 
 
 // Obtain message for items count
-FXString getItemsMsg(FXString tgt, FXuint num)
+static FXString getItemsMsg(const std::vector<FXString>& tgt, FXuint num)
 {
     int numRenamed = 0;
-
-    for (FXuint i = 0; i < num; i++)
+    for (const FXString& path : tgt)
     {
-        FXString tgt_i = tgt.section('\n', i);
-
-        if (tgt_i.length() > 0)
-        {
-            numRenamed++;
-        }
+        if (!path.empty()) numRenamed++;
     }
 
     FXString str = (numRenamed < 2 ? _("item to rename") : _("items to rename"));
     FXString msg = FXStringVal(numRenamed) + " " + str + _(" out of ") + FXStringVal(num) + " " + _("items");
 
     return msg;
+}
+
+static FXbool hasTargets(const std::vector<FXString>& paths)
+{
+    for (const FXString& path : paths)
+        if (!path.empty()) return true;
+    return false;
+}
+
+static FXString displayPath(FXString text)
+{
+    return text.substitute("\\", "\\\\", true).substitute("\t", "\\t", true)
+               .substitute("\n", "\\n", true).substitute("\r", "\\r", true);
 }
 
 
@@ -118,7 +125,8 @@ FXDEFMAP(RenameDialog) RenameDialogMap[] =
 FXIMPLEMENT(RenameDialog, DialogBox, RenameDialogMap, ARRAYNUMBER(RenameDialogMap))
 
 // Construct
-RenameDialog::RenameDialog(FXWindow* win, FXString title, FXString src, FXuint num, FXbool showfld, int w, int h) :
+RenameDialog::RenameDialog(FXWindow* win, FXString title, const std::vector<FXString>& src, FXbool showfld, int w,
+                           int h) :
     DialogBox(win, title, DECOR_TITLE | DECOR_CLOSE | DECOR_BORDER | DECOR_STRETCHABLE, 0, 0, w, h)
 {
     // Show folder name flag
@@ -268,9 +276,9 @@ RenameDialog::RenameDialog(FXWindow* win, FXString title, FXString src, FXuint n
 
 
     // Initializations
-    numfiles = num;
+    numfiles = src.size();
     source = src;               // List of source file names
-    target = "";                // List of destination file names
+    target.resize(numfiles);    // List of destination file names
 
     mode = ID_MODE_REPLACE;
     nameoption = ID_WHOLE_NAME;
@@ -320,10 +328,10 @@ void RenameDialog::create()
     list->clearItems();
     for (FXuint i = 0; i < numfiles; i++)
     {
-        FXString sourcepath = source.section('\n', i);
+        FXString sourcepath = source[i];
 
         // Append item to the list
-        appendItem(sourcepath, "");
+        appendItem(sourcepath, "", i);
     }
     list->sortItems();
 
@@ -387,7 +395,7 @@ RenameDialog::~RenameDialog()
 
 
 // Append items to the list
-void RenameDialog::appendItem(FXString sourcepath, FXString targetname)
+void RenameDialog::appendItem(FXString sourcepath, FXString targetname, FXuint index)
 {
     FXString filename = FXPath::name(sourcepath);
     FXString dirname = FXPath::directory(sourcepath);
@@ -526,27 +534,29 @@ void RenameDialog::appendItem(FXString sourcepath, FXString targetname)
     // Append item to the list
     if (showfolder)
     {
-        list->appendItem(filename + TAB + dirname + TAB + targetname, NULL, mini);
+        list->appendItem(displayPath(filename) + TAB + displayPath(dirname) + TAB + displayPath(targetname),
+                         NULL, mini, &source[index]);
     }
     else
     {
-        list->appendItem(filename + TAB + targetname, NULL, mini);
+        list->appendItem(displayPath(filename) + TAB + displayPath(targetname), NULL, mini, &source[index]);
     }
 }
 
 
 // Perform replace
-FXString RenameDialog::doReplace(FXbool ignorecase, FXuint nameoption, FXString src,
-                                 FXuint num, FXString searchtxt, FXString replacetxt)
+std::vector<FXString> RenameDialog::doReplace(FXbool ignorecase, FXuint nameoption, const std::vector<FXString>& src,
+                                              FXuint num, FXString searchtxt, FXString replacetxt)
 {
-    FXString target = "";
+    std::vector<FXString> target;
+    target.reserve(num);
 
     // Fill list
     getApp()->beginWaitCursor();
     list->clearItems();
     for (FXuint i = 0; i < num; i++)
     {
-        FXString sourcepath = src.section('\n', i);
+        FXString sourcepath = src[i];
 
         // Source and target names
         FXString sourcename = FXPath::name(sourcepath);
@@ -614,13 +624,13 @@ FXString RenameDialog::doReplace(FXbool ignorecase, FXuint nameoption, FXString 
         // Append to the list
         if (targetname != sourcename && targetname != "")
         {
-            appendItem(sourcepath, targetname);
-            target += FXPath::directory(sourcepath) + PATHSEPSTRING + targetname + "\n";
+            appendItem(sourcepath, targetname, i);
+            target.push_back(FXPath::directory(sourcepath) + PATHSEPSTRING + targetname);
         }
         else
         {
-            target += FXString("") + "\n";
-            appendItem(sourcepath, "");
+            target.push_back("");
+            appendItem(sourcepath, "", i);
         }
     }
     list->sortItems();
@@ -634,16 +644,18 @@ FXString RenameDialog::doReplace(FXbool ignorecase, FXuint nameoption, FXString 
 
 
 // Perform change case
-FXString RenameDialog::doChangeCase(FXuint nameoption, FXuint caseoption, FXString src, FXuint num)
+std::vector<FXString> RenameDialog::doChangeCase(FXuint nameoption, FXuint caseoption,
+                                                 const std::vector<FXString>& src, FXuint num)
 {
-    FXString target = "";
+    std::vector<FXString> target;
+    target.reserve(num);
 
     // Fill list
     getApp()->beginWaitCursor();
     list->clearItems();
     for (FXuint i = 0; i < num; i++)
     {
-        FXString sourcepath = src.section('\n', i);
+        FXString sourcepath = src[i];
 
         // Source and target names
         FXString sourcename = FXPath::name(sourcepath);
@@ -859,13 +871,13 @@ FXString RenameDialog::doChangeCase(FXuint nameoption, FXuint caseoption, FXStri
         // Append to the list
         if (targetname != sourcename && targetname != "")
         {
-            appendItem(sourcepath, targetname);
-            target += FXPath::directory(sourcepath) + PATHSEPSTRING + targetname + "\n";
+            appendItem(sourcepath, targetname, i);
+            target.push_back(FXPath::directory(sourcepath) + PATHSEPSTRING + targetname);
         }
         else
         {
-            target += FXString("") + "\n";
-            appendItem(sourcepath, "");
+            target.push_back("");
+            appendItem(sourcepath, "", i);
         }
     }
     list->sortItems();
@@ -879,17 +891,18 @@ FXString RenameDialog::doChangeCase(FXuint nameoption, FXuint caseoption, FXStri
 
 
 // Perform remove
-FXString RenameDialog::doRemove(FXuint nameoption, FXuint len, FXuint pos,
-                                FXbool fromend, FXString src, FXuint num)
+std::vector<FXString> RenameDialog::doRemove(FXuint nameoption, FXuint len, FXuint pos,
+                                             FXbool fromend, const std::vector<FXString>& src, FXuint num)
 {
-    FXString target = "";
+    std::vector<FXString> target;
+    target.reserve(num);
 
     // Fill list
     getApp()->beginWaitCursor();
     list->clearItems();
     for (FXuint i = 0; i < num; i++)
     {
-        FXString sourcepath = src.section('\n', i);
+        FXString sourcepath = src[i];
 
         // Source and target names
         FXString sourcename = FXPath::name(sourcepath);
@@ -966,13 +979,13 @@ FXString RenameDialog::doRemove(FXuint nameoption, FXuint len, FXuint pos,
         // Append to the list
         if (targetname != sourcename && targetname != "")
         {
-            appendItem(sourcepath, targetname);
-            target += FXPath::directory(sourcepath) + PATHSEPSTRING + targetname + "\n";
+            appendItem(sourcepath, targetname, i);
+            target.push_back(FXPath::directory(sourcepath) + PATHSEPSTRING + targetname);
         }
         else
         {
-            target += FXString("") + "\n";
-            appendItem(sourcepath, "");
+            target.push_back("");
+            appendItem(sourcepath, "", i);
         }
     }
     list->sortItems();
@@ -986,19 +999,21 @@ FXString RenameDialog::doRemove(FXuint nameoption, FXuint len, FXuint pos,
 
 
 // Perform insert
-FXString RenameDialog::doInsert(FXuint nameoption, FXString inserttext, FXuint pos,
-                                FXuint insertoption, FXbool fromend, FXString src, FXuint num)
+std::vector<FXString> RenameDialog::doInsert(FXuint nameoption, FXString inserttext, FXuint pos,
+                                             FXuint insertoption, FXbool fromend,
+                                             const std::vector<FXString>& src, FXuint num)
 {
     int len = inserttext.length();
 
-    FXString target = "";
+    std::vector<FXString> target;
+    target.reserve(num);
 
     // Fill list
     getApp()->beginWaitCursor();
     list->clearItems();
     for (FXuint i = 0; i < num; i++)
     {
-        FXString sourcepath = src.section('\n', i);
+        FXString sourcepath = src[i];
 
         // Source and target names
         FXString sourcename = FXPath::name(sourcepath);
@@ -1122,13 +1137,13 @@ FXString RenameDialog::doInsert(FXuint nameoption, FXString inserttext, FXuint p
         // Append to the list
         if (targetname != sourcename && targetname != "")
         {
-            appendItem(sourcepath, targetname);
-            target += FXPath::directory(sourcepath) + PATHSEPSTRING + targetname + "\n";
+            appendItem(sourcepath, targetname, i);
+            target.push_back(FXPath::directory(sourcepath) + PATHSEPSTRING + targetname);
         }
         else
         {
-            target += FXString("") + "\n";
-            appendItem(sourcepath, "");
+            target.push_back("");
+            appendItem(sourcepath, "", i);
         }
     }
     list->sortItems();
@@ -1153,7 +1168,7 @@ long RenameDialog::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
 long RenameDialog::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
 {
     // Empty destination
-    target = "";
+    target.clear();
 
     DialogBox::onCmdCancel(sender, sel, ptr);
     return 0;
@@ -1191,25 +1206,25 @@ int RenameDialog::descendingName(const IconItem* a, const IconItem* b)
 
 int RenameDialog::ascendingFolderName(const IconItem* a, const IconItem* b)
 {
-    return compareSection(a->getText().text(), b->getText().text(), 0);
+    return compareSection(a->getText().text(), b->getText().text(), 1);
 }
 
 
 int RenameDialog::descendingFolderName(const IconItem* a, const IconItem* b)
 {
-    return compareSection(b->getText().text(), a->getText().text(), 0);
+    return compareSection(b->getText().text(), a->getText().text(), 1);
 }
 
 
 int RenameDialog::ascendingNewName(const IconItem* a, const IconItem* b)
 {
-    return compareSection(a->getText().text(), b->getText().text(), 1);
+    return xf_comparenat(a->getText().rafter('\t').text(), b->getText().rafter('\t').text(), false);
 }
 
 
 int RenameDialog::descendingNewName(const IconItem* a, const IconItem* b)
 {
-    return compareSection(b->getText().text(), a->getText().text(), 1);
+    return xf_comparenat(b->getText().rafter('\t').text(), a->getText().rafter('\t').text(), false);
 }
 
 
@@ -1224,12 +1239,12 @@ long RenameDialog::onCmdSortByName(FXObject*, FXSelector, void*)
     list->clearItems();
     for (FXuint i = 0; i < numfiles; i++)
     {
-        FXString sourcepath = source.section('\n', i);
+        FXString sourcepath = source[i];
         FXString sourcename = FXPath::name(sourcepath);
-        FXString targetname = FXPath::name(target.section('\n', i));
+        FXString targetname = FXPath::name(target[i]);
 
         // Append item
-        appendItem(sourcepath, targetname);
+        appendItem(sourcepath, targetname, i);
     }
     list->sortItems();
     getApp()->endWaitCursor();
@@ -1249,12 +1264,12 @@ long RenameDialog::onCmdSortByFolderName(FXObject*, FXSelector, void*)
     list->clearItems();
     for (FXuint i = 0; i < numfiles; i++)
     {
-        FXString sourcepath = source.section('\n', i);
+        FXString sourcepath = source[i];
         FXString sourcename = FXPath::name(sourcepath);
-        FXString targetname = FXPath::name(target.section('\n', i));
+        FXString targetname = FXPath::name(target[i]);
 
         // Append item
-        appendItem(sourcepath, targetname);
+        appendItem(sourcepath, targetname, i);
     }
     list->sortItems();
     getApp()->endWaitCursor();
@@ -1282,12 +1297,12 @@ long RenameDialog::onCmdSortByNewName(FXObject*, FXSelector, void*)
     list->clearItems();
     for (FXuint i = 0; i < numfiles; i++)
     {
-        FXString sourcepath = source.section('\n', i);
+        FXString sourcepath = source[i];
         FXString sourcename = FXPath::name(sourcepath);
-        FXString targetname = FXPath::name(target.section('\n', i));
+        FXString targetname = FXPath::name(target[i]);
 
         // Append item
-        appendItem(sourcepath, targetname);
+        appendItem(sourcepath, targetname, i);
     }
     list->sortItems();
     getApp()->endWaitCursor();
@@ -1398,6 +1413,7 @@ FXuint RenameDialog::execute(FXuint placement)
 
     return ret;
 }
+
 
 
 // Switch between the rename modes
@@ -1718,8 +1734,7 @@ long RenameDialog::onUpdInsertOptions(FXObject* sender, FXSelector sel, void* pt
 // Update accept button
 long RenameDialog::onUpdAccept(FXObject* sender, FXSelector sel, void* ptr)
 {
-    // Check if target is empty or contains only numfiles '\n' characters
-    if (target == "" || target.count() == (int)numfiles)
+    if (!hasTargets(target))
     {
         acceptbtn->disable();
     }
@@ -1935,8 +1950,7 @@ long RenameDialog::onCmdCopyName(FXObject*, FXSelector sel, void*)
     {
         if (list->isItemSelected(u))
         {
-            FXString str = list->getItemText(u);
-            FXString name = str.section('\t', 0);
+            FXString name = FXPath::name(*static_cast<FXString*>(list->getItemData(u)));
             clipboard += FXURL::encode(::xf_filetouri(name));
         }
     }
@@ -2043,8 +2057,7 @@ long RenameDialog::onKeyPress(FXObject* sender, FXSelector sel, void* ptr)
     case KEY_KP_Enter:
     case KEY_Return:
 
-        // Check if target is empty or contains only numfiles '\n' characters
-        if (target == "" || target.count() == (int)numfiles)
+        if (!hasTargets(target))
         {
             return 0;
         }

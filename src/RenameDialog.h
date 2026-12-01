@@ -3,6 +3,7 @@
 
 #include "IconList.h"
 #include "DialogBox.h"
+#include <vector>
 
 
 class RenameDialog : public DialogBox
@@ -23,8 +24,8 @@ protected:
 
     FXuint numfiles = 0;
     FXbool showfolder = false;
-    FXString source;
-    FXString target;
+    std::vector<FXString> source;
+    std::vector<FXString> target;
 
     FXString prev_searchtxt;
     FXString prev_replacetxt;
@@ -114,7 +115,7 @@ public:
         ID_INSERT_FROM_END,
         ID_LAST
     };
-    RenameDialog(FXWindow*, FXString, FXString, FXuint, FXbool showfld = false, int w = 800, int h = 600);
+    RenameDialog(FXWindow*, FXString, const std::vector<FXString>&, FXbool showfld = false, int w = 800, int h = 600);
     virtual void create();
 
     virtual ~RenameDialog();
@@ -139,11 +140,11 @@ public:
     long onTimeoutListReplace(FXObject*, FXSelector, void*);
     long onTimeoutListInsert(FXObject*, FXSelector, void*);
 
-    void appendItem(FXString, FXString);
-    FXString doReplace(FXbool, FXuint, FXString, FXuint, FXString, FXString);
-    FXString doChangeCase(FXuint, FXuint, FXString, FXuint);
-    FXString doRemove(FXuint, FXuint, FXuint, FXbool, FXString, FXuint);
-    FXString doInsert(FXuint, FXString, FXuint, FXuint, FXbool, FXString, FXuint);
+    void appendItem(FXString, FXString, FXuint);
+    std::vector<FXString> doReplace(FXbool, FXuint, const std::vector<FXString>&, FXuint, FXString, FXString);
+    std::vector<FXString> doChangeCase(FXuint, FXuint, const std::vector<FXString>&, FXuint);
+    std::vector<FXString> doRemove(FXuint, FXuint, FXuint, FXbool, const std::vector<FXString>&, FXuint);
+    std::vector<FXString> doInsert(FXuint, FXString, FXuint, FXuint, FXbool, const std::vector<FXString>&, FXuint);
 
     void updateListReplace(void);
     long onUpdListReplace(FXObject*, FXSelector, void*);
@@ -167,10 +168,7 @@ public:
 public:
 
     // Return destination file names
-    FXString getTarget() const
-    {
-        return target;
-    }
+    const std::vector<FXString>& getTargets() const { return target; }
 
     // Get number of selected items
     int getNumSelectedItems(void) const

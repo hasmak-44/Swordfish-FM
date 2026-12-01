@@ -2566,9 +2566,11 @@ public:
         FXVerticalFrame* frame = new FXVerticalFrame(this, LAYOUT_FILL_X | LAYOUT_FILL_Y);
         new FXLabel(frame, message, NULL, JUSTIFY_LEFT);
         FXHorizontalFrame* buttons = new DialogButtonBox(frame, LAYOUT_FILL_X | PACK_UNIFORM_WIDTH);
-        new FXButton(buttons, _("Open With..."), NULL, this, 1, BUTTON_NORMAL | LAYOUT_RIGHT);
-        new FXButton(buttons, _("Settings"), NULL, this, 2, BUTTON_NORMAL | LAYOUT_RIGHT);
-        new FXButton(buttons, _("Cancel"), NULL, this, 3, BUTTON_NORMAL | LAYOUT_RIGHT);
+        new FXButton(buttons, _("&Open With..."), NULL, this, 1, BUTTON_NORMAL | LAYOUT_RIGHT);
+        new FXButton(buttons, _("&Settings"), NULL, this, 2, BUTTON_NORMAL | LAYOUT_RIGHT);
+        FXButton* cancel = new FXButton(buttons, _("&Cancel"), NULL, this, 3,
+                                        BUTTON_NORMAL | BUTTON_INITIAL | BUTTON_DEFAULT | LAYOUT_RIGHT);
+        cancel->setFocus();
         xf_scrollabledialog(this);
         xf_dialogcolors(this);
     }

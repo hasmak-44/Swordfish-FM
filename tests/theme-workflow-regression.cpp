@@ -16,7 +16,6 @@
 #include "FontDialog.h"
 #include "InputDialog.h"
 #include "MessageBox.h"
-#include "SearchWindow.h"
 #include "icons.h"
 #include <cassert>
 #include <algorithm>

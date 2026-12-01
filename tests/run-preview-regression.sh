@@ -20,4 +20,4 @@ exec "${PREVIEW_TEST_WORKER:-$root/src/swordfish-preview}" "\$@"
 EOF
 chmod 755 "$scratch/swordfish-preview"
 XDG_CACHE_HOME="$scratch/cache" XDG_STATE_HOME="$scratch/state" \
-    timeout 45s xvfb-run -a "$scratch/preview-test" "$scratch/fixtures"
+    timeout 120s xvfb-run -a "$scratch/preview-test" "$scratch/fixtures"

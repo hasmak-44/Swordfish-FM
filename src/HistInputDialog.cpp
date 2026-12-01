@@ -26,6 +26,72 @@ extern FXString homedir;
 
 namespace
 {
+// Group heading in the application list; FOX draws disabled items too faintly to read on dark themes
+class HeadingItem : public FXListItem
+{
+public:
+    HeadingItem(const FXString& text) : FXListItem(text)
+    {
+        setEnabled(false);
+    }
+
+protected:
+    virtual void draw(const FXList* list, FXDC& dc, FXint x, FXint y, FXint w, FXint h)
+    {
+        FXFont* font = list->getFont();
+        FXColor fore = list->getTextColor(), back = list->getBackColor();
+        dc.setForeground(back);
+        dc.fillRectangle(x, y, w, h);
+        dc.setFont(font);
+        dc.setForeground(FXRGB((2 * FXREDVAL(fore) + FXREDVAL(back)) / 3,
+                               (2 * FXGREENVAL(fore) + FXGREENVAL(back)) / 3,
+                               (2 * FXBLUEVAL(fore) + FXBLUEVAL(back)) / 3));
+        dc.drawText(x + 3, y + (h - font->getFontHeight()) / 2 + font->getFontAscent(), label);
+    }
+};
+
+
+// Shorten a long file name in the middle so its extension stays visible
+FXString elideMiddle(const FXString& text, FXint maxchars)
+{
+    if (text.count() <= maxchars)
+    {
+        return text;
+    }
+    FXint head = (maxchars - 3) * 2 / 3;
+    FXint tail = maxchars - 3 - head;
+    return text.left(text.offset(head)) + "..." + text.right(text.length() - text.offset(text.count() - tail));
+}
+
+
+// Word wrap that also splits words longer than a line, such as long MIME types
+FXString wrapText(const FXString& text, FXint maxchars)
+{
+    FXString result, line;
+    for (FXint i = 0; i <= text.contains(' '); i++)
+    {
+        FXString word = text.section(' ', i);
+        while (word.count() > maxchars)
+        {
+            if (!line.empty())
+            {
+                result += line + "\n";
+                line.clear();
+            }
+            result += word.left(word.offset(maxchars)) + "\n";
+            word = word.right(word.length() - word.offset(maxchars));
+        }
+        if (!line.empty() && line.count() + 1 + word.count() > maxchars)
+        {
+            result += line + "\n";
+            line.clear();
+        }
+        line += line.empty() ? word : " " + word;
+    }
+    return result + line;
+}
+
+
 void addDataDirs(std::vector<FXString>& dirs, const char* hostvar, const char* var, const FXString& fallback)
 {
     const char* value = getenv(hostvar);
@@ -398,7 +464,7 @@ HistInputDialog::HistInputDialog(FXWindow* w, FXString inp, FXString message, FX
     // Icon and first line
     FXMatrix* matrix1 = new FXMatrix(contents, 2, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP | LAYOUT_FILL_X);
     new FXLabel(matrix1, "", ic, LAYOUT_LEFT | LAYOUT_CENTER_Y | LAYOUT_FILL_ROW);
-    messageLabel = new FXLabel(matrix1, message, NULL, LAYOUT_LEFT | LAYOUT_CENTER_Y | LAYOUT_FILL_ROW | FRAME_NONE);
+    messageLabel = new FXLabel(matrix1, message, NULL, JUSTIFY_LEFT | LAYOUT_LEFT | LAYOUT_CENTER_Y | LAYOUT_FILL_ROW | FRAME_NONE);
 
     // Label and input field (combo box)
     FXMatrix* matrix2 = new FXMatrix(contents, 3, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP | LAYOUT_FILL_X);
@@ -641,10 +707,10 @@ void HistInputDialog::appendInstalledApplications()
                                                        0, 0, 0, 0, 0, 0, 0, 0);
         choices->reparent(contents, customCommand);
         new FXLabel(choices, _("Search applications:"), NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
-        appFilter = new FXTextField(choices, 40, this, ID_FILTER_APPLICATIONS, TEXTFIELD_NORMAL | LAYOUT_FILL_X);
+        appFilter = new FXTextField(choices, 20, this, ID_FILTER_APPLICATIONS, TEXTFIELD_NORMAL | LAYOUT_FILL_X);
         applicationList = new FXList(choices, this, ID_APPLICATION_SELECTED,
                                      LIST_BROWSESELECT | FRAME_SUNKEN | FRAME_THICK | LAYOUT_FILL_X | LAYOUT_FILL_Y);
-        applicationList->setNumVisible(14);
+        applicationList->setNumVisible(5);
         emptyApplications = new FXLabel(choices, _("No matching applications"), NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
         customToggle = new FXButton(choices, _("Custom command..."), NULL, this, ID_CUSTOM_COMMAND,
                                      FRAME_GROOVE | LAYOUT_LEFT);
@@ -747,7 +813,7 @@ void HistInputDialog::setOpenWithContext(const FXString& pathname, FXint count, 
     FXString message;
     if (count == 1)
     {
-        message = _("Open ") + FXPath::name(pathname);
+        message = _("Open ") + elideMiddle(FXPath::name(pathname), 34);
     }
     else
     {
@@ -757,12 +823,11 @@ void HistInputDialog::setOpenWithContext(const FXString& pathname, FXint count, 
             contextMime.clear();
         }
     }
-    if (!contextMime.empty())
-    {
-        message += " (" + contextMime + ")";
-    }
-    message += editingAssociation ? _(" for editing with:") : _(" with:");
-    messageLabel->setText(message);
+    FXString tail = editingAssociation ? _(" for editing with:") : _(" with:");
+    tail = contextMime.empty() ? tail.trimBegin() : "(" + contextMime + ")" + tail;
+    // Two short lines (wrapped further if needed) so the dialog fits its minimum width
+    messageLabel->setText(message + "\n" + wrapText(tail, 34));
+    messageLabel->setTipText(count == 1 ? pathname : FXString::null);
 }
 
 
@@ -780,7 +845,7 @@ void HistInputDialog::rebuildApplications()
         if (group == 0 && !savedCommand.empty() &&
             (filter.empty() || savedCommand.lower().find(filter) >= 0))
         {
-            applicationList->disableItem(applicationList->appendItem(headings[group]));
+            applicationList->appendItem(new HeadingItem(headings[group]));
             rowCommands.push_back(FXString::null);
             applicationList->appendItem(savedCommand, minirunicon);
             rowCommands.push_back(savedCommand);
@@ -803,7 +868,7 @@ void HistInputDialog::rebuildApplications()
             }
             if (!heading)
             {
-                applicationList->disableItem(applicationList->appendItem(headings[group]));
+                applicationList->appendItem(new HeadingItem(headings[group]));
                 rowCommands.push_back(FXString::null);
                 heading = true;
             }

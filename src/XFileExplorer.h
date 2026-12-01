@@ -28,7 +28,7 @@
 #include "DirPanel.h"
 #include "Preferences.h"
 #include "TextWindow.h"
-#include "SearchWindow.h"
+#include "FileSearch.h"
 #include "Transfer.h"
 
 // Typedef for the map between program string identifiers and integer indexes
@@ -152,11 +152,7 @@ protected:
     double treetwopanels_tree_pct = 0;
     double treetwopanels_lpanel_pct = 0;
     int prev_width = 0;
-    FXuint search_xpos = 0;
-    FXuint search_ypos = 0;
-    FXuint search_width = 0;
-    FXuint search_height = 0;
-    SearchWindow* searchwindow = NULL;
+    FileSearch* filesearch = NULL;
     progsmap progs;                                 // Map between program string identifiers and integer indexes
     FXbool winshow = true;                          // If false, do not show the Xfe window
     FXbool stop = false;                            // If true, stop Xfe immediately
@@ -416,9 +412,9 @@ public:
         lpanel->deselectAll();
         rpanel->deselectAll();
 
-        if (searchwindow)
+        if (filesearch)
         {
-            searchwindow->deselectAll();
+            filesearch->deselectAll();
         }
     }
 
@@ -466,10 +462,9 @@ public:
         return rpanel;
     }
 
-    // Return a pointer on the search window
-    SearchWindow* getSearchWindow(void)
+    FileSearch* getFileSearchWindow(void)
     {
-        return searchwindow;
+        return filesearch;
     }
 
     // Return a pointer on the tab buttons

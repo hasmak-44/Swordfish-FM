@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 1 December 2026, through the startup-regression investigation
-(section 3.151).
+Last updated: 1 December 2026, through the new filename search
+(section 3.152).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.118-3.151. Older beta and RC notes are
+9. For the latest state, read sections 3.118-3.152. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -4624,6 +4624,13 @@ in the repository or the built-in set. The release notes gained a Bonus themes
 section. Editing the notes cleared the prerelease flag, which was restored;
 0.0.3 remains marked latest.
 
+The six-panel `build/generated-image-40e053e5aa27.png` was a generated design
+concept, not screenshots of the published themes. The first bonus pack contains
+themes with those six names in two variants, but their artwork and appearance
+do not exactly match the concept. Coral Reef B uses a separately generated
+recreation of the concept's coral artwork; the other image variants use
+public-domain or CC0 photographs, as documented in their individual credits.
+
 ### 3.143. Post-beta-2 fixes and local testing (26 November 2026)
 
 The user reported slow SMB transfers, Pause/Cancel hangs, crashes around Trash,
@@ -4981,6 +4988,42 @@ wrote nothing. The Search regression runner now installs
 `tests/fake-swordfish-network.sh` and that helper sets its own PATH. This
 removes `env: ... swordfish-network: No such file` noise from the missing
 helper.
+
+### 3.152. New filename search (local work)
+
+The user chose search before icon-theme and archive-folder management, asking
+for a new feature rather than repairs to the old search module. The approved
+standalone layout uses fixed dialog colours and shows the containing folder for
+each result. Searching inside files and result thumbnails are deferred.
+
+Ctrl+F now opens a new index-free search window. A background worker walks the
+chosen folder tree, reports results progressively and can be stopped. Filters
+cover file type, modified date, size, hidden files, case, regular expressions,
+links and filesystem boundaries. Searches and excluded folders can be saved;
+unreadable folders are reported and the search stops at 200,000 results.
+Results keep their exact paths separately from display text and use the shared
+file actions. Right-clicking an unselected item adds it to the selection.
+The folder column can be resized or fitted to reveal long paths. The old
+SearchPanel/SearchWindow implementation was removed.
+
+The staged native build and focused search-engine, search-window and
+folder-expansion regressions passed. A real 200,003-file search verified that
+the worker and window both stop at 200,000, rather than allowing an unbounded
+result queue. Additional cases cover case-insensitive matching of non-UTF-8
+filenames, system folders reached through symlinks, and accurate unreadable
+folder counts above the retained path-list limit. The remote-tree regression's
+fixed wait was replaced with a bounded completion wait after it proved flaky
+under concurrent test load. Related action, preview, network,
+theme, file-copy, launcher and system-integration checks also passed. The
+privileged command-link checks passed in an isolated existing Docker image with
+read-only host tools and temporary writable directories; no portable builder
+image was needed. An isolated 30,000-result Xvfb run measured first result
+32.6 ms, longest GUI event 13.5 ms, column-sort event 14.1 ms and Stop 12.5 ms
+on this machine. These are local measurements, not guarantees on other systems.
+
+The manual and translation inputs were updated. No new portable bundle or
+release was made, and real-machine acceptance and the startup comparison
+remain pending.
 
 ## 4. The archive-command / false idle-timeout bug
 

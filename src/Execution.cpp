@@ -13,7 +13,6 @@
 
 static void executionError(FXWindow* owner, const FXString& path, const FXString& error)
 {
-    owner->getApp()->endWaitCursor();
     appLog(APP_LOG_ERRORS, "execution-failed", "file=\"" + path + "\" error=\"" + error + "\"");
     MessageBox::error(owner, BOX_OK, _("Unable to Execute"), "%s\n\n%s", path.text(), error.text());
 }
@@ -46,11 +45,12 @@ public:
 };
 
 FXbool xf_prepareAssociation(FXWindow* owner, const FXString& command, const FXString& path,
-                             FXuint openWithId, FXObject* preferencesTarget, FXuint preferencesId)
+                             FXuint openWithId, FXObject* preferencesTarget, FXuint preferencesId,
+                             FXbool waitCursorActive)
 {
     if (xf_commandprogram(command) == "swordfish-open")
     {
-        owner->getApp()->endWaitCursor();
+        if (waitCursorActive) owner->getApp()->endWaitCursor();
         FXuint choice = xf_missingassociation(owner, path);
         if (choice == 1)
         {
@@ -60,11 +60,12 @@ FXbool xf_prepareAssociation(FXWindow* owner, const FXString& command, const FXS
         {
             preferencesTarget->handle(owner, FXSEL(SEL_COMMAND, preferencesId), NULL);
         }
+        if (waitCursorActive) owner->getApp()->beginWaitCursor();
         return choice == 0;
     }
     if (!xf_existcommand(command))
     {
-        owner->getApp()->endWaitCursor();
+        if (waitCursorActive) owner->getApp()->endWaitCursor();
         appLog(APP_LOG_ERRORS, "associated-program-not-found", "file=\"" + path + "\" command=\"" + command + "\"");
         FXString message;
         message.format(_("The saved application for this file is unavailable:\n%s\n\nThe saved choice is kept."),
@@ -88,6 +89,7 @@ FXbool xf_prepareAssociation(FXWindow* owner, const FXString& command, const FXS
         {
             owner->handle(owner, FXSEL(SEL_COMMAND, openWithId), NULL);
         }
+        if (waitCursorActive) owner->getApp()->beginWaitCursor();
         return false;
     }
     return true;
@@ -539,7 +541,6 @@ FXbool xf_executeFile(FXWindow* owner, const FXString& path, const FXString& dir
         }
         if (action != 0)
         {
-            app->endWaitCursor();
             FXString message;
             message.format(_("File %s is a script. What do you want to do?"), path.text());
             ExecuteBox dialog(owner, _("Confirm Execute"), message);

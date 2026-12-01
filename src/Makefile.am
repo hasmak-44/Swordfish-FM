@@ -65,8 +65,8 @@ swordfish_SOURCES = ../st/x.c \
               SystemIntegration.cpp \
               Properties.cpp \
 			  RenameDialog.cpp \
-			  SearchPanel.cpp \
-			  SearchWindow.cpp \
+			  FileSearch.cpp \
+			  SearchEngine.cpp \
 			  StringList.cpp \
 			  TabButtons.cpp \
 			  TextLabel.cpp \
@@ -344,8 +344,8 @@ EXTRA_DIST =  ../libsn/sn-common.h	\
 			  Preferences.h \
               SystemIntegration.h \
 			  RenameDialog.h \
-			  SearchPanel.h \
-			  SearchWindow.h \
+			  FileSearch.h \
+			  SearchEngine.h \
 			  StringList.h \
 			  TabButtons.h \
 			  TextLabel.h \
