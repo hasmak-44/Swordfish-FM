@@ -45,7 +45,8 @@ class PortableLauncherTests(unittest.TestCase):
         (binary / "xdg-open").chmod(0o755)
         keys = ["SWORDFISH_HOST_" + key for key in HOST_KEYS]
         keys += ["SWORDFISH_PORTABLE_DATA", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
-                 "XDG_STATE_HOME", "GIO_MODULE_DIR", "GIO_USE_VFS"]
+                 "XDG_STATE_HOME", "GIO_MODULE_DIR", "GIO_USE_VFS", "SWORDFISH_STARTUP_T0",
+                 "SWORDFISH_STARTUP_PIXBUF_START", "SWORDFISH_STARTUP_PIXBUF_END"]
         (binary / "swordfish").write_text(
             "#!/usr/bin/python3\nimport json, os, sys\n"
             f"keys = {keys!r}\n"
@@ -93,6 +94,13 @@ class PortableLauncherTests(unittest.TestCase):
         self.assertEqual(
             result["environment"]["SWORDFISH_PORTABLE_DATA"], str(self.bundle / "portable-data"))
         self.check_empty_content_dirs(self.bundle / "portable-data")
+
+    def test_launch_records_startup_timing(self):
+        env = dict(self.env, SWORDFISH_STARTUP_T0="1", SWORDFISH_STARTUP_PIXBUF_START="2")
+        times = [int(self.launch(env)["environment"][key]) for key in (
+            "SWORDFISH_STARTUP_T0", "SWORDFISH_STARTUP_PIXBUF_START", "SWORDFISH_STARTUP_PIXBUF_END")]
+        self.assertGreater(times[0], 10 ** 18)
+        self.assertEqual(times, sorted(times))
 
     def test_launch_preserves_existing_content(self):
         texture = self.bundle / "portable-data/textures/category/keep.png"

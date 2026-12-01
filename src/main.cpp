@@ -430,6 +430,7 @@ int main(int argc, char* argv[])
 #endif
 
     if (transferWorker) return xf_runTransferWorker(3, 4, argv[0]);
+    appStartupBegin();
 
 #if defined(__FreeBSD__)
     FXuint pkg_format;
@@ -465,6 +466,7 @@ int main(int argc, char* argv[])
         }
     }
 #endif
+    appStartupMark("package-format-checked");
 
     // Parse basic arguments
     for (i = 1; i < argc; ++i)
@@ -540,6 +542,7 @@ int main(int argc, char* argv[])
     // FXApp::init() may read the registry, so establish the snapshot first.
     xf_watchportablesettings(&application->reg());
     application->init(argc, argv);
+    appStartupMark("display-opened");
 
     FXbool firstRun = true;
     FXString settingsError;
@@ -561,6 +564,7 @@ int main(int argc, char* argv[])
     // Read registry thru foxhacks
     application->reg().read();
     appLogSetLevel(application->reg().readUnsignedEntry("OPTIONS", "log_level", APP_LOG_LEVEL_NORMAL));
+    appStartupMark("settings-read");
 
     // Write package format
     application->reg().writeUnsignedEntry("SETTINGS", "package_format", pkg_format);
@@ -609,6 +613,7 @@ int main(int argc, char* argv[])
                           panel_mode, getenv("SWORDFISH_PORTABLE") ? "yes" : "no");
     appLog(APP_LOG_APPLICATION, "started", startupDetails);
     loadicons = loadAppIcons(application, &iconpathstatus);
+    appStartupMark("icons-loaded");
 
     // Set normal font
     FXString fontspec;
@@ -628,6 +633,7 @@ int main(int argc, char* argv[])
     // Create and run application
     mainWindow = new XFileExplorer(application, startURIs, panel_mode, iconic, maximized, title, xfedockicon,
                                    minixfeicon);
+    appStartupMark("main-window-built");
 
     // Catch SIGCHLD to harvest zombie child processes
     application->addSignal(SIGCHLD, mainWindow, XFileExplorer::ID_HARVEST);
@@ -636,6 +642,7 @@ int main(int argc, char* argv[])
     application->addSignal(SIGINT, mainWindow, XFileExplorer::ID_QUIT);
 
     application->create();
+    appStartupMark("main-window-created");
     if (!startupBookmark.empty())
     {
         XFileExplorer* explorer = static_cast<XFileExplorer*>(mainWindow);

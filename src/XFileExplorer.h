@@ -264,6 +264,7 @@ public:
         ID_BACKUP_CHECK,
         ID_FILE_UNDO,
         ID_FILE_REDO,
+        ID_STARTUP_IDLE,
         ID_LAST
     };
 
@@ -291,6 +292,7 @@ public:
     long onPortableSettingsCheck(FXObject*, FXSelector, void*);
     long handlePortableSettingsConflict(const FXString&);
     long onBackupCheck(FXObject*, FXSelector, void*);
+    long onStartupIdle(FXObject*, FXSelector, void*);
     FXbool restartWithoutSaving(FXString&);
     long onKeyPress(FXObject*, FXSelector, void*);
     long onKeyRelease(FXObject*, FXSelector, void*);

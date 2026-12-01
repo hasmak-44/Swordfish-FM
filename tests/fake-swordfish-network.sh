@@ -1,6 +1,8 @@
 #!/bin/sh
 # Test stand-in for swordfish-network: a USB monitor that never finds devices,
 # so GUI tests stay independent of the host's volumes.
+# Some tests run the app with a restricted PATH.
+PATH=/usr/bin:/bin
 if [ "$#" -ne 1 ] || [ "$1" != "--usb-monitor" ]; then
     echo "fake-swordfish-network: unexpected arguments: $*" >&2
     exit 2

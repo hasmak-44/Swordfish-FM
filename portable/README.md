@@ -668,6 +668,8 @@ existing files. Release archives without a profile get these folders on launch.
     associated programs or denied directory access.
   - `listing-diagnostic.log` records folder loading (Detailed and Debug levels
     only).
+  - `startup.log` records how long each startup step of the main window took
+    (see below).
 
 Applications launched from Swordfish use the host's XDG configuration, data,
 cache, and state locations. Swordfish itself and its bundled tools continue to
@@ -737,6 +739,19 @@ shows the log folder. The change applies immediately:
 
 Logs can contain private file and folder names; review them before sharing.
 `SWORDFISH_LISTING_DIAGNOSTIC=1` still forces the Debug level for one run.
+
+### Startup timing log
+
+Each launch of the main window, at Normal logging or higher, appends a block
+to `logs/startup.log`. Each line shows the milliseconds since launch and since
+the previous step, from `launcher-start` (when `AppRun` began, including the
+`launcher-pixbuf-cache-*` image-loader setup) to `ready-for-input` (the window
+has handled its startup events). `first-search-window-shown` is added when
+Ctrl+F first opens the search window. Without `AppRun`, times start at
+`process-start` and the header shows `origin=process`. The log holds no file
+names. When it exceeds 128 KB, it becomes `startup.log.1` and a new file is
+started. To report slow startup, launch Swordfish a few times and send this
+file.
 
 The portable launcher leaves `HOME` unchanged, so file navigation still starts
 from the user's real home directory. Terminal launches restore the host library

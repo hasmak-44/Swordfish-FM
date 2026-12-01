@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 
+# Launch time for the startup log; the app ignores values from a date without %N
+startup_t0=$(date +%s%N 2>/dev/null) || startup_t0=
+
 if [ -n "${APPIMAGE:-}" ]; then
     app_root=${APPDIR:?AppImage runtime did not set APPDIR}
     data_root="${APPIMAGE}.data"
@@ -61,10 +64,15 @@ if [ -d "$app_root/usr/lib/swordfish/pixbuf-loaders" ]; then
     export GIO_MODULE_DIR="$app_root/usr/lib/swordfish/gio-modules"
     export SWORDFISH_PREVIEW_PIXBUF_MODULEDIR="$app_root/usr/lib/swordfish/pixbuf-loaders"
     export SWORDFISH_PREVIEW_PIXBUF_MODULE_FILE="$data_root/cache/pixbuf-loaders.cache"
+    pixbuf_start=$(date +%s%N 2>/dev/null) || pixbuf_start=
     GIO_USE_VFS=local GDK_PIXBUF_MODULEDIR="$SWORDFISH_PREVIEW_PIXBUF_MODULEDIR" \
         "$app_root/usr/bin/gdk-pixbuf-query-loaders" > "$SWORDFISH_PREVIEW_PIXBUF_MODULE_FILE"
+    pixbuf_end=$(date +%s%N 2>/dev/null) || pixbuf_end=
+    export SWORDFISH_STARTUP_PIXBUF_START="$pixbuf_start" SWORDFISH_STARTUP_PIXBUF_END="$pixbuf_end"
     export SWORDFISH_PREVIEW_DATA_DIRS="$app_root/usr/share:$SWORDFISH_HOST_XDG_DATA_DIRS"
 fi
+
+export SWORDFISH_STARTUP_T0="$startup_t0"
 
 program=swordfish
 case "$(basename -- "$0")" in

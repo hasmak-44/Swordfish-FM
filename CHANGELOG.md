@@ -5,6 +5,10 @@
 These are local test changes, not a published release. Back up `portable-data`
 and close older Swordfish windows before trying a different build.
 
+- Added a startup timing log, `startup.log` in the log folder, written at
+  Normal logging or higher. Each launch records the time taken by the portable
+  launcher, settings, icons, window construction, folders, restored tabs, theme
+  and the first idle point, plus the first Ctrl+F search window.
 - Added session-only Undo/Redo for file renames and moves, including grouped
   bulk renames. Undo/Redo checks item identity and refuses occupied destinations;
   operations that overwrite an item cannot be undone. Trash operations,

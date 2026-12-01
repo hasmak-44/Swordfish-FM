@@ -28,4 +28,10 @@ FXuint appLogLevel();
 void appLogSetLevel(FXuint level);
 FXString appLogDirectory();
 
+// Startup timing for the main window, written to startup.log in the log folder.
+// Steps are buffered until appStartupFinish(); later steps are appended directly.
+void appStartupBegin();
+void appStartupMark(const char* step);
+void appStartupFinish(const char* step);
+
 #endif

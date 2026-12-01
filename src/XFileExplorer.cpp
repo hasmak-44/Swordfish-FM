@@ -637,6 +637,7 @@ FXDEFMAP(XFileExplorer) XFileExplorerMap[] =
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_THEME_REQUEST, XFileExplorer::onThemeRequest),
     FXMAPFUNC(SEL_TIMEOUT, XFileExplorer::ID_PORTABLE_SETTINGS_CHECK, XFileExplorer::onPortableSettingsCheck),
     FXMAPFUNC(SEL_TIMEOUT, XFileExplorer::ID_BACKUP_CHECK, XFileExplorer::onBackupCheck),
+    FXMAPFUNC(SEL_CHORE, XFileExplorer::ID_STARTUP_IDLE, XFileExplorer::onStartupIdle),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_EMPTY_TRASH, XFileExplorer::onCmdEmptyTrash),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_TRASH_SIZE, XFileExplorer::onCmdTrashSize),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_XTERM, XFileExplorer::onCmdXTerm),
@@ -1124,8 +1125,10 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     smoothscroll = getApp()->reg().readUnsignedEntry("SETTINGS", "smooth_scroll", true);
 
     // Directory panel on the left (with minimum size)
+    appStartupMark("toolbars-built");
     dirpanel = new DirPanel(this, mainsplit, listbackcolor, listforecolor, smoothscroll,
                             LAYOUT_SIDE_TOP | LAYOUT_FILL_X | LAYOUT_FILL_Y | FRAME_NONE, 0, 0, 0, 0);
+    appStartupMark("places-pane-built");
 
     // Splitter containing the two panels
     panelsplit = new FXSplitter(mainsplit, LAYOUT_SIDE_LEFT | LAYOUT_FILL_X | LAYOUT_FILL_Y |
@@ -1243,6 +1246,7 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
                            listbackcolor, listforecolor, attentioncolor, smoothscroll,
                            LAYOUT_SIDE_TOP | LAYOUT_FILL_X | LAYOUT_FILL_Y | FRAME_NONE, 0, 0, 0, 0);
 
+    appStartupMark("file-panels-built");
     lpanel->Next(rpanel);
     rpanel->Next(lpanel);
     lpanel->setActive();
@@ -2250,7 +2254,9 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     mc->setAccelText(key);
 
 #endif
+    appStartupMark("menus-built");
     customactions = new CustomActionsUI(this, topdock, toolsmenu, menubar);
+    appStartupMark("custom-actions-built");
     customtoolbarcheck->setTarget(customactions);
     customtoolbarcheck->setSelector(CustomActionsUI::ID_TOGGLE);
     toolsmenutitle = new FXMenuTitle(menubar, _("&Tools"), NULL, toolsmenu);
@@ -3556,6 +3562,7 @@ void XFileExplorer::create()
     search_height = getApp()->reg().readUnsignedEntry("SEARCH PANEL", "search_height", 600);
 
     FXMainWindow::create();
+    appStartupMark("window-resources-created");
 
     twopanels_lpanel_pct = getApp()->reg().readRealEntry("OPTIONS", "twopanels_lpanel_pct", 0.50);
     treepanel_tree_pct = getApp()->reg().readRealEntry("OPTIONS", "treepanel_tree_pct", 0.20);
@@ -3731,6 +3738,7 @@ void XFileExplorer::create()
     dirpanel->setDirectory(startdir1, true);
     lpanel->getList()->bindColumnSettings("LEFT PANEL", "LEFT TABS");
     rpanel->getList()->bindColumnSettings("RIGHT PANEL", "RIGHT TABS");
+    appStartupMark("start-folders-opened");
 
     // Open file on startup, if any
     if (nbstartfiles > 0)
@@ -4137,11 +4145,14 @@ void XFileExplorer::create()
         dirpanel->setDirectory(active->getDirectory(), true);
     }
 
+    appStartupMark("tabs-restored");
+
     // Show window
     if (winshow)
     {
         show();
     }
+    appStartupMark("window-shown");
 
     // Tell Xfe to stop, if we didn't show its window
     if (!winshow)
@@ -4225,6 +4236,8 @@ void XFileExplorer::create()
 
 #endif
     applyTheme(Theme::current(getApp()));
+    appStartupMark("theme-applied");
+    getApp()->addChore(this, ID_STARTUP_IDLE);
     if (xf_portablesettingswatching())
         getApp()->addTimeout(this, ID_PORTABLE_SETTINGS_CHECK, 1000);
 
@@ -4235,6 +4248,14 @@ void XFileExplorer::create()
         getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false) &&
         ProfileBackup::startBackground(ProfileBackup::keepCount(getApp())))
         getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
+}
+
+// Runs once pending startup events are handled, i.e. when the window can respond to input
+long XFileExplorer::onStartupIdle(FXObject*, FXSelector, void*)
+{
+    getApp()->flush(true);
+    appStartupFinish("ready-for-input");
+    return 1;
 }
 
 long XFileExplorer::onBackupCheck(FXObject*, FXSelector, void*)
@@ -6651,6 +6672,12 @@ long XFileExplorer::onCmdFileSearch(FXObject*, FXSelector, void*)
 
     // Set search path in search window
     searchwindow->setSearchPath(lpanel->getCurrent()->getDirectory());
+    static FXbool searchTimed = false;
+    if (!searchTimed)
+    {
+        searchTimed = true;
+        appStartupMark("first-search-window-shown");
+    }
 
     return 1;
 }

@@ -156,13 +156,8 @@ static bool ensureDirectory(const FXString& pathname)
     return true;
 }
 
-void appLog(AppLogCategory category, const FXString& event, const FXString& details)
+static void appendLogText(const char* filename, const FXString& text)
 {
-    if (!categoryEnabled(category))
-    {
-        return;
-    }
-
     FXString directory = appLogDirectory();
     if (!ensureDirectory(directory))
     {
@@ -170,7 +165,7 @@ void appLog(AppLogCategory category, const FXString& event, const FXString& deta
         return;
     }
 
-    FXString pathname = directory + PATHSEPSTRING + logFilename(category);
+    FXString pathname = directory + PATHSEPSTRING + filename;
     int descriptor = open(pathname.text(), O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
     if (descriptor < 0)
     {
@@ -178,30 +173,8 @@ void appLog(AppLogCategory category, const FXString& event, const FXString& deta
         return;
     }
 
-    time_t now = time(NULL);
-    struct tm timestamp;
-    char timeBuffer[32];
-    if (localtime_r(&now, &timestamp))
-    {
-        strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%dT%H:%M:%S%z", &timestamp);
-    }
-    else
-    {
-        strcpy(timeBuffer, "unknown-time");
-    }
-
-    FXString safeEvent = event;
-    FXString safeDetails = details;
-    safeEvent.substitute('\n', ' ');
-    safeEvent.substitute('\r', ' ');
-    safeDetails.substitute('\n', ' ');
-    safeDetails.substitute('\r', ' ');
-
-    FXString line;
-    line.format("%s pid=%ld event=%s %s\n", timeBuffer, static_cast<long>(getpid()), safeEvent.text(),
-                safeDetails.text());
-    const char* next = line.text();
-    FXint remaining = line.length();
+    const char* next = text.text();
+    FXint remaining = text.length();
     while (remaining > 0)
     {
         ssize_t written = write(descriptor, next, static_cast<size_t>(remaining));
@@ -223,4 +196,160 @@ void appLog(AppLogCategory category, const FXString& event, const FXString& deta
         remaining -= static_cast<FXint>(written);
     }
     close(descriptor);
+}
+
+static void formatTimestamp(char* buffer, size_t size)
+{
+    time_t now = time(NULL);
+    struct tm timestamp;
+    if (!localtime_r(&now, &timestamp) || !strftime(buffer, size, "%Y-%m-%dT%H:%M:%S%z", &timestamp))
+    {
+        snprintf(buffer, size, "unknown-time");
+    }
+}
+
+void appLog(AppLogCategory category, const FXString& event, const FXString& details)
+{
+    if (!categoryEnabled(category))
+    {
+        return;
+    }
+
+    char timeBuffer[32];
+    formatTimestamp(timeBuffer, sizeof(timeBuffer));
+
+    FXString safeEvent = event;
+    FXString safeDetails = details;
+    safeEvent.substitute('\n', ' ');
+    safeEvent.substitute('\r', ' ');
+    safeDetails.substitute('\n', ' ');
+    safeDetails.substitute('\r', ' ');
+
+    FXString line;
+    line.format("%s pid=%ld event=%s %s\n", timeBuffer, static_cast<long>(getpid()), safeEvent.text(),
+                safeDetails.text());
+    appendLogText(logFilename(category), line);
+}
+
+// Startup timing: steps are kept in memory and written as one block once the main window is idle
+static const char* const startupLogName = "startup.log";
+static const off_t startupLogLimit = 128 * 1024;
+static bool startupActive = false;
+static bool startupWritten = false;
+static long long startupOrigin = 0;
+static long long startupPrevious = 0;
+static FXString startupLines;
+
+static long long realtimeNanoseconds()
+{
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    return static_cast<long long>(now.tv_sec) * 1000000000LL + now.tv_nsec;
+}
+
+// Parses a `date +%s%N` value; rejects shells whose date lacks %N
+static bool parseNanoseconds(const char* text, long long& value)
+{
+    if (!text || !*text)
+    {
+        return false;
+    }
+    char* end = NULL;
+    errno = 0;
+    value = strtoll(text, &end, 10);
+    return errno == 0 && end && *end == '\0' && value > 1000000000000000000LL;
+}
+
+static void addStartupLine(long long when, const char* step)
+{
+    FXString line;
+    line.format("%10.1f ms  %+9.1f ms  %s\n", (when - startupOrigin) / 1e6, (when - startupPrevious) / 1e6, step);
+    startupLines += line;
+    startupPrevious = when;
+}
+
+void appStartupBegin()
+{
+    long long now = realtimeNanoseconds();
+    long long launcher = 0, pixbufStart = 0, pixbufEnd = 0;
+    bool fromLauncher = parseNanoseconds(getenv("SWORDFISH_STARTUP_T0"), launcher) && launcher <= now &&
+                        now - launcher < 60000000000LL;
+    bool pixbuf = fromLauncher && parseNanoseconds(getenv("SWORDFISH_STARTUP_PIXBUF_START"), pixbufStart) &&
+                  parseNanoseconds(getenv("SWORDFISH_STARTUP_PIXBUF_END"), pixbufEnd) &&
+                  launcher <= pixbufStart && pixbufStart <= pixbufEnd && pixbufEnd <= now;
+    // Child programs and restarted windows must not reuse this launch's times
+    unsetenv("SWORDFISH_STARTUP_T0");
+    unsetenv("SWORDFISH_STARTUP_PIXBUF_START");
+    unsetenv("SWORDFISH_STARTUP_PIXBUF_END");
+
+    startupActive = true;
+    startupWritten = false;
+    startupLines = "";
+    startupOrigin = fromLauncher ? launcher : now;
+    startupPrevious = startupOrigin;
+    if (fromLauncher)
+    {
+        addStartupLine(launcher, "launcher-start");
+        if (pixbuf)
+        {
+            addStartupLine(pixbufStart, "launcher-pixbuf-cache-start");
+            addStartupLine(pixbufEnd, "launcher-pixbuf-cache-done");
+        }
+    }
+    addStartupLine(now, "process-start");
+}
+
+void appStartupMark(const char* step)
+{
+    if (!startupActive)
+    {
+        return;
+    }
+    long long now = realtimeNanoseconds();
+    if (!startupWritten)
+    {
+        addStartupLine(now, step);
+        return;
+    }
+
+    // Later milestones, such as the first search window, are appended directly
+    FXString line;
+    line.format("%10.1f ms  %+9.1f ms  %s\n", (now - startupOrigin) / 1e6, (now - startupPrevious) / 1e6, step);
+    startupPrevious = now;
+    if (categoryEnabled(APP_LOG_APPLICATION))
+    {
+        appendLogText(startupLogName, line);
+    }
+}
+
+void appStartupFinish(const char* step)
+{
+    if (!startupActive || startupWritten)
+    {
+        return;
+    }
+    appStartupMark(step);
+    startupWritten = true;
+    if (!categoryEnabled(APP_LOG_APPLICATION))
+    {
+        startupLines = "";
+        return;
+    }
+
+    // Keep one previous file so repeated measurement runs stay available without unbounded growth
+    FXString pathname = appLogDirectory() + PATHSEPSTRING + startupLogName;
+    struct stat info;
+    if (stat(pathname.text(), &info) == 0 && info.st_size > startupLogLimit)
+    {
+        rename(pathname.text(), (pathname + ".1").text());
+    }
+
+    char timeBuffer[32];
+    formatTimestamp(timeBuffer, sizeof(timeBuffer));
+    FXString header;
+    header.format("=== %s pid=%ld version=%s portable=%s origin=%s\n", timeBuffer, static_cast<long>(getpid()),
+                  VERSION, getenv("SWORDFISH_PORTABLE") ? "yes" : "no",
+                  startupLines.find("launcher-start") >= 0 ? "launcher" : "process");
+    appendLogText(startupLogName, header + startupLines);
+    startupLines = "";
 }

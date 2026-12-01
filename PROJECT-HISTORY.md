@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 29 November 2026, through the downloaded Undo/Redo test build
-(section 3.150).
+Last updated: 1 December 2026, through the startup-regression investigation
+(section 3.151).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.118-3.150. Older beta and RC notes are
+9. For the latest state, read sections 3.118-3.151. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -4925,6 +4925,62 @@ to a DLNA server until switching tabs; its current status has not been verified.
 Archive-folder redesign remains deferred for a separate discussion, and the
 user plans to replace the search module. Real SMB, phone and other desktop
 behavior still needs user testing.
+
+### 3.151. Startup regression investigation (1 December 2026, open)
+
+The user ran `build/measure-startup.py` on MX Linux against the downloaded
+Undo/Redo portable build (`cf126c5`). Medians, main window / Ctrl+F search
+window: Swordfish 1.97 s / 2.71 s; Xfe 0.56 s / 0.86 s. The first Swordfish
+run took 3.54 s. After the 7 November fix (section 3.40), Swordfish took
+0.90 s / 1.51 s. The user chose to investigate.
+
+These were measured in the Codespace with a native `-O2 -g` build of `HEAD`
+under Xvfb in portable mode. They did not reproduce the slowdown: the app
+reached its main window in about 0.3-0.7 s with:
+- a fresh profile;
+- the Sea and Ocean B theme with a 2400x1600 background image (verified by
+  screenshot);
+- two mounted removable ext4 devices;
+- the user's uploaded `xferc` (`build/corupt-xferc.tar.gz`) using
+  `bundle:icons/gnome-human`, four restored tabs and a 4,000-file folder in a
+  background tab.
+
+Findings: before the window appears, startup runs `dpkg --version` and one
+`lsblk` device inventory through the host-command wrapper, about 85 ms here.
+Per-device `lsblk -o HOTPLUG` checks, phone and network discovery, and the USB
+monitor run after the window appears. Background tabs are not listed at startup.
+The sidebar refreshes every 250 ms, but rebuilds only when its signature changes.
+Since `a62bc2e`, the main binary's linked libraries and the portable packaging
+are unchanged apart from the folder list and architecture selection.
+Custom Actions still use the batched `theme:` icon lookup.
+`AppRun` runs `gdk-pixbuf-query-loaders` on every launch, but this predates the
+7 November fix. On the host it took about 350 ms cold and 30-40 ms warm, so it
+does not explain consistent warm runs at about 2 s.
+
+Unresolved: the cause is in the portable bundle or the user's host
+environment, not reproduced here. A portable build in the Codespace was skipped
+because Docker uses the nearly full `/workspaces` volume. A decisive next step
+is to run the 7 November build (`~/Applications/Swordfish-0.0.3-beta1-icon-startup-test`)
+and the current build in the same measurement run. If the old build is now
+also about 2 s, the change is in the environment; otherwise, compare the two
+bundles.
+
+Follow-up (committed locally, not built into a bundle): every build now writes a
+startup timing log so later reports locate the slow step directly. `AppRun`
+exports `SWORDFISH_STARTUP_T0` and the start and end of the pixbuf-loader query
+(`date +%s%N`). `appStartupBegin()` in `src/AppLogger.cpp` uses
+`SWORDFISH_STARTUP_T0` as the time origin, or the process start if it is absent
+or invalid, and removes the variables so child programs and restarts cannot
+reuse them. Marks in `main.cpp` and `XFileExplorer` are buffered in memory. A
+one-shot `ID_STARTUP_IDLE` chore, added after `create()`, flushes X and writes
+the block with `ready-for-input`. The first Ctrl+F appends
+`first-search-window-shown`. The log follows the Normal log level and rolls to
+`startup.log.1` above 128 KB. Under Xvfb with Openbox, a fresh profile reached
+`ready-for-input` in 280-340 ms and the search window was logged; Logging Off
+wrote nothing. The Search regression runner now installs
+`tests/fake-swordfish-network.sh` and that helper sets its own PATH. This
+removes `env: ... swordfish-network: No such file` noise from the missing
+helper.
 
 ## 4. The archive-command / false idle-timeout bug
 

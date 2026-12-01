@@ -8,6 +8,8 @@ mkdir -p "$scratch/usr/bin" "$scratch/usr/share/swordfish/icons" \
     "$scratch/fixture/poison" "$scratch/fixture/data" "$scratch/home"
 ln -s "$root/icons/default-theme" "$scratch/usr/share/swordfish/icons/default-theme"
 ln -s "$root/docs/manual" "$scratch/usr/share/swordfish/manual"
+# Keeps the startup USB monitor independent of the host's devices
+install -m 755 "$root/tests/fake-swordfish-network.sh" "$scratch/usr/bin/swordfish-network"
 printf 'needle\n' > "$scratch/fixture/data/match.txt"
 printf 'other\n' > "$scratch/fixture/data/other.txt"
 # An unversioned SELinux fixture reproduces the reported loader warning.
