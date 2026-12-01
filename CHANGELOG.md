@@ -8,6 +8,9 @@ and close older Swordfish windows before trying a different build.
 - Replaced the old search window with an index-free, progressive filename
   search. It includes filters, excluded folders, saved searches and file actions
   on results. Searching file contents and result thumbnails are not included.
+- File panel status bars now keep the theme's solid status colour when a
+  background image is shown, so item counts and free space stay readable over
+  light or busy images.
 - Added a startup timing log, `startup.log` in the log folder, written at
   Normal logging or higher. Each launch records the time taken by the portable
   launcher, settings, icons, window construction, folders, restored tabs, theme

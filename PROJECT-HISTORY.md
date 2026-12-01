@@ -5025,6 +5025,37 @@ The manual and translation inputs were updated. No new portable bundle or
 release was made, and real-machine acceptance and the startup comparison
 remain pending.
 
+### 3.153. Vivid themes, solid status bar and search test build (1 December 2026)
+
+The user asked where the six themes in a concept mockup
+(`build/generated-image-40e053e5aa27.png`) were. They were never shipped: the
+image was a mockup, and the first bonus pack only shares the theme names. Six
+new themes were made instead, each with an original generated wallpaper and
+coordinated colours for every area: Coral Reef, Sunset, Sky & Clouds, Beach,
+Sea & Ocean and Waves, all with a "Vivid" suffix so they coexist with earlier
+packs. Sunset and Sea & Ocean keep the horizon low, with sky in the upper two
+thirds. They use the image at 100% opacity, Fill, over both file panels. An
+earlier attempt darkened or lightened every image pixel to guarantee 7:1 text
+contrast; the user rejected it as washed out, so the images stay saturated and
+readability comes from the list row colours. The pack is the gitignored
+`build/Swordfish-Vivid-Themes.zip`, not committed and not published.
+
+Single-panel previews showed the image painted behind the file panel status
+bar, which made its text unreadable on Beach and hard to read on others. The
+user chose a solid status bar: `FilePanel` is now a `BackgroundImageOwner` that
+refuses the image for its status bar and children (`ed523f1`). This applies in
+every image scope. The theme-workflow regression passed.
+
+A Debian 10 / glibc 2.28 amd64 portable bundle was built from `ed523f1` and
+downloaded by the user with the theme pack. Under Xvfb it opened its window in
+about 1.04 s, opened the new search window with Ctrl+F and wrote
+`portable-data/logs/startup.log`. Archive SHA-256:
+`6e92f40ab22e716e90d14d961ca10531a1e98f0c9832df4148e2dc717aa0c047`. The
+download was confirmed; desktop acceptance of search and the startup
+comparison remain pending. The manual and changelog were updated after the
+build, so the bundled manual still says the image covers the status bar. Next
+session: icon-theme management.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
@@ -5219,6 +5250,12 @@ but are not all checked in or guaranteed available in a new checkout.
 
 - Never reuse host `.o` files in an old-glibc portable container. This produced
   real GLIBC symbol failures; the container script removes stale objects.
+- In the Codespace, Docker and containerd share the small `/workspaces` disk.
+  Run the builder image manually with `/tmp` mounted as the container's `/tmp`
+  and its output directory, then tar the result in `/tmp`. Aborted BuildKit
+  builds left about 9 GB of containerd snapshots held by stale leases that
+  `docker system df` did not show; `docker builder prune -af` plus
+  `ctr -n moby leases delete` for old leases reclaimed it.
 - Build releases from a clean committed export, not a dirty shared worktree.
 - Do not edit sources while a portable source-copy tar is running.
 - After shared C++ layouts change, stale objects can cause deceptive crashes;
