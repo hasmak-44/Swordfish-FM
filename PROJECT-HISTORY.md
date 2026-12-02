@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 1 December 2026, through the new filename search
-(section 3.152).
+Last updated: 2 December 2026, through the partial icon-theme checkpoint
+(section 3.154).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -5056,6 +5056,178 @@ comparison remain pending. The manual and changelog were updated after the
 build, so the bundled manual still says the image covers the status bar. Next
 session: icon-theme management.
 
+### 3.154. Icon-theme management handoff (2 December 2026)
+
+**This section is the complete handoff for icon-theme management. Read this
+file alone to resume the work.** It supersedes the older five-theme and
+system-theme-conversion proposals where they conflict. The source work is
+partial and must not be described as Freedesktop-compliant or release-ready.
+
+#### User-approved requirements
+
+- Recognize the Freedesktop icon-theme structure and standard icon names;
+  audit and remap legacy Swordfish names. Prefer semantically correct FDO
+  icons and retain per-icon fallback to Swordfish's bundled default assets.
+- Read installed system icon themes directly from their original theme
+  directories. Do not extract them, convert them into a local Swordfish set,
+  or persist generated theme copies. Also read valid user-provided theme
+  folders dropped into `portable-data/icons/` directly. SVG may need to be
+  decoded/rendered to display; this is not permission to create a converted
+  theme cache. Verify the current loader's actual disk-cache behavior.
+- Curate six bundled themes: GNOME Human as the default, four additional
+  choices in blue, green, red and coffee/beige, and one symbolic set. Freely
+  available licenses are acceptable; check redistribution terms and include
+  required notices. Exact upstream themes and versions are not selected yet.
+  Keep the themes usable with light and dark application themes.
+- Create a consistent family of six Swordfish-specific layout icons: one
+  pane; one pane plus tree; two panes; two panes plus tree; vertical; and
+  horizontal. The current one-pane fullscreen stand-in is wrong. Develop the
+  family in multiple sizes and colors, show it to the user for review before
+  integrating it, and keep Swordfish branding distinct from generic icons.
+- Preferences > Appearance > Icons should provide a resizable, scrollable
+  theme selector. Each row has the theme name on the left and at least five
+  consistent, true-color preview icons on the right (for example Home,
+  Downloads, Images, archive and folder). Group Built in, System and User;
+  provide an All/Built in/System/User category selector and a search field.
+- Add no new size controls at this stage. Preserve the existing Custom
+  Toolbar 16/24/32 px choice and current file zoom. Size choices for other
+  interface elements are future work.
+- Do not revive the rolled-back main-toolbar editor or change existing
+  toolbar command order, overflow, docking, pointer behavior or presentation.
+- Do not push, publish a test package/release, or destructively clean assets
+  without the user's separate approval.
+
+Older source notes remain in the ignored `build/icon theme.txt` (the user's
+summary) and `build/retained notes - icon themes and archive folders.txt`
+(the earlier staged plan). They are background references, not the current
+source of truth where their five-theme or conversion choices conflict above.
+
+#### Current partial implementation
+
+- `src/SystemIcons.h` and `src/SystemIcons.cpp` add
+  `isFreedesktopIconTheme`, `resolveFreedesktopIcon` and
+  `resolveMappedFreedesktopIcon`. They reuse existing theme indexing,
+  inheritance traversal and size selection, with a four-theme in-memory
+  index cache and a map-file cache. Lookup skips dangling assets. This has
+  not been audited for full FDO compliance, scale/threshold behavior,
+  symbolic colors, cache invalidation or all theme lookup precedence rules.
+- `src/xfeutils.cpp` teaches `xf_loadiconfile` to recognize a FDO theme path,
+  map a legacy icon filename through `icons/system-icon-map.txt`, load the
+  selected source asset via the existing custom-action image loader, and
+  fall back to `icons/default-theme` per icon. Resource paths are currently
+  derived from `execpath`; verify native, installed and portable layouts,
+  SVG behavior and whether any loader writes a cache. `FileDict`/`IconDict`
+  still needs a complete file-type icon integration audit.
+- `src/Preferences.cpp` now records installed `SystemTheme::dir` directly
+  instead of a `systemThemeFolder()` conversion output; the conversion
+  progress dialog/call was removed from selection. The old dropdown remains.
+  The new preview selector and complete user-theme discovery are not done.
+- `src/icons.cpp` accepts valid FDO theme paths in portable startup even when
+  outside the bundle. The root-mode Swordfish-specific `minixferoot.png` now
+  falls back to the bundled default for FDO themes; review whether this should
+  later use a standard FDO icon while preserving root-mode warning behavior.
+- `src/Makefile.am` adds `SystemIcons.cpp` to companion targets because the
+  shared icon loader in `xfeutils.cpp` references it. Generated autotools
+  files were regenerated; preserve existing source-list changes for current
+  search/transfer code when reviewing them.
+- Tests were changed in `tests/custom-actions-ui-regression.cpp`,
+  `tests/theme-workflow-regression.cpp` and
+  `tests/portable-profile-ui-regression.py`. The new C++ fixture block needs
+  formatting cleanup. The sparse-theme fixture must include a usable mapping
+  file if it is intended to prove actual themed pixels rather than only path
+  persistence and fallback.
+
+#### Verification and unresolved test
+
+The visible terminal transcript includes one complete successful run of
+`SWORDFISH_TEST_WM=1 bash tests/run-custom-actions-ui-regression.sh`. It
+covered direct raster and SVG selection, inheritance, mapping alternatives,
+and the existing Custom Toolbar size checks. That run included a temporary
+diagnostic print and occurred before later startup/fallback edits; it is not a
+final validation of the current tree. A later native `swordfish` build was
+reported successful, but not every companion target has been revalidated
+after the latest edits.
+
+The new test is
+`PortableProfileTests.test_freedesktop_icon_theme_is_used_in_place`. It
+creates a sparse valid theme under `portable-data/icons/Fixture FDO`, launches
+the real portable app, and checks startup, persistence and absence of a
+converted theme copy. A modal “Some icons not found” dialog was traced to the
+separate root-icon loader; `src/icons.cpp` was changed to fall back to the
+bundled `minixferoot.png`. Conversation messages subsequently claimed that
+the test reached normal shutdown but failed its directory-count assertion
+because startup creates `icons/custom-actions`. There is no captured terminal
+result proving a clean pass after the assertion change. Treat this test as
+**unverified** and inspect the assertion rather than weakening it. No final
+post-edit full-suite pass is established.
+
+The next focused checks, from the repository root, are:
+
+```sh
+make -C src -j1 swordfish
+xvfb-run -a python3 tests/portable-profile-ui-regression.py "$PWD" PortableProfileTests.test_freedesktop_icon_theme_is_used_in_place
+SWORDFISH_TEST_WM=1 bash tests/run-custom-actions-ui-regression.sh
+bash tests/run-theme-workflow-regression.sh
+```
+
+Inspect the Python runner's argument handling if its invocation differs; it
+removes the native build path before passing unittest arguments. The GUI
+harness starts its own window manager. `DISPLAY` is unset in this Codespace,
+so `./src/swordfish` fails to open `:0.0`; use Xvfb for GUI checks. Do not
+use short terminal timeouts for builds/tests: report the actual command
+result, and distinguish command completion from a terminal crash.
+
+#### Remaining work, in order
+
+1. Make the sparse-theme portable test pass for the correct reasons: theme
+   path accepted, normal startup with per-icon fallback, preference persisted
+   across restart, and no generated/converted theme directory. Ensure the
+   fixture proves a themed icon is actually selected, not just fallback.
+2. Audit actual themed pixels across application icons and file types;
+   cover inheritance, alternate FDO names, absent/dangling assets, PNG/SVG/XPM,
+   system roots, portable user roots, root-mode icon, and caching/no-write
+   behavior. Check `FileDict`/`IconDict` separately.
+3. Produce the requested full legacy-icon-to-FDO-name mapping and supported
+   size-coverage report before claiming compliance. Earlier exploratory counts
+   were 385 regular default-theme PNG files and 350 map keys, with aliases
+   separate; independently verify these numbers and classify unmatched icons.
+4. Implement the category/search/theme-row selector, consistent true-color
+   preview samples, selection persistence and Cancel behavior. Load previews
+   efficiently for large system themes.
+5. Select six bundled themes, verify licenses/attributions, package them with
+   notices, test light/dark use, and measure package/startup cost. Retain the
+   legacy fallback until coverage and migration checks pass.
+6. Design the six layout icons and present the family to the user before
+   integrating it.
+7. Validate native build, staged install and portable behavior; update manual
+   and changelog. Do not make a new portable build or publish without approval.
+
+#### Session interruptions and Codespace transfer
+
+Repeated assistant turns announced work without issuing commands, ended
+mid-task, or contradicted earlier results. Some commands completed and returned
+to the prompt normally; that alone is not a terminal failure. Use actual tool
+results as the source of truth and avoid repeating already verified steps.
+
+Diagnostics on 2 December found repeated extension-host exits logged with
+`SIGTERM`, followed by “Unknown reconnection token”; the terminal host survived
+and reconnected. Memory was constrained (about 1 GB available, no swap, several
+extension hosts resident), but cgroup `oom`/`oom_kill` counters were zero. Disk
+space was adequate (about 12 GB free on `/workspaces`, 39 GB on `/tmp`). One
+extension log had a Node `PendingMigrationError` concerning `navigator`.
+These observations do not identify who sent `SIGTERM` or establish a
+model-specific failure. Do not kill extension hosts or change the Codespace
+without the user's approval.
+
+The baseline before this partial work was `e60d8af` on `portable-layout`.
+Local changes are not automatically available in a newly created Codespace.
+Do not delete the old Codespace until transfer is verified. A local commit
+travels only if the user pushes it (not authorized here) or transfers it, for
+example with a Git bundle. A Git bundle does not contain ignored/untracked
+assets or portable profiles; copy those separately if needed. The ignored
+`build/` notes and any untracked files must not be assumed present in a fresh
+clone. This entry is intended to make `PROJECT-HISTORY.md` itself sufficient
+for the code handoff.
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

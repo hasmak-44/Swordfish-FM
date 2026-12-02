@@ -15,6 +15,12 @@ struct SystemTheme
 // List the installed freedesktop icon themes (reads folder and theme names only)
 void scanSystemThemes(std::vector<SystemTheme>& themes);
 
+// Resolve an icon directly from a Freedesktop theme and its inherited themes.
+FXbool isFreedesktopIconTheme(const FXString& directory);
+FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name, FXint size);
+FXString resolveMappedFreedesktopIcon(const FXString& directory, const FXString& legacyName, FXint size,
+                                      const FXString& mapfile);
+
 // Folder where the converted copy of a system theme is stored
 FXString systemThemeFolder(const FXString& id);
 

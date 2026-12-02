@@ -36,11 +36,14 @@
 #include "MessageBox.h"
 #include "ComboBox.h"
 #include "IconList.h"
+#include "SystemIcons.h"
 #include "TextLabel.h"
 #include "../st/x.h"
 
 #include <X11/Xlib.h>
 #include <X11/XKBlib.h>
+
+extern FXString execpath;
 
 namespace
 {
@@ -3115,6 +3118,36 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
         return NULL;
     }
 
+    FXString loadpath = iconpath;
+    if (isFreedesktopIconTheme(iconpath))
+    {
+        const FXString defaultpath = xf_realpath(FXPath::directory(execpath) +
+                                                 "/../share/swordfish/icons/default-theme");
+        FXString fallbackfile = FXPath::search(defaultpath, iconname.text());
+        FXint targetSize = 16;
+        FXIconSource source(app);
+        FXIcon* fallback = fallbackfile.empty() ? NULL : source.loadIconFile(fallbackfile);
+        if (fallback)
+        {
+            targetSize = FXMAX(fallback->getWidth(), fallback->getHeight()) * scalefrac;
+            delete fallback;
+        }
+        const FXString mapfile = xf_realpath(FXPath::directory(execpath) +
+                             "/../share/swordfish/icons/system-icon-map.txt");
+        FXString themedfile = resolveMappedFreedesktopIcon(iconpath, iconname, targetSize, mapfile);
+        if (!themedfile.empty())
+        {
+            FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize);
+            if (themed)
+            {
+                if (blend) themed->blend(blendcolor);
+                themed->create();
+                return themed;
+            }
+        }
+        loadpath = defaultpath;
+    }
+
     // New PNG icon
     FXIcon* icon = NULL;
     icon = new FXPNGIcon(app);
@@ -3122,7 +3155,7 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
     if (icon)
     {
         // Find icon in the icon directory
-        FXString iconfile = FXPath::search(iconpath, iconname.text());
+        FXString iconfile = FXPath::search(loadpath, iconname.text());
 
         if (!iconfile.empty())
         {

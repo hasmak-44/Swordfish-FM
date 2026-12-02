@@ -257,6 +257,10 @@ namespace
                 file.size = 0;
             }
             file.path = path.empty() ? dir + "/" + name : path;
+            if (!xf_existfile(file.path))
+            {
+                continue;
+            }
             index[base].push_back(file);
         }
         closedir(d);
@@ -420,6 +424,42 @@ namespace
         std::vector<SystemActionIcon> catalog;
         std::map<std::string, FXString> resolved;
     };
+
+    struct IndexedTheme
+    {
+        FXString directory;
+        ThemeIndex icons;
+        uint64_t used = 0;
+    };
+
+    const ThemeIndex* indexedTheme(const FXString& directory)
+    {
+        static std::vector<IndexedTheme> cache;
+        static uint64_t clock = 0;
+        const FXString real = xf_realpath(directory);
+        for (size_t i = 0; i < cache.size(); ++i)
+        {
+            if (cache[i].directory == real)
+            {
+                cache[i].used = ++clock;
+                return &cache[i].icons;
+            }
+        }
+
+        IndexedTheme entry;
+        entry.directory = real;
+        entry.used = ++clock;
+        indexTheme(real, -1, false, std::set<std::string>(), entry.icons, 0, true);
+        if (cache.size() >= 4)
+        {
+            size_t oldest = 0;
+            for (size_t i = 1; i < cache.size(); ++i)
+                if (cache[i].used < cache[oldest].used) oldest = i;
+            cache.erase(cache.begin() + oldest);
+        }
+        cache.push_back(entry);
+        return &cache.back().icons;
+    }
 
     FXString preferredActionTheme(FXApp* app)
     {
@@ -607,6 +647,93 @@ void scanSystemThemes(std::vector<SystemTheme>& themes)
     }
     std::sort(themes.begin(), themes.end(), [](const SystemTheme& a, const SystemTheme& b)
               { return FXString(a.name).lower() < FXString(b.name).lower(); });
+}
+
+
+FXbool isFreedesktopIconTheme(const FXString& directory)
+{
+    const FXString index = directory + "/index.theme";
+    return xf_existfile(index) && !themeKey(index, "Directories").empty();
+}
+
+
+FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name, FXint size)
+{
+    if (name.empty() || name.contains('/') || name.contains('\\') || size < 1 ||
+        !isFreedesktopIconTheme(directory))
+        return FXString::null;
+
+    std::vector<FXString> roots;
+    addRoot(roots, FXPath::directory(xf_realpath(directory)));
+    const std::vector<FXString> hostRoots = themeRoots();
+    for (size_t i = 0; i < hostRoots.size(); ++i) addRoot(roots, hostRoots[i]);
+
+    std::vector<FXString> chain;
+    inheritanceChain(roots, FXPath::name(xf_realpath(directory)), chain);
+    for (size_t i = 0; i < chain.size(); ++i)
+    {
+        const FXString theme = locateTheme(roots, chain[i]);
+        const ThemeIndex* index = theme.empty() ? NULL : indexedTheme(theme);
+        if (!index) continue;
+        ThemeIndex::const_iterator icon = index->find(name.text());
+        if (icon == index->end()) continue;
+        std::vector<IconFile> usable;
+        for (size_t f = 0; f < icon->second.size(); ++f)
+        {
+            struct stat info;
+            if (stat(icon->second[f].path.text(), &info) == 0 && S_ISREG(info.st_mode))
+                usable.push_back(icon->second[f]);
+        }
+        const IconFile* file = pickFile(usable, size);
+        if (file) return file->path;
+    }
+    return FXString::null;
+}
+
+
+FXString resolveMappedFreedesktopIcon(const FXString& directory, const FXString& legacyName, FXint size,
+                                      const FXString& mapfile)
+{
+    typedef std::map<std::string, std::vector<std::string> > LegacyIconMap;
+    static std::map<std::string, LegacyIconMap> cache;
+    const FXString realMap = xf_realpath(mapfile);
+    std::map<std::string, LegacyIconMap>::iterator cached = cache.find(realMap.text());
+    if (cached == cache.end())
+    {
+        LegacyIconMap mappings;
+        FILE* file = fopen(realMap.text(), "r");
+        if (file)
+        {
+            char buffer[4096];
+            while (fgets(buffer, sizeof(buffer), file))
+            {
+                FXString line = FXString(buffer).trim();
+                if (line.empty() || line[0] == '#' || !line.contains('=')) continue;
+                FXString key = line.before('=').trim();
+                std::vector<std::string>& names = mappings[key.text()];
+                FXString alternatives = line.after('=');
+                for (int i = 0; i <= alternatives.contains(','); ++i)
+                {
+                    FXString name = alternatives.section(',', i).trim();
+                    if (!name.empty()) names.push_back(name.text());
+                }
+            }
+            fclose(file);
+        }
+        cached = cache.insert(std::make_pair(realMap.text(), mappings)).first;
+    }
+
+    FXString key = FXPath::name(legacyName);
+    const FXint extension = key.rfind('.');
+    if (extension >= 0) key = key.left(extension);
+    LegacyIconMap::const_iterator mapped = cached->second.find(key.text());
+    if (mapped == cached->second.end()) return FXString::null;
+    for (size_t i = 0; i < mapped->second.size(); ++i)
+    {
+        FXString path = resolveFreedesktopIcon(directory, mapped->second[i].c_str(), size);
+        if (!path.empty()) return path;
+    }
+    return FXString::null;
 }
 
 

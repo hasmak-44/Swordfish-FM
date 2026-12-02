@@ -3297,11 +3297,27 @@ int main(int argc, char** argv)
         else assert(unsetenv("SWORDFISH_PORTABLE_DATA") == 0);
         puts("PASS: portable icon themes relocate, migrate old paths, and reject unsafe references");
     }
-    app.reg().writeStringEntry("SETTINGS", "iconpath", (prefix + "/share/swordfish/icons/default-theme").text());
+    FXString systemIconTheme = fixture + "/host-icons/Fixture";
+    assert(xf_mkpath((systemIconTheme + "/16x16/apps").text(), 0755) == 0);
+    {
+        std::ofstream index((systemIconTheme + "/index.theme").text());
+        index << "[Icon Theme]\nName=Fixture\nDirectories=16x16/apps\n"
+                 "[16x16/apps]\nSize=16\nType=Fixed\n";
+    }
+    const char* previousPortable = getenv("SWORDFISH_PORTABLE_DATA");
+    FXbool hadPortable = previousPortable != NULL;
+    FXString previousPortableValue = previousPortable ? previousPortable : "";
+    assert(setenv("SWORDFISH_PORTABLE_DATA", (fixture + "/portable-data").text(), 1) == 0);
+    app.reg().writeStringEntry("SETTINGS", "iconpath", systemIconTheme.text());
     app.reg().writeBoolEntry("OPTIONS", "automount", false);
     app.reg().writeBoolEntry("OPTIONS", "welcome_completed", true);
     FXuint status;
     assert(loadAppIcons(&app, &status));
+    assert(status == ICONPATH_FOUND);
+    assert(FXString(app.reg().readStringEntry("SETTINGS", "iconpath", "")) == systemIconTheme);
+    if (hadPortable) assert(setenv("SWORDFISH_PORTABLE_DATA", previousPortableValue.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_PORTABLE_DATA") == 0);
+    app.reg().writeStringEntry("SETTINGS", "iconpath", (prefix + "/share/swordfish/icons/default-theme").text());
     app.create();
     vector_FXString paths;
     paths.push_back(fixture);

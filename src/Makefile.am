@@ -95,6 +95,7 @@ swfa_SOURCES = ../st/x.c \
               AppLogger.cpp \
               Preview.cpp \
               RemoteDirectory.cpp \
+			  SystemIcons.cpp \
               icons.cpp \
 			  startupnotification.cpp \
 			  xfeutils.cpp \
@@ -139,6 +140,7 @@ swfi_SOURCES = ../st/x.c \
               AppLogger.cpp \
               Preview.cpp \
               RemoteDirectory.cpp \
+			  SystemIcons.cpp \
               icons.cpp \
 			  startupnotification.cpp \
 			  xfeutils.cpp \
@@ -183,6 +185,7 @@ swfp_SOURCES = ../st/x.c \
               AppLogger.cpp \
               Preview.cpp \
               RemoteDirectory.cpp \
+			  SystemIcons.cpp \
               icons.cpp \
 			  startupnotification.cpp \
 			  xfeutils.cpp \
@@ -227,6 +230,7 @@ swfw_SOURCES = ../st/x.c \
               AppLogger.cpp \
               Preview.cpp \
               RemoteDirectory.cpp \
+			  SystemIcons.cpp \
               icons.cpp \
 			  startupnotification.cpp \
 			  xfeutils.cpp \

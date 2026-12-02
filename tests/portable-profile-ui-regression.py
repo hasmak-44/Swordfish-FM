@@ -535,6 +535,37 @@ class PortableProfileTests(unittest.TestCase):
         moved_config = destination_data / "config/swordfish/xferc"
         self.assertIn("iconpath=portable:icons/Custom theme-system", moved_config.read_text())
 
+    def test_freedesktop_icon_theme_is_used_in_place(self):
+        bundle = self.bundle("Freedesktop theme bundle")
+        data = bundle / "portable-data"
+        config = self.profile(data, "Freedesktop", self.root / "freedesktop-ran")
+        theme = data / "icons/Fixture FDO"
+        icon_directory = theme / "48x48/apps"
+        icon_directory.mkdir(parents=True)
+        (theme / "index.theme").write_text(
+            "[Icon Theme]\n"
+            "Name=Fixture FDO\n"
+            "Directories=48x48/apps\n"
+            "\n"
+            "[48x48/apps]\n"
+            "Size=48\n"
+            "Type=Fixed\n"
+            "Context=Applications\n")
+        shutil.copy2(ROOT / "icons/default-theme/minifolder.png", icon_directory / "folder.png")
+        with config.open("r+") as stream:
+            content = stream.read()
+            stream.seek(0)
+            stream.write("[SETTINGS]\niconpath=portable:icons/Fixture FDO\n\n" + content)
+            stream.truncate()
+
+        process, window = self.start(bundle)
+        self.normal_quit(process, window)
+
+        self.assertIn("iconpath=portable:icons/Fixture FDO", config.read_text())
+        self.assertEqual(
+            {entry.name for entry in (data / "icons").iterdir()},
+            {"Fixture FDO", "custom-actions"})
+
     def test_first_launch_has_no_bundled_user_content(self):
         bundle = self.bundle("empty profile")
         data = bundle / "portable-data"

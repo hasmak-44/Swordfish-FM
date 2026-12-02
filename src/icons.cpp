@@ -16,6 +16,7 @@
 #include "xfeutils.h"
 #include "icons.h"
 #include "MessageBox.h"
+#include "SystemIcons.h"
 
 // Application exec path
 extern FXString execpath;
@@ -260,7 +261,8 @@ static FXbool portableIconPathAllowed(const FXString& path, const FXString& data
     return path == xf_realpath(bundled + "/default-theme") ||
            pathIsWithin(path, bundled) ||
            pathIsWithin(path, sidecar + "/themes") ||
-           pathIsWithin(path, sidecar + "/icons");
+            pathIsWithin(path, sidecar + "/icons") ||
+            isFreedesktopIconTheme(path);
 }
 
 static FXString resolvePortableIconReference(const FXString& reference, const FXString& data)
@@ -503,7 +505,10 @@ FXIcon* xf_toolbaricon(FXApp* app, FXIcon* icon, FXint size)
 static FXIcon* loadRedIcon(FXApp* app, const FXString& iconpath, const FXString& iconname,
                            double scale, FXColor blendcolor)
 {
-    FXString iconfile = FXPath::search(iconpath, iconname.text());
+    FXString loadpath = iconpath;
+    if (isFreedesktopIconTheme(iconpath))
+        loadpath = xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme");
+    FXString iconfile = FXPath::search(loadpath, iconname.text());
     FXFileStream str;
     if (iconfile.empty() || !str.open(iconfile, FXStreamLoad))
     {

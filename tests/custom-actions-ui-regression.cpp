@@ -2824,6 +2824,25 @@ int main(int argc, char** argv)
     setenv("XDG_CACHE_HOME", (fixture + "/cache").text(), 1);
     // Force the host theme preference while retaining the application's own resources.
     app.reg().writeStringEntry("SETTINGS", "iconpath", "/unused/Fixture-system");
+        const FXString directTheme = host + "/icons/Fixture";
+        assert(isFreedesktopIconTheme(directTheme));
+        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 16) ==
+            directTheme + "/16x16/apps/swordfish-fixture-choice.png");
+        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 48) ==
+            directTheme + "/48x48/apps/swordfish-fixture-choice.png");
+        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 24).right(4) == ".svg");
+        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-inherited", 48).contains("FixtureParent"));
+        assert(resolveFreedesktopIcon(directTheme, "missing-icon-729103", 48).empty());
+            FXString invalidTheme = fixture + "/invalid-theme";
+            assert(xf_mkpath(invalidTheme.text(), 0700) == 0);
+            assert(!isFreedesktopIconTheme(invalidTheme));
+            FXString mapfile = fixture + "/system-icon-map.txt";
+            {
+                std::ofstream map(mapfile.text());
+                map << "minifolder = swordfish-fixture-missing,swordfish-fixture-application\n";
+            }
+                 const FXString mappedIcon = resolveMappedFreedesktopIcon(directTheme, "minifolder.png", 48, mapfile);
+                 assert(mappedIcon == host + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png");
     std::vector<FXString> names = {
         "swordfish-fixture-application", "swordfish-fixture-inherited", "swordfish-fixture-fallback",
         "swordfish-fixture-other", "swordfish-fixture-split", "swordfish-fixture-choice",
@@ -2933,8 +2952,6 @@ int main(int argc, char** argv)
     FXuint status;
     if (!loadAppIcons(&app, &status))
     {
-        fprintf(stderr, "Icon load failed: status=%u requested=%s actual=%s\n", status, iconpath.text(),
-                app.reg().readStringEntry("SETTINGS", "iconpath", ""));
         assert(false);
     }
     if (getenv("SWORDFISH_TEST_MAIN_TOOLBAR_ONLY"))

@@ -2970,20 +2970,19 @@ void PreferencesBox::fillIconThemeList()
         iconthemesysindex.push_back(-1);
     }
 
-    // Installed system themes that have not been converted yet
+    // Installed system themes are read from their original directories.
     std::vector<SystemTheme> installed;
     scanSystemThemes(installed);
     for (size_t i = 0; i < installed.size(); i++)
     {
-        FXString dest = systemThemeFolder(installed[i].id);
-        if (xf_existfile(dest + "/bigfolder.png"))
+        FXString dir = xf_realpath(installed[i].dir);
+        if (std::find(iconthemepaths.begin(), iconthemepaths.end(), dir) != iconthemepaths.end())
         {
             continue;
         }
-        iconthemepaths.push_back(dest);
+        iconthemepaths.push_back(dir);
         names.push_back(installed[i].name + " (system)");
-        iconthemesystem.push_back(installed[i]);
-        iconthemesysindex.push_back((int)iconthemesystem.size() - 1);
+        iconthemesysindex.push_back(-1);
     }
 
     for (size_t i = 0; i < names.size(); i++)
@@ -3080,37 +3079,6 @@ void PreferencesBox::selectIconTheme()
 
 
 // Icon theme chosen from the list
-struct IconConvertProgress
-{
-    FXApp* app;
-    FXDialogBox* dialog;
-    FXProgressBar* bar;
-    FXLabel* eta;
-    FXlong start;
-};
-
-
-static void iconConvertProgress(int done, int total, void* data)
-{
-    IconConvertProgress* progress = (IconConvertProgress*)data;
-    progress->bar->setTotal(total);
-    progress->bar->setProgress(done);
-    if (done > 0 && done < total)
-    {
-        double elapsed = (double)(FXThread::time() - progress->start) / 1000000000.0;
-        int remaining = (int)(elapsed * (total - done) / done + 0.5);
-        progress->eta->setText(FXString().format(_("Time remaining: %d s"), remaining));
-    }
-    else if (done >= total)
-    {
-        progress->eta->setText(_("Time remaining: 0 s"));
-    }
-    progress->dialog->layout();
-    progress->dialog->repaint();
-    progress->app->runWhileEvents();
-}
-
-
 long PreferencesBox::onCmdIconTheme(FXObject*, FXSelector, void*)
 {
     int index = iconthemelist->getCurrentItem();
@@ -3119,48 +3087,6 @@ long PreferencesBox::onCmdIconTheme(FXObject*, FXSelector, void*)
         return 1;
     }
 
-    // System theme that must be converted first
-    int sysindex = iconthemesysindex[index];
-    if (sysindex >= 0)
-    {
-        const SystemTheme& theme = iconthemesystem[sysindex];
-        FXString mapfile = xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons/system-icon-map.txt");
-        FXString defaultdir = xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme");
-
-        FXDialogBox* wait = new FXDialogBox(this, _("Converting icons"), DECOR_TITLE | DECOR_BORDER);
-        FXVerticalFrame* frame = new FXVerticalFrame(wait, LAYOUT_FILL_X | LAYOUT_FILL_Y, 0, 0, 0, 0, 20, 20, 20, 20, 10, 10);
-        new FXLabel(frame, _("This will take a few seconds"), NULL, LAYOUT_CENTER_X);
-        IconConvertProgress progress;
-        progress.app = getApp();
-        progress.dialog = wait;
-        progress.bar = new FXProgressBar(frame, NULL, 0, LAYOUT_FILL_X | FRAME_SUNKEN | FRAME_THICK | PROGRESSBAR_PERCENTAGE, 0, 0, 300, 0);
-        progress.bar->setTotal(100);
-        progress.bar->setProgress(0);
-        progress.eta = new FXLabel(frame, _("Time remaining: calculating..."), NULL, LAYOUT_CENTER_X);
-        progress.start = FXThread::time();
-        wait->create();
-        wait->show(PLACEMENT_OWNER);
-        wait->layout();
-        wait->repaint();
-        getApp()->runWhileEvents();
-        getApp()->beginWaitCursor();
-
-        FXString error;
-        int count = convertSystemTheme(getApp(), theme, mapfile, defaultdir, iconthemepaths[index], error,
-                                       iconConvertProgress, &progress);
-
-        getApp()->endWaitCursor();
-        delete wait;
-
-        if (count < 0)
-        {
-            appLog(APP_LOG_ERRORS, "system-icons-convert-failed", "theme=\"" + theme.id + "\" error=\"" + error + "\"");
-            MessageBox::error(this, BOX_OK, _("Error"), "%s", error.text());
-            selectIconTheme();
-            return 1;
-        }
-        iconthemesysindex[index] = -1;
-    }
     iconpath->setText(iconthemepaths[index]);
     return 1;
 }
