@@ -8,11 +8,13 @@ native=$(cd -- "$native" && pwd)
 icons=$(cd -- "$icons" && pwd)
 run_dir="$root/tests/.custom-actions-ui-run-$$"
 trap 'rm -rf "$run_dir"' EXIT
-mkdir -p "$run_dir/home" "$run_dir/fixture/other"
+mkdir -p "$run_dir/home/config/swordfish" "$run_dir/fixture/other"
 export TMPDIR="$run_dir"
 mkdir -p "$run_dir/usr/bin" "$run_dir/usr/share/swordfish/icons"
+cp "$root/swordfishrc" "$run_dir/home/config/swordfish/swordfishrc"
 ln -s "$icons" "$run_dir/usr/share/swordfish/icons/default-theme"
 ln -s "$root/icons/preferences" "$run_dir/usr/share/swordfish/icons/preferences"
+ln -s "$root/icons/system-icon-map.txt" "$run_dir/usr/share/swordfish/icons/system-icon-map.txt"
 ln -s "$native/src/swordfish" "$run_dir/usr/bin/swordfish"
 # The app starts its helper from the folder of the running executable
 cp "$root/tests/fake-swordfish-network.sh" "$run_dir/swordfish-network"

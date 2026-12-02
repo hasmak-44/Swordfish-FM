@@ -3137,7 +3137,7 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
         FXString themedfile = resolveMappedFreedesktopIcon(iconpath, iconname, targetSize, mapfile);
         if (!themedfile.empty())
         {
-            FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize);
+            FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize, false);
             if (themed)
             {
                 if (blend) themed->blend(blendcolor);

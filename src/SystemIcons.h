@@ -53,9 +53,9 @@ FXString portableCustomActionIconReference(const FXString& relative);
 FXString customActionIconPath(const FXString& value);
 
 // Accepts theme:NAME, an image filename, or a portable image reference.
-// SVG requires rsvg-convert.
+// SVG requires rsvg-convert; set cacheSvg false for direct theme assets.
 // Returned icons belong to the caller and fit inside side x side.
-FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side);
+FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool cacheSvg = true);
 
 // Progress callback: done, total
 typedef void (*SystemIconProgress)(int, int, void*);

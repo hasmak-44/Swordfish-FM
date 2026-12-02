@@ -3311,6 +3311,8 @@ int main(int argc, char** argv)
     app.reg().writeStringEntry("SETTINGS", "iconpath", systemIconTheme.text());
     app.reg().writeBoolEntry("OPTIONS", "automount", false);
     app.reg().writeBoolEntry("OPTIONS", "welcome_completed", true);
+    app.reg().writeBoolEntry("OPTIONS", "root_warn", false);
+    app.reg().writeBoolEntry("OPTIONS", "mount_warn", false);
     FXuint status;
     assert(loadAppIcons(&app, &status));
     assert(status == ICONPATH_FOUND);

@@ -777,18 +777,19 @@ bundle. Older portable icon paths are migrated when recognizable; an
 unavailable theme is reported and the default is selected.
 Installed system icon themes (freedesktop layout, from `/usr/share/icons`,
 `~/.local/share/icons` and the host data directories) are listed as
-"Name (system)". Choosing one converts the icons Swordfish needs to PNG with the
-bundled `rsvg-convert`, using `usr/share/swordfish/icons/system-icon-map.txt`
-to map names, and stores the result in `portable-data/icons/<theme>-system`.
-It is converted once and works without the system theme afterwards; delete the
-folder to convert again. Icons the theme lacks keep the default icon.
+"Name (system)". Swordfish reads these themes from their original directories
+and maps its legacy icon names with
+`usr/share/swordfish/icons/system-icon-map.txt`. It does not copy or convert
+system themes or keep a generated theme cache; SVG icons are rendered for
+display with the bundled `rsvg-convert` and the temporary render is removed.
+Icons missing from a theme fall back individually to Swordfish's default.
+Valid user themes placed in `portable-data/icons/` are also read in place.
 The built-in color themes also include MX Blues (first in the list), Charcoal,
 Forest Green, Forest Green 2, Gray On Blue and Gray-Blue. The additional bundled icon themes
 are Adwaita, Faba, HighContrast, Human, Moka, Numix, Numix-Circle, Obsidian-Amber,
 Obsidian-Aqua, Obsidian-Green, Papirus, Tango, ePapirus, ePapirus-Dark,
-gnome-brave, gnome-dust and gnome-human. These are already converted to
+gnome-brave, gnome-dust and gnome-human. These bundled themes use
 Swordfish's PNG layout and do not need the original system themes installed.
-Their bundled folder names omit the conversion cache's `-system` suffix.
 The current program supports custom scripts and configurable icon paths; the
 `addons` directory is only a reserved location, not a plugin loader.
 

@@ -151,14 +151,19 @@ class PortableProfileTests(unittest.TestCase):
         subprocess.run(["xdotool", "key", "--clearmodifiers", *keys],
                        env=self.env, check=True, timeout=10)
 
-    def start(self, bundle, launcher=None, arguments=None):
+    def start(self, bundle, launcher=None, arguments=None, trace_file=None):
         existing = set(self.windows("SwordFish"))
         log = (self.root / f"launch-{len(self.logs)}.log").open("w+")
         self.logs.append(log)
         if arguments is None:
             arguments = [str(self.home)]
+        command = [str(launcher or bundle / "AppRun"), *arguments]
+        if trace_file is not None:
+            tracer = shutil.which("strace")
+            self.assertIsNotNone(tracer, "strace is required to verify themed icon loading")
+            command = [tracer, "-f", "-e", "trace=openat", "-o", str(trace_file), "--", *command]
         process = subprocess.Popen(
-            [str(launcher or bundle / "AppRun"), *arguments],
+            command,
             env=self.env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         self.processes.append(process)
         def application_window():
@@ -540,28 +545,37 @@ class PortableProfileTests(unittest.TestCase):
         data = bundle / "portable-data"
         config = self.profile(data, "Freedesktop", self.root / "freedesktop-ran")
         theme = data / "icons/Fixture FDO"
-        icon_directory = theme / "48x48/apps"
+        icon_directory = theme / "scalable/apps"
         icon_directory.mkdir(parents=True)
         (theme / "index.theme").write_text(
             "[Icon Theme]\n"
             "Name=Fixture FDO\n"
-            "Directories=48x48/apps\n"
+            "Directories=scalable/apps\n"
             "\n"
-            "[48x48/apps]\n"
+            "[scalable/apps]\n"
             "Size=48\n"
-            "Type=Fixed\n"
+            "Type=Scalable\n"
+            "MinSize=16\n"
+            "MaxSize=256\n"
             "Context=Applications\n")
-        shutil.copy2(ROOT / "icons/default-theme/minifolder.png", icon_directory / "folder.png")
+        (icon_directory / "folder.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48">'
+            '<rect width="48" height="48" fill="#ed2040"/></svg>')
         with config.open("r+") as stream:
             content = stream.read()
             stream.seek(0)
             stream.write("[SETTINGS]\niconpath=portable:icons/Fixture FDO\n\n" + content)
             stream.truncate()
 
-        process, window = self.start(bundle)
+        mapfile = bundle / "usr/share/swordfish/icons/system-icon-map.txt"
+        shutil.copy2(ROOT / "icons/system-icon-map.txt", mapfile)
+        trace = self.root / "icon-load.trace"
+        process, window = self.start(bundle, trace_file=trace)
         self.normal_quit(process, window)
 
         self.assertIn("iconpath=portable:icons/Fixture FDO", config.read_text())
+        self.assertIn(str(icon_directory / "folder.svg"), trace.read_text())
+        self.assertFalse((data / "cache/swordfish/action-icons").exists())
         self.assertEqual(
             {entry.name for entry in (data / "icons").iterdir()},
             {"Fixture FDO", "custom-actions"})

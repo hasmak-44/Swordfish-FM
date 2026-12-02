@@ -2726,7 +2726,11 @@ int main(int argc, char** argv)
     app.reg().writeStringEntry("KEYBINDINGS", "deselect_all", "Ctrl-Z");
     app.reg().writeStringEntry("KEYBINDINGS", "synchronize_panels", "Ctrl-Y");
     app.reg().writeStringEntry("KEYBINDINGS", "go_to_trash", "Alt-G");
+    app.reg().writeStringEntry("KEYBINDINGS", "undo", "Ctrl-Z");
+    app.reg().writeStringEntry("KEYBINDINGS", "redo", "Ctrl-Y");
     app.reg().writeUnsignedEntry("OPTIONS", "folder_size_mode", 0);
+    app.reg().writeUnsignedEntry("OPTIONS", "root_warn", false);
+    app.reg().writeUnsignedEntry("OPTIONS", "mount_warn", false);
     app.reg().writeStringEntry("OPTIONS", "generaltoolbar_items",
         (FXString("XFileExplorer_") + FXStringVal((FXuint)XFileExplorer::ID_DIR_BACK_HIST) + "," +
          FXString("XFileExplorer_") + FXStringVal((FXuint)XFileExplorer::ID_DIR_BACK)).text());
@@ -2816,6 +2820,7 @@ int main(int argc, char** argv)
     }
     assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/scalable/apps/swordfish-fixture-choice.svg"));
     assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/scalable/apps/swordfish-fixture-svg.svg"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/folder.png"));
     assert(FXFile::copy(fixture + "/small.xpm", host + "/pixmaps/swordfish-fixture-pixmap.xpm"));
     setenv("SWORDFISH_HOST_XDG_DATA_HOME", host.text(), 1);
     setenv("SWORDFISH_HOST_XDG_DATA_DIRS", extraHost.text(), 1);
@@ -2823,26 +2828,58 @@ int main(int argc, char** argv)
     setenv("XDG_DATA_DIRS", bundle.text(), 1);
     setenv("XDG_CACHE_HOME", (fixture + "/cache").text(), 1);
     // Force the host theme preference while retaining the application's own resources.
-    app.reg().writeStringEntry("SETTINGS", "iconpath", "/unused/Fixture-system");
-        const FXString directTheme = host + "/icons/Fixture";
-        assert(isFreedesktopIconTheme(directTheme));
-        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 16) ==
-            directTheme + "/16x16/apps/swordfish-fixture-choice.png");
-        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 48) ==
-            directTheme + "/48x48/apps/swordfish-fixture-choice.png");
-        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 24).right(4) == ".svg");
-        assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-inherited", 48).contains("FixtureParent"));
-        assert(resolveFreedesktopIcon(directTheme, "missing-icon-729103", 48).empty());
-            FXString invalidTheme = fixture + "/invalid-theme";
-            assert(xf_mkpath(invalidTheme.text(), 0700) == 0);
-            assert(!isFreedesktopIconTheme(invalidTheme));
-            FXString mapfile = fixture + "/system-icon-map.txt";
-            {
-                std::ofstream map(mapfile.text());
-                map << "minifolder = swordfish-fixture-missing,swordfish-fixture-application\n";
-            }
-                 const FXString mappedIcon = resolveMappedFreedesktopIcon(directTheme, "minifolder.png", 48, mapfile);
-                 assert(mappedIcon == host + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png");
+    const FXString directTheme = host + "/icons/Fixture";
+    app.reg().writeStringEntry("SETTINGS", "iconpath", directTheme.text());
+    assert(isFreedesktopIconTheme(directTheme));
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 16) ==
+           directTheme + "/16x16/apps/swordfish-fixture-choice.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 48) ==
+           directTheme + "/48x48/apps/swordfish-fixture-choice.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 24).right(4) == ".svg");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-inherited", 48).contains("FixtureParent"));
+    assert(resolveFreedesktopIcon(directTheme, "missing-icon-729103", 48).empty());
+    FXString invalidTheme = fixture + "/invalid-theme";
+    assert(xf_mkpath(invalidTheme.text(), 0700) == 0);
+    assert(!isFreedesktopIconTheme(invalidTheme));
+    FXString mapfile = fixture + "/system-icon-map.txt";
+    {
+        std::ofstream map(mapfile.text());
+        map << "minifolder = swordfish-fixture-missing,swordfish-fixture-application\n";
+    }
+    const FXString mappedIcon = resolveMappedFreedesktopIcon(directTheme, "minifolder.png", 48, mapfile);
+    assert(mappedIcon == host + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png");
+    const FXString installedMap = xf_realpath(FXPath::directory(execpath) +
+        "/../share/swordfish/icons/system-icon-map.txt");
+    assert(resolveMappedFreedesktopIcon(directTheme, "minifolder.png", 16, installedMap) ==
+           host + "/icons/Fixture/48x48/apps/folder.png");
+    {
+        const FXString key = "swordfish-fixture-fdo-association";
+        const FXString definition = "open;Fixture association;minifolder.png;minifolder.png;text/example";
+        app.reg().writeStringEntry("FILETYPES", key.text(), definition.text());
+        assert(FXString(app.reg().readStringEntry("FILETYPES", key.text(), "")) == definition);
+        FileDict associations(&app, &app.reg());
+        assert(associations.getIconPath() == directTheme);
+        FileAssoc* binding = associations.associate(key.text());
+        assert(binding);
+        assert(FXString(binding->extension) == "Fixture association");
+        assert(binding->bigicon && binding->miniicon);
+        assert(binding->bigicon->getWidth() == 2 * binding->bigicon->getHeight());
+        assert(binding->miniicon->getWidth() == 2 * binding->miniicon->getHeight());
+        app.reg().deleteEntry("FILETYPES", key.text());
+    }
+    {
+        const FXString key = "swordfish-fixture-custom-association";
+        const FXString customIcon = fixture + "/minifolder.png";
+        assert(FXFile::copy(iconpath + "/minifolder.png", customIcon));
+        const FXString definition = FXString("open;Fixture custom;") + customIcon + ";" +
+                                    customIcon + ";text/example";
+        app.reg().writeStringEntry("FILETYPES", key.text(), definition.text());
+        FileDict associations(&app, &app.reg());
+        FileAssoc* binding = associations.associate(key.text());
+        assert(binding && binding->bigicon && binding->miniicon);
+        assert(binding->bigicon->getWidth() * 8 == binding->bigicon->getHeight() * 9);
+        app.reg().deleteEntry("FILETYPES", key.text());
+    }
     std::vector<FXString> names = {
         "swordfish-fixture-application", "swordfish-fixture-inherited", "swordfish-fixture-fallback",
         "swordfish-fixture-other", "swordfish-fixture-split", "swordfish-fixture-choice",
@@ -2913,6 +2950,16 @@ int main(int argc, char** argv)
         FXIcon* image = loadCustomActionIcon(&app, "theme:swordfish-fixture-svg", 48);
         assert(image && image->getWidth() == 2 * image->getHeight());
         delete image;
+
+        const char* cacheHome = getenv("XDG_CACHE_HOME");
+        const FXString oldCacheHome = cacheHome ? cacheHome : "";
+        const FXString themeCache = fixture + "/theme-svg-cache";
+        assert(setenv("XDG_CACHE_HOME", themeCache.text(), 1) == 0);
+        image = loadCustomActionIcon(&app, fixture + "/wide.svg", 48, false);
+        assert(image && !xf_existfile(themeCache + "/swordfish/action-icons"));
+        delete image;
+        if (oldCacheHome.empty()) unsetenv("XDG_CACHE_HOME");
+        else assert(setenv("XDG_CACHE_HOME", oldCacheHome.text(), 1) == 0);
     }
     for (const char* filename : {"wide.jpg", "small.xpm", "wide.svg"})
     {

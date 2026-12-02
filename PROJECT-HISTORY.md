@@ -5114,10 +5114,14 @@ source of truth where their five-theme or conversion choices conflict above.
 - `src/xfeutils.cpp` teaches `xf_loadiconfile` to recognize a FDO theme path,
   map a legacy icon filename through `icons/system-icon-map.txt`, load the
   selected source asset via the existing custom-action image loader, and
-  fall back to `icons/default-theme` per icon. Resource paths are currently
-  derived from `execpath`; verify native, installed and portable layouts,
-  SVG behavior and whether any loader writes a cache. `FileDict`/`IconDict`
-  still needs a complete file-type icon integration audit.
+  fall back to `icons/default-theme` per icon. Direct-theme SVG rendering uses
+  a private temporary directory and removes its PNG after loading; it does not
+  use the persistent Custom Action icon cache. `FileDict::IconDict` now routes
+  FDO paths through this loader while retaining its existing image-source
+  behavior for other theme formats. A regression verifies that a mapped file
+  association selects a distinctive wide FDO asset. Resource paths remain
+  derived from `execpath`; broader installed/native layout and file-type
+  coverage still needs auditing.
 - `src/Preferences.cpp` now records installed `SystemTheme::dir` directly
   instead of a `systemThemeFolder()` conversion output; the conversion
   progress dialog/call was removed from selection. The old dropdown remains.
@@ -5132,36 +5136,33 @@ source of truth where their five-theme or conversion choices conflict above.
   search/transfer code when reviewing them.
 - Tests were changed in `tests/custom-actions-ui-regression.cpp`,
   `tests/theme-workflow-regression.cpp` and
-  `tests/portable-profile-ui-regression.py`. The new C++ fixture block needs
-  formatting cleanup. The sparse-theme fixture must include a usable mapping
-  file if it is intended to prove actual themed pixels rather than only path
-  persistence and fallback.
+  `tests/portable-profile-ui-regression.py`. The sparse portable-theme fixture
+  now includes the legacy icon map and a scalable `folder.svg`; it traces the
+  actual SVG open and verifies that no persistent converted-icon cache is
+  created. The GUI runners seed a private default configuration and suppress
+  startup warnings so automated runs do not wait on modal dialogs.
 
 #### Verification and unresolved test
 
-The visible terminal transcript includes one complete successful run of
-`SWORDFISH_TEST_WM=1 bash tests/run-custom-actions-ui-regression.sh`. It
-covered direct raster and SVG selection, inheritance, mapping alternatives,
-and the existing Custom Toolbar size checks. That run included a temporary
-diagnostic print and occurred before later startup/fallback edits; it is not a
-final validation of the current tree. A later native `swordfish` build was
-reported successful, but not every companion target has been revalidated
-after the latest edits.
+The current tree built with
+`make -C src -j1 swordfish swordfish-network`. These regressions then passed:
 
-The new test is
-`PortableProfileTests.test_freedesktop_icon_theme_is_used_in_place`. It
-creates a sparse valid theme under `portable-data/icons/Fixture FDO`, launches
-the real portable app, and checks startup, persistence and absence of a
-converted theme copy. A modal “Some icons not found” dialog was traced to the
-separate root-icon loader; `src/icons.cpp` was changed to fall back to the
-bundled `minixferoot.png`. Conversation messages subsequently claimed that
-the test reached normal shutdown but failed its directory-count assertion
-because startup creates `icons/custom-actions`. There is no captured terminal
-result proving a clean pass after the assertion change. Treat this test as
-**unverified** and inspect the assertion rather than weakening it. No final
-post-edit full-suite pass is established.
+```sh
+SWORDFISH_TEST_WM=1 bash tests/run-custom-actions-ui-regression.sh
+bash tests/run-theme-workflow-regression.sh
+xvfb-run -a python3 tests/portable-profile-ui-regression.py "$PWD" \
+  PortableProfileTests.test_freedesktop_icon_theme_is_used_in_place
+```
 
-The next focused checks, from the repository root, are:
+The Custom Actions run includes the direct file-association mapping check.
+The portable test verifies that the sparse theme's SVG is opened from its
+original profile folder, that its selection persists, and that no
+`action-icons` conversion cache is created. The UI runners' configuration
+fixtures were corrected after earlier timeout runs had entered modal startup
+dialogs. These results validate the current focused paths, not full FDO
+compliance or every build/install layout.
+
+These focused checks can be repeated from the repository root:
 
 ```sh
 make -C src -j1 swordfish
@@ -5170,36 +5171,32 @@ SWORDFISH_TEST_WM=1 bash tests/run-custom-actions-ui-regression.sh
 bash tests/run-theme-workflow-regression.sh
 ```
 
-Inspect the Python runner's argument handling if its invocation differs; it
-removes the native build path before passing unittest arguments. The GUI
-harness starts its own window manager. `DISPLAY` is unset in this Codespace,
+The portable test uses the runner arguments shown above. The GUI harness
+starts its own window manager. `DISPLAY` is unset in this Codespace,
 so `./src/swordfish` fails to open `:0.0`; use Xvfb for GUI checks. Do not
 use short terminal timeouts for builds/tests: report the actual command
 result, and distinguish command completion from a terminal crash.
 
 #### Remaining work, in order
 
-1. Make the sparse-theme portable test pass for the correct reasons: theme
-   path accepted, normal startup with per-icon fallback, preference persisted
-   across restart, and no generated/converted theme directory. Ensure the
-   fixture proves a themed icon is actually selected, not just fallback.
-2. Audit actual themed pixels across application icons and file types;
-   cover inheritance, alternate FDO names, absent/dangling assets, PNG/SVG/XPM,
-   system roots, portable user roots, root-mode icon, and caching/no-write
-   behavior. Check `FileDict`/`IconDict` separately.
-3. Produce the requested full legacy-icon-to-FDO-name mapping and supported
+1. Expand the icon audit across application icons and file types. Current
+   regressions cover mapping alternatives, inheritance, missing/dangling
+   assets, PNG/SVG/XPM, portable user roots and no persistent SVG cache.
+   System-root precedence, root-mode behavior, broader association coverage
+   and all cache/no-write paths still need review.
+2. Produce the requested full legacy-icon-to-FDO-name mapping and supported
    size-coverage report before claiming compliance. Earlier exploratory counts
    were 385 regular default-theme PNG files and 350 map keys, with aliases
    separate; independently verify these numbers and classify unmatched icons.
-4. Implement the category/search/theme-row selector, consistent true-color
+3. Implement the category/search/theme-row selector, consistent true-color
    preview samples, selection persistence and Cancel behavior. Load previews
    efficiently for large system themes.
-5. Select six bundled themes, verify licenses/attributions, package them with
+4. Select six bundled themes, verify licenses/attributions, package them with
    notices, test light/dark use, and measure package/startup cost. Retain the
    legacy fallback until coverage and migration checks pass.
-6. Design the six layout icons and present the family to the user before
+5. Design the six layout icons and present the family to the user before
    integrating it.
-7. Validate native build, staged install and portable behavior; update manual
+6. Validate installed/native layouts and update the manual
    and changelog. Do not make a new portable build or publish without approval.
 
 #### Session interruptions and Codespace transfer

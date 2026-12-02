@@ -11,6 +11,7 @@
 
 #include "xfedefs.h"
 #include "icons.h"
+#include "SystemIcons.h"
 #include "xfeutils.h"
 #include "FileDict.h"
 
@@ -44,15 +45,15 @@ IconDict::IconDict(FXApp* a, const FXString& p) : path(p)
 // Search for the icon name along the search path, and try to load it
 void* IconDict::createData(const void* ptr)
 {
-    // Load icon
-    FXIcon* icon = source->loadIconFile(FXPath::search(path, xf_resolveportablepath((const char*)ptr, true)));
-
-    // Scale icon
-    if (icon)
+    const FXString iconname = xf_resolveportablepath((const char*)ptr, true);
+    const FXbool iconPath = iconname.contains('/') || iconname.contains('\\');
+    if (isFreedesktopIconTheme(path) && !iconPath)
     {
-        icon->scale(scalefrac * icon->getWidth(), scalefrac * icon->getHeight());
+        return xf_loadiconfile(app, path, iconname, scalefrac, app->getBaseColor(), false);
     }
 
+    FXIcon* icon = source->loadIconFile(FXPath::search(path, iconname));
+    if (icon) icon->scale(scalefrac * icon->getWidth(), scalefrac * icon->getHeight());
     return icon;
 }
 

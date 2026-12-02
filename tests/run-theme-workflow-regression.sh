@@ -5,7 +5,8 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 scratch=$(mktemp -d /tmp/swordfish-theme-test.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/usr/bin" "$scratch/usr/share/swordfish/icons" "$scratch/manual-launcher" \
-    "$scratch/fixture/folder" "$scratch/home"
+    "$scratch/fixture/folder" "$scratch/home/config/swordfish"
+cp "$root/swordfishrc" "$scratch/home/config/swordfish/swordfishrc"
 ln -s "$root/icons/default-theme" "$scratch/usr/share/swordfish/icons/default-theme"
 ln -s "$root/icons/preferences" "$scratch/usr/share/swordfish/icons/preferences"
 ln -s "$root/textures" "$scratch/usr/share/swordfish/textures"

@@ -892,35 +892,55 @@ FXString customActionIconPath(const FXString& value)
     return path;
 }
 
-FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side)
+FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool cacheSvg)
 {
     if (value.empty() || side < 1) { return NULL; }
     FXString path = value.left(6) == "theme:" ? resolveSystemActionIcon(app, value.mid(6, value.length() - 6)) :
                                                customActionIconPath(value);
     if (path.empty() || !xf_existfile(path)) { return NULL; }
     FXString extension = FXPath::extension(path).lower();
+    FXString temporary;
     if (extension == "svg")
     {
         FXString converter = findIconConverter();
         if (converter.empty()) { return NULL; }
-        const char* cache = getenv("XDG_CACHE_HOME");
-        FXString directory = (cache && *cache ? FXString(cache) : FXSystem::getHomeDirectory() + "/.cache") +
-                             "/swordfish/action-icons";
-        if (!xf_isdirectory(directory) && xf_mkpath(directory.text(), 0700) != 0) { return NULL; }
-        struct stat info;
-        if (stat(path.text(), &info) != 0) { return NULL; }
-        FXString signature = path + ":" + FXStringVal((FXlong)info.st_mtime) + ":" +
-                             FXStringVal((FXlong)info.st_size) + ":" + FXStringVal(side);
-        uint64_t hash = 1469598103934665603ULL;
-        for (int i = 0; i < signature.length(); ++i) { hash = (hash ^ (unsigned char)signature[i]) * 1099511628211ULL; }
-        char filename[32]; snprintf(filename, sizeof(filename), "%016llx.png", (unsigned long long)hash);
-        FXString output = directory + "/" + filename;
-        if (!xf_existfile(output))
+        FXString output;
+        if (cacheSvg)
         {
-            FXString pending = output + "." + FXStringVal((FXint)getpid()) + ".png";
-            if (!runConverter(converter, path, pending, side, true))
-            { FXFile::remove(pending); return NULL; }
-            if (!FXFile::rename(pending, output)) { FXFile::remove(pending); return NULL; }
+            const char* cache = getenv("XDG_CACHE_HOME");
+            FXString directory = (cache && *cache ? FXString(cache) : FXSystem::getHomeDirectory() + "/.cache") +
+                                 "/swordfish/action-icons";
+            if (!xf_isdirectory(directory) && xf_mkpath(directory.text(), 0700) != 0) { return NULL; }
+            struct stat info;
+            if (stat(path.text(), &info) != 0) { return NULL; }
+            FXString signature = path + ":" + FXStringVal((FXlong)info.st_mtime) + ":" +
+                                 FXStringVal((FXlong)info.st_size) + ":" + FXStringVal(side);
+            uint64_t hash = 1469598103934665603ULL;
+            for (int i = 0; i < signature.length(); ++i)
+                { hash = (hash ^ (unsigned char)signature[i]) * 1099511628211ULL; }
+            char filename[32];
+            snprintf(filename, sizeof(filename), "%016llx.png", (unsigned long long)hash);
+            output = directory + "/" + filename;
+            if (!xf_existfile(output))
+            {
+                FXString pending = output + "." + FXStringVal((FXint)getpid()) + ".png";
+                if (!runConverter(converter, path, pending, side, true))
+                { FXFile::remove(pending); return NULL; }
+                if (!FXFile::rename(pending, output)) { FXFile::remove(pending); return NULL; }
+            }
+        }
+        else
+        {
+            char directory[] = "/tmp/swordfish-icon-XXXXXX";
+            if (!mkdtemp(directory)) { return NULL; }
+            temporary = FXString(directory) + "/icon.png";
+            output = temporary;
+            if (!runConverter(converter, path, output, side, true))
+            {
+                unlink(temporary.text());
+                rmdir(directory);
+                return NULL;
+            }
         }
         path = output;
     }
@@ -928,6 +948,11 @@ FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side)
     { return NULL; }
     FXIconSource source(app);
     FXIcon* image = source.loadScaledIconFile(path, side, 1);
+    if (!temporary.empty())
+    {
+        unlink(temporary.text());
+        rmdir(FXPath::directory(temporary).text());
+    }
     if (!image) { return NULL; }
     FXint width = image->getWidth(), height = image->getHeight();
     if (width < 1 || height < 1) { delete image; return NULL; }
