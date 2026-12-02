@@ -5220,14 +5220,29 @@ model-specific failure. Do not kill extension hosts or change the Codespace
 without the user's approval.
 
 The baseline before this partial work was `e60d8af` on `portable-layout`.
-Local changes are not automatically available in a newly created Codespace.
-Do not delete the old Codespace until transfer is verified. A local commit
-travels only if the user pushes it (not authorized here) or transfers it, for
-example with a Git bundle. A Git bundle does not contain ignored/untracked
-assets or portable profiles; copy those separately if needed. The ignored
-`build/` notes and any untracked files must not be assumed present in a fresh
-clone. This entry is intended to make `PROJECT-HISTORY.md` itself sufficient
-for the code handoff.
+On 2 December the user explicitly authorized pushing all local commits on
+`portable-layout` so a new Codespace can resume the work. Immediately before
+this history update, the branch was 26 commits ahead of
+`origin/portable-layout`; this update adds one more commit. The resulting
+branch push carries the complete 27-commit range, including the responsive
+search redesign and its tests, post-beta fixes, and the partial icon-theme
+work. The local generated `tests/__pycache__/` directory is not committed.
+
+This is a branch push, not a release publication. The checked-in
+`.github/workflows/portable-release.yml` runs for matching version/portable
+tags or manual dispatch, not ordinary branch pushes. No release tag is being
+created or moved, and no release assets are being uploaded. The user
+understands that commits pushed to this repository become visible on the
+remote branch. Do not push any additional changes without approval.
+
+For handoff, create the new Codespace from the `portable-layout` branch, verify
+its checkout with `git log -1 --oneline` and `git status -sb`, then read this
+`PROJECT-HISTORY.md`, especially section 3.154. Do not start from `main` and
+assume it contains these commits. Keep the old Codespace until the new one has
+confirmed the branch and read the checkpoint. Git does not transfer ignored
+or untracked assets, so the ignored `build/` notes and any needed portable
+profiles must be copied separately. This section is intended to make
+`PROJECT-HISTORY.md` itself sufficient for the code handoff.
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
