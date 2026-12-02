@@ -2780,6 +2780,8 @@ int main(int argc, char** argv)
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/FixtureParent/48x48/apps/swordfish-fixture-application.png"));
     assert(FXFile::copy(fixture + "/large.png", extraHost + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png"));
     assert(FXFile::copy(fixture + "/large.png", extraHost + "/icons/Fixture/48x48/apps/swordfish-fixture-split.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/16x16/apps/swordfish-fixture-split-size.png"));
+    assert(FXFile::copy(fixture + "/large.png", extraHost + "/icons/Fixture/48x48/apps/swordfish-fixture-split-size.png"));
     assert(FXFile::copy(fixture + "/large.png", bundle + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png"));
     assert(FXFile::copy(fixture + "/large.png", bundle + "/icons/Fixture/48x48/apps/swordfish-fixture-bundle-only.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/FixtureParent/48x48/apps/swordfish-fixture-inherited.png"));
@@ -2821,6 +2823,12 @@ int main(int argc, char** argv)
     assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/scalable/apps/swordfish-fixture-choice.svg"));
     assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/scalable/apps/swordfish-fixture-svg.svg"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/folder.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/document-close.png"));
+    for (const char* name : {"application-x-bittorrent", "color-picker", "document-open-folder",
+                             "drive-removable-media", "edit-move", "edit-select-invert",
+                             "format-text-lowercase", "format-text-uppercase", "inode-chardevice", "inode-fifo",
+                             "inode-socket", "text-x-generic", "window-close"})
+        assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/" + name + ".png"));
     assert(FXFile::copy(fixture + "/small.xpm", host + "/pixmaps/swordfish-fixture-pixmap.xpm"));
     setenv("SWORDFISH_HOST_XDG_DATA_HOME", host.text(), 1);
     setenv("SWORDFISH_HOST_XDG_DATA_DIRS", extraHost.text(), 1);
@@ -2837,6 +2845,16 @@ int main(int argc, char** argv)
            directTheme + "/48x48/apps/swordfish-fixture-choice.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 24).right(4) == ".svg");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-inherited", 48).contains("FixtureParent"));
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-application", 48) ==
+           directTheme + "/48x48/apps/swordfish-fixture-application.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-split", 48) ==
+           extraHost + "/icons/Fixture/48x48/apps/swordfish-fixture-split.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-split-size", 16) ==
+           directTheme + "/16x16/apps/swordfish-fixture-split-size.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-split-size", 48) ==
+           extraHost + "/icons/Fixture/48x48/apps/swordfish-fixture-split-size.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-fallback", 48) ==
+           host + "/icons/hicolor/48x48/apps/swordfish-fixture-fallback.png");
     assert(resolveFreedesktopIcon(directTheme, "missing-icon-729103", 48).empty());
     FXString invalidTheme = fixture + "/invalid-theme";
     assert(xf_mkpath(invalidTheme.text(), 0700) == 0);
@@ -2852,6 +2870,92 @@ int main(int argc, char** argv)
         "/../share/swordfish/icons/system-icon-map.txt");
     assert(resolveMappedFreedesktopIcon(directTheme, "minifolder.png", 16, installedMap) ==
            host + "/icons/Fixture/48x48/apps/folder.png");
+    assert(resolveMappedFreedesktopIcon(directTheme, "miniclosefile.png", 16, installedMap) ==
+           host + "/icons/Fixture/48x48/apps/document-close.png");
+    const std::pair<const char*, const char*> mapChecks[] = {
+        {"bug_16x16.png", "text-x-generic"}, {"dl_32x32.png", "application-x-bittorrent"},
+        {"eyedrop.png", "color-picker"}, {"minichardev.png", "inode-chardevice"},
+        {"bigchardev.png", "inode-chardevice"}, {"bigmove.png", "edit-move"},
+        {"bigpipe.png", "inode-fifo"}, {"bigsocket.png", "inode-socket"},
+        {"bigzipdisk.png", "drive-removable-media"},
+        {"miniclosefilter.png", "window-close"}, {"minifiledialog.png", "document-open-folder"},
+        {"miniinvsel.png", "edit-select-invert"}, {"minilowercase.png", "format-text-lowercase"},
+        {"miniuppercase.png", "format-text-uppercase"},
+        {"minimove.png", "edit-move"}, {"minipipe.png", "inode-fifo"},
+        {"minisocket.png", "inode-socket"}, {"minizipdisk.png", "drive-removable-media"}
+    };
+    for (const auto& mapping : mapChecks)
+    {
+        assert(resolveMappedFreedesktopIcon(directTheme, mapping.first, 16, installedMap) ==
+               host + "/icons/Fixture/48x48/apps/" + mapping.second + ".png");
+    }
+    for (const char* name : {"bigcompare.png", "minicompare.png", "minicolltree.png", "miniexptree.png",
+                             "miniunmount.png", "miniswitchpanels.png",
+                             "minisyncpanels.png", "miniwrapoff.png", "miniwrapon.png"})
+        assert(resolveMappedFreedesktopIcon(directTheme, name, 16, installedMap).empty());
+    for (const char* name : {"minixfe.png", "minixferoot.png"})
+    {
+        assert(resolveMappedFreedesktopIcon(directTheme, name, 16, installedMap).empty());
+        std::unique_ptr<FXIcon> direct(xf_loadiconfile(&app, directTheme, name, 1.0, 0, false));
+        std::unique_ptr<FXIcon> fallback(xf_loadiconfile(&app, iconpath, name, 1.0, 0, false));
+        assert(direct && fallback && direct->getData() && fallback->getData());
+        assert(direct->getWidth() == fallback->getWidth() && direct->getHeight() == fallback->getHeight());
+        for (FXint i = 0; i < direct->getWidth() * direct->getHeight(); ++i)
+            assert(direct->getData()[i] == fallback->getData()[i]);
+    }
+    const FXint windowWidths[] = {17, 26, 34}, windowHeights[] = {14, 21, 28};
+    for (FXint size = 0; size < 3; ++size)
+        for (FXint root = 0; root < 2; ++root)
+        {
+            std::unique_ptr<FXIcon> icon(xf_loadwindowicon(&app, directTheme, root, 1.0 + size * 0.5,
+                                                           FXRGB(245, 245, 245)));
+            assert(icon && icon->getWidth() == windowWidths[size] && icon->getHeight() == windowHeights[size]);
+            bool accent = false;
+            for (FXint i = 0; i < icon->getWidth() * icon->getHeight(); ++i)
+            {
+                const FXColor pixel = icon->getData()[i];
+                if (root ? FXREDVAL(pixel) > FXBLUEVAL(pixel) + 40 :
+                           FXBLUEVAL(pixel) > FXREDVAL(pixel) + 40)
+                {
+                    accent = true;
+                    break;
+                }
+            }
+            assert(accent);
+        }
+    for (FXColor background : {FXRGB(245, 245, 245), FXRGB(30, 40, 50)})
+        for (FXint side : {16, 24, 32})
+        {
+            std::vector<std::unique_ptr<FXIcon> > layouts;
+            for (FXint symbol = LAYOUT_ONE; symbol <= LAYOUT_HORIZONTAL; ++symbol)
+            {
+                layouts.emplace_back(xf_layouticon(&app, static_cast<LayoutSymbol>(symbol), side, background));
+                assert(layouts.back() && layouts.back()->getWidth() == side && layouts.back()->getHeight() == side);
+                assert(layouts.back()->getData());
+                const FXint headerY = (6 * side + 16) / 32;
+                const FXint headerX = (8 * side + 16) / 32;
+                assert(layouts.back()->getData()[headerY * side + headerX] != background);
+            }
+            const FXint headerY = (6 * side + 16) / 32;
+            for (FXint x = (14 * side + 16) / 32; x < (18 * side + 16) / 32; ++x)
+            {
+                assert(layouts[LAYOUT_TWO]->getData()[headerY * side + x] != layouts[LAYOUT_TWO]->getData()[0]);
+                assert(layouts[LAYOUT_VERTICAL]->getData()[headerY * side + x] ==
+                       layouts[LAYOUT_VERTICAL]->getData()[0]);
+            }
+            const FXint middle = side / 2;
+            assert(layouts[LAYOUT_TWO]->getData()[middle * side + middle] != layouts[LAYOUT_TWO]->getData()[0]);
+            assert(layouts[LAYOUT_VERTICAL]->getData()[middle * side + middle] ==
+                   layouts[LAYOUT_VERTICAL]->getData()[0]);
+            for (size_t a = 0; a < layouts.size(); ++a)
+                for (size_t b = a + 1; b < layouts.size(); ++b)
+                {
+                    bool different = false;
+                    for (FXint i = 0; i < side * side; ++i)
+                        if (layouts[a]->getData()[i] != layouts[b]->getData()[i]) { different = true; break; }
+                    assert(different);
+                }
+        }
     {
         const FXString key = "swordfish-fixture-fdo-association";
         const FXString definition = "open;Fixture association;minifolder.png;minifolder.png;text/example";
@@ -3001,6 +3105,14 @@ int main(int argc, char** argv)
     {
         assert(false);
     }
+    assert(minixferooticon && minixferooticon->getData());
+    bool redRootIcon = false;
+    for (FXint i = 0; i < minixferooticon->getWidth() * minixferooticon->getHeight(); ++i)
+    {
+        const FXColor pixel = minixferooticon->getData()[i];
+        if (FXREDVAL(pixel) > FXBLUEVAL(pixel) + 40) { redRootIcon = true; break; }
+    }
+    assert(redRootIcon);
     if (getenv("SWORDFISH_TEST_MAIN_TOOLBAR_ONLY"))
     {
         FXString wrapped = "1;" + FXStringVal(LAYOUT_SIDE_TOP) + ";" + FXStringVal(LAYOUT_DOCK_NEXT);

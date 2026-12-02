@@ -8,6 +8,7 @@ mkdir -p "$scratch/usr/bin" "$scratch/usr/share/swordfish/icons" "$scratch/manua
     "$scratch/fixture/folder" "$scratch/home/config/swordfish"
 cp "$root/swordfishrc" "$scratch/home/config/swordfish/swordfishrc"
 ln -s "$root/icons/default-theme" "$scratch/usr/share/swordfish/icons/default-theme"
+ln -s "$root/icons/system-icon-map.txt" "$scratch/usr/share/swordfish/icons/system-icon-map.txt"
 ln -s "$root/icons/preferences" "$scratch/usr/share/swordfish/icons/preferences"
 ln -s "$root/textures" "$scratch/usr/share/swordfish/textures"
 ln -s "$root/patterns" "$scratch/usr/share/swordfish/patterns"

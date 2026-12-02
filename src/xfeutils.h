@@ -757,7 +757,7 @@ FXbool xf_filemimetype(FXWindow*, const FXString&, FXString&);
 FXString xf_commandprogram(const FXString&);
 FXString xf_getcommandoutput(FXString);
 FXIcon* xf_loadiconfile(FXApp*, const FXString, const FXString, const double, const FXColor,
-                        const FXbool blend = true);
+                        const FXbool blend = true, const FXbool upscale = false);
 
 FXString xf_truncline(FXString, FXuint);
 FXString xf_multilines(FXString, FXuint);

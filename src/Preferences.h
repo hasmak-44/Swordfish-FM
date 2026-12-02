@@ -58,10 +58,18 @@ private:
     friend class ThemeWorkflowRegression;
     FXList* themesList = NULL;
     FXTextField* iconpath = NULL;
-    FXListBox* iconthemelist = NULL;
+    struct IconThemeEntry
+    {
+        FXString path;
+        FXString name;
+        FXint category;
+    };
+    FXList* iconthemelist = NULL;
+    FXListBox* iconthemecategory = NULL;
+    FXTextField* iconthemesearch = NULL;
+    FXLabel* iconthemestatus = NULL;
+    std::vector<IconThemeEntry> iconthemes;
     std::vector<FXString> iconthemepaths;
-    std::vector<SystemTheme> iconthemesystem;
-    std::vector<int> iconthemesysindex;
     ProgramChoice* txtviewer = NULL;
     ProgramChoice* txteditor = NULL;
     ProgramChoice* filecomparator = NULL;
@@ -369,6 +377,8 @@ public:
         ID_NORMALFONT,
         ID_TEXTFONT,
         ID_ICON_THEME,
+        ID_ICON_THEME_FILTER,
+        ID_ICON_THEME_PREVIEWS,
         ID_TRASH_BYPASS,
         ID_CONFIRM_TRASH,
         ID_CONFIRM_DEL_EMPTYDIR,
@@ -466,7 +476,10 @@ public:
     FXbool importThemeTiles(const FXString&, const FXString&);
     long onUpdThemeExport(FXObject*, FXSelector, void*);
     long onCmdIconTheme(FXObject*, FXSelector, void*);
+    long onFilterIconThemes(FXObject*, FXSelector, void*);
+    long onIconThemePreviews(FXObject*, FXSelector, void*);
     void fillIconThemeList();
+    void showIconThemeList();
     void selectIconTheme();
     void fillLanguageList();
     long onCmdNormalFont(FXObject*, FXSelector, void*);

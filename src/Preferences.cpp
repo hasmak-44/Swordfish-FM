@@ -29,6 +29,7 @@
 #include "Preferences.h"
 #include "HistInputDialog.h"
 #include "SystemIntegration.h"
+#include "SystemIcons.h"
 #include "CustomActionsUI.h"
 #include <FXPNGIcon.h>
 #include "ThemeEditor.h"
@@ -37,12 +38,65 @@
 #include <set>
 #include "ProfileBackup.h"
 
+extern FXString execpath;
+
 ProgramChoice::ProgramChoice(FXComposite* parent) :
     ComboBox(parent, 30, false, false, NULL, 0, COMBOBOX_NORMAL |
              LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW | LAYOUT_FILL_X)
 {
     setNumVisible(8);
 }
+
+class IconThemeItem : public FXListItem
+{
+    FXIcon* previews[5] = {};
+    FXbool loaded = false;
+public:
+    explicit IconThemeItem(const FXString& text) : FXListItem(text) {}
+    ~IconThemeItem() override
+    {
+        for (FXIcon* preview : previews) delete preview;
+    }
+    FXint getWidth(const FXList*) const override { return 360; }
+    FXint getHeight(const FXList* list) const override { return FXMAX(36, list->getFont()->getFontHeight() + 8); }
+    FXbool isLoaded() const { return loaded; }
+    void load(FXApp* app, const FXString& path)
+    {
+        static const char* const names[] = {"minifolderhome.png", "minifolderdownload.png",
+                                           "minifolderimages.png", "zip_16x16.png", "minifolder.png"};
+        const FXString fallback = xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme");
+        for (FXuint i = 0; i < ARRAYNUMBER(names); ++i)
+        {
+            previews[i] = xf_loadiconfile(app, path, names[i], 1.5, 0, false, true);
+            if (!previews[i] && path != fallback)
+                previews[i] = xf_loadiconfile(app, fallback, names[i], 1.5, 0, false);
+            if (!previews[i]) appLog(APP_LOG_ERRORS, "icon-theme-preview-load-failed", path + "/" + names[i]);
+        }
+        loaded = true;
+    }
+protected:
+    void draw(const FXList* list, FXDC& dc, FXint x, FXint y, FXint w, FXint h) override
+    {
+        dc.setForeground(isSelected() ? list->getSelBackColor() : list->getBackColor());
+        dc.fillRectangle(x, y, w, h);
+        dc.setForeground(isSelected() ? list->getSelTextColor() : list->getTextColor());
+        FXFont* font = list->getFont();
+        dc.setFont(font);
+        FXString text = label;
+        const FXint textWidth = FXMAX(0, w - 164);
+        if (font->getTextWidth(text.text(), text.length()) > textWidth)
+        {
+            while (!text.empty() && font->getTextWidth((text + "...").text(), text.length() + 3) > textWidth)
+                text.trunc(text.dec(text.length()));
+            text += "...";
+        }
+        dc.drawText(x + 5, y + (h - font->getFontHeight()) / 2 + font->getFontAscent(), text);
+        for (FXuint i = 0; i < ARRAYNUMBER(previews); ++i)
+            if (previews[i])
+                dc.drawIcon(previews[i], x + w - 154 + i * 30 + (24 - previews[i]->getWidth()) / 2,
+                            y + (h - previews[i]->getHeight()) / 2);
+    }
+};
 
 void ProgramChoice::addApplication(const FXString& name, const FXString& command)
 {
@@ -94,7 +148,6 @@ FXString ProgramChoice::getText() const
 
 // Main window
 extern FXMainWindow* mainWindow;
-extern FXString execpath;
 extern FXString xdgconfighome;
 
 static const char* const themeColorKeys[NUM_COLORS] = {
@@ -751,11 +804,13 @@ void PreferencesBox::show(FXuint placement)
            FXMAX(getHeight(), FXMIN(740, FXMAX(160, getRoot()->getHeight() - 100))));
     DialogBox::show(placement);
     onFilter(NULL, 0, NULL);
+    getApp()->addTimeout(this, ID_ICON_THEME_PREVIEWS, 100);
 }
 
 PreferencesBox::~PreferencesBox()
 {
     getApp()->removeTimeout(this, ID_BACKUP_CHECK);
+    getApp()->removeTimeout(this, ID_ICON_THEME_PREVIEWS);
     for (CategoryPage& page : categories)
     {
         delete page.icon;
@@ -894,6 +949,10 @@ FXDEFMAP(PreferencesBox) PreferencesMap[] =
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_TEXTFONT, PreferencesBox::onCmdTextFont),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_THEME, PreferencesBox::onCmdTheme),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_ICON_THEME, PreferencesBox::onCmdIconTheme),
+    FXMAPFUNC(SEL_CHANGED, PreferencesBox::ID_ICON_THEME, PreferencesBox::onCmdIconTheme),
+    FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_ICON_THEME_FILTER, PreferencesBox::onFilterIconThemes),
+    FXMAPFUNC(SEL_CHANGED, PreferencesBox::ID_ICON_THEME_FILTER, PreferencesBox::onFilterIconThemes),
+    FXMAPFUNC(SEL_TIMEOUT, PreferencesBox::ID_ICON_THEME_PREVIEWS, PreferencesBox::onIconThemePreviews),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_START_HOMEDIR, PreferencesBox::onCmdStartDir),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_START_CURRENTDIR, PreferencesBox::onCmdStartDir),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_START_LASTDIR, PreferencesBox::onCmdStartDir),
@@ -1977,9 +2036,24 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     spindpi->setValue(uidpi);
 
     // Find iconpath from the Xfe registry settings or set it to default
+    iconPage->setLayoutHints(iconPage->getLayoutHints() | LAYOUT_FILL_Y);
     FXGroupBox* group2 = new FXGroupBox(iconPage, _("Icon Theme"),
-                                        GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
-    iconthemelist = new FXListBox(group2, this, ID_ICON_THEME, FRAME_SUNKEN | FRAME_THICK | LAYOUT_FILL_X);
+                                        GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    FXHorizontalFrame* iconfilters = new FXHorizontalFrame(group2, LAYOUT_FILL_X, 0, 0, 0, 0, 0, 0, 0, 0);
+    iconthemecategory = new FXListBox(iconfilters, this, ID_ICON_THEME_FILTER, FRAME_SUNKEN | FRAME_THICK);
+    iconthemecategory->appendItem(_("All"));
+    iconthemecategory->appendItem(_("Built in"));
+    iconthemecategory->appendItem(_("System"));
+    iconthemecategory->appendItem(_("User"));
+    iconthemecategory->setCurrentItem(0);
+    new FXLabel(iconfilters, _("Search:"), NULL, JUSTIFY_LEFT);
+    iconthemesearch = new FXTextField(iconfilters, 12, this, ID_ICON_THEME_FILTER, TEXTFIELD_NORMAL | LAYOUT_FILL_X);
+    iconthemesearch->setTipText(_("Search icon themes"));
+    iconthemestatus = new FXLabel(group2, _("No icon themes match the filter."), NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
+    iconthemestatus->hide();
+    iconthemelist = new FXList(group2, this, ID_ICON_THEME,
+                               LIST_SINGLESELECT | FRAME_SUNKEN | FRAME_THICK | LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    iconthemelist->setNumVisible(6);
 
     // The selected path is kept in a hidden field used by the apply/cancel logic
     iconpath = new FXTextField(group2, 1, NULL, 0, TEXTFIELD_NORMAL);
@@ -2886,11 +2960,12 @@ long PreferencesBox::onCmdTheme(FXObject* sender, FXSelector sel, void* ptr)
 }
 
 
-// Add a theme folder to the list if it contains Swordfish icons
+// Add a Swordfish or Freedesktop icon theme folder to the list
 static void addIconTheme(std::vector<FXString>& paths, const FXString& dir)
 {
     FXString real = xf_realpath(dir);
-    if (!xf_isdirectory(real) || !xf_existfile(real + "/bigfolder.png"))
+    if (!xf_isdirectory(real) ||
+        (!xf_existfile(real + "/bigfolder.png") && !isFreedesktopIconTheme(real)))
     {
         return;
     }
@@ -2930,67 +3005,113 @@ static void scanIconThemes(std::vector<FXString>& paths, const FXString& parent)
 }
 
 
-// Build the list of available icon themes (names only)
+// Discover available icon themes once; filtering only rebuilds visible rows.
 void PreferencesBox::fillIconThemeList()
 {
-    iconthemepaths.clear();
-    iconthemesystem.clear();
-    iconthemesysindex.clear();
-    iconthemelist->clearItems();
-
-    scanIconThemes(iconthemepaths, xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons"));
+    iconthemes.clear();
+    std::vector<FXString> paths;
+    scanIconThemes(paths, xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons"));
+    auto addPaths = [this](const std::vector<FXString>& found, FXint category)
+    {
+        for (const FXString& path : found)
+        {
+            bool duplicate = false;
+            for (const IconThemeEntry& entry : iconthemes)
+                if (entry.path == path) { duplicate = true; break; }
+            if (duplicate) continue;
+            FXString name = FXPath::name(path);
+            if (name.length() > 6 && name.rafter('-') == "theme") name = name.rbefore('-');
+            if (!name.empty()) name.replace(0, 1, FXString(name.left(1)).upper());
+            iconthemes.push_back({path, name, category});
+        }
+    };
+    addPaths(paths, 1);
+    paths.clear();
     const char* portabledata = getenv("SWORDFISH_PORTABLE_DATA");
     if (portabledata && *portabledata)
-    {
-        scanIconThemes(iconthemepaths, FXString(portabledata) + "/themes");
-    }
-    scanIconThemes(iconthemepaths, FXPath::directory(systemThemeFolder("x")));
-
-    // Keep a currently configured theme that lives elsewhere
-    addIconTheme(iconthemepaths, oldiconpath);
-
-    std::vector<FXString> names;
-    for (size_t i = 0; i < iconthemepaths.size(); i++)
-    {
-        FXString name = FXPath::name(iconthemepaths[i]);
-        FXString suffix = systemThemeSuffix();
-        if (name.length() > 6 && name.rafter('-') == "theme")
-        {
-            name = name.rbefore('-');
-        }
-        else if (name.length() > suffix.length() && name.right(suffix.length()) == suffix)
-        {
-            name = name.left(name.length() - suffix.length()) + " (system)";
-        }
-        if (name.length() > 0)
-        {
-            name.replace(0, 1, FXString(name.left(1)).upper());
-        }
-        names.push_back(name);
-        iconthemesysindex.push_back(-1);
-    }
-
-    // Installed system themes are read from their original directories.
+        scanIconThemes(paths, FXString(portabledata) + "/themes");
+    scanIconThemes(paths, FXPath::directory(systemThemeFolder("x")));
+    addPaths(paths, 3);
     std::vector<SystemTheme> installed;
     scanSystemThemes(installed);
-    for (size_t i = 0; i < installed.size(); i++)
+    const FXString home = xf_realpath(FXSystem::getHomeDirectory());
+    const char* datahome = getenv("SWORDFISH_HOST_XDG_DATA_HOME");
+    if (!datahome) datahome = getenv("XDG_DATA_HOME");
+    const FXString usericons = datahome && *datahome ? xf_realpath(FXString(datahome) + "/icons") : FXString::null;
+    for (const SystemTheme& theme : installed)
     {
-        FXString dir = xf_realpath(installed[i].dir);
-        if (std::find(iconthemepaths.begin(), iconthemepaths.end(), dir) != iconthemepaths.end())
-        {
-            continue;
-        }
-        iconthemepaths.push_back(dir);
-        names.push_back(installed[i].name + " (system)");
-        iconthemesysindex.push_back(-1);
+        const FXString dir = xf_realpath(theme.dir);
+        bool duplicate = false;
+        for (const IconThemeEntry& entry : iconthemes)
+            if (entry.path == dir) { duplicate = true; break; }
+        if (duplicate) continue;
+        const bool user = dir.left(home.length() + 1) == home + "/" ||
+                          (!usericons.empty() && FXPath::directory(dir) == usericons);
+        iconthemes.push_back({dir, theme.name, user ? 3 : 2});
     }
+    paths.clear();
+    addIconTheme(paths, oldiconpath);
+    addPaths(paths, 3);
+    std::stable_sort(iconthemes.begin(), iconthemes.end(),
+                     [](const IconThemeEntry& a, const IconThemeEntry& b) { return a.category < b.category; });
+    showIconThemeList();
+}
 
-    for (size_t i = 0; i < names.size(); i++)
+void PreferencesBox::showIconThemeList()
+{
+    const FXint category = iconthemecategory->getCurrentItem();
+    const FXString query = iconthemesearch->getText().trim().lower();
+    iconthemelist->clearItems();
+    iconthemepaths.clear();
+    const char* categories[] = {"", _("Built in"), _("System"), _("User")};
+    for (const IconThemeEntry& entry : iconthemes)
     {
-        iconthemelist->appendItem(names[i]);
+        if (category > 0 && category != entry.category) continue;
+        if (!query.empty() && FXString(entry.name).lower().find(query) < 0 &&
+            FXString(entry.path).lower().find(query) < 0) continue;
+        iconthemepaths.push_back(entry.path);
+        iconthemelist->appendItem(new IconThemeItem(entry.name + " (" + categories[entry.category] + ")"));
     }
-    iconthemelist->setNumVisible(FXMIN((int)iconthemepaths.size(), 10));
+    if (iconthemepaths.empty()) iconthemestatus->show();
+    else iconthemestatus->hide();
     selectIconTheme();
+}
+
+long PreferencesBox::onFilterIconThemes(FXObject*, FXSelector, void*)
+{
+    showIconThemeList();
+    if (shown()) getApp()->addTimeout(this, ID_ICON_THEME_PREVIEWS, 1);
+    return 1;
+}
+
+long PreferencesBox::onIconThemePreviews(FXObject*, FXSelector, void*)
+{
+    if (!shown()) return 1;
+    FXbool visible = true;
+    for (FXWindow* window = iconthemelist; window; window = window->getParent())
+        if (!window->shown()) { visible = false; break; }
+    if (!visible)
+    {
+        getApp()->addTimeout(this, ID_ICON_THEME_PREVIEWS, 400);
+        return 1;
+    }
+    bool remaining = false, loaded = false;
+    for (FXint i = 0; i < iconthemelist->getNumItems(); ++i)
+    {
+        IconThemeItem* item = static_cast<IconThemeItem*>(iconthemelist->getItem(i));
+        if (!item->isLoaded())
+        {
+            remaining = true;
+            if (!loaded && iconthemelist->isItemVisible(i))
+            {
+                item->load(getApp(), iconthemepaths[i]);
+                iconthemelist->updateItem(i);
+                loaded = true;
+            }
+        }
+    }
+    if (remaining) getApp()->addTimeout(this, ID_ICON_THEME_PREVIEWS, loaded ? 10 : 400);
+    return 1;
 }
 
 
@@ -3067,11 +3188,14 @@ void PreferencesBox::fillLanguageList()
 void PreferencesBox::selectIconTheme()
 {
     FXString current = xf_realpath(iconpath->getText());
+    iconthemelist->killSelection();
+    iconthemelist->setCurrentItem(-1);
     for (size_t i = 0; i < iconthemepaths.size(); i++)
     {
         if (iconthemepaths[i] == current)
         {
             iconthemelist->setCurrentItem((int)i);
+            iconthemelist->selectItem((int)i);
             return;
         }
     }

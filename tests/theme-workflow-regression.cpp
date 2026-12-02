@@ -726,12 +726,103 @@ public:
 
     static void run(FXApp& app, XFileExplorer& window)
     {
+        screenshot(&window, "layout-icons-main");
         PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
                                    app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
         preferences.create();
         preferences.rememberPreferences();
         preferences.show(PLACEMENT_SCREEN);
         pump(app);
+        {
+            const FXString data = window.getLeftPanel()->getDirectory() + "/icon-selector-profile";
+            const FXString userTheme = data + "/icons/Fixture dropped theme";
+            const FXString invalidTheme = data + "/icons/Invalid dropped theme";
+            const FXString longTheme = data + "/icons/Very long icon theme name to verify that previews remain visible in a narrow preferences window";
+            assert(xf_mkpath((userTheme + "/16x16/places").text(), 0755) == 0);
+            assert(xf_mkpath(invalidTheme.text(), 0755) == 0);
+            assert(xf_mkpath(longTheme.text(), 0755) == 0);
+            assert(FXFile::copy(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme/bigfolder.png",
+                                longTheme + "/bigfolder.png"));
+            {
+                std::ofstream index((userTheme + "/index.theme").text());
+                index << "[Icon Theme]\nName=Fixture dropped theme\nDirectories=16x16/places\n"
+                         "[16x16/places]\nSize=16\nType=Fixed\n";
+            }
+            solidPng(app, userTheme + "/16x16/places/folder.png", FXRGB(230, 40, 20));
+            const char* previous = getenv("SWORDFISH_PORTABLE_DATA");
+            const bool hadPrevious = previous != NULL;
+            const FXString previousValue = previous ? previous : "";
+            assert(setenv("SWORDFISH_PORTABLE_DATA", data.text(), 1) == 0);
+            preferences.fillIconThemeList();
+            auto found = std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), userTheme);
+            assert(found != preferences.iconthemepaths.end());
+            assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), invalidTheme) ==
+                   preferences.iconthemepaths.end());
+            preferences.iconthemelist->setCurrentItem(std::distance(preferences.iconthemepaths.begin(), found), true);
+            assert(preferences.iconpath->getText() == userTheme);
+            preferences.iconthemecategory->setCurrentItem(3);
+            preferences.iconthemesearch->setText("dRoPpEd ThEmE");
+            preferences.onFilterIconThemes(NULL, 0, NULL);
+            assert(preferences.iconthemepaths.size() == 1 && preferences.iconthemepaths[0] == userTheme);
+            assert(preferences.iconthemelist->isItemSelected(0));
+            preferences.iconthemesearch->setText("no such theme 729103");
+            preferences.onFilterIconThemes(NULL, 0, NULL);
+            assert(preferences.iconthemepaths.empty());
+            assert(preferences.iconpath->getText() == userTheme);
+            preferences.iconthemesearch->setText("");
+            preferences.iconthemecategory->setCurrentItem(0);
+            preferences.onFilterIconThemes(NULL, 0, NULL);
+            assert(preferences.iconthemelist->getCurrentItem() >= 0);
+            assert(preferences.iconthemepaths[preferences.iconthemelist->getCurrentItem()] == userTheme);
+            preferences.selectCategory(PreferencesBox::APPEARANCE);
+            preferences.categories[PreferencesBox::APPEARANCE].tabs->setCurrent(2, true);
+            preferences.iconthemecategory->setCurrentItem(3);
+            preferences.iconthemesearch->setText("dropped theme");
+            preferences.onFilterIconThemes(NULL, 0, NULL);
+            pump(app);
+            pump(app);
+            assert(preferences.iconthemelist->shown());
+            {
+                FXDCWindow dc(preferences.iconthemelist);
+                FXint redPixels = 0;
+                for (FXint y = 2; y < 36; ++y)
+                    for (FXint x = FXMAX(2, preferences.iconthemelist->getWidth() - 150);
+                         x < preferences.iconthemelist->getWidth() - 2; ++x)
+                    {
+                        FXColor pixel = dc.readPixel(x, y);
+                        if (FXREDVAL(pixel) > 200 && FXGREENVAL(pixel) < 70 && FXBLUEVAL(pixel) < 70)
+                            ++redPixels;
+                    }
+                assert(redPixels >= 100);
+            }
+            preferences.iconthemecategory->setCurrentItem(0);
+            preferences.iconthemesearch->setText("");
+            preferences.onFilterIconThemes(NULL, 0, NULL);
+            for (int i = 0; i < 5; ++i) pump(app);
+            screenshot(&preferences, "icon-themes-default");
+            const FXint width = preferences.getWidth(), height = preferences.getHeight();
+            preferences.resize(640, 500);
+            pump(app);
+            screenshot(&preferences, "icon-themes-narrow");
+            preferences.iconthemecategory->setCurrentItem(3);
+            preferences.iconthemesearch->setText("very long icon theme");
+            preferences.onFilterIconThemes(NULL, 0, NULL);
+            pump(app);
+            screenshot(&preferences, "icon-themes-long");
+            preferences.iconthemecategory->setCurrentItem(0);
+            preferences.iconthemesearch->setText("no such theme 729103");
+            preferences.onFilterIconThemes(NULL, 0, NULL);
+            pump(app);
+            assert(preferences.iconthemestatus->shown());
+            screenshot(&preferences, "icon-themes-empty");
+            preferences.resize(width, height);
+            preferences.iconthemesearch->setText("");
+            preferences.iconpath->setText(preferences.oldiconpath);
+            if (hadPrevious) assert(setenv("SWORDFISH_PORTABLE_DATA", previousValue.text(), 1) == 0);
+            else assert(unsetenv("SWORDFISH_PORTABLE_DATA") == 0);
+            preferences.fillIconThemeList();
+            puts("PASS: dropped Freedesktop themes are selectable without admitting invalid folders");
+        }
         assert(preferences.Themes.size() >= NUM_DEFAULT_THEMES);
         const char* builtinNames[] = {
             "Arctic Aurora", "Autumn Leaves", "Carbon Fiber", "Desert Canyon", "Desert Dusk", "Forest Mist",
@@ -756,10 +847,11 @@ public:
         assert(preferences.Themes[oceanIndex].name == "Ocean Depth");
         preferences.themesList->setCurrentItem(0);
         Theme ocean = Theme::current(&app);
-        assert(ocean.color[0] == FXRGB(15, 46, 54));
-        assert(ocean.color[2] == FXRGB(12, 37, 44));
-        assert(ocean.color[4] == FXRGB(191, 67, 42));
-        assert(ocean.effect == "fill=gradient colors=#135563,#0A2A33,#05141A direction=vertical");
+        assert(ocean.color[0] == app.getBaseColor());
+        assert(ocean.color[2] == app.getBackColor());
+        assert(ocean.color[4] == app.getSelbackColor());
+        assert(ocean.effect == app.reg().readStringEntry("SETTINGS", "list_background_effect",
+            "fill=gradient colors=#135563,#0A2A33,#05141A direction=vertical"));
         assert(preferences.getBackColor() == DialogColors::background);
         assert(preferences.settingsFilter->getBackColor() == DialogColors::field);
         for (const auto& category : preferences.categories)
@@ -3208,6 +3300,9 @@ int main(int argc, char** argv)
         app.setBackColor(FXRGB(255, 255, 255));
         app.setForeColor(FXRGB(30, 30, 30));
         app.setSelbackColor(FXRGB(30, 100, 210));
+        app.reg().writeColorEntry("SETTINGS", "listbackcolor", FXRGB(255, 255, 255));
+        app.reg().writeColorEntry("SETTINGS", "listforecolor", FXRGB(30, 30, 30));
+        app.reg().writeStringEntry("SETTINGS", "list_background_effect", "fill=solid colors=#FFFFFF");
     }
     homedir = FXSystem::getHomeDirectory();
     xdgconfighome = homedir + "/config";

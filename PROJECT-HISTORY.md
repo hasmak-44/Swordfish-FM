@@ -5084,6 +5084,10 @@ partial and must not be described as Freedesktop-compliant or release-ready.
   horizontal. The current one-pane fullscreen stand-in is wrong. Develop the
   family in multiple sizes and colors, show it to the user for review before
   integrating it, and keep Swordfish branding distinct from generic icons.
+  The user approved an Xfe 2.1.1-inspired version with filled toolbar areas,
+  outlined panes, no internal dashes and no folder overlay. Retain the
+  Swordfish-specific new-window and red root-window icons with multiple sizes
+  as well; do not map them to generic Freedesktop icons.
 - Preferences > Appearance > Icons should provide a resizable, scrollable
   theme selector. Each row has the theme name on the left and at least five
   consistent, true-color preview icons on the right (for example Home,
@@ -5111,6 +5115,24 @@ source of truth where their five-theme or conversion choices conflict above.
   index cache and a map-file cache. Lookup skips dangling assets. This has
   not been audited for full FDO compliance, scale/threshold behavior,
   symbolic colors, cache invalidation or all theme lookup precedence rules.
+  The local follow-up also searches split theme directories across host roots
+  and falls back to hicolor; targeted fixtures check root precedence.
+- `icons/system-icon-map.txt` is the current per-name mapping report. Of 389
+  regular PNGs in `icons/default-theme`, 345 have mappings and 44 retain the
+  original Swordfish fallback. These include the six layout controls,
+  panel switch/synchronization and layout modes, branding and sized launch
+  assets, docking controls, status indicators, and line-number/wrap states.
+  Compare, tree expand/collapse and archive-close retain their own artwork
+  rather than receiving misleading generic mappings. Invert selection,
+  lowercase, color picker, file dialog, close-filter, Bugs and BitTorrent file
+  icons now have specific or suitable mappings. Character-device, FIFO,
+  socket and removable ZIP media use corresponding icon names. The mapping
+  and supported-size behavior still require a complete semantic audit.
+  PNG dimensions in the fallback set are: 8x8 (6), 16x16 (201), 17x14 (2),
+  17x17 (1), 18x16 (10), 18x18 (1), 18x19 (1), 18x20 (1), 20x16 (1),
+  20x17 (2), 20x20 (4), 26x21 (2), 32x32 (134), 34x28 (2), 36x30 (7),
+  36x35 (1), 36x36 (1), 40x20 (5), 40x24 (1) and 48x48 (6). These are asset
+  dimensions, not a claim that FDO scale and threshold matching is complete.
 - `src/xfeutils.cpp` teaches `xf_loadiconfile` to recognize a FDO theme path,
   map a legacy icon filename through `icons/system-icon-map.txt`, load the
   selected source asset via the existing custom-action image loader, and
@@ -5124,12 +5146,16 @@ source of truth where their five-theme or conversion choices conflict above.
   coverage still needs auditing.
 - `src/Preferences.cpp` now records installed `SystemTheme::dir` directly
   instead of a `systemThemeFolder()` conversion output; the conversion
-  progress dialog/call was removed from selection. The old dropdown remains.
-  The new preview selector and complete user-theme discovery are not done.
+  progress dialog/call was removed from selection. The replacement selector
+  supports category and search filters, resizable rows, five lazily loaded
+  true-color previews and pending selection across filters. It extends
+  folder discovery to valid Freedesktop themes under `portable-data/icons/`
+  and elsewhere, without copying them; the Theme Workflow regression verifies
+  selection of a dropped fixture and rejection of an invalid folder.
 - `src/icons.cpp` accepts valid FDO theme paths in portable startup even when
-  outside the bundle. The root-mode Swordfish-specific `minixferoot.png` now
-  falls back to the bundled default for FDO themes; review whether this should
-  later use a standard FDO icon while preserving root-mode warning behavior.
+  outside the bundle. Six generated layout icons follow the approved design;
+  the Swordfish new-window and red root-window launch icons are retained with
+  1x, 1.5x and 2x artwork (17x14, 26x21 and 34x28 pixels).
 - `src/Makefile.am` adds `SystemIcons.cpp` to companion targets because the
   shared icon loader in `xfeutils.cpp` references it. Generated autotools
   files were regenerated; preserve existing source-list changes for current
@@ -5177,6 +5203,13 @@ so `./src/swordfish` fails to open `:0.0`; use Xvfb for GUI checks. Do not
 use short terminal timeouts for builds/tests: report the actual command
 result, and distinguish command completion from a terminal crash.
 
+For the later local selector/layout and resolver changes, a staged native
+rebuild, the Custom Actions GUI regression, and the light and dark Theme
+Workflow regressions passed. The independent visual review found that two
+layout icons were hard to distinguish; the vertical icon was revised to show
+two separate outlined panes. These checks do not complete the bundled-theme
+or FDO audits below.
+
 #### Remaining work, in order
 
 1. Expand the icon audit across application icons and file types. Current
@@ -5184,20 +5217,27 @@ result, and distinguish command completion from a terminal crash.
    assets, PNG/SVG/XPM, portable user roots and no persistent SVG cache.
    System-root precedence, root-mode behavior, broader association coverage
    and all cache/no-write paths still need review.
-2. Produce the requested full legacy-icon-to-FDO-name mapping and supported
-   size-coverage report before claiming compliance. Earlier exploratory counts
-   were 385 regular default-theme PNG files and 350 map keys, with aliases
-   separate; independently verify these numbers and classify unmatched icons.
-3. Implement the category/search/theme-row selector, consistent true-color
-   preview samples, selection persistence and Cancel behavior. Load previews
-   efficiently for large system themes.
+2. Finish the semantic audit and supported-size coverage report. The verified
+   inventory is 389 regular default-theme PNG files: 345 mapped keys and 44
+   intentional Swordfish-specific or otherwise unmapped assets. Keep the
+   report current as icon mappings change; do not claim full compliance yet.
+3. Finish visual review of the selector and generated toolbar icons, including
+   light/dark screenshots and selection/Cancel behavior.
 4. Select six bundled themes, verify licenses/attributions, package them with
    notices, test light/dark use, and measure package/startup cost. Retain the
    legacy fallback until coverage and migration checks pass.
-5. Design the six layout icons and present the family to the user before
-   integrating it.
+5. Verify the approved layout icons and retained launch icons at the supported
+   sizes in the running interface.
 6. Validate installed/native layouts and update the manual
    and changelog. Do not make a new portable build or publish without approval.
+
+Bundled-theme investigation: GNOME Colors upstream commit
+`578c167e17d76a6ba74034e897e5980999c5a212` contains Human, Brave, Wise, Wine
+and Dust variants and their shared inherited theme. These are candidates, not
+yet bundled or selected as defaults. The source includes multiple copyright
+and license notices, including GPL and GNOME icon LGPL/CC-BY-SA terms; verify
+and ship the applicable notices along with any selected assets. A symbolic
+theme, correct symbolic coloring, installation and migration remain open.
 
 #### Session interruptions and Codespace transfer
 

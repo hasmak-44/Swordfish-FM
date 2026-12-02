@@ -775,9 +775,10 @@ The selection uses a relocatable reference, so a copied profile keeps its
 selected user theme or bundled theme when that theme is present in the new
 bundle. Older portable icon paths are migrated when recognizable; an
 unavailable theme is reported and the default is selected.
-Installed system icon themes (freedesktop layout, from `/usr/share/icons`,
-`~/.local/share/icons` and the host data directories) are listed as
-"Name (system)". Swordfish reads these themes from their original directories
+In Preferences > Appearance > Icons, use the category and search controls to
+find a theme; each row previews its icons. Installed system icon themes
+(freedesktop layout, from `/usr/share/icons`, `~/.local/share/icons` and the
+host data directories) appear under System or User. Swordfish reads them from their original directories
 and maps its legacy icon names with
 `usr/share/swordfish/icons/system-icon-map.txt`. It does not copy or convert
 system themes or keep a generated theme cache; SVG icons are rendered for

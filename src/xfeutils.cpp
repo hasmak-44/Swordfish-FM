@@ -3110,7 +3110,7 @@ FXString xf_getcommandoutput(FXString cmd)
 
 // Load a PNG icon from a file in the icon path
 FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString iconname,
-                        const double scalefrac, const FXColor blendcolor, const FXbool blend)
+                        const double scalefrac, const FXColor blendcolor, const FXbool blend, const FXbool upscale)
 {
     // Icon name is empty
     if (iconname.length() == 0)
@@ -3137,7 +3137,7 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
         FXString themedfile = resolveMappedFreedesktopIcon(iconpath, iconname, targetSize, mapfile);
         if (!themedfile.empty())
         {
-            FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize, false);
+            FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize, false, upscale);
             if (themed)
             {
                 if (blend) themed->blend(blendcolor);

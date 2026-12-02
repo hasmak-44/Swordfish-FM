@@ -241,6 +241,10 @@ extern FXIcon* dockfreeicon;
 enum DeviceSymbol { DEVICE_SYMBOL_MOUNT, DEVICE_SYMBOL_UNMOUNT, DEVICE_SYMBOL_EJECT };
 void drawDeviceSymbol(FXDC& dc, FXApp* app, DeviceSymbol symbol, FXint x, FXint y, FXint size, FXColor background);
 
+enum LayoutSymbol { LAYOUT_ONE, LAYOUT_TREE_ONE, LAYOUT_TWO, LAYOUT_TREE_TWO, LAYOUT_VERTICAL, LAYOUT_HORIZONTAL };
+FXIcon* xf_layouticon(FXApp* app, LayoutSymbol symbol, FXint size, FXColor background);
+FXIcon* xf_loadwindowicon(FXApp* app, const FXString& iconpath, FXbool root, FXdouble scale, FXColor background);
+
 // Toolbar icon sizes, chosen in Preferences: 16 = theme size, 24 = smoothed 1.5x, 32 = exact 2x
 FXint xf_toolbariconsize(FXApp* app, const char* key);
 // New icon enlarged for a toolbar of the given size, or NULL when no enlargement is needed

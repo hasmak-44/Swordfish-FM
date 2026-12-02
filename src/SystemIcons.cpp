@@ -323,7 +323,7 @@ namespace
             }
             else if (f.size == side)
             {
-                exact = &f;
+                if (!exact) exact = &f;
             }
             else if (f.size > side)
             {
@@ -670,19 +670,23 @@ FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name,
 
     std::vector<FXString> chain;
     inheritanceChain(roots, FXPath::name(xf_realpath(directory)), chain);
+    inheritanceChain(roots, "hicolor", chain);
     for (size_t i = 0; i < chain.size(); ++i)
     {
-        const FXString theme = locateTheme(roots, chain[i]);
-        const ThemeIndex* index = theme.empty() ? NULL : indexedTheme(theme);
-        if (!index) continue;
-        ThemeIndex::const_iterator icon = index->find(name.text());
-        if (icon == index->end()) continue;
         std::vector<IconFile> usable;
-        for (size_t f = 0; f < icon->second.size(); ++f)
+        for (size_t r = 0; r < roots.size(); ++r)
         {
-            struct stat info;
-            if (stat(icon->second[f].path.text(), &info) == 0 && S_ISREG(info.st_mode))
-                usable.push_back(icon->second[f]);
+            const FXString theme = roots[r] + "/" + chain[i];
+            if (!xf_isdirectory(theme)) continue;
+            const ThemeIndex* index = indexedTheme(theme);
+            ThemeIndex::const_iterator icon = index->find(name.text());
+            if (icon == index->end()) continue;
+            for (size_t f = 0; f < icon->second.size(); ++f)
+            {
+                struct stat info;
+                if (stat(icon->second[f].path.text(), &info) == 0 && S_ISREG(info.st_mode))
+                    usable.push_back(icon->second[f]);
+            }
         }
         const IconFile* file = pickFile(usable, size);
         if (file) return file->path;
@@ -892,7 +896,7 @@ FXString customActionIconPath(const FXString& value)
     return path;
 }
 
-FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool cacheSvg)
+FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool cacheSvg, bool upscale)
 {
     if (value.empty() || side < 1) { return NULL; }
     FXString path = value.left(6) == "theme:" ? resolveSystemActionIcon(app, value.mid(6, value.length() - 6)) :
@@ -956,7 +960,7 @@ FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool
     if (!image) { return NULL; }
     FXint width = image->getWidth(), height = image->getHeight();
     if (width < 1 || height < 1) { delete image; return NULL; }
-    if (width > side || height > side)
+    if (width > side || height > side || (upscale && width < side && height < side))
     {
         if (width >= height) { height = FXMAX(1, (FXlong)height * side / width); width = side; }
         else { width = FXMAX(1, (FXlong)width * side / height); height = side; }

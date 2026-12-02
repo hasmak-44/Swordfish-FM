@@ -420,6 +420,66 @@ static FXColor deviceSymbolColor(FXColor background)
     return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? FXRGB(0, 0, 0) : FXRGB(255, 255, 255);
 }
 
+FXIcon* xf_layouticon(FXApp* app, LayoutSymbol symbol, FXint size, FXColor background)
+{
+    if (size < 16) return NULL;
+    const FXdouble backgroundLuminance = symbolLuminance(background);
+    FXColor ink = backgroundLuminance > 0.25 ? FXRGB(23, 92, 153) : FXRGB(134, 200, 244);
+    const FXdouble inkLuminance = symbolLuminance(ink);
+    const FXdouble contrast = (FXMAX(backgroundLuminance, inkLuminance) + 0.05) /
+                              (FXMIN(backgroundLuminance, inkLuminance) + 0.05);
+    if (contrast < 3.0) ink = deviceSymbolColor(background);
+    FXColor* pixels = NULL;
+    if (!FXCALLOC(&pixels, FXColor, size * size)) return NULL;
+    auto at = [size](FXint n) { return (n * size + 16) / 32; };
+    auto rectangle = [pixels, size, ink](FXint x0, FXint y0, FXint x1, FXint y1)
+    {
+        for (FXint y = FXMAX(0, y0); y < FXMIN(size, y1); ++y)
+            for (FXint x = FXMAX(0, x0); x < FXMIN(size, x1); ++x)
+                pixels[y * size + x] = ink;
+    };
+    const FXint left = at(3), right = at(29), top = at(4), bottom = at(28);
+    const FXint thickness = FXMAX(1, (size + 8) / 16);
+    if (symbol == LAYOUT_VERTICAL)
+    {
+        const FXint innerLeft = at(13), innerRight = at(19);
+        for (const std::pair<FXint, FXint>& pane :
+             {std::make_pair(left, innerLeft), std::make_pair(innerRight, right)})
+        {
+            rectangle(pane.first, top, pane.second, at(9));
+            rectangle(pane.first, bottom - thickness, pane.second, bottom);
+            rectangle(pane.first, top, pane.first + thickness, bottom);
+            rectangle(pane.second - thickness, top, pane.second, bottom);
+        }
+    }
+    else
+    {
+        rectangle(left, top, right, top + thickness);
+        rectangle(left, bottom - thickness, right, bottom);
+        rectangle(left, top, left + thickness, bottom);
+        rectangle(right - thickness, top, right, bottom);
+        rectangle(at(4), at(5), at(28), at(9));
+    }
+    if (symbol == LAYOUT_TREE_ONE)
+        rectangle(at(12) - thickness / 2, at(9), at(12) - thickness / 2 + thickness, bottom);
+    if (symbol == LAYOUT_TWO)
+        rectangle(at(16) - thickness / 2, at(9), at(16) - thickness / 2 + thickness, bottom);
+    if (symbol == LAYOUT_TREE_TWO)
+    {
+        rectangle(at(10) - thickness / 2, at(9), at(10) - thickness / 2 + thickness, bottom);
+        rectangle(at(19) - thickness / 2, at(9), at(19) - thickness / 2 + thickness, bottom);
+    }
+    if (symbol == LAYOUT_HORIZONTAL)
+    {
+        rectangle(at(4), at(16), at(28), at(16) + thickness);
+        rectangle(at(4), at(17), at(28), at(21));
+    }
+    FXIcon* icon = new FXIcon(app, pixels, 0, IMAGE_OWNED | IMAGE_KEEP, size, size);
+    icon->blend(background);
+    icon->create();
+    return icon;
+}
+
 static FXbool insidePolygon(FXdouble x, FXdouble y, const std::vector<FXPoint>& polygon)
 {
     FXbool inside = false;
@@ -531,6 +591,27 @@ static FXIcon* loadRedIcon(FXApp* app, const FXString& iconpath, const FXString&
     icon->blend(blendcolor);
     icon->create();
     return icon;
+}
+
+FXIcon* xf_loadwindowicon(FXApp* app, const FXString& iconpath, FXbool root, FXdouble scale, FXColor background)
+{
+    const FXString basename = root ? "minixferoot" : "minixfe";
+    const FXString source = isFreedesktopIconTheme(iconpath) ?
+        xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme") : iconpath;
+    FXString name = basename + ".png";
+    FXdouble sourceScale = 1.0;
+    if (scale > 1.0)
+    {
+        const FXint size = scale <= 1.5 ? 24 : 32;
+        const FXString sized = basename + "-" + FXStringVal(size) + ".png";
+        if (xf_existfile(source + "/" + sized))
+        {
+            name = sized;
+            sourceScale = size / 16.0;
+        }
+    }
+    return root ? loadRedIcon(app, iconpath, name, scale / sourceScale, background) :
+                  xf_loadiconfile(app, iconpath, name, scale / sourceScale, background);
 }
 
 // Load all application icons as global variables
@@ -696,7 +777,7 @@ load:
     success = ((minishellicon = xf_loadiconfile(app, iconpath, "minishell.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minimoveicon = xf_loadiconfile(app, iconpath, "minimove.png", scalefrac, baseColor)) != NULL) & success;
     success = ((mininewfileicon = xf_loadiconfile(app, iconpath, "mininewfile.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minionepanelicon = xf_loadiconfile(app, iconpath, "minionepanel.png", scalefrac, baseColor)) != NULL) & success;
+    success = ((minionepanelicon = xf_layouticon(app, LAYOUT_ONE, 16 * scalefrac, baseColor)) != NULL) & success;
     success = ((minipackageicon = xf_loadiconfile(app, iconpath, "minipackage.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minipasteicon = xf_loadiconfile(app, iconpath, "minipaste.png", scalefrac, baseColor)) != NULL) & success;
     success = ((miniprefsicon = xf_loadiconfile(app, iconpath, "miniprefs.png", scalefrac, baseColor)) != NULL) & success;
@@ -721,9 +802,9 @@ load:
     success = ((minishowthumbicon = xf_loadiconfile(app, iconpath, "minishowthumb.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minismalliconsicon = xf_loadiconfile(app, iconpath, "minismallicons.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minitrashfullicon = xf_loadiconfile(app, iconpath, "minitrashfull.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minitreeonepanelicon = xf_loadiconfile(app, iconpath, "minitreeonepanel.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minitreetwopanelsicon = xf_loadiconfile(app, iconpath, "minitreetwopanels.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minitwopanelsicon = xf_loadiconfile(app, iconpath, "minitwopanels.png", scalefrac, baseColor)) != NULL) & success;
+    success = ((minitreeonepanelicon = xf_layouticon(app, LAYOUT_TREE_ONE, 16 * scalefrac, baseColor)) != NULL) & success;
+    success = ((minitreetwopanelsicon = xf_layouticon(app, LAYOUT_TREE_TWO, 16 * scalefrac, baseColor)) != NULL) & success;
+    success = ((minitwopanelsicon = xf_layouticon(app, LAYOUT_TWO, 16 * scalefrac, baseColor)) != NULL) & success;
     success = ((miniundoicon = xf_loadiconfile(app, iconpath, "miniundo.png", scalefrac, baseColor)) != NULL) & success;
     success = ((miniunmounticon = xf_loadiconfile(app, iconpath, "miniunmount.png", scalefrac, baseColor)) != NULL) & success;
     success = ((miniuppercaseicon = xf_loadiconfile(app, iconpath, "miniuppercase.png", scalefrac, baseColor)) != NULL) & success;
@@ -737,8 +818,8 @@ load:
     success = ((minitotrashicon = xf_loadiconfile(app, iconpath, "minitotrash.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minidirbackicon = xf_loadiconfile(app, iconpath, "minidirback.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minidirforwardicon = xf_loadiconfile(app, iconpath, "minidirforward.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minixferooticon = loadRedIcon(app, iconpath, "minixferoot.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minixfeicon = xf_loadiconfile(app, iconpath, "minixfe.png", scalefrac, baseColor)) != NULL) & success;
+    success = ((minixferooticon = xf_loadwindowicon(app, iconpath, true, scalefrac, baseColor)) != NULL) & success;
+    success = ((minixfeicon = xf_loadwindowicon(app, iconpath, false, scalefrac, baseColor)) != NULL) & success;
     xfedockicon = xf_loadiconfile(app, defaulticonpath, "xfe-dock.png", scalefrac, baseColor, false);
     success = (xfedockicon != NULL) & success;
     success = ((minifiledialogicon = xf_loadiconfile(app, iconpath, "minifiledialog.png", scalefrac, baseColor)) != NULL) & success;
@@ -749,8 +830,8 @@ load:
     success = ((minigraybuttonicon = xf_loadiconfile(app, iconpath, "minigraybutton.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minikeybindingsicon = xf_loadiconfile(app, iconpath, "minikeybindings.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minirestoreicon = xf_loadiconfile(app, iconpath, "minirestore.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minihorzpanelsicon = xf_loadiconfile(app, iconpath, "minihorzpanels.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((minivertpanelsicon = xf_loadiconfile(app, iconpath, "minivertpanels.png", scalefrac, baseColor)) != NULL) & success;
+    success = ((minihorzpanelsicon = xf_layouticon(app, LAYOUT_HORIZONTAL, 16 * scalefrac, baseColor)) != NULL) & success;
+    success = ((minivertpanelsicon = xf_layouticon(app, LAYOUT_VERTICAL, 16 * scalefrac, baseColor)) != NULL) & success;
     success = ((minitreeicon = xf_loadiconfile(app, iconpath, "minitree.png", scalefrac, baseColor)) != NULL) & success;
     success = ((miniplacesicon = xf_loadiconfile(app, iconpath, "miniplaces.png", scalefrac, baseColor)) != NULL) & success;
     success = ((miniupicon = xf_loadiconfile(app, iconpath, "miniup.png", scalefrac, baseColor)) != NULL) & success;
