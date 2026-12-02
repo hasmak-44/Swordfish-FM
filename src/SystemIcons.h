@@ -17,6 +17,7 @@ void scanSystemThemes(std::vector<SystemTheme>& themes);
 
 // Resolve an icon directly from a Freedesktop theme and its inherited themes.
 FXbool isFreedesktopIconTheme(const FXString& directory);
+FXbool isHiddenFreedesktopIconTheme(const FXString& directory);
 FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name, FXint size);
 FXString resolveMappedFreedesktopIcon(const FXString& directory, const FXString& legacyName, FXint size,
                                       const FXString& mapfile);

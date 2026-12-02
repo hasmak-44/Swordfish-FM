@@ -978,6 +978,12 @@ FXbool isFreedesktopIconTheme(const FXString& directory)
     return xf_existfile(index) && hasThemeDirectories(index);
 }
 
+FXbool isHiddenFreedesktopIconTheme(const FXString& directory)
+{
+    const FXString index = directory + "/index.theme";
+    return xf_existfile(index) && themeKey(index, "Hidden") == "true";
+}
+
 
 FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name, FXint size)
 {

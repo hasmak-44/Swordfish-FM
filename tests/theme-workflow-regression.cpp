@@ -733,6 +733,17 @@ public:
         preferences.rememberPreferences();
         preferences.show(PLACEMENT_SCREEN);
         pump(app);
+        const FXString bundledIconRoot = xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons");
+        const FXString bundledHuman = xf_realpath(bundledIconRoot + "/GNOME-Human");
+        const FXString bundledCommon = xf_realpath(bundledIconRoot + "/gnome-colors-common");
+        assert(isFreedesktopIconTheme(bundledHuman) && !isHiddenFreedesktopIconTheme(bundledHuman));
+        assert(isFreedesktopIconTheme(bundledCommon) && isHiddenFreedesktopIconTheme(bundledCommon));
+        assert(resolveFreedesktopIcon(bundledHuman, "accessories-text-editor", 48).contains("gnome-colors-common"));
+        assert(xf_realpath(preferences.iconpath->getText()) == bundledHuman);
+        assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), bundledHuman) !=
+               preferences.iconthemepaths.end());
+        assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), bundledCommon) ==
+               preferences.iconthemepaths.end());
         {
             const FXString data = window.getLeftPanel()->getDirectory() + "/icon-selector-profile";
             const FXString userTheme = data + "/icons/Fixture dropped theme";
@@ -3414,7 +3425,7 @@ int main(int argc, char** argv)
     assert(FXString(app.reg().readStringEntry("SETTINGS", "iconpath", "")) == systemIconTheme);
     if (hadPortable) assert(setenv("SWORDFISH_PORTABLE_DATA", previousPortableValue.text(), 1) == 0);
     else assert(unsetenv("SWORDFISH_PORTABLE_DATA") == 0);
-    app.reg().writeStringEntry("SETTINGS", "iconpath", (prefix + "/share/swordfish/icons/default-theme").text());
+    app.reg().writeStringEntry("SETTINGS", "iconpath", (prefix + "/share/swordfish/icons/GNOME-Human").text());
     app.create();
     vector_FXString paths;
     paths.push_back(fixture);

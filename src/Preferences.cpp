@@ -2964,8 +2964,13 @@ long PreferencesBox::onCmdTheme(FXObject* sender, FXSelector sel, void* ptr)
 static void addIconTheme(std::vector<FXString>& paths, const FXString& dir)
 {
     FXString real = xf_realpath(dir);
-    if (!xf_isdirectory(real) ||
-        (!xf_existfile(real + "/bigfolder.png") && !isFreedesktopIconTheme(real)))
+    if (!xf_isdirectory(real))
+    {
+        return;
+    }
+    const bool freedesktop = isFreedesktopIconTheme(real);
+    if ((!xf_existfile(real + "/bigfolder.png") && !freedesktop) ||
+        (freedesktop && isHiddenFreedesktopIconTheme(real)))
     {
         return;
     }

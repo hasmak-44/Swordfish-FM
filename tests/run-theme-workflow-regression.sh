@@ -4,11 +4,17 @@ ulimit -c 0
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 scratch=$(mktemp -d /tmp/swordfish-theme-test.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
+grep -Eq '^iconpath = .*/icons/GNOME-Human$' "$root/swordfishrc"
 mkdir -p "$scratch/usr/bin" "$scratch/usr/share/swordfish/icons" "$scratch/manual-launcher" \
     "$scratch/fixture/folder" "$scratch/home/config/swordfish"
 cp "$root/swordfishrc" "$scratch/home/config/swordfish/swordfishrc"
+sed -i "s|^iconpath =.*|iconpath = $scratch/usr/share/swordfish/icons/GNOME-Human|" \
+    "$scratch/home/config/swordfish/swordfishrc"
 ln -s "$root/icons/default-theme" "$scratch/usr/share/swordfish/icons/default-theme"
 ln -s "$root/icons/system-icon-map.txt" "$scratch/usr/share/swordfish/icons/system-icon-map.txt"
+for theme in GNOME-Human GNOME-Brave GNOME-Wise GNOME-Wine GNOME-Dust gnome-colors-common; do
+    ln -s "$root/icons/$theme" "$scratch/usr/share/swordfish/icons/$theme"
+done
 ln -s "$root/icons/preferences" "$scratch/usr/share/swordfish/icons/preferences"
 ln -s "$root/textures" "$scratch/usr/share/swordfish/textures"
 ln -s "$root/patterns" "$scratch/usr/share/swordfish/patterns"

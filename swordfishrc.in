@@ -10,7 +10,7 @@ scrollbarsize=12
 #
 # Where to search for icons
 #
-iconpath = @prefix@/share/swordfish/icons/default-theme
+iconpath = @prefix@/share/swordfish/icons/GNOME-Human
 basecolor=#0F2E36
 bordercolor=#071519
 backcolor=#0C252C

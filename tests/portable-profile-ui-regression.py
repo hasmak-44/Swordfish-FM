@@ -98,7 +98,13 @@ class PortableProfileTests(unittest.TestCase):
             shutil.copy2(NATIVE / "src" / program, binary / program)
         share = bundle / "usr/share/swordfish"
         (share / "icons").mkdir(parents=True)
+        for theme in ("GNOME-Human", "GNOME-Brave", "GNOME-Wise", "GNOME-Wine",
+                      "GNOME-Dust", "gnome-colors-common"):
+            directory = share / "icons" / theme
+            directory.mkdir()
+            shutil.copy2(ROOT / "icons" / theme / "index.theme", directory / "index.theme")
         (share / "icons/default-theme").symlink_to(ROOT / "icons/default-theme")
+        shutil.copy2(ROOT / "icons/system-icon-map.txt", share / "icons/system-icon-map.txt")
         shutil.copy2(ROOT / "swordfishrc", share / "swordfishrc")
         shutil.copy2(ROOT / "portable/AppRun", bundle / "AppRun")
         return bundle
