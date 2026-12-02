@@ -2758,6 +2758,10 @@ int main(int argc, char** argv)
     assert(xf_mkpath((host + "/icons/Fixture/48x48/apps").text(), 0700) == 0);
     assert(xf_mkpath((host + "/icons/Fixture/16x16/apps").text(), 0700) == 0);
     assert(xf_mkpath((host + "/icons/Fixture/scalable/apps").text(), 0700) == 0);
+    assert(xf_mkpath((host + "/icons/Fixture/32x32/apps").text(), 0700) == 0);
+    assert(xf_mkpath((host + "/icons/Fixture/16x16@2/apps").text(), 0700) == 0);
+    assert(xf_mkpath((host + "/icons/Fixture/24x24/threshold").text(), 0700) == 0);
+    assert(xf_mkpath((host + "/icons/ScaledOnly/16x16@2/apps").text(), 0700) == 0);
     assert(xf_mkpath((host + "/icons/FixtureParent/48x48/apps").text(), 0700) == 0);
     assert(xf_mkpath((host + "/icons/FixtureOther/48x48/apps").text(), 0700) == 0);
     assert(xf_mkpath((host + "/icons/hicolor/48x48/apps").text(), 0700) == 0);
@@ -2773,8 +2777,17 @@ int main(int argc, char** argv)
     for (const char* theme : {"Fixture", "FixtureParent", "FixtureOther", "hicolor"})
     {
         std::ofstream index((host + "/icons/" + theme + "/index.theme").text());
-        index << "[Icon Theme]\nName=" << theme << "\nDirectories=48x48/apps\n";
-        if (FXString(theme) == "Fixture") { index << "Inherits=FixtureParent\n"; }
+        index << "[Icon Theme]\nName=" << theme
+              << "\nDirectories=48x48/apps,16x16/apps,scalable/apps,32x32/apps,16x16@2/apps,24x24/threshold\n";
+        if (FXString(theme) == "Fixture") { index << "Inherits=MissingParent,FixtureParent,FixtureOther\n"; }
+        index << "\n[48x48/apps]\nSize=48\nType=Fixed\n"
+                 "\n[16x16/apps]\nSize=16\nType=Fixed\n"
+                 "\n[scalable/apps]\nSize=48\nMinSize=16\nMaxSize=512\nType=Scalable\n";
+    }
+    {
+        std::ofstream index((host + "/icons/ScaledOnly/index.theme").text());
+        index << "[Icon Theme]\nName=Scaled only\nScaledDirectories=16x16@2/apps\n"
+                 "\n[16x16@2/apps]\nSize=16\nScale=2\nType=Fixed\n";
     }
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/FixtureParent/48x48/apps/swordfish-fixture-application.png"));
@@ -2786,9 +2799,17 @@ int main(int argc, char** argv)
     assert(FXFile::copy(fixture + "/large.png", bundle + "/icons/Fixture/48x48/apps/swordfish-fixture-bundle-only.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/FixtureParent/48x48/apps/swordfish-fixture-inherited.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/FixtureOther/48x48/apps/swordfish-fixture-other.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/FixtureOther/48x48/apps/swordfish-fixture-third-parent.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/hicolor/48x48/apps/swordfish-fixture-fallback.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/16x16/apps/swordfish-fixture-choice.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/swordfish-fixture-choice.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/16x16/apps/swordfish-fixture-fixed-svg.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/32x32/apps/swordfish-fixture-threshold.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/32x32/apps/swordfish-fixture-format-priority.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/16x16@2/apps/swordfish-fixture-scaled.png"));
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/24x24/threshold/swordfish-fixture-threshold-match.png"));
+    assert(FXFile::copy(fixture + "/large.png",
+                        host + "/icons/ScaledOnly/16x16@2/apps/swordfish-fixture-scaled-only.png"));
     for (int n = 0; n < 45; ++n)
     {
         FXString path = host + "/icons/Fixture/48x48/apps/swordfish-fixture-extra-" + FXStringVal(n) + ".png";
@@ -2803,7 +2824,10 @@ int main(int argc, char** argv)
     }
     {
         std::ofstream index((host + "/icons/Fixture/index.theme").text(), std::ios::app);
-        index << "\n[48x48/hardware]\nContext=Devices\n";
+        index << "\n[32x32/apps]\nSize=32\nType=Fixed\n"
+                 "\n[16x16@2/apps]\nSize=16\nScale=2\nType=Fixed\n"
+                 "\n[24x24/threshold]\nSize=24\nType=Threshold\nThreshold=2\n"
+                 "\n[48x48/hardware]\nContext=Devices\n";
     }
     {
         std::ofstream index((bundle + "/icons/Fixture/index.theme").text());
@@ -2822,6 +2846,9 @@ int main(int argc, char** argv)
     }
     assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/scalable/apps/swordfish-fixture-choice.svg"));
     assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/scalable/apps/swordfish-fixture-svg.svg"));
+    assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/48x48/apps/swordfish-fixture-fixed-svg.svg"));
+    assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/32x32/apps/swordfish-fixture-format-priority.svg"));
+    assert(FXFile::copy(fixture + "/wide.svg", host + "/icons/Fixture/scalable/apps/swordfish-fixture-scalable.svg"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/folder.png"));
     assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/document-close.png"));
     for (const char* name : {"application-x-bittorrent", "color-picker", "document-open-folder",
@@ -2837,14 +2864,35 @@ int main(int argc, char** argv)
     setenv("XDG_CACHE_HOME", (fixture + "/cache").text(), 1);
     // Force the host theme preference while retaining the application's own resources.
     const FXString directTheme = host + "/icons/Fixture";
+    const FXString scaledOnlyTheme = host + "/icons/ScaledOnly";
     app.reg().writeStringEntry("SETTINGS", "iconpath", directTheme.text());
     assert(isFreedesktopIconTheme(directTheme));
+    assert(isFreedesktopIconTheme(scaledOnlyTheme));
+    std::vector<SystemTheme> systemThemes;
+    scanSystemThemes(systemThemes);
+    assert(std::find_if(systemThemes.begin(), systemThemes.end(), [](const SystemTheme& theme)
+    {
+        return theme.id == "ScaledOnly";
+    }) != systemThemes.end());
+    assert(resolveFreedesktopIcon(scaledOnlyTheme, "swordfish-fixture-scaled-only", 32) ==
+           scaledOnlyTheme + "/16x16@2/apps/swordfish-fixture-scaled-only.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 16) ==
            directTheme + "/16x16/apps/swordfish-fixture-choice.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 48) ==
            directTheme + "/48x48/apps/swordfish-fixture-choice.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-choice", 24).right(4) == ".svg");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-fixed-svg", 16) ==
+           directTheme + "/16x16/apps/swordfish-fixture-fixed-svg.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-scalable", 40) ==
+           directTheme + "/scalable/apps/swordfish-fixture-scalable.svg");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-scaled", 32) ==
+           directTheme + "/16x16@2/apps/swordfish-fixture-scaled.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-threshold-match", 26) ==
+           directTheme + "/24x24/threshold/swordfish-fixture-threshold-match.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-format-priority", 32) ==
+           directTheme + "/32x32/apps/swordfish-fixture-format-priority.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-inherited", 48).contains("FixtureParent"));
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-third-parent", 48).contains("FixtureOther"));
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-application", 48) ==
            directTheme + "/48x48/apps/swordfish-fixture-application.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-split", 48) ==
@@ -2853,6 +2901,14 @@ int main(int argc, char** argv)
            directTheme + "/16x16/apps/swordfish-fixture-split-size.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-split-size", 48) ==
            extraHost + "/icons/Fixture/48x48/apps/swordfish-fixture-split-size.png");
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-late", 48).empty());
+    assert(FXFile::copy(fixture + "/large.png", host + "/icons/Fixture/48x48/apps/swordfish-fixture-late.png"));
+    {
+        std::ofstream index((directTheme + "/index.theme").text(), std::ios::app);
+        index << "\n# Refresh the cached theme index after adding a file\n";
+    }
+    assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-late", 48) ==
+           directTheme + "/48x48/apps/swordfish-fixture-late.png");
     assert(resolveFreedesktopIcon(directTheme, "swordfish-fixture-fallback", 48) ==
            host + "/icons/hicolor/48x48/apps/swordfish-fixture-fallback.png");
     assert(resolveFreedesktopIcon(directTheme, "missing-icon-729103", 48).empty());
@@ -2862,7 +2918,7 @@ int main(int argc, char** argv)
     FXString mapfile = fixture + "/system-icon-map.txt";
     {
         std::ofstream map(mapfile.text());
-        map << "minifolder = swordfish-fixture-missing,swordfish-fixture-application\n";
+        map << "minifolder = swordfish-fixture-missing,swordfish-fixture-also-missing,swordfish-fixture-application\n";
     }
     const FXString mappedIcon = resolveMappedFreedesktopIcon(directTheme, "minifolder.png", 48, mapfile);
     assert(mappedIcon == host + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png");

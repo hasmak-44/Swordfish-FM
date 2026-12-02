@@ -26,9 +26,24 @@ extern FXString execpath;
 
 namespace
 {
+    enum IconSizeType
+    {
+        ICON_FIXED,
+        ICON_SCALABLE,
+        ICON_THRESHOLD
+    };
+
     struct IconFile
     {
-        int size;       // 0 for scalable
+        int size;
+        int minSize;
+        int maxSize;
+        int threshold;
+        int scale;
+        int directoryOrder;
+        int rootOrder;
+        int formatOrder;
+        IconSizeType sizeType;
         bool svg;
         FXString path;
     };
@@ -159,6 +174,12 @@ namespace
         return value;
     }
 
+    bool hasThemeDirectories(const FXString& indexfile)
+    {
+        return !themeKey(indexfile, "Directories").empty() ||
+               !themeKey(indexfile, "ScaledDirectories").empty();
+    }
+
     // Size encoded in a directory name, -1 if none, 0 for scalable
     int sizeFromComponent(const char* name)
     {
@@ -182,6 +203,25 @@ namespace
             return (int)n;
         }
         return -1;
+    }
+
+    std::vector<std::string> splitCommaSeparated(const FXString& values)
+    {
+        std::vector<std::string> parts;
+        const std::string text = values.text();
+        size_t first = 0;
+        while (first <= text.size())
+        {
+            size_t last = text.find(',', first);
+            FXString part = text.substr(first, last == std::string::npos ? last : last - first).c_str();
+            part = part.trim();
+            if (!part.empty())
+                parts.push_back(part.text());
+            if (last == std::string::npos)
+                break;
+            first = last + 1;
+        }
+        return parts;
     }
 
     // Walk a theme and record the wanted icon names
@@ -251,10 +291,20 @@ namespace
             }
             IconFile file;
             file.size = all && size < 0 ? 48 : size;
+            file.minSize = file.maxSize = file.size;
+            file.threshold = 2;
+            file.scale = 1;
+            file.directoryOrder = 0;
+            file.rootOrder = 0;
+            file.formatOrder = strcmp(dot, ".png") == 0 ? 0 : (strcmp(dot, ".svg") == 0 ? 1 : 2);
+            file.sizeType = ICON_THRESHOLD;
             file.svg = (strcmp(dot, ".svg") == 0);
             if (file.svg)
             {
                 file.size = 0;
+                file.minSize = 1;
+                file.maxSize = 512;
+                file.sizeType = ICON_SCALABLE;
             }
             file.path = path.empty() ? dir + "/" + name : path;
             if (!xf_existfile(file.path))
@@ -264,6 +314,201 @@ namespace
             index[base].push_back(file);
         }
         closedir(d);
+    }
+
+    struct ThemeDirectory
+    {
+        FXString path;
+        FXString relativePath;
+        int size;
+        int minSize;
+        int maxSize;
+        int threshold;
+        int scale;
+        int order;
+        IconSizeType sizeType;
+    };
+
+    bool parseInteger(const std::string& value, int& number)
+    {
+        char* end = NULL;
+        long parsed = strtol(value.c_str(), &end, 10);
+        if (value.empty() || !end || *end != '\0' || parsed < 0 || parsed > 4096)
+            return false;
+        number = (int)parsed;
+        return true;
+    }
+
+    bool safeThemeSubdirectory(const std::string& name)
+    {
+        if (name.empty() || name[0] == '/' || name.find('\\') != std::string::npos)
+            return false;
+        size_t first = 0;
+        while (first <= name.size())
+        {
+            size_t last = name.find('/', first);
+            std::string component = name.substr(first, last == std::string::npos ? last : last - first);
+            if (component.empty() || component == "." || component == "..")
+                return false;
+            if (last == std::string::npos)
+                break;
+            first = last + 1;
+        }
+        return true;
+    }
+
+    bool readThemeDirectories(const FXString& theme, std::vector<ThemeDirectory>& directories)
+    {
+        std::map<std::string, std::map<std::string, std::string> > sections;
+        FILE* file = fopen((theme + "/index.theme").text(), "r");
+        if (!file)
+            return false;
+        std::string section;
+        char buffer[4096];
+        while (fgets(buffer, sizeof(buffer), file))
+        {
+            FXString line = FXString(buffer).trim();
+            if (line.empty() || line[0] == '#')
+                continue;
+            if (line[0] == '[' && line[line.length() - 1] == ']')
+            {
+                section = line.mid(1, line.length() - 2).text();
+                continue;
+            }
+            if (!section.empty() && line.contains('='))
+                sections[section][line.before('=').trim().text()] = line.after('=').trim().text();
+        }
+        fclose(file);
+
+        std::map<std::string, std::map<std::string, std::string> >::const_iterator iconTheme =
+            sections.find("Icon Theme");
+        if (iconTheme == sections.end())
+            return false;
+
+        std::vector<std::string> listed;
+        const char* listKeys[] = {"Directories", "ScaledDirectories"};
+        for (size_t key = 0; key < ARRAYNUMBER(listKeys); ++key)
+        {
+            std::map<std::string, std::string>::const_iterator value = iconTheme->second.find(listKeys[key]);
+            if (value == iconTheme->second.end())
+                continue;
+            const std::vector<std::string> items = splitCommaSeparated(value->second.c_str());
+            for (size_t i = 0; i < items.size(); ++i)
+            {
+                std::string name = items[i];
+                if (!name.empty() && std::find(listed.begin(), listed.end(), name) == listed.end())
+                    listed.push_back(name);
+            }
+        }
+
+        for (size_t i = 0; i < listed.size(); ++i)
+        {
+            if (!safeThemeSubdirectory(listed[i]))
+                continue;
+            std::map<std::string, std::map<std::string, std::string> >::const_iterator section =
+                sections.find(listed[i]);
+            if (section == sections.end())
+                continue;
+            const std::map<std::string, std::string>& values = section->second;
+            std::map<std::string, std::string>::const_iterator entry = values.find("Size");
+            int size = 0;
+            if (entry == values.end() || !parseInteger(entry->second, size) || size < 1)
+                continue;
+
+            int scale = 1;
+            entry = values.find("Scale");
+            if (entry != values.end() && (!parseInteger(entry->second, scale) || scale < 1))
+                continue;
+
+            int threshold = 2;
+            entry = values.find("Threshold");
+            if (entry != values.end() && !parseInteger(entry->second, threshold))
+                continue;
+
+            IconSizeType type = ICON_THRESHOLD;
+            entry = values.find("Type");
+            if (entry != values.end())
+            {
+                FXString typeName = entry->second.c_str();
+                typeName = typeName.lower();
+                if (typeName == "fixed")
+                    type = ICON_FIXED;
+                else if (typeName == "scalable")
+                    type = ICON_SCALABLE;
+                else if (typeName != "threshold")
+                    continue;
+            }
+
+            int minSize = size, maxSize = size;
+            if (type == ICON_SCALABLE)
+            {
+                entry = values.find("MinSize");
+                if (entry != values.end() && !parseInteger(entry->second, minSize))
+                    continue;
+                entry = values.find("MaxSize");
+                if (entry != values.end() && !parseInteger(entry->second, maxSize))
+                    continue;
+                if (minSize < 1 || maxSize < minSize)
+                    continue;
+            }
+
+            ThemeDirectory directory;
+            directory.path = theme + "/" + listed[i].c_str();
+            directory.relativePath = listed[i].c_str();
+            directory.size = size;
+            directory.minSize = minSize;
+            directory.maxSize = maxSize;
+            directory.threshold = threshold;
+            directory.scale = scale;
+            directory.order = (int)i;
+            directory.sizeType = type;
+            directories.push_back(directory);
+        }
+        return !directories.empty();
+    }
+
+    void indexThemeDirectories(const std::vector<ThemeDirectory>& directories,
+                               const std::vector<FXString>& roots, const FXString& id, ThemeIndex& index)
+    {
+        for (size_t d = 0; d < directories.size(); ++d)
+        {
+            for (size_t r = 0; r < roots.size(); ++r)
+            {
+                const FXString pathdir = roots[r] + "/" + id + "/" + directories[d].relativePath;
+                DIR* folder = opendir(pathdir.text());
+                if (!folder)
+                    continue;
+                struct dirent* entry;
+                while ((entry = readdir(folder)) != NULL)
+                {
+                    if (entry->d_name[0] == '.')
+                        continue;
+                    const char* dot = strrchr(entry->d_name, '.');
+                    if (!dot || (strcmp(dot, ".png") != 0 && strcmp(dot, ".svg") != 0 &&
+                                 strcmp(dot, ".xpm") != 0))
+                        continue;
+                    FXString path = pathdir + "/" + entry->d_name;
+                    struct stat info;
+                    if (stat(path.text(), &info) != 0 || !S_ISREG(info.st_mode))
+                        continue;
+                    IconFile file;
+                    file.size = directories[d].size;
+                    file.minSize = directories[d].minSize;
+                    file.maxSize = directories[d].maxSize;
+                    file.threshold = directories[d].threshold;
+                    file.scale = directories[d].scale;
+                    file.directoryOrder = directories[d].order;
+                    file.rootOrder = (int)r;
+                    file.formatOrder = strcmp(dot, ".png") == 0 ? 0 : (strcmp(dot, ".svg") == 0 ? 1 : 2);
+                    file.sizeType = directories[d].sizeType;
+                    file.svg = strcmp(dot, ".svg") == 0;
+                    file.path = path;
+                    std::string name(entry->d_name, dot - entry->d_name);
+                    index[name].push_back(file);
+                }
+                closedir(folder);
+            }
+        }
     }
 
     // Theme folder by id in any root
@@ -293,10 +538,10 @@ namespace
             return;
         }
         chain.push_back(id);
-        FXString parents = themeKey(dir + "/index.theme", "Inherits");
-        for (int i = 0; i < parents.contains(',') + 1; i++)
+        const std::vector<std::string> parents = splitCommaSeparated(themeKey(dir + "/index.theme", "Inherits"));
+        for (size_t i = 0; i < parents.size(); ++i)
         {
-            FXString parent = parents.section(',', i).trim();
+            const FXString parent = parents[i].c_str();
             if (!parent.empty())
             {
                 inheritanceChain(roots, parent, chain);
@@ -304,48 +549,55 @@ namespace
         }
     }
 
-    // Pick the best file of one icon for a target size, svg = rendered
+    int iconSizeDistance(const IconFile& file, int side)
+    {
+        const int requested = side;
+        int minimum = file.size;
+        int maximum = file.size;
+        if (file.sizeType == ICON_SCALABLE)
+        {
+            minimum = file.minSize;
+            maximum = file.maxSize;
+        }
+        else if (file.sizeType == ICON_THRESHOLD)
+        {
+            minimum = FXMAX(1, file.size - file.threshold);
+            maximum = file.size + file.threshold;
+        }
+        minimum *= file.scale;
+        maximum *= file.scale;
+        const int nominal = file.size * file.scale;
+        if (file.sizeType == ICON_FIXED)
+            return abs(nominal - requested);
+        if (requested < minimum)
+            return minimum - requested;
+        if (requested > maximum)
+            return requested - maximum;
+        return 0;
+    }
+
+    // Pick the nearest directory, retaining theme order and PNG/SVG/XPM priority for ties.
     const IconFile* pickFile(const std::vector<IconFile>& files, int side)
     {
-        const IconFile* exact = NULL;
-        const IconFile* svg = NULL;
-        const IconFile* larger = NULL;
-        const IconFile* smaller = NULL;
+        const IconFile* best = NULL;
+        int bestDistance = 0x7fffffff;
         for (size_t i = 0; i < files.size(); i++)
         {
             const IconFile& f = files[i];
-            if (f.svg)
+            const int distance = iconSizeDistance(f, side);
+            if (!best || distance < bestDistance ||
+                (distance == bestDistance && f.directoryOrder < best->directoryOrder) ||
+                (distance == bestDistance && f.directoryOrder == best->directoryOrder &&
+                 f.rootOrder < best->rootOrder) ||
+                (distance == bestDistance && f.directoryOrder == best->directoryOrder &&
+                 f.rootOrder == best->rootOrder &&
+                 f.formatOrder < best->formatOrder))
             {
-                if (!svg)
-                {
-                    svg = &f;
-                }
-            }
-            else if (f.size == side)
-            {
-                if (!exact) exact = &f;
-            }
-            else if (f.size > side)
-            {
-                if (!larger || f.size < larger->size)
-                {
-                    larger = &f;
-                }
-            }
-            else if (!smaller || f.size > smaller->size)
-            {
-                smaller = &f;
+                best = &f;
+                bestDistance = distance;
             }
         }
-        if (exact)
-        {
-            return exact;
-        }
-        if (svg)
-        {
-            return svg;
-        }
-        return larger ? larger : smaller;
+        return best;
     }
 
     // Width and height of a PNG file
@@ -427,29 +679,99 @@ namespace
 
     struct IndexedTheme
     {
-        FXString directory;
+        FXString key;
         ThemeIndex icons;
+        std::vector<FXString> stampedPaths;
+        std::vector<time_t> modified;
+        std::vector<off_t> sizes;
+        std::vector<bool> exists;
         uint64_t used = 0;
     };
 
-    const ThemeIndex* indexedTheme(const FXString& directory)
+    void themeIndexStamps(const FXString& metadataDirectory, const std::vector<FXString>& roots,
+                          const FXString& id, const std::vector<ThemeDirectory>& directories,
+                          std::vector<FXString>& paths, std::vector<time_t>& modified,
+                          std::vector<off_t>& sizes, std::vector<bool>& exists)
+    {
+        paths.clear();
+        paths.push_back(metadataDirectory + "/index.theme");
+        for (size_t r = 0; r < roots.size(); ++r)
+        {
+            const FXString theme = roots[r] + "/" + id;
+            paths.push_back(theme);
+            for (size_t i = 0; i < directories.size(); ++i)
+                paths.push_back(theme + "/" + directories[i].relativePath);
+        }
+        modified.resize(paths.size());
+        sizes.resize(paths.size());
+        exists.resize(paths.size());
+        for (size_t i = 0; i < paths.size(); ++i)
+        {
+            struct stat info;
+            exists[i] = stat(paths[i].text(), &info) == 0;
+            modified[i] = exists[i] ? info.st_mtime : 0;
+            sizes[i] = exists[i] ? info.st_size : 0;
+        }
+    }
+
+    bool sameThemeIndexStamps(const IndexedTheme& theme, const std::vector<FXString>& paths,
+                              const std::vector<time_t>& modified, const std::vector<off_t>& sizes,
+                              const std::vector<bool>& exists)
+    {
+        if (theme.stampedPaths != paths || theme.modified != modified ||
+            theme.sizes != sizes || theme.exists != exists)
+            return false;
+        for (size_t i = 0; i < paths.size(); ++i)
+        {
+            struct stat info;
+            const bool existsNow = stat(paths[i].text(), &info) == 0;
+            if (existsNow != theme.exists[i] ||
+                (existsNow && (info.st_mtime != theme.modified[i] || info.st_size != theme.sizes[i])))
+                return false;
+        }
+        return true;
+    }
+
+    const ThemeIndex* indexedTheme(const std::vector<FXString>& roots, const FXString& id)
     {
         static std::vector<IndexedTheme> cache;
         static uint64_t clock = 0;
-        const FXString real = xf_realpath(directory);
+        const FXString metadataDirectory = locateTheme(roots, id);
+        if (metadataDirectory.empty())
+            return NULL;
+        std::vector<ThemeDirectory> directories;
+        if (!readThemeDirectories(metadataDirectory, directories))
+            return NULL;
+        FXString key = id;
+        for (size_t i = 0; i < roots.size(); ++i)
+            key += "\n" + roots[i];
+        std::vector<FXString> paths;
+        std::vector<time_t> modified;
+        std::vector<off_t> sizes;
+        std::vector<bool> exists;
+        themeIndexStamps(metadataDirectory, roots, id, directories, paths, modified, sizes, exists);
         for (size_t i = 0; i < cache.size(); ++i)
         {
-            if (cache[i].directory == real)
+            if (cache[i].key == key)
             {
+                if (!sameThemeIndexStamps(cache[i], paths, modified, sizes, exists))
+                {
+                    cache.erase(cache.begin() + i);
+                    break;
+                }
                 cache[i].used = ++clock;
                 return &cache[i].icons;
             }
         }
 
         IndexedTheme entry;
-        entry.directory = real;
+        entry.key = key;
         entry.used = ++clock;
-        indexTheme(real, -1, false, std::set<std::string>(), entry.icons, 0, true);
+        entry.stampedPaths = paths;
+        entry.modified = modified;
+        entry.sizes = sizes;
+        entry.exists = exists;
+        indexThemeDirectories(directories, roots, id, entry.icons);
         if (cache.size() >= 4)
         {
             size_t oldest = 0;
@@ -627,7 +949,7 @@ void scanSystemThemes(std::vector<SystemTheme>& themes)
                 continue;
             }
             FXString index = roots[r] + "/" + id + "/index.theme";
-            if (!xf_existfile(index) || themeKey(index, "Hidden") == "true" || themeKey(index, "Directories").empty())
+            if (!xf_existfile(index) || themeKey(index, "Hidden") == "true" || !hasThemeDirectories(index))
             {
                 continue;
             }
@@ -653,7 +975,7 @@ void scanSystemThemes(std::vector<SystemTheme>& themes)
 FXbool isFreedesktopIconTheme(const FXString& directory)
 {
     const FXString index = directory + "/index.theme";
-    return xf_existfile(index) && !themeKey(index, "Directories").empty();
+    return xf_existfile(index) && hasThemeDirectories(index);
 }
 
 
@@ -673,20 +995,18 @@ FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name,
     inheritanceChain(roots, "hicolor", chain);
     for (size_t i = 0; i < chain.size(); ++i)
     {
+        const ThemeIndex* index = indexedTheme(roots, chain[i]);
+        if (!index)
+            continue;
+        ThemeIndex::const_iterator icon = index->find(name.text());
+        if (icon == index->end())
+            continue;
         std::vector<IconFile> usable;
-        for (size_t r = 0; r < roots.size(); ++r)
+        for (size_t f = 0; f < icon->second.size(); ++f)
         {
-            const FXString theme = roots[r] + "/" + chain[i];
-            if (!xf_isdirectory(theme)) continue;
-            const ThemeIndex* index = indexedTheme(theme);
-            ThemeIndex::const_iterator icon = index->find(name.text());
-            if (icon == index->end()) continue;
-            for (size_t f = 0; f < icon->second.size(); ++f)
-            {
-                struct stat info;
-                if (stat(icon->second[f].path.text(), &info) == 0 && S_ISREG(info.st_mode))
-                    usable.push_back(icon->second[f]);
-            }
+            struct stat info;
+            if (stat(icon->second[f].path.text(), &info) == 0 && S_ISREG(info.st_mode))
+                usable.push_back(icon->second[f]);
         }
         const IconFile* file = pickFile(usable, size);
         if (file) return file->path;
@@ -715,11 +1035,10 @@ FXString resolveMappedFreedesktopIcon(const FXString& directory, const FXString&
                 if (line.empty() || line[0] == '#' || !line.contains('=')) continue;
                 FXString key = line.before('=').trim();
                 std::vector<std::string>& names = mappings[key.text()];
-                FXString alternatives = line.after('=');
-                for (int i = 0; i <= alternatives.contains(','); ++i)
+                const std::vector<std::string> alternatives = splitCommaSeparated(line.after('='));
+                for (size_t i = 0; i < alternatives.size(); ++i)
                 {
-                    FXString name = alternatives.section(',', i).trim();
-                    if (!name.empty()) names.push_back(name.text());
+                    names.push_back(alternatives[i]);
                 }
             }
             fclose(file);
@@ -993,17 +1312,9 @@ int convertSystemTheme(FXApp* app, const SystemTheme& theme, const FXString& map
             continue;
         }
         std::string name = text.before('=').trim().text();
-        FXString alts = text.after('=');
-        std::vector<std::string> names;
-        for (int i = 0; i < alts.contains(',') + 1; i++)
-        {
-            FXString alt = alts.section(',', i).trim();
-            if (!alt.empty())
-            {
-                names.push_back(alt.text());
-                wanted.insert(alt.text());
-            }
-        }
+        std::vector<std::string> names = splitCommaSeparated(text.after('='));
+        for (size_t i = 0; i < names.size(); ++i)
+            wanted.insert(names[i]);
         mapping.push_back(std::make_pair(name, names));
     }
     fclose(fp);

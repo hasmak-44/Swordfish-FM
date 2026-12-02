@@ -5112,11 +5112,13 @@ source of truth where their five-theme or conversion choices conflict above.
   `isFreedesktopIconTheme`, `resolveFreedesktopIcon` and
   `resolveMappedFreedesktopIcon`. They reuse existing theme indexing,
   inheritance traversal and size selection, with a four-theme in-memory
-  index cache and a map-file cache. Lookup skips dangling assets. This has
-  not been audited for full FDO compliance, scale/threshold behavior,
-  symbolic colors, cache invalidation or all theme lookup precedence rules.
-  The local follow-up also searches split theme directories across host roots
-  and falls back to hicolor; targeted fixtures check root precedence.
+  index cache and a map-file cache. Lookup skips dangling assets. The resolver
+  still needs a full FDO audit for scale/threshold edge cases, symbolic colors
+  and complete lookup precedence.
+  The local follow-up also searches split theme directories across host roots,
+  falls back to hicolor, accepts themes that declare only
+  `ScaledDirectories`, and invalidates its index when theme metadata or
+  directories change; targeted fixtures check those paths and root precedence.
 - `icons/system-icon-map.txt` is the current per-name mapping report. Of 389
   regular PNGs in `icons/default-theme`, 345 have mappings and 44 retain the
   original Swordfish fallback. These include the six layout controls,
@@ -5210,6 +5212,9 @@ layout icons were hard to distinguish; the vertical icon was revised to show
 two separate outlined panes. These checks do not complete the bundled-theme
 or FDO audits below.
 
+The resolver follow-up also passes the expanded Custom Actions regression,
+including scaled-only themes and bounded test-window cleanup.
+
 #### Remaining work, in order
 
 1. Expand the icon audit across application icons and file types. Current
@@ -5231,13 +5236,14 @@ or FDO audits below.
 6. Validate installed/native layouts and update the manual
    and changelog. Do not make a new portable build or publish without approval.
 
-Bundled-theme investigation: GNOME Colors upstream commit
-`578c167e17d76a6ba74034e897e5980999c5a212` contains Human, Brave, Wise, Wine
-and Dust variants and their shared inherited theme. These are candidates, not
-yet bundled or selected as defaults. The source includes multiple copyright
-and license notices, including GPL and GNOME icon LGPL/CC-BY-SA terms; verify
-and ship the applicable notices along with any selected assets. A symbolic
-theme, correct symbolic coloring, installation and migration remain open.
+Bundled-theme investigation: GNOME Colors upstream revision
+`8689d1d730df846d5ca3a5989c17ba30b9811c58` contains Shiki-Human, Brave,
+Wise, Wine and Dust variants plus their shared inherited theme. Its README
+identifies the package as GPL-2.0 and its AUTHORS file credits GNOME, Tango,
+Elementary and other sources, noting some original icons are public domain.
+The exact assets and required notices still need review before bundling. A
+symbolic theme, correct symbolic coloring, installation and migration remain
+open.
 
 #### Session interruptions and Codespace transfer
 

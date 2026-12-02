@@ -53,9 +53,23 @@ Xvfb ":$display_number" -screen 0 1280x900x24 -nolock -nolisten unix -listen tcp
 xvfb_pid=$!
 wm_pid=
 cleanup() {
-    if [[ -n "$wm_pid" ]]; then kill "$wm_pid" 2>/dev/null || true; wait "$wm_pid" 2>/dev/null || true; fi
-    kill "$xvfb_pid" 2>/dev/null || true
-    wait "$xvfb_pid" 2>/dev/null || true
+    stop_child() {
+        local child_pid="$1"
+        local state
+        kill "$child_pid" 2>/dev/null || true
+        for ((attempt=0; attempt<10; ++attempt)); do
+            state=$(ps -o stat= -p "$child_pid" 2>/dev/null || true)
+            if [[ -z "$state" || "$state" == Z* ]]; then break; fi
+            sleep 0.1
+        done
+        state=$(ps -o stat= -p "$child_pid" 2>/dev/null || true)
+        if [[ -n "$state" && "$state" != Z* ]]; then
+            kill -KILL "$child_pid" 2>/dev/null || true
+        fi
+        wait "$child_pid" 2>/dev/null || true
+    }
+    if [[ -n "$wm_pid" ]]; then stop_child "$wm_pid"; fi
+    stop_child "$xvfb_pid"
     rm -rf "$run_dir"
 }
 trap cleanup EXIT
