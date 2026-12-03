@@ -18,15 +18,13 @@ void scanSystemThemes(std::vector<SystemTheme>& themes);
 // Resolve an icon directly from a Freedesktop theme and its inherited themes.
 FXbool isFreedesktopIconTheme(const FXString& directory);
 FXbool isHiddenFreedesktopIconTheme(const FXString& directory);
+FXString freedesktopIconThemeName(const FXString& directory);
 FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name, FXint size);
 FXString resolveMappedFreedesktopIcon(const FXString& directory, const FXString& legacyName, FXint size,
                                       const FXString& mapfile);
 
-// Folder where the converted copy of a system theme is stored
-FXString systemThemeFolder(const FXString& id);
-
-// Folder suffix used for converted themes
-const char* systemThemeSuffix();
+// Folder where users can add their own Freedesktop icon themes
+FXString userIconThemeDirectory();
 
 // Path of the bundled SVG converter, or an empty string if none is available
 FXString findIconConverter();
@@ -58,14 +56,5 @@ FXString customActionIconPath(const FXString& value);
 // Returned icons belong to the caller and fit inside side x side.
 FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool cacheSvg = true,
                              bool upscale = false);
-
-// Progress callback: done, total
-typedef void (*SystemIconProgress)(int, int, void*);
-
-// Convert a system theme to a flat Swordfish icon folder.
-// Returns the number of icons taken from the theme, or -1 on failure (error is set).
-int convertSystemTheme(FXApp* app, const SystemTheme& theme, const FXString& mapfile,
-                       const FXString& defaultdir, const FXString& dest, FXString& error,
-                       SystemIconProgress progress, void* userdata);
 
 #endif

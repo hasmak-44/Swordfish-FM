@@ -15,6 +15,7 @@
 #include "xfedefs.h"
 #include "xfeutils.h"
 #include "icons.h"
+#include "AppLogger.h"
 #include "MessageBox.h"
 #include "SystemIcons.h"
 
@@ -362,6 +363,63 @@ void setIconThemePath(FXSettings& settings, const FXString& path)
     settings.writeStringEntry("SETTINGS", "iconpath", saved.text());
 }
 
+FXString defaultIconThemePath()
+{
+    const FXString theme = bundledIconDirectory() + "/GNOME-Human";
+    if (isFreedesktopIconTheme(theme))
+        return theme;
+    return xf_realpath(bundledIconDirectory() + "/default-theme");
+}
+
+// Old-format and converted icon themes are no longer supported. Replace them with
+// their bundled successor, a same-named installed theme, or the default theme.
+void migrateRetiredIconTheme(FXSettings& settings)
+{
+    const FXString saved = settings.readStringEntry("SETTINGS", "iconpath", "");
+    if (saved.empty()) return;
+    FXString path = getIconThemePath(settings, saved);
+    if (path[0] == '~') path = FXSystem::getHomeDirectory() + path.after('~');
+    const FXbool exists = xf_isdirectory(path);
+    if (exists && isFreedesktopIconTheme(path) && !isHiddenFreedesktopIconTheme(path)) return;
+
+    FXString name = path;
+    while (name.length() > 1 && name[name.length() - 1] == '/') name.trunc(name.length() - 1);
+    name = FXPath::name(name).lower();
+    const FXbool converted = name.length() > 7 && name.right(7) == "-system";
+    if (converted) name.trunc(name.length() - 7);
+    static const char* const retired[] = {
+        "adwaita", "faba", "highcontrast", "human", "moka", "numix", "numix-circle", "obsidian-amber",
+        "obsidian-aqua", "obsidian-green", "papirus", "tango", "epapirus", "epapirus-dark", "gnome-brave",
+        "gnome-dust", "gnome-human", "gnome-theme", "kde-theme", "xfce-theme", "default-theme"};
+    FXbool known = converted;
+    for (FXuint i = 0; i < ARRAYNUMBER(retired) && !known; ++i)
+        known = name == retired[i];
+    // An unavailable theme that was never bundled is reported at startup instead
+    if (!exists && !known) return;
+
+    FXString target;
+    static const char* const successors[][2] = {
+        {"gnome-human", "GNOME-Human"}, {"gnome-brave", "GNOME-Brave"}, {"gnome-dust", "GNOME-Dust"}};
+    for (FXuint i = 0; i < ARRAYNUMBER(successors) && target.empty(); ++i)
+        if (name == successors[i][0])
+            target = bundledIconDirectory() + "/" + successors[i][1];
+    if (target.empty() && name != "default-theme")
+    {
+        std::vector<SystemTheme> installed;
+        scanSystemThemes(installed);
+        for (const SystemTheme& theme : installed)
+            if (FXString(theme.id).lower() == name)
+            {
+                target = theme.dir;
+                break;
+            }
+    }
+    if (target.empty() || !isFreedesktopIconTheme(target))
+        target = defaultIconThemePath();
+    setIconThemePath(settings, target);
+    appLog(APP_LOG_SETTINGS, "icon-theme-migrated", "from=\"" + saved + "\" to=\"" + target + "\"");
+}
+
 // Device symbol geometry in whole pixels: solid shapes inside a thin square frame,
 // centered so vertical and horizontal edges land exactly on pixel boundaries.
 struct DeviceShapes
@@ -622,7 +680,8 @@ FXbool loadAppIcons(FXApp* app, FXuint* iconpathstatus)
     double scalefrac = FXMAX(1.0, res / 100.0);
 
     // Default icon path
-    FXString defaulticonpath = xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme");
+    migrateRetiredIconTheme(app->reg());
+    FXString defaulticonpath = defaultIconThemePath();
 
     // Select icon path
     FXString iconpath = getIconThemePath(app->reg(), defaulticonpath);

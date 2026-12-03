@@ -745,6 +745,77 @@ public:
         assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), bundledCommon) ==
                preferences.iconthemepaths.end());
         {
+            const FXString gnomeBase = xf_realpath(bundledIconRoot + "/gnome");
+            const FXString elementary = xf_realpath(bundledIconRoot + "/elementary-xfce");
+            assert(isFreedesktopIconTheme(gnomeBase) && isHiddenFreedesktopIconTheme(gnomeBase));
+            assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), gnomeBase) ==
+                   preferences.iconthemepaths.end());
+            assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), elementary) !=
+                   preferences.iconthemepaths.end());
+            bool named = false;
+            for (const auto& entry : preferences.iconthemes)
+                named = named || (entry.path == elementary && entry.name == "elementary Xfce" && entry.category == 1);
+            assert(named);
+            // GNOME Colors inherits icons it lacks from the bundled GNOME base theme
+            assert(resolveFreedesktopIcon(bundledHuman, "edit-copy", 48).contains("/gnome/48x48/"));
+            assert(resolveFreedesktopIcon(elementary, "folder", 16).contains("/elementary-xfce/places/16/"));
+            for (const char* retired : {"default-theme", "Adwaita", "gnome-human", "gnome-theme"})
+                assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(),
+                                 xf_realpath(bundledIconRoot + "/" + retired)) == preferences.iconthemepaths.end());
+            puts("PASS: bundled GNOME base is hidden and elementary Xfce is selectable");
+        }
+        {
+            FXSettings settings;
+            auto selected = [&settings]() { return xf_realpath(settings.readStringEntry("SETTINGS", "iconpath", "")); };
+            const FXString scratch = window.getLeftPanel()->getDirectory() + "/retired-icon-themes";
+            const FXString oldFormat = scratch + "/Old format";
+            assert(xf_mkpath(oldFormat.text(), 0755) == 0);
+            assert(FXFile::copy(bundledIconRoot + "/default-theme/bigfolder.png", oldFormat + "/bigfolder.png"));
+            const char* cases[][2] = {
+                {"/usr/share/swordfish/icons/gnome-human", "GNOME-Human"},
+                {"/usr/share/swordfish/icons/gnome-brave/", "GNOME-Brave"},
+                {"/opt/swordfish/share/swordfish/icons/gnome-dust", "GNOME-Dust"},
+                {"/usr/share/swordfish/icons/xfce-theme", "GNOME-Human"},
+                {"/usr/share/swordfish/icons/Obsidian-Aqua", "GNOME-Human"},
+                {"~/.config/swordfish/icons/No such installed theme-system", "GNOME-Human"},
+            };
+            for (const auto& item : cases)
+            {
+                settings.writeStringEntry("SETTINGS", "iconpath", item[0]);
+                migrateRetiredIconTheme(settings);
+                assert(selected() ==
+                       xf_realpath(bundledIconRoot + "/" + item[1]));
+            }
+            settings.writeStringEntry("SETTINGS", "iconpath", (bundledIconRoot + "/default-theme").text());
+            migrateRetiredIconTheme(settings);
+            assert(selected() == xf_realpath(defaultIconThemePath()));
+            settings.writeStringEntry("SETTINGS", "iconpath", oldFormat.text());
+            migrateRetiredIconTheme(settings);
+            assert(selected() == xf_realpath(defaultIconThemePath()));
+            settings.writeStringEntry("SETTINGS", "iconpath", (bundledIconRoot + "/gnome-colors-common").text());
+            migrateRetiredIconTheme(settings);
+            assert(selected() == xf_realpath(defaultIconThemePath()));
+            // Valid selections and unknown missing themes are left alone
+            for (const FXString& kept : {xf_realpath(bundledIconRoot + "/GNOME-Wise"),
+                                         FXString("/media/unmounted/My theme")})
+            {
+                settings.writeStringEntry("SETTINGS", "iconpath", kept.text());
+                migrateRetiredIconTheme(settings);
+                assert(selected() == kept);
+            }
+            std::vector<SystemTheme> installed;
+            scanSystemThemes(installed);
+            if (!installed.empty())
+            {
+                const FXString converted = "/home/user/.config/swordfish/icons/" + installed[0].id + "-system";
+                settings.writeStringEntry("SETTINGS", "iconpath", converted.text());
+                migrateRetiredIconTheme(settings);
+                assert(selected() == xf_realpath(installed[0].dir));
+            }
+            FXFile::removeFiles(scratch, true);
+            puts("PASS: retired and old-format icon themes migrate to Freedesktop themes");
+        }
+        {
             const FXString data = window.getLeftPanel()->getDirectory() + "/icon-selector-profile";
             const FXString userTheme = data + "/icons/Fixture dropped theme";
             const FXString invalidTheme = data + "/icons/Invalid dropped theme";
@@ -752,8 +823,17 @@ public:
             assert(xf_mkpath((userTheme + "/16x16/places").text(), 0755) == 0);
             assert(xf_mkpath(invalidTheme.text(), 0755) == 0);
             assert(xf_mkpath(longTheme.text(), 0755) == 0);
+            const FXString oldFormatTheme = data + "/icons/Old format dropped theme";
+            assert(xf_mkpath((longTheme + "/16x16/places").text(), 0755) == 0);
+            assert(xf_mkpath(oldFormatTheme.text(), 0755) == 0);
             assert(FXFile::copy(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme/bigfolder.png",
-                                longTheme + "/bigfolder.png"));
+                                oldFormatTheme + "/bigfolder.png"));
+            {
+                std::ofstream index((longTheme + "/index.theme").text());
+                index << "[Icon Theme]\nName=" << FXPath::name(longTheme).text()
+                      << "\nDirectories=16x16/places\n[16x16/places]\nSize=16\nType=Fixed\n";
+            }
+            solidPng(app, longTheme + "/16x16/places/folder.png", FXRGB(20, 120, 230));
             {
                 std::ofstream index((userTheme + "/index.theme").text());
                 index << "[Icon Theme]\nName=Fixture dropped theme\nDirectories=16x16/places\n"
@@ -768,6 +848,10 @@ public:
             auto found = std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), userTheme);
             assert(found != preferences.iconthemepaths.end());
             assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), invalidTheme) ==
+                   preferences.iconthemepaths.end());
+            assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), oldFormatTheme) ==
+                   preferences.iconthemepaths.end());
+            assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(), longTheme) !=
                    preferences.iconthemepaths.end());
             preferences.iconthemelist->setCurrentItem(std::distance(preferences.iconthemepaths.begin(), found), true);
             assert(preferences.iconpath->getText() == userTheme);

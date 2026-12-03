@@ -64,6 +64,24 @@ and close older Swordfish windows before trying a different build.
   View and Edit on a package no longer fail with "Program xfp not found".
   Saved settings that named a retired helper switch to the desktop default,
   and the Image tab is gone from the Key Bindings dialog.
+- Icon themes are Freedesktop themes only. The bundled set is GNOME Colors
+  (GNOME-Human, Brave, Dust, Wine, Wise) and elementary Xfce, trimmed to PNG
+  icons at 16–48 px; a hidden `gnome` base fills GNOME Colors gaps. Installed
+  system themes and your own Freedesktop folders (in `portable-data/icons` or
+  `~/.config/swordfish/icons`) are read in place. The 17 converted themes, the
+  Xfe GNOME/KDE/Xfce themes and the system-theme conversion are gone. A saved
+  choice of a retired theme switches silently at startup to its GNOME Colors or
+  installed system equivalent, otherwise to GNOME-Human; old-layout icon
+  folders you added are no longer used.
+- Icon theme aliases are installed as links instead of full copies, cutting
+  the installed icon folder from about 137 MB to 48 MB.
+- Default file associations no longer name specific programs; Open, View and
+  Edit use the desktop's default application through `swordfish-open`. A stray
+  quote in the `.mat` entry and duplicate JavaScript, Ruby, JSON, YAML and
+  OpenType entries were removed.
+- The Key Bindings tab "Xfw Key Bindings" is now "Swordfish Write Key
+  Bindings", and the `swordfish` and `swfw` man pages describe Swordfish
+  instead of Xfe (`man swfw` now finds its page).
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

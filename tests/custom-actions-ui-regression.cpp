@@ -3062,9 +3062,9 @@ int main(int argc, char** argv)
     assert(resolveSystemActionIcon(&app, names[9]).contains("/swordfish-fixture-missing.png"));
     assert(resolveSystemActionIcon(&app, names[10]).empty());
     assert(resolveSystemActionIcon(&app, names[11]).empty());
-    app.reg().writeStringEntry("SETTINGS", "iconpath", "/unused/FixtureParent-system");
+    app.reg().writeStringEntry("SETTINGS", "iconpath", (host + "/icons/FixtureParent").text());
     assert(resolveSystemActionIcon(&app, names[0]).contains("FixtureParent"));
-    app.reg().writeStringEntry("SETTINGS", "iconpath", "/unused/Fixture-system");
+    app.reg().writeStringEntry("SETTINGS", "iconpath", (host + "/icons/Fixture").text());
     setenv("SWORDFISH_HOST_XDG_DATA_HOME", extraHost.text(), 1);
     setenv("SWORDFISH_HOST_XDG_DATA_DIRS", host.text(), 1);
     assert(resolveSystemActionIcon(&app, names[0]).left(extraHost.length()) == extraHost);
@@ -3084,7 +3084,10 @@ int main(int argc, char** argv)
         settings << "[Settings]\ngtk-icon-theme-name=Fixture\n";
     }
     assert(resolveSystemActionIcon(&app, names[0]) == host + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png");
-    app.reg().writeStringEntry("SETTINGS", "iconpath", "/unused/Fixture-system");
+    // Only a selected host theme overrides GTK; another folder with the same name does not
+    app.reg().writeStringEntry("SETTINGS", "iconpath", (fixture + "/FixtureParent").text());
+    assert(resolveSystemActionIcon(&app, names[0]) == host + "/icons/Fixture/48x48/apps/swordfish-fixture-application.png");
+    app.reg().writeStringEntry("SETTINGS", "iconpath", (host + "/icons/Fixture").text());
     prefetchSystemActionIcons(&app, names);
     std::vector<FXString> resolved;
     for (const FXString& name : names) { resolved.push_back(resolveSystemActionIcon(&app, name)); }

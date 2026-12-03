@@ -1,0 +1,7 @@
+GNOME icon theme 3.12.0 (Debian package gnome-icon-theme 3.12.0-5)
+Source: https://download.gnome.org/sources/gnome-icon-theme/
+
+Swordfish FM bundles this theme as the hidden inheritance base of the
+GNOME Colors themes. It is trimmed to the 16-48 px directories; links to
+distribution logos and translated names were removed. Licence and
+copyright details are in COPYRIGHT; COPYING has the GPL version 2 text.

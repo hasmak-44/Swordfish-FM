@@ -290,10 +290,7 @@ AC_CONFIG_FILES([Makefile m4/Makefile po/Makefile.in swordfishrc swordfish.deskt
           icons/branding/Makefile
           icons/apps/Makefile
           icons/apps-scalable/Makefile
-          icons/default-theme/Makefile
-          icons/gnome-theme/Makefile
-          icons/xfce-theme/Makefile
-          icons/kde-theme/Makefile])
+          icons/default-theme/Makefile])
 
 AC_OUTPUT
 

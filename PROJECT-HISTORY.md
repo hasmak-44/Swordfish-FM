@@ -5344,6 +5344,55 @@ Images, archives and packages open in the desktop's applications through
   default bindings, the portable `run-swfa/swfi/swfp` launchers and
   `xfa/xfi/xfp` aliases, and the stale `swfbrc` install touch.
 
+### 3.156. Freedesktop-only icon themes, bundled themes and cleanup (3 December 2026)
+
+Implemented the 3.155 decisions (local commit on `portable-layout`, pushed;
+no tag or release):
+
+- Bundled `icons/gnome` (gnome-icon-theme 3.12.0, GPL-2+, `Hidden=true`) and
+  `icons/elementary-xfce` (0.19, GPL-2+ with some CC-BY-SA-2.0/LGPL-2+ files),
+  both from Ubuntu noble debs, trimmed to 16/22/24/32/48 px PNGs with no
+  symbolic/SVG/animation/emote directories and no dangling links. Each has
+  `COPYING`, the Debian `COPYRIGHT` and a provenance `README`.
+- Deleted the 17 converted themes and `gnome-theme`/`kde-theme`/`xfce-theme`;
+  `iconlinks.sh` now only fills the `default-theme` fallback.
+- `icons/Makefile.am` installs whole theme trees with tar so the ~14,000 alias
+  symlinks stay links (automake DATA installed each one as a copy: 137 MB →
+  48 MB installed). Themes are distributed through `EXTRA_DIST` directories.
+- Removed `convertSystemTheme` and related helpers. `userIconThemeDirectory()`
+  is `portable-data/icons` or `$XDG_CONFIG_HOME/swordfish/icons`. The
+  selector lists visible Freedesktop themes only, named from `index.theme`.
+  `portable-data/themes` is still scanned for icon themes as before.
+- `migrateRetiredIconTheme` (start of `loadAppIcons`, so main, `swfw` and
+  transfer windows) silently replaces retired/old-format/hidden selections:
+  gnome-human/brave/dust → GNOME-Human/Brave/Dust; other converted names →
+  same-named installed system theme; otherwise `defaultIconThemePath()`
+  (GNOME-Human). Unknown missing paths keep the existing warning. Logged as
+  `icon-theme-migrated` in `settings.log`.
+- Fixed the older items: Key Bindings tab label "Swordfish W&rite Key
+  Bindings"; rebranded man pages and renamed `swordfish-write.1` to `swfw.1`;
+  `swordfishrc.in` defaults use `swordfish-open` instead of 101 hard-coded
+  programs, with the `.mat` quote and dead duplicate keys fixed.
+
+Validation: all regression runners pass, including theme-workflow (new
+bundled-theme and migration checks), custom-actions and its UI test,
+portable-profile with the `SWORDFISH_TEST_ROOT=1` root check, folder
+expansion, file copy, preview, search, system integration, network
+discovery, icon links, portable launcher and the native directory helper.
+A staged `make install` and Xvfb smoke run confirmed silent migration from
+`bundle:icons/gnome-theme`, the selector (elementary Xfce listed, `gnome`
+hidden), switching to elementary Xfce, and the renamed tab with Alt+R.
+
+Open:
+- Disabled toolbar icons are drawn by FOX's etched style, which only uses
+  dark pixels. Bright icons without dark outlines (e.g. elementary's green
+  `go-next`) disappear entirely when disabled; GNOME-Human shows a few dots.
+  This predates the change and needs a decision on a replacement style.
+- Root-mode editing through `swordfish-open` must still be tested before
+  `swfw` can be retired.
+- `po/*.pot` still has the old "Xf&w Key Bindings" msgid until the next
+  `update-po`.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

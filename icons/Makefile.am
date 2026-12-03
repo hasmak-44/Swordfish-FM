@@ -1,18 +1,23 @@
 icondir=$(datadir)/swordfish/icons
 icon_DATA = system-icon-map.txt
 
-nobase_dist_icon_DATA = Adwaita/*.png Faba/*.png HighContrast/*.png Human/*.png Moka/*.png \
-                       Numix-Circle/*.png Numix/*.png Obsidian-Amber/*.png Obsidian-Aqua/*.png \
-                       Obsidian-Green/*.png Papirus/*.png Tango/*.png ePapirus-Dark/*.png \
-                       ePapirus/*.png gnome-brave/*.png gnome-dust/*.png gnome-human/*.png
+# Freedesktop themes are copied as whole trees so their alias symlinks stay
+# links; listing the files as DATA would install every alias as a full copy.
+ICON_THEMES = GNOME-Human GNOME-Brave GNOME-Wise GNOME-Wine GNOME-Dust \
+              gnome-colors-common gnome elementary-xfce
 
-nobase_dist_icon_DATA += GNOME-Human/index.theme GNOME-Human/*/*/* \
-                         GNOME-Brave/index.theme GNOME-Brave/*/*/* \
-                         GNOME-Wise/index.theme GNOME-Wise/*/*/* \
-                         GNOME-Wine/index.theme GNOME-Wine/*/*/* \
-                         GNOME-Dust/index.theme GNOME-Dust/*/*/* \
-                         gnome-colors-common/index.theme gnome-colors-common/*/*/* \
-                         gnome-colors-common/AUTHORS gnome-colors-common/COPYING \
-                         gnome-colors-common/COPYRIGHT gnome-colors-common/README
+EXTRA_DIST = $(ICON_THEMES)
 
-SUBDIRS=branding apps apps-scalable default-theme gnome-theme kde-theme xfce-theme
+install-data-local:
+	$(MKDIR_P) $(DESTDIR)$(icondir)
+	for theme in $(ICON_THEMES); do \
+	    rm -rf "$(DESTDIR)$(icondir)/$$theme" || exit 1; \
+	    (cd $(srcdir) && tar -cf - "$$theme") | \
+	        (cd "$(DESTDIR)$(icondir)" && tar -xf - --no-same-owner --no-same-permissions) || exit 1; \
+	    chmod -R u+rwX,go+rX,go-w "$(DESTDIR)$(icondir)/$$theme" || exit 1; \
+	done
+
+uninstall-local:
+	for theme in $(ICON_THEMES); do rm -rf "$(DESTDIR)$(icondir)/$$theme"; done
+
+SUBDIRS=branding apps apps-scalable default-theme

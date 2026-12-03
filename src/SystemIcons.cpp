@@ -99,8 +99,6 @@ namespace
         return SystemActionIcon::UNCATEGORIZED;
     }
 
-    const char* const SUFFIX = "-system";
-
     void addRoot(std::vector<FXString>& roots, const FXString& dir)
     {
         if (dir.empty() || !xf_isdirectory(dir))
@@ -600,26 +598,6 @@ namespace
         return best;
     }
 
-    // Width and height of a PNG file
-    bool pngSize(const FXString& path, int& w, int& h)
-    {
-        FILE* fp = fopen(path.text(), "rb");
-        if (!fp)
-        {
-            return false;
-        }
-        unsigned char head[24];
-        size_t n = fread(head, 1, sizeof(head), fp);
-        fclose(fp);
-        if (n != sizeof(head) || memcmp(head + 1, "PNG", 3) != 0)
-        {
-            return false;
-        }
-        w = (head[16] << 24) | (head[17] << 16) | (head[18] << 8) | head[19];
-        h = (head[20] << 24) | (head[21] << 16) | (head[22] << 8) | head[23];
-        return w > 0 && h > 0;
-    }
-
     bool runConverter(const FXString& converter, const FXString& svg, const FXString& out, int side, bool aspect = false)
     {
         FXString size = FXStringVal(side);
@@ -636,36 +614,6 @@ namespace
             return false;
         }
         return WIFEXITED(status) && WEXITSTATUS(status) == 0 && xf_existfile(out);
-    }
-
-    // Copy a PNG, resizing it when it does not already have the target size
-    bool resizePng(FXApp* app, const FXString& src, const FXString& out, int side, int srcsize)
-    {
-        if (srcsize == side)
-        {
-            return FXFile::copy(src, out, true);
-        }
-        FXPNGIcon icon(app);
-        FXFileStream in;
-        if (!in.open(src, FXStreamLoad))
-        {
-            return false;
-        }
-        bool ok = icon.loadPixels(in);
-        in.close();
-        if (!ok)
-        {
-            return false;
-        }
-        icon.scale(side, side, 1);
-        FXFileStream outstream;
-        if (!outstream.open(out, FXStreamSave))
-        {
-            return false;
-        }
-        ok = icon.savePixels(outstream);
-        outstream.close();
-        return ok;
     }
 
     struct ActionIconCache
@@ -785,11 +733,14 @@ namespace
 
     FXString preferredActionTheme(FXApp* app)
     {
-        FXString preferred = FXPath::name(app->reg().readStringEntry("SETTINGS", "iconpath", ""));
-        if (preferred.right(strlen(SUFFIX)) == SUFFIX)
-            return preferred.left(preferred.length() - strlen(SUFFIX));
+        // A selected host theme is also the preferred theme for named action icons
+        const FXString selected = xf_realpath(app->reg().readStringEntry("SETTINGS", "iconpath", ""));
+        const std::vector<FXString> roots = themeRoots();
+        if (!selected.empty() &&
+            std::find(roots.begin(), roots.end(), FXPath::directory(selected)) != roots.end())
+            return FXPath::name(selected);
 
-        preferred.clear();
+        FXString preferred;
         const char* config = getenv("SWORDFISH_HOST_XDG_CONFIG_HOME");
         if (!config) { config = getenv("XDG_CONFIG_HOME"); }
         FXString base = config && *config ? FXString(config) : FXSystem::getHomeDirectory() + "/.config";
@@ -918,12 +869,6 @@ namespace
 }
 
 
-const char* systemThemeSuffix()
-{
-    return SUFFIX;
-}
-
-
 void scanSystemThemes(std::vector<SystemTheme>& themes)
 {
     std::vector<FXString> roots = themeRoots();
@@ -982,6 +927,12 @@ FXbool isHiddenFreedesktopIconTheme(const FXString& directory)
 {
     const FXString index = directory + "/index.theme";
     return xf_existfile(index) && themeKey(index, "Hidden") == "true";
+}
+
+FXString freedesktopIconThemeName(const FXString& directory)
+{
+    const FXString index = directory + "/index.theme";
+    return xf_existfile(index) ? themeKey(index, "Name") : FXString::null;
 }
 
 
@@ -1066,20 +1017,15 @@ FXString resolveMappedFreedesktopIcon(const FXString& directory, const FXString&
 }
 
 
-FXString systemThemeFolder(const FXString& id)
+FXString userIconThemeDirectory()
 {
-    FXString base;
     const char* portabledata = getenv("SWORDFISH_PORTABLE_DATA");
     if (portabledata && *portabledata)
     {
-        base = FXString(portabledata) + "/icons";
+        return FXString(portabledata) + "/icons";
     }
-    else
-    {
-        const char* config = getenv("XDG_CONFIG_HOME");
-        base = ((config && *config) ? FXString(config) : FXSystem::getHomeDirectory() + "/.config") + "/swordfish/icons";
-    }
-    return base + "/" + id + SUFFIX;
+    const char* config = getenv("XDG_CONFIG_HOME");
+    return ((config && *config) ? FXString(config) : FXSystem::getHomeDirectory() + "/.config") + "/swordfish/icons";
 }
 
 
@@ -1293,166 +1239,4 @@ FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool
     }
     image->create();
     return image;
-}
-
-
-int convertSystemTheme(FXApp* app, const SystemTheme& theme, const FXString& mapfile,
-                       const FXString& defaultdir, const FXString& dest, FXString& error,
-                       SystemIconProgress progress, void* userdata)
-{
-    // Parse the mapping file: swordfish name = freedesktop name, alternatives...
-    std::vector<std::pair<std::string, std::vector<std::string> > > mapping;
-    std::set<std::string> wanted;
-    FILE* fp = fopen(mapfile.text(), "r");
-    if (!fp)
-    {
-        error = "Icon mapping file not found: " + mapfile;
-        return -1;
-    }
-    char line[4096];
-    while (fgets(line, sizeof(line), fp))
-    {
-        FXString text = FXString(line).trim();
-        if (text.empty() || text[0] == '#' || !text.contains('='))
-        {
-            continue;
-        }
-        std::string name = text.before('=').trim().text();
-        std::vector<std::string> names = splitCommaSeparated(text.after('='));
-        for (size_t i = 0; i < names.size(); ++i)
-            wanted.insert(names[i]);
-        mapping.push_back(std::make_pair(name, names));
-    }
-    fclose(fp);
-
-    // Index the theme and what it inherits
-    std::vector<FXString> roots = themeRoots();
-    std::vector<FXString> chain;
-    inheritanceChain(roots, theme.id, chain);
-    if (chain.empty())
-    {
-        error = "Icon theme not found: " + theme.id;
-        return -1;
-    }
-    std::vector<ThemeIndex> indexes(chain.size());
-    for (size_t i = 0; i < chain.size(); i++)
-    {
-        indexTheme(locateTheme(roots, chain[i]), -1, false, wanted, indexes[i], 0);
-    }
-
-    FXString converter = findIconConverter();
-
-    // Build in a temporary folder and rename when complete
-    FXString tmp = dest + ".tmp";
-    FXFile::removeFiles(tmp, true);
-    FXString parent = FXPath::directory(dest);
-    if (!xf_isdirectory(parent) && !FXDir::create(parent))
-    {
-        error = "Cannot create folder: " + parent;
-        return -1;
-    }
-    if (!FXDir::create(tmp))
-    {
-        error = "Cannot create folder: " + tmp;
-        return -1;
-    }
-
-    // Start with a complete copy of the default theme
-    DIR* d = opendir(defaultdir.text());
-    if (!d)
-    {
-        error = "Default icons not found: " + defaultdir;
-        FXFile::removeFiles(tmp, true);
-        return -1;
-    }
-    struct dirent* entry;
-    while ((entry = readdir(d)) != NULL)
-    {
-        const char* dot = strrchr(entry->d_name, '.');
-        if (dot && strcmp(dot, ".png") == 0)
-        {
-            FXFile::copy(defaultdir + "/" + entry->d_name, tmp + "/" + entry->d_name, true);
-        }
-    }
-    closedir(d);
-
-    int converted = 0, failedsvg = 0;
-    int total = (int)mapping.size();
-    for (int m = 0; m < total; m++)
-    {
-        const std::string& name = mapping[m].first;
-        const std::vector<std::string>& alts = mapping[m].second;
-        FXString reference = defaultdir + "/" + name.c_str() + ".png";
-        int w, h;
-        if (progress && (m % 3) == 0)
-        {
-            progress(m, total, userdata);
-        }
-        if (!pngSize(reference, w, h))
-        {
-            continue;
-        }
-        int side = FXMIN(w, h);
-        FXString out = tmp + "/" + name.c_str() + ".png";
-        bool done = false;
-        for (size_t a = 0; a < alts.size() && !done; a++)
-        {
-            for (size_t t = 0; t < indexes.size() && !done; t++)
-            {
-                ThemeIndex::const_iterator it = indexes[t].find(alts[a]);
-                if (it == indexes[t].end())
-                {
-                    continue;
-                }
-                const IconFile* file = pickFile(it->second, side);
-                if (!file)
-                {
-                    continue;
-                }
-                if (file->svg)
-                {
-                    if (converter.empty())
-                    {
-                        failedsvg++;
-                        continue;
-                    }
-                    done = runConverter(converter, file->path, out, side);
-                }
-                else
-                {
-                    done = resizePng(app, file->path, out, side, file->size);
-                }
-            }
-        }
-        if (done)
-        {
-            converted++;
-        }
-        else if (!xf_existfile(out))
-        {
-            FXFile::copy(reference, out, true);
-        }
-    }
-    if (progress)
-    {
-        progress(total, total, userdata);
-    }
-
-    if (converted == 0)
-    {
-        error = converter.empty() && failedsvg > 0 ? "The SVG converter (rsvg-convert) is not available" : "No matching icons were found in this theme";
-        FXFile::removeFiles(tmp, true);
-        return -1;
-    }
-
-    FXFile::removeFiles(dest, true);
-    if (!FXDir::rename(tmp, dest))
-    {
-        error = "Cannot store the converted theme in " + dest;
-        FXFile::removeFiles(tmp, true);
-        return -1;
-    }
-    appLog(APP_LOG_SETTINGS, "system-icons-converted",
-           "theme=\"" + theme.id + "\" icons=" + FXStringVal(converted) + "/" + FXStringVal(total) + " dest=\"" + dest + "\"");
-    return converted;
 }

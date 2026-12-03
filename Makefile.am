@@ -1,4 +1,4 @@
-man_MANS=swordfish.1 swordfish-write.1
+man_MANS=swordfish.1 swfw.1
 
 if XFEAUTOMOUNTER
 SUBDIRS = po m4 src automount icons
@@ -85,7 +85,7 @@ dist_preferencesicon_DATA = icons/preferences/pref-general.svg icons/preferences
     icons/preferences/pref-system.png icons/preferences/pref-system-selected.png
 pkdir = $(prefix)/share/polkit-1/actions
 
-EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in swordfish.1 swordfish-write.1 \
+EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in swordfish.1 swfw.1 \
              portable/AppRun portable/Dockerfile portable/build-portable-in-container portable/build-portable.sh portable/README.md \
              tests/preview-regression.cpp tests/run-preview-regression.sh \
              tests/network-discovery-regression.cpp tests/run-network-discovery-regression.sh \
@@ -138,9 +138,6 @@ dist-hook:
 install-data-hook:
 	$(MKDIR_P) $(DESTDIR)$(rcdir)
 	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/default-theme
-	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/gnome-theme
-	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/kde-theme
-	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/xfce-theme
 	test -f $(DESTDIR)$(rcdir)/swordfishrc || touch $(DESTDIR)$(rcdir)/swordfishrc
 	test -f $(DESTDIR)$(rcdir)/swfwrc || touch $(DESTDIR)$(rcdir)/swfwrc
 	bash $(top_srcdir)/iconlinks.sh $(top_srcdir) $(DESTDIR)$(rcdir)

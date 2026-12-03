@@ -99,7 +99,7 @@ class PortableProfileTests(unittest.TestCase):
         share = bundle / "usr/share/swordfish"
         (share / "icons").mkdir(parents=True)
         for theme in ("GNOME-Human", "GNOME-Brave", "GNOME-Wise", "GNOME-Wine",
-                      "GNOME-Dust", "gnome-colors-common"):
+                      "GNOME-Dust", "gnome-colors-common", "gnome", "elementary-xfce"):
             directory = share / "icons" / theme
             directory.mkdir()
             shutil.copy2(ROOT / "icons" / theme / "index.theme", directory / "index.theme")
@@ -108,6 +108,15 @@ class PortableProfileTests(unittest.TestCase):
         shutil.copy2(ROOT / "swordfishrc", share / "swordfishrc")
         shutil.copy2(ROOT / "portable/AppRun", bundle / "AppRun")
         return bundle
+
+    @staticmethod
+    def freedesktop_theme(directory, name):
+        icons = directory / "16x16/places"
+        icons.mkdir(parents=True)
+        shutil.copy2(ROOT / "icons/default-theme/minifolder.png", icons / "folder.png")
+        (directory / "index.theme").write_text(
+            f"[Icon Theme]\nName={name}\nDirectories=16x16/places\n\n"
+            "[16x16/places]\nSize=16\nType=Fixed\nContext=Places\n")
 
     def profile(self, root, name, marker):
         config = root / "config/swordfish/xferc"
@@ -530,21 +539,21 @@ class PortableProfileTests(unittest.TestCase):
         source = self.bundle("source bundle")
         destination = self.bundle("destination bundle")
         source_data = source / "portable-data"
-        theme = source_data / "icons/Custom theme-system"
-        shutil.copytree(ROOT / "icons/default-theme", theme)
+        theme = source_data / "icons/Custom theme"
+        self.freedesktop_theme(theme, "Custom theme")
         config = self.profile(source_data, "Source", self.root / "source-ran")
         config.write_text(f"[SETTINGS]\niconpath={theme}\n\n" + config.read_text())
         process, window = self.start(source)
         self.normal_quit(process, window)
-        self.assertIn("iconpath=portable:icons/Custom theme-system", config.read_text())
+        self.assertIn("iconpath=portable:icons/Custom theme", config.read_text())
 
         destination_data = destination / "portable-data"
         shutil.copytree(source_data, destination_data)
-        (theme / "bigfolder.png").unlink()
+        shutil.rmtree(theme)
         process, window = self.start(destination)
         self.normal_quit(process, window)
         moved_config = destination_data / "config/swordfish/xferc"
-        self.assertIn("iconpath=portable:icons/Custom theme-system", moved_config.read_text())
+        self.assertIn("iconpath=portable:icons/Custom theme", moved_config.read_text())
 
     def test_freedesktop_icon_theme_is_used_in_place(self):
         bundle = self.bundle("Freedesktop theme bundle")
@@ -730,13 +739,13 @@ class PortableProfileTests(unittest.TestCase):
         destination = self.bundle("legacy destination")
         source_data = source / "portable-data"
         theme = source_data / "themes/Manual theme"
-        shutil.copytree(ROOT / "icons/default-theme", theme)
+        self.freedesktop_theme(theme, "Manual theme")
         config = self.profile(source_data, "Legacy", self.root / "legacy-ran")
         config.write_text(f"[SETTINGS]\niconpath={theme}\n\n" + config.read_text())
 
         destination_data = destination / "portable-data"
         shutil.copytree(source_data, destination_data)
-        (theme / "bigfolder.png").unlink()
+        shutil.rmtree(theme)
         process, window = self.start(destination)
         self.normal_quit(process, window)
         moved_config = destination_data / "config/swordfish/xferc"
@@ -746,7 +755,7 @@ class PortableProfileTests(unittest.TestCase):
         source = self.bundle("bundled source")
         destination = self.bundle("bundled destination")
         for bundle in (source, destination):
-            shutil.copytree(ROOT / "icons/default-theme", bundle / "usr/share/swordfish/icons/Bundled theme")
+            self.freedesktop_theme(bundle / "usr/share/swordfish/icons/Bundled theme", "Bundled theme")
         source_data = source / "portable-data"
         config = self.profile(source_data, "Bundled", self.root / "bundled-ran")
         theme = source / "usr/share/swordfish/icons/Bundled theme"
@@ -757,11 +766,29 @@ class PortableProfileTests(unittest.TestCase):
 
         destination_data = destination / "portable-data"
         shutil.copytree(source_data, destination_data)
-        (theme / "bigfolder.png").unlink()
+        shutil.rmtree(theme)
         process, window = self.start(destination)
         self.normal_quit(process, window)
         moved_config = destination_data / "config/swordfish/xferc"
         self.assertIn("iconpath=bundle:icons/Bundled theme", moved_config.read_text())
+
+    def test_retired_icon_themes_are_replaced_silently(self):
+        cases = (("bundle:icons/gnome-dust", "bundle:icons/GNOME-Dust"),
+                 ("portable:icons/Old format theme", "bundle:icons/GNOME-Human"),
+                 ("portable:icons/Papirus-system", "bundle:icons/GNOME-Human"))
+        for index, (saved, expected) in enumerate(cases):
+            with self.subTest(saved=saved):
+                bundle = self.bundle(f"retired theme {index}")
+                data = bundle / "portable-data"
+                old_format = data / "icons/Old format theme"
+                old_format.mkdir(parents=True)
+                shutil.copy2(ROOT / "icons/default-theme/bigfolder.png", old_format / "bigfolder.png")
+                config = self.profile(data, f"Retired{index}", self.root / f"retired-{index}-ran")
+                config.write_text(f"[SETTINGS]\niconpath={saved}\n\n" + config.read_text())
+                process, window = self.start(bundle)
+                self.assertFalse(self.windows("Error loading icons", process.pid))
+                self.normal_quit(process, window)
+                self.assertIn(f"iconpath={expected}\n", config.read_text())
 
 
 if __name__ == "__main__":

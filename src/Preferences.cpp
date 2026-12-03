@@ -2058,8 +2058,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     // The selected path is kept in a hidden field used by the apply/cancel logic
     iconpath = new FXTextField(group2, 1, NULL, 0, TEXTFIELD_NORMAL);
     iconpath->hide();
-    FXString defaulticonpath = xf_realpath(FXPath::directory(execpath) + "/../share/swordfish/icons/default-theme");
-    oldiconpath = getIconThemePath(getApp()->reg(), defaulticonpath);
+    oldiconpath = getIconThemePath(getApp()->reg(), defaultIconThemePath());
     iconpath->setText(oldiconpath);
     fillIconThemeList();
 
@@ -2960,17 +2959,11 @@ long PreferencesBox::onCmdTheme(FXObject* sender, FXSelector sel, void* ptr)
 }
 
 
-// Add a Swordfish or Freedesktop icon theme folder to the list
+// Add a visible Freedesktop icon theme folder to the list
 static void addIconTheme(std::vector<FXString>& paths, const FXString& dir)
 {
     FXString real = xf_realpath(dir);
-    if (!xf_isdirectory(real))
-    {
-        return;
-    }
-    const bool freedesktop = isFreedesktopIconTheme(real);
-    if ((!xf_existfile(real + "/bigfolder.png") && !freedesktop) ||
-        (freedesktop && isHiddenFreedesktopIconTheme(real)))
+    if (!xf_isdirectory(real) || !isFreedesktopIconTheme(real) || isHiddenFreedesktopIconTheme(real))
     {
         return;
     }
@@ -3024,9 +3017,8 @@ void PreferencesBox::fillIconThemeList()
             for (const IconThemeEntry& entry : iconthemes)
                 if (entry.path == path) { duplicate = true; break; }
             if (duplicate) continue;
-            FXString name = FXPath::name(path);
-            if (name.length() > 6 && name.rafter('-') == "theme") name = name.rbefore('-');
-            if (!name.empty()) name.replace(0, 1, FXString(name.left(1)).upper());
+            FXString name = freedesktopIconThemeName(path);
+            if (name.empty()) name = FXPath::name(path);
             iconthemes.push_back({path, name, category});
         }
     };
@@ -3035,7 +3027,7 @@ void PreferencesBox::fillIconThemeList()
     const char* portabledata = getenv("SWORDFISH_PORTABLE_DATA");
     if (portabledata && *portabledata)
         scanIconThemes(paths, FXString(portabledata) + "/themes");
-    scanIconThemes(paths, FXPath::directory(systemThemeFolder("x")));
+    scanIconThemes(paths, userIconThemeDirectory());
     addPaths(paths, 3);
     std::vector<SystemTheme> installed;
     scanSystemThemes(installed);

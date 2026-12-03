@@ -1,0 +1,7 @@
+elementary Xfce icon theme 0.19 (Debian package elementary-xfce-icon-theme 0.19-1)
+Source: https://github.com/shimmerproject/elementary-xfce
+
+Swordfish FM bundles this theme trimmed to the 16-48 px directories, without
+symbolic, animation or emote icons and translated names. The upstream readme
+is README.md and contributors are listed in CONTRIBUTORS. Licence and copyright
+details are in COPYRIGHT; COPYING has the GPL version 2 text.

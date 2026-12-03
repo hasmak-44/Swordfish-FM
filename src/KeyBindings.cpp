@@ -96,7 +96,7 @@ KeyBindingsBox::KeyBindingsBox(FXWindow* win, FXStringDict* glbbindings, FXStrin
                                    ICONLIST_STANDARD | HSCROLLER_NEVER | ICONLIST_BROWSESELECT |
                                    LAYOUT_SIDE_TOP | LAYOUT_LEFT | LAYOUT_FILL_X | LAYOUT_FILL_Y);
 
-    // Second tab is Xfe key bindings
+    // Second tab is Swordfish key bindings
     new DialogTabItem(tabbook, _("S&wordfish Key Bindings"), NULL);
     FXVerticalFrame* frame2 = new FXVerticalFrame(tabbook, LAYOUT_SIDE_TOP | FRAME_NONE | LAYOUT_FILL_X | LAYOUT_FILL_Y,
                                                   0, 0, 0, 0, 0, 0, 20, 20);
@@ -110,8 +110,8 @@ KeyBindingsBox::KeyBindingsBox(FXWindow* win, FXStringDict* glbbindings, FXStrin
                                    ICONLIST_STANDARD | HSCROLLER_NEVER | ICONLIST_BROWSESELECT |
                                    LAYOUT_SIDE_TOP | LAYOUT_LEFT | LAYOUT_FILL_X | LAYOUT_FILL_Y);
 
-    // Third tab is Xfw key bindings
-    new DialogTabItem(tabbook, _("Xf&w Key Bindings"), NULL);
+    // Third tab is Swordfish Write key bindings
+    new DialogTabItem(tabbook, _("Swordfish W&rite Key Bindings"), NULL);
     FXVerticalFrame* frame4 = new FXVerticalFrame(tabbook, LAYOUT_SIDE_TOP | FRAME_NONE | LAYOUT_FILL_X | LAYOUT_FILL_Y,
                                                   0, 0, 0, 0, 0, 0, 20, 20);
     new FXLabel(frame4, FXString::null, NULL, JUSTIFY_LEFT); // For spacing

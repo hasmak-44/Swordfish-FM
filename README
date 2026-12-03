@@ -144,8 +144,7 @@
    - Customizable color themes (GNOME, KDE, XFCE, Dark, ...)
    - Warn when mount point are not responding (Linux only)
    - Back and forward history lists for folder navigation
-   - Customizable color themes (GNOME, KDE, XFCE, Dark, ...)
-   - Icon themes (Default, GNOME, KDE, XFCE, ...)
+   - Freedesktop icon themes (bundled GNOME Colors and elementary Xfce, installed system themes, or your own)
    - Create archives (tar, zip, gzip, bzip2, xz, zst, 7z, ...)
    - Extract archives (many formats are supported)
    - File / folder comparison (through external tool, ex: meld)
@@ -292,8 +291,9 @@
 
  The local configuration files are located in the ~/.config/swordfish folder.
 
- Default PNG icons are located in share/swordfish/icons/default-theme of the Swordfish installation.
- You can easily change the icon theme path in the Preferences dialog.
+ Bundled Freedesktop icon themes are located in share/swordfish/icons of the Swordfish installation;
+ default-theme there holds the PNG icons used when a theme lacks one. Choose an icon theme in
+ Preferences > Appearance > Icon theme. Your own Freedesktop themes go in ~/.config/swordfish/icons.
 
 
 

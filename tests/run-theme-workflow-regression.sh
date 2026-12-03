@@ -12,7 +12,7 @@ sed -i "s|^iconpath =.*|iconpath = $scratch/usr/share/swordfish/icons/GNOME-Huma
     "$scratch/home/config/swordfish/swordfishrc"
 ln -s "$root/icons/default-theme" "$scratch/usr/share/swordfish/icons/default-theme"
 ln -s "$root/icons/system-icon-map.txt" "$scratch/usr/share/swordfish/icons/system-icon-map.txt"
-for theme in GNOME-Human GNOME-Brave GNOME-Wise GNOME-Wine GNOME-Dust gnome-colors-common; do
+for theme in GNOME-Human GNOME-Brave GNOME-Wise GNOME-Wine GNOME-Dust gnome-colors-common gnome elementary-xfce; do
     ln -s "$root/icons/$theme" "$scratch/usr/share/swordfish/icons/$theme"
 done
 ln -s "$root/icons/preferences" "$scratch/usr/share/swordfish/icons/preferences"

@@ -769,10 +769,17 @@ Portable mode reads settings from the
 sidecar, uses resources from its own `usr/share/swordfish`, and does not load
 installed XFE or Swordfish registry defaults. Icon themes can be selected from
 the bundled resources or from folders under the sidecar `themes` and `icons`.
+Only Freedesktop icon themes (a folder with an `index.theme`) are listed.
 The selection uses a relocatable reference, so a copied profile keeps its
 selected user theme or bundled theme when that theme is present in the new
-bundle. Older portable icon paths are migrated when recognizable; an
-unavailable theme is reported and the default is selected.
+bundle. A selection of a retired icon theme (the old Swordfish/XFE PNG layout,
+the earlier converted copies and their `-system` variants) is replaced at
+startup without a prompt: gnome-human, gnome-brave and gnome-dust become
+GNOME-Human, GNOME-Brave and GNOME-Dust, a converted theme becomes the
+installed system theme of the same name when one exists, and anything else
+becomes GNOME-Human. The change is recorded in `settings.log`. Old-layout icon
+folders you added yourself are no longer used; replace them with Freedesktop
+themes. Any other missing theme is reported and the default is selected.
 In Preferences > Appearance > Icons, use the category and search controls to
 find a theme; each row previews its icons. Installed system icon themes
 (freedesktop layout, from `/usr/share/icons`, `~/.local/share/icons` and the
@@ -784,11 +791,12 @@ display with the bundled `rsvg-convert` and the temporary render is removed.
 Icons missing from a theme fall back individually to Swordfish's default.
 Valid user themes placed in `portable-data/icons/` are also read in place.
 The built-in color themes also include MX Blues (first in the list), Charcoal,
-Forest Green, Forest Green 2, Gray On Blue and Gray-Blue. The additional bundled icon themes
-are Adwaita, Faba, HighContrast, Human, Moka, Numix, Numix-Circle, Obsidian-Amber,
-Obsidian-Aqua, Obsidian-Green, Papirus, Tango, ePapirus, ePapirus-Dark,
-gnome-brave, gnome-dust and gnome-human. These bundled themes use
-Swordfish's PNG layout and do not need the original system themes installed.
+Forest Green, Forest Green 2, Gray On Blue and Gray-Blue. The bundled icon
+themes are GNOME Colors (GNOME-Human, the default, plus GNOME-Brave,
+GNOME-Dust, GNOME-Wine and GNOME-Wise) and elementary Xfce. They are PNG-only
+Freedesktop themes trimmed to 16–48 px; GNOME Colors inherits from the bundled,
+hidden `gnome` base theme. None of them needs a system theme installed, and
+each folder carries its licence and source notes.
 The current program supports custom scripts and configurable icon paths; the
 `addons` directory is only a reserved location, not a plugin loader.
 

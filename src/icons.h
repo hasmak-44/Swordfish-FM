@@ -16,6 +16,8 @@ enum
 FXbool loadAppIcons(FXApp*, FXuint*);
 FXString getIconThemePath(FXSettings&, const FXString& defaultpath);
 void setIconThemePath(FXSettings&, const FXString& path);
+FXString defaultIconThemePath();
+void migrateRetiredIconTheme(FXSettings&);
 
 
 // Icons (global variables)
