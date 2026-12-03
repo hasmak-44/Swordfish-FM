@@ -1237,6 +1237,8 @@ FXIcon* loadCustomActionIcon(FXApp* app, const FXString& value, FXint side, bool
         else { width = FXMAX(1, (FXlong)width * side / height); height = side; }
         image->scale(width, height);
     }
+    // Keep the pixels so callers can blend soft edges into the background after creation
+    image->setOptions(image->getOptions() | IMAGE_KEEP);
     image->create();
     return image;
 }

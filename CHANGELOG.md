@@ -75,6 +75,13 @@ and close older Swordfish windows before trying a different build.
   folders you added are no longer used.
 - Icon theme aliases are installed as links instead of full copies, cutting
   the installed icon folder from about 137 MB to 48 MB.
+- Disabled toolbar, menu and tab icons are now drawn as a grey copy of the
+  icon instead of FOX's dark-pixel etching, so they stay visible on light and
+  dark colour schemes; bright icons such as elementary Xfce's arrows no longer
+  disappear when disabled.
+- Theme icons with soft, semi-transparent edges now blend into the background
+  instead of showing black outlines or boxes (for example `..` and text files
+  in the file list with elementary Xfce).
 - Default file associations no longer name specific programs; Open, View and
   Edit use the desktop's default application through `swordfish-open`. A stray
   quote in the `.mat` entry and duplicate JavaScript, Ruby, JSON, YAML and

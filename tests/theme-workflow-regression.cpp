@@ -759,6 +759,20 @@ public:
             // GNOME Colors inherits icons it lacks from the bundled GNOME base theme
             assert(resolveFreedesktopIcon(bundledHuman, "edit-copy", 48).contains("/gnome/48x48/"));
             assert(resolveFreedesktopIcon(elementary, "folder", 16).contains("/elementary-xfce/places/16/"));
+            {
+                // Soft-edged theme icons keep their pixels so their edges blend into the background
+                std::unique_ptr<FXIcon> icon(xf_loadiconfile(&app, elementary, "minidoc.png", 1.0, FXRGB(255, 255, 255)));
+                assert(icon && icon->getData());
+                FXint soft = 0;
+                for (FXint i = 0; i < icon->getWidth() * icon->getHeight(); i++)
+                {
+                    const FXColor pixel = icon->getData()[i];
+                    if (FXALPHAVAL(pixel) == 0 || FXALPHAVAL(pixel) == 255) continue;
+                    soft++;
+                    assert(FXREDVAL(pixel) >= 254 - FXALPHAVAL(pixel));
+                }
+                assert(soft > 0);
+            }
             for (const char* retired : {"default-theme", "Adwaita", "gnome-human", "gnome-theme"})
                 assert(std::find(preferences.iconthemepaths.begin(), preferences.iconthemepaths.end(),
                                  xf_realpath(bundledIconRoot + "/" + retired)) == preferences.iconthemepaths.end());

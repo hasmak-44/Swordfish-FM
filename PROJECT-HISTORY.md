@@ -5383,11 +5383,25 @@ A staged `make install` and Xvfb smoke run confirmed silent migration from
 `bundle:icons/gnome-theme`, the selector (elementary Xfce listed, `gnome`
 hidden), switching to elementary Xfce, and the renamed tab with Alt+R.
 
+Follow-up fixes:
+- Disabled icons: FOX's `drawIconSunken` etches only pixels darker than the
+  icon's median, so bright icons (elementary's `go-next`) vanished and dark
+  schemes hid most disabled icons. The existing override in
+  `src/moderncontrols.cpp` (which also read the red channel three times) was
+  replaced: it renders the icon over black and white to recover its shape,
+  converts it to grey, keeps three quarters of the contrast against the
+  widget's background, and caches the result per icon and background.
+- Black icon edges: `loadCustomActionIcon` created themed icons without
+  `IMAGE_KEEP`, so FOX freed their pixels and every later `blend()` (toolbar
+  loading, file-list rows, menus) did nothing; semi-transparent edges were
+  drawn as raw black. Pixels are now kept and `xf_loadiconfile` re-renders
+  after blending. Elementary icons therefore look lighter than before, as
+  designed. The theme-workflow test checks the soft edges are blended.
+- Verified by Xvfb screenshots of the toolbar, Edit menu and `swfw` in a light
+  scheme with elementary Xfce and the default dark scheme with GNOME-Human, an
+  independent screenshot review, and all regression suites.
+
 Open:
-- Disabled toolbar icons are drawn by FOX's etched style, which only uses
-  dark pixels. Bright icons without dark outlines (e.g. elementary's green
-  `go-next`) disappear entirely when disabled; GNOME-Human shows a few dots.
-  This predates the change and needs a decision on a replacement style.
 - Root-mode editing through `swordfish-open` must still be tested before
   `swfw` can be retired.
 - `po/*.pot` still has the old "Xf&w Key Bindings" msgid until the next

@@ -3140,8 +3140,11 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
             FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize, false, upscale);
             if (themed)
             {
-                if (blend) themed->blend(blendcolor);
-                themed->create();
+                if (blend)
+                {
+                    themed->blend(blendcolor);
+                    themed->render();
+                }
                 return themed;
             }
         }

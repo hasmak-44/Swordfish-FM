@@ -2,11 +2,137 @@
 // These are used to implement modern controls (rounded buttons with gradients and other effects)
 // Modern controls are obtained mainly by redefining the onPaint() functions for various widgets
 
+#include <map>
+
 #include "BackgroundImage.h"
 
 
 // Integer UI scaling factor
 extern FXint scaleint;
+
+
+//
+// Disabled icons
+//
+
+// FOX etches only pixels darker than the icon's median brightness and paints them in a shade of
+// the base color, so bright icons vanish and dark themes hide nearly every disabled icon.
+// Draw a cached grey copy of the icon, faded towards the widget background, instead.
+
+struct DisabledIconKey
+{
+    const FXIcon* icon;
+    FXID xid;
+    FXint width;
+    FXint height;
+    FXColor background;
+
+    bool operator<(const DisabledIconKey& other) const
+    {
+        if (background != other.background)
+        {
+            return background < other.background;
+        }
+        if (icon != other.icon)
+        {
+            return icon < other.icon;
+        }
+        if (xid != other.xid)
+        {
+            return xid < other.xid;
+        }
+        if (width != other.width)
+        {
+            return width < other.width;
+        }
+        return height < other.height;
+    }
+};
+
+static std::map<DisabledIconKey, FXIcon*> disabledIcons;
+
+
+// Render the icon over a solid background and read the pixels back
+static FXIcon* renderIconOver(FXApp* app, const FXIcon* icon, FXColor background)
+{
+    FXIcon* copy = new FXIcon(app, NULL, 0, 0, icon->getWidth(), icon->getHeight());
+    copy->create();
+    {
+        FXDCWindow dc(copy);
+        dc.setForeground(background);
+        dc.fillRectangle(0, 0, icon->getWidth(), icon->getHeight());
+        dc.drawIcon(icon, 0, 0);
+    }
+    copy->restore();
+    return copy;
+}
+
+
+static FXIcon* disabledIcon(FXApp* app, const FXIcon* icon, FXColor base)
+{
+    const DisabledIconKey key = {icon, icon->id(), icon->getWidth(), icon->getHeight(), base};
+    std::map<DisabledIconKey, FXIcon*>::iterator found = disabledIcons.find(key);
+    if (found != disabledIcons.end())
+    {
+        return found->second;
+    }
+
+    const FXint w = icon->getWidth();
+    const FXint h = icon->getHeight();
+    FXColor* pixels;
+    if (!FXMALLOC(&pixels, FXColor, w * h))
+    {
+        return NULL;
+    }
+    FXIcon* onBlack = renderIconOver(app, icon, FXRGB(0, 0, 0));
+    FXIcon* onWhite = renderIconOver(app, icon, FXRGB(255, 255, 255));
+    const FXColor* black = onBlack->getData();
+    const FXColor* white = onWhite->getData();
+    const FXint baseR = FXREDVAL(base), baseG = FXGREENVAL(base), baseB = FXBLUEVAL(base);
+    for (FXint i = 0; i < w * h; i++)
+    {
+        // A pixel that follows the background is outside the icon's shape
+        if (black[i] != white[i])
+        {
+            pixels[i] = FXRGBA(0, 0, 0, 0);
+            continue;
+        }
+        const FXint grey = (77 * FXREDVAL(black[i]) + 151 * FXGREENVAL(black[i]) + 28 * FXBLUEVAL(black[i])) >> 8;
+        // Keep three quarters of the contrast so disabled icons stay legible but muted
+        pixels[i] = FXRGBA(baseR + (grey - baseR) * 3 / 4, baseG + (grey - baseG) * 3 / 4,
+                           baseB + (grey - baseB) * 3 / 4, 255);
+    }
+    delete onBlack;
+    delete onWhite;
+
+    // Icons are cached by address, so drop stale copies from time to time
+    if (disabledIcons.size() >= 1024)
+    {
+        for (std::map<DisabledIconKey, FXIcon*>::iterator it = disabledIcons.begin(); it != disabledIcons.end(); ++it)
+        {
+            delete it->second;
+        }
+        disabledIcons.clear();
+    }
+
+    FXIcon* disabled = new FXIcon(app, pixels, 0, IMAGE_OWNED, w, h);
+    disabled->create();
+    disabledIcons[key] = disabled;
+    return disabled;
+}
+
+
+void FXDCWindow::drawIconSunken(const FXIcon* icon, FXint dx, FXint dy)
+{
+    if (!icon || !icon->id() || (icon->getWidth() < 1) || (icon->getHeight() < 1))
+    {
+        return;
+    }
+    FXWindow* window = dynamic_cast<FXWindow*>(surface);
+    const FXColor base = window ? window->getBackColor() : getApp()->getBaseColor();
+    const FXIcon* disabled = disabledIcon(getApp(), icon, base);
+    drawIcon(disabled ? disabled : icon, dx, dy);
+}
 
 
 // Threshold used to check if dark theme
@@ -3613,72 +3739,6 @@ long FXToolBarGrip::onPaint(FXObject*, FXSelector, void* ptr)
     }
     drawFrame(dc, 0, 0, width, height);
     return 1;
-}
-
-
-//
-// Hack of FXDCWindow
-//
-
-// Paint icon as gray instead of sunken and support dark theme
-
-
-// This draws a sunken icon
-void FXDCWindow::drawIconSunken(const FXIcon* icon, FXint dx, FXint dy)
-{
-    if (!surface)
-    {
-        fxerror("FXDCWindow::drawIconSunken: DC not connected to drawable.\n");
-    }
-    if (!icon || !icon->id() || !icon->etch)
-    {
-        fxerror("FXDCWindow::drawIconSunken: illegal icon specified.\n");
-    }
-    XGCValues gcv;
-
-    FXWindow* window = dynamic_cast<FXWindow*>(surface);
-    FXColor basecolor = window ? window->getBackColor() : getApp()->getBaseColor();
-
-    // !!! Hack here !!!
-    FXColor backcolor = basecolor;
-    FXuint rk = FXREDVAL(backcolor);
-    FXuint gk = FXREDVAL(backcolor);
-    FXuint bk = FXREDVAL(backcolor);
-
-    FXuint r = FXREDVAL(basecolor);
-    FXuint g = FXGREENVAL(basecolor);
-    FXuint b = FXBLUEVAL(basecolor);
-
-    FXColor clr;
-    if ((rk + gk + bk) / 3 < DARK_COLOR_THRESHOLD)
-    {
-        clr = FXRGB(FXMIN(1.5 * r, 255), FXMIN(1.5 * g, 255), FXMIN(1.5 * b, 255));
-    }
-    else
-    {
-        clr = FXRGB(0.8 * r, 0.8 * g, 0.8 * b);
-    }
-
-    // Erase to black
-    gcv.background = 0;
-    gcv.foreground = 0xffffffff;
-    gcv.function = BLT_NOT_SRC_AND_DST;
-    XChangeGC(DISPLAY(getApp()), (GC)ctx, GCForeground | GCBackground | GCFunction, &gcv);
-    XCopyPlane(DISPLAY(getApp()), icon->etch, surface->id(), (GC)ctx, 0, 0, icon->width,
-               icon->height, dx + 1, dy + 1, 1);
-
-    // Paint gray part
-    gcv.function = BLT_SRC_OR_DST;
-    gcv.foreground = visual->getPixel(clr);
-    XChangeGC(DISPLAY(getApp()), (GC)ctx, GCForeground | GCFunction, &gcv);
-    XCopyPlane(DISPLAY(getApp()), icon->etch, surface->id(), (GC)ctx, 0, 0, icon->width,
-               icon->height, dx + 1, dy + 1, 1);
-
-    // Restore stuff
-    gcv.foreground = devfg;
-    gcv.background = devbg;
-    gcv.function = rop;
-    XChangeGC(DISPLAY(getApp()), (GC)ctx, GCForeground | GCBackground | GCFunction, &gcv);
 }
 
 
