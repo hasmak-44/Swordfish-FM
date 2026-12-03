@@ -1,4 +1,4 @@
-man_MANS=swordfish.1 swordfish-archive.1 swordfish-image.1 swordfish-package.1 swordfish-write.1
+man_MANS=swordfish.1 swordfish-write.1
 
 if XFEAUTOMOUNTER
 SUBDIRS = po m4 src automount icons
@@ -85,7 +85,7 @@ dist_preferencesicon_DATA = icons/preferences/pref-general.svg icons/preferences
     icons/preferences/pref-system.png icons/preferences/pref-system-selected.png
 pkdir = $(prefix)/share/polkit-1/actions
 
-EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in swordfish.1 swordfish-archive.1 swordfish-image.1 swordfish-package.1 swordfish-write.1 \
+EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in swordfish.1 swordfish-write.1 \
              portable/AppRun portable/Dockerfile portable/build-portable-in-container portable/build-portable.sh portable/README.md \
              tests/preview-regression.cpp tests/run-preview-regression.sh \
              tests/network-discovery-regression.cpp tests/run-network-discovery-regression.sh \
@@ -105,7 +105,7 @@ EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h
                  $(top_srcdir)/icons/*
 
 desktopdir = $(prefix)/share/applications
-desktop_in_files = swordfish.desktop.in swfa.desktop.in swfi.desktop.in swfp.desktop.in swfw.desktop.in
+desktop_in_files = swordfish.desktop.in swfw.desktop.in
 desktop_DATA = $(desktop_in_files:.desktop.in=.desktop)
 bin_SCRIPTS = swordfish-open
 
@@ -120,12 +120,6 @@ endif
 do_subst = sed -e 's,[@]bindir[@],$(bindir),g'
 
 swordfish.desktop: swordfish.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfa.desktop: swfa.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfi.desktop: swfi.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfp.desktop: swfp.desktop.in Makefile
 	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
 swfw.desktop: swfw.desktop.in Makefile
 	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
@@ -148,10 +142,6 @@ install-data-hook:
 	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/kde-theme
 	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/xfce-theme
 	test -f $(DESTDIR)$(rcdir)/swordfishrc || touch $(DESTDIR)$(rcdir)/swordfishrc
-	test -f $(DESTDIR)$(rcdir)/swfbrc || touch $(DESTDIR)$(rcdir)/swfbrc
-	test -f $(DESTDIR)$(rcdir)/swfarc || touch $(DESTDIR)$(rcdir)/swfarc
-	test -f $(DESTDIR)$(rcdir)/swfirc || touch $(DESTDIR)$(rcdir)/swfirc
-	test -f $(DESTDIR)$(rcdir)/swfprc || touch $(DESTDIR)$(rcdir)/swfprc
 	test -f $(DESTDIR)$(rcdir)/swfwrc || touch $(DESTDIR)$(rcdir)/swfwrc
 	bash $(top_srcdir)/iconlinks.sh $(top_srcdir) $(DESTDIR)$(rcdir)
 if INSTALL_POLKIT_ACTIONS

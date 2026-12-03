@@ -76,9 +76,6 @@ export SWORDFISH_STARTUP_T0="$startup_t0"
 
 program=swordfish
 case "$(basename -- "$0")" in
-    run-swfa) program=swfa ;;
-    run-swfi) program=swfi ;;
-    run-swfp) program=swfp ;;
     run-swfw) program=swfw ;;
 esac
 

@@ -5,7 +5,9 @@ native=$(cd -- "${1:-$root}" && pwd)
 scratch=$(mktemp -d '/tmp/swordfish search-%-test.XXXXXX')
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/usr/bin" "$scratch/usr/share/swordfish/icons" \
-    "$scratch/fixture/poison" "$scratch/fixture/data" "$scratch/home"
+    "$scratch/fixture/poison" "$scratch/fixture/data" "$scratch/home/config/swordfish"
+install -m 644 "$native/swordfishrc" "$scratch/home/config/swordfish/swordfishrc"
+printf '\n[OPTIONS]\nroot_warn=0\nmount_warn=0\n' >> "$scratch/home/config/swordfish/swordfishrc"
 ln -s "$root/icons/default-theme" "$scratch/usr/share/swordfish/icons/default-theme"
 ln -s "$root/docs/manual" "$scratch/usr/share/swordfish/manual"
 # Keeps the startup USB monitor independent of the host's devices
@@ -28,7 +30,7 @@ objcopy --redefine-sym main=swordfish_main "$native/src/main.o" "$scratch/main.o
 objects=()
 for object in "$native"/src/*.o; do
     case "$(basename "$object")" in
-        main.o|swordfish-command-link.o|NetworkDiscovery.o|swordfish_preview-PreviewWorker.o|WriteWindow.o|XFileArchive.o|XFileImage.o|XFilePackage.o|XFileWrite.o) ;;
+        main.o|swordfish-command-link.o|NetworkDiscovery.o|swordfish_preview-PreviewWorker.o|WriteWindow.o|XFileWrite.o) ;;
         *) objects+=("$object");;
     esac
 done

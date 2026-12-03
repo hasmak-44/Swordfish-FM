@@ -32,11 +32,9 @@ much slower.
 
 The output is `build/Swordfish-Portable`, with a compressed archive at
 `build/Swordfish-Portable.tar.gz`. The folder can be copied directly and
-started with `build/Swordfish-Portable/AppRun`. The `run-swfa`, `run-swfi`,
-`run-swfp`, and `run-swfw` launchers start the corresponding companion apps.
-The bundle also provides the original Xfe executable names (`xfa`, `xfi`,
-`xfp`, and `xfw`) as compatibility aliases for saved settings and file
-associations.
+started with `build/Swordfish-Portable/AppRun`. The `run-swfw` launcher starts the Swordfish Write text editor.
+The bundle also provides the original Xfe name `xfw` as a compatibility alias
+for saved settings and file associations.
 
 ## Alternative app icons
 

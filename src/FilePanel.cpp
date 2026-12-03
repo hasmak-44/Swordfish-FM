@@ -2906,8 +2906,7 @@ static std::vector<DesktopApplication> mediaApplications(const FXString& name, F
 static FXbool hostProgram(const FXString& command)
 {
     const FXString program = FXPath::name(xf_commandprogram(command));
-    return program != "swordfish-open" && program != "swfw" && program != "xfw" && program != "swfi" &&
-           program != "swfp" && program != "swfa";
+    return program != "swordfish-open" && program != "swfw" && program != "xfw";
 }
 
 // Media folders open in place; media files stream to a player or the browser.

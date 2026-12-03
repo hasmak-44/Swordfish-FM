@@ -42,8 +42,7 @@ static LaunchFileCleanup launchFileCleanup;
 static FXbool bundledProgram(const FXString& program)
 {
     const FXString name = FXPath::name(xf_commandprogram(program));
-    return name == "swordfish" || name == "swordfish-open" || name == "swfw" ||
-           name == "xfw" || name == "swfi" || name == "swfp" || name == "swfa";
+    return name == "swordfish" || name == "swordfish-open" || name == "swfw" || name == "xfw";
 }
 
 static int launchCommand(const FXString& command, const FXString& program

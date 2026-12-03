@@ -18,7 +18,9 @@ ln -s swordfish-network "$scratch/xdg-open"
 ln -s swordfish-network "$scratch/fake-player"
 ln -s swordfish-network "$scratch/lsblk"
 ln -s swordfish-network "$scratch/udisksctl"
-mkdir -p "$scratch/fixture/folder" "$scratch/fixture/empty" "$scratch/home"
+mkdir -p "$scratch/fixture/folder" "$scratch/fixture/empty" "$scratch/home/config/swordfish"
+# Main windows otherwise need an installed /usr or /usr/local swordfishrc
+install -m 644 "$root/swordfishrc" "$scratch/home/config/swordfish/swordfishrc"
 touch "$scratch/fixture/folder/nested.txt"
 ln -s folder "$scratch/fixture/link-folder"
 ln -s missing "$scratch/fixture/broken-link"
@@ -30,7 +32,7 @@ objcopy --redefine-sym main=swordfish_main "$root/src/main.o" "$scratch/main.o"
 objects=()
 for object in "$root"/src/*.o; do
     case "$(basename "$object")" in
-        main.o|swordfish-command-link.o|NetworkDiscovery.o|swordfish_preview-PreviewWorker.o|WriteWindow.o|XFileArchive.o|XFileImage.o|XFilePackage.o|XFileWrite.o) ;;
+        main.o|swordfish-command-link.o|NetworkDiscovery.o|swordfish_preview-PreviewWorker.o|WriteWindow.o|XFileWrite.o) ;;
         *) objects+=("$object");;
     esac
 done

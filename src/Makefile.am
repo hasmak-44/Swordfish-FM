@@ -1,6 +1,6 @@
 AUTOMAKE_OPTIONS = subdir-objects
 
-bin_PROGRAMS = swordfish swfa swfi swfp swfw swordfish-preview swordfish-network
+bin_PROGRAMS = swordfish swfw swordfish-preview swordfish-network
 libexec_PROGRAMS = swordfish-command-link
 
 swordfish_command_link_SOURCES = swordfish-command-link.cpp
@@ -87,141 +87,6 @@ endif
 
 swordfish_LDADD = @LIBINTL@ -lutil
 
-
-swfa_SOURCES = ../st/x.c \
-              BackgroundImage.cpp \
-              Theme.cpp \
-              ../st/st.c \
-              AppLogger.cpp \
-              Preview.cpp \
-              RemoteDirectory.cpp \
-			  SystemIcons.cpp \
-              icons.cpp \
-			  startupnotification.cpp \
-			  xfeutils.cpp \
-			  ComboBox.cpp \
-              CommandWindow.cpp \
-			  DialogBox.cpp \
- 			  DirHistBox.cpp \
-			  DirList.cpp \
-			  ExtractProgress.cpp \
-			  File.cpp \
-              FileDialog.cpp \
-              FileDict.cpp \
-              FileList.cpp \
-			  HistInputDialog.cpp \
-			  IconList.cpp \
-              InputDialog.cpp \
-              MessageBox.cpp \
-              OverwriteBox.cpp \
-			  PathLinker.cpp \
-			  StringList.cpp \
-			  TextLabel.cpp \
-              XFileArchive.cpp
-
-if STARTUPNOTIFY
-swfa_SOURCES += ../libsn/sn-common.c  \
-              ../libsn/sn-launchee.c \
-              ../libsn/sn-launcher.c \
-              ../libsn/sn-list.c \
-              ../libsn/sn-monitor.c \
-              ../libsn/sn-util.c \
-              ../libsn/sn-xmessages.c \
-              ../libsn/sn-xutils.c
-endif
-
-swfa_LDADD = @LIBINTL@ -lutil
-
-
-swfi_SOURCES = ../st/x.c \
-              BackgroundImage.cpp \
-              Theme.cpp \
-              ../st/st.c \
-              AppLogger.cpp \
-              Preview.cpp \
-              RemoteDirectory.cpp \
-			  SystemIcons.cpp \
-              icons.cpp \
-			  startupnotification.cpp \
-			  xfeutils.cpp \
-			  ComboBox.cpp \
-              CommandWindow.cpp \
-			  DialogBox.cpp \
-			  DirList.cpp \
- 			  DirHistBox.cpp \
-			  ExtractProgress.cpp \
-			  File.cpp \
-              FileDialog.cpp \
-              FileDict.cpp \
-              FileList.cpp \
-			  HistInputDialog.cpp \
-			  IconList.cpp \
-              InputDialog.cpp \
-              MessageBox.cpp \
-              OverwriteBox.cpp \
- 			  PathLinker.cpp \
- 			  StringList.cpp \
- 			  TextLabel.cpp \
-              XFileImage.cpp
-
-if STARTUPNOTIFY
-swfi_SOURCES += ../libsn/sn-common.c  \
-              ../libsn/sn-launchee.c \
-              ../libsn/sn-launcher.c \
-              ../libsn/sn-list.c \
-              ../libsn/sn-monitor.c \
-              ../libsn/sn-util.c \
-              ../libsn/sn-xmessages.c \
-              ../libsn/sn-xutils.c
-endif
-
-swfi_LDADD = @LIBINTL@ -lutil
-
-
-swfp_SOURCES = ../st/x.c \
-              BackgroundImage.cpp \
-              Theme.cpp \
-              ../st/st.c \
-              AppLogger.cpp \
-              Preview.cpp \
-              RemoteDirectory.cpp \
-			  SystemIcons.cpp \
-              icons.cpp \
-			  startupnotification.cpp \
-			  xfeutils.cpp \
-			  ComboBox.cpp \
-              CommandWindow.cpp \
-			  DialogBox.cpp \
- 			  DirHistBox.cpp \
-			  DirList.cpp \
-			  ExtractProgress.cpp \
-			  File.cpp \
-              FileDialog.cpp \
-              FileDict.cpp \
-              FileList.cpp \
-			  HistInputDialog.cpp \
-			  IconList.cpp \
-              InputDialog.cpp \
-              MessageBox.cpp \
-              OverwriteBox.cpp \
-			  PathLinker.cpp \
-			  StringList.cpp \
-			  TextLabel.cpp \
-              XFilePackage.cpp
-
-if STARTUPNOTIFY
-swfp_SOURCES += ../libsn/sn-common.c  \
-              ../libsn/sn-launchee.c \
-              ../libsn/sn-launcher.c \
-              ../libsn/sn-list.c \
-              ../libsn/sn-monitor.c \
-              ../libsn/sn-util.c \
-              ../libsn/sn-xmessages.c \
-              ../libsn/sn-xutils.c
-endif
-
-swfp_LDADD = @LIBINTL@ -lutil
-	  
 
 swfw_SOURCES = ../st/x.c \
               BackgroundImage.cpp \
@@ -357,7 +222,4 @@ EXTRA_DIST =  ../libsn/sn-common.h	\
               Transfer.h \
 			  WriteWindow.h \
 			  XFileExplorer.h \
-			  XFileArchive.h \
-			  XFileImage.h \
-			  XFilePackage.h \
 			  XFileWrite.h

@@ -97,15 +97,6 @@ empty_trash_can=Ctrl-Del
 copy_names=Ctrl-Shift-N
 
 
-# Key bindings specific to X File Image (Xfi)
-# Note : Ctrl-+ and Ctrl-- (zoom in and zoom out) key bindings are hardcoded
-zoom_win=Ctrl-F
-mirror_horizontally=Ctrl-H
-zoom_100=Ctrl-I
-rotate_left=Ctrl-L
-rotate_right=Ctrl-R
-mirror_vertically=Ctrl-V
-
 # Key bindings specific to X File Write (Xfw)
 word_wrap=Ctrl-K
 goto_line=Ctrl-L
@@ -134,9 +125,6 @@ undo=Ctrl-Z
 
 # Xfe configuration files
 xferc = "<txteditor>,<txtviewer>,<txteditor>;Xfe Configuration;config_32x32.png;config_16x16.png;;"
-xfarc = "<txteditor>,<txtviewer>,<txteditor>;Xfe Configuration;config_32x32.png;config_16x16.png;;"
-xfirc = "<txteditor>,<txtviewer>,<txteditor>;Xfe Configuration;config_32x32.png;config_16x16.png;;"
-xfprc = "<txteditor>,<txtviewer>,<txteditor>;Xfe Configuration;config_32x32.png;config_16x16.png;;"
 xfwrc = "<txteditor>,<txtviewer>,<txteditor>;Xfe Configuration;config_32x32.png;config_16x16.png;;"
 
 # Administration
@@ -388,8 +376,8 @@ ram = "realplay,realplay,;RealPlayer Video;video_32x32.png;video_16x16.png;;"
 tox = "<videoplayer>,<videoplayer>,;Video Playlist;video_32x32.png;video_16x16.png;;"
 
 # Archives
-rpm = "xfp,xfp,xfp;RPM Package;rpm_32x32.png;rpm_16x16.png;;"
-deb = "xfp,xfp,xfp;DEB Package;deb_32x32.png;deb_16x16.png;;"
+rpm = "swordfish-open,swordfish-open,swordfish-open;RPM Package;rpm_32x32.png;rpm_16x16.png;;"
+deb = "swordfish-open,swordfish-open,swordfish-open;DEB Package;deb_32x32.png;deb_16x16.png;;"
 zip = "<archiver>,<archiver>,<archiver>;ZIP Archive;zip_32x32.png;zip_16x16.png;;"
 7z = "<archiver>,<archiver>,<archiver>;7ZIP Archive;zip_32x32.png;zip_16x16.png;;"
 gz = "<archiver>,<archiver>,<archiver>;Gzip File;gz_32x32.png;gz_16x16.png;;"

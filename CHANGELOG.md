@@ -58,6 +58,12 @@ and close older Swordfish windows before trying a different build.
   theme without restarting.
 - Fixed "BadWindow" X error messages when another program requested the
   clipboard and closed before Swordfish answered.
+- Retired the Xfe image viewer (`swfi`), archive browser (`swfa`) and package
+  viewer (`swfp`). Images, archives and `.deb`/`.rpm` packages open in the
+  desktop's own applications; the Swordfish Write editor (`swfw`) remains.
+  View and Edit on a package no longer fail with "Program xfp not found".
+  Saved settings that named a retired helper switch to the desktop default,
+  and the Image tab is gone from the Key Bindings dialog.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

@@ -568,6 +568,7 @@ int main(int argc, char* argv[])
 
     // Write package format
     application->reg().writeUnsignedEntry("SETTINGS", "package_format", pkg_format);
+    FileDict::migrateRetiredHelpers(application->reg());
 
     // Integer scaling factor depending on the monitor resolution
     FXint res = application->reg().readUnsignedEntry("SETTINGS", "screenres", 100);

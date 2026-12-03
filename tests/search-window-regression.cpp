@@ -3856,11 +3856,12 @@ int main(int argc, char** argv)
     xdgconfighome = homedir + "/config";
     xdgdatahome = homedir + "/data";
     execpath = prefix + "/bin/swordfish";
+    // As in main(): FXApp::init() ran before the isolated config folder was chosen.
+    assert(app.reg().read());
     FXuint status;
     assert(loadAppIcons(&app, &status));
     if (getenv("SWORDFISH_TEST_RESTORE_SESSION") || getenv("SWORDFISH_TEST_COLUMNS_RESTORE"))
     {
-        assert(app.reg().read());
         vector_FXString noPaths;
         XFileExplorer* restored = new XFileExplorer(&app, noPaths, -1);
         mainWindow = restored;

@@ -144,6 +144,112 @@ void FileDict::migrateAssociationIconPaths(FXSettings& settings)
         settings.writeStringEntry("FILETYPES", change.first.text(), change.second.text());
 }
 
+static FXbool isRetiredHelper(FXString command)
+{
+    const FXString program = FXPath::name(xf_commandprogram(command.trim()));
+    return program == "swfa" || program == "swfi" || program == "swfp" || program == "xfa" || program == "xfi" ||
+           program == "xfp";
+}
+
+// Rewrites each open,view,edit command field that names a retired helper; returns true when the value changed
+static FXbool replaceRetiredHelperFields(FXString& value, FXint fields, const FXString& replacement)
+{
+    FXint end = value.find(';');
+    if (end < 0)
+    {
+        end = value.length();
+    }
+    const FXString commands = value.left(end);
+    FXString rewritten;
+    FXbool changed = false;
+    for (FXint i = 0; i < fields; i++)
+    {
+        FXString part = commands.section(',', i);
+        if (isRetiredHelper(part))
+        {
+            part = replacement;
+            changed = true;
+        }
+        rewritten += (i ? "," : "") + part;
+    }
+    if (changed)
+    {
+        value = rewritten + value.mid(end, value.length());
+    }
+    return changed;
+}
+
+void FileDict::migrateRetiredHelpers(FXSettings& settings)
+{
+    std::vector<std::pair<FXString, FXString>> changes;
+    FXStringDict* entries = settings.find("FILETYPES");
+    for (FXint i = entries ? entries->first() : 0; entries && i < entries->size(); i = entries->next(i))
+    {
+        FXString value = entries->data(i);
+        if (replaceRetiredHelperFields(value, 3, "swordfish-open"))
+        {
+            changes.push_back(std::make_pair(FXString(entries->key(i)), value));
+        }
+    }
+    for (const std::pair<FXString, FXString>& change : changes)
+    {
+        settings.writeStringEntry("FILETYPES", change.first.text(), change.second.text());
+    }
+
+    // Empty fields of a user command fall back to the association
+    changes.clear();
+    entries = settings.find(userAssociationsSection);
+    for (FXint i = entries ? entries->first() : 0; entries && i < entries->size(); i = entries->next(i))
+    {
+        FXString value = entries->data(i);
+        if (replaceRetiredHelperFields(value, 3, FXString::null))
+        {
+            changes.push_back(std::make_pair(FXString(entries->key(i)), value));
+        }
+    }
+    for (const std::pair<FXString, FXString>& change : changes)
+    {
+        FXString fields = change.second;
+        if (fields.section(',', 0).trim().empty() && fields.section(',', 1).trim().empty() &&
+            fields.section(',', 2).trim().empty())
+        {
+            settings.deleteEntry(userAssociationsSection, change.first.text());
+        }
+        else
+        {
+            settings.writeStringEntry(userAssociationsSection, change.first.text(), change.second.text());
+        }
+    }
+
+    std::vector<FXString> stale;
+    entries = settings.find("EDIT_ASSOCIATIONS");
+    for (FXint i = entries ? entries->first() : 0; entries && i < entries->size(); i = entries->next(i))
+    {
+        if (isRetiredHelper(entries->data(i)))
+        {
+            stale.push_back(entries->key(i));
+        }
+    }
+    for (const FXString& key : stale)
+    {
+        settings.deleteEntry("EDIT_ASSOCIATIONS", key.text());
+    }
+
+    stale.clear();
+    entries = settings.find("PROGS");
+    for (FXint i = entries ? entries->first() : 0; entries && i < entries->size(); i = entries->next(i))
+    {
+        if (isRetiredHelper(entries->data(i)))
+        {
+            stale.push_back(entries->key(i));
+        }
+    }
+    for (const FXString& key : stale)
+    {
+        settings.writeStringEntry("PROGS", key.text(), "swordfish-open");
+    }
+}
+
 // Commands set with "Open with... / Associate" or the Properties dialog win over the program mode
 static FXString applyUserCommand(FXSettings* settings, const char* key, const FXString& command)
 {

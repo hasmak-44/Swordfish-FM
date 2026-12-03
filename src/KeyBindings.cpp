@@ -30,7 +30,6 @@ FXDEFMAP(KeyBindingsBox) KeyBindingsBoxMap[] =
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_CANCEL, KeyBindingsBox::onCmdCancel),
     FXMAPFUNC(SEL_DOUBLECLICKED, KeyBindingsBox::ID_GLB_BINDINGS_LIST, KeyBindingsBox::onCmdDefineGlbKeyBindings),
     FXMAPFUNC(SEL_DOUBLECLICKED, KeyBindingsBox::ID_XFE_BINDINGS_LIST, KeyBindingsBox::onCmdDefineXfeKeyBindings),
-    FXMAPFUNC(SEL_DOUBLECLICKED, KeyBindingsBox::ID_XFI_BINDINGS_LIST, KeyBindingsBox::onCmdDefineXfiKeyBindings),
     FXMAPFUNC(SEL_DOUBLECLICKED, KeyBindingsBox::ID_XFW_BINDINGS_LIST, KeyBindingsBox::onCmdDefineXfwKeyBindings),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_GLB_SORT_BY_ACTIONNAME, KeyBindingsBox::onCmdGlbSortByActionName),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_GLB_SORT_BY_REGISTRYKEY, KeyBindingsBox::onCmdGlbSortByRegistryKey),
@@ -38,19 +37,14 @@ FXDEFMAP(KeyBindingsBox) KeyBindingsBoxMap[] =
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFE_SORT_BY_ACTIONNAME, KeyBindingsBox::onCmdXfeSortByActionName),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFE_SORT_BY_REGISTRYKEY, KeyBindingsBox::onCmdXfeSortByRegistryKey),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFE_SORT_BY_KEYBINDING, KeyBindingsBox::onCmdXfeSortByKeyBinding),
-    FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFI_SORT_BY_ACTIONNAME, KeyBindingsBox::onCmdXfiSortByActionName),
-    FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFI_SORT_BY_REGISTRYKEY, KeyBindingsBox::onCmdXfiSortByRegistryKey),
-    FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFI_SORT_BY_KEYBINDING, KeyBindingsBox::onCmdXfiSortByKeyBinding),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFW_SORT_BY_ACTIONNAME, KeyBindingsBox::onCmdXfwSortByActionName),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFW_SORT_BY_REGISTRYKEY, KeyBindingsBox::onCmdXfwSortByRegistryKey),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFW_SORT_BY_KEYBINDING, KeyBindingsBox::onCmdXfwSortByKeyBinding),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_GLB_BINDINGS_LIST, KeyBindingsBox::onCmdGlbHeaderClicked),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFE_BINDINGS_LIST, KeyBindingsBox::onCmdXfeHeaderClicked),
-    FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFI_BINDINGS_LIST, KeyBindingsBox::onCmdXfiHeaderClicked),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_XFW_BINDINGS_LIST, KeyBindingsBox::onCmdXfwHeaderClicked),
     FXMAPFUNC(SEL_UPDATE, KeyBindingsBox::ID_GLB_BINDINGS_LIST, KeyBindingsBox::onUpdGlbHeader),
     FXMAPFUNC(SEL_UPDATE, KeyBindingsBox::ID_XFE_BINDINGS_LIST, KeyBindingsBox::onUpdXfeHeader),
-    FXMAPFUNC(SEL_UPDATE, KeyBindingsBox::ID_XFI_BINDINGS_LIST, KeyBindingsBox::onUpdXfiHeader),
     FXMAPFUNC(SEL_UPDATE, KeyBindingsBox::ID_XFW_BINDINGS_LIST, KeyBindingsBox::onUpdXfwHeader),
 };
 
@@ -60,12 +54,11 @@ FXIMPLEMENT(KeyBindingsBox, DialogBox, KeyBindingsBoxMap, ARRAYNUMBER(KeyBinding
 
 // Construct
 KeyBindingsBox::KeyBindingsBox(FXWindow* win, FXStringDict* glbbindings, FXStringDict* xfebindings,
-                               FXStringDict* xfibindings, FXStringDict* xfwbindings) :
+                               FXStringDict* xfwbindings) :
     DialogBox(win, _("Key Bindings"), DECOR_TITLE | DECOR_CLOSE | DECOR_BORDER | DECOR_STRETCHABLE, 0, 0, 800, 600)
 {
     glbBindingsDict = glbbindings;
     xfeBindingsDict = xfebindings;
-    xfiBindingsDict = xfibindings;
     xfwBindingsDict = xfwbindings;
 
     // Buttons
@@ -117,21 +110,7 @@ KeyBindingsBox::KeyBindingsBox(FXWindow* win, FXStringDict* glbbindings, FXStrin
                                    ICONLIST_STANDARD | HSCROLLER_NEVER | ICONLIST_BROWSESELECT |
                                    LAYOUT_SIDE_TOP | LAYOUT_LEFT | LAYOUT_FILL_X | LAYOUT_FILL_Y);
 
-    // Third tab is Xfi key bindings
-    new DialogTabItem(tabbook, _("Xf&i Key Bindings"), NULL);
-    FXVerticalFrame* frame3 = new FXVerticalFrame(tabbook, LAYOUT_SIDE_TOP | FRAME_NONE | LAYOUT_FILL_X | LAYOUT_FILL_Y,
-                                                  0, 0, 0, 0, 0, 0, 20, 20);
-    new FXLabel(frame3, FXString::null, NULL, JUSTIFY_LEFT); // For spacing
-    FXGroupBox* groupbox3 = new FXGroupBox(frame3, FXString::null,
-                                           LAYOUT_SIDE_TOP | FRAME_GROOVE | LAYOUT_FILL_X | LAYOUT_FILL_Y);
-    new FXLabel(groupbox3,
-                _("These key bindings are specific to the Swordfish Image application.\nDouble click on an item to modify the selected key binding..."),
-                NULL, LAYOUT_LEFT | JUSTIFY_LEFT, 0, 0, 0, 0, 0, 0, 0, 20);
-    xfiBindingsList = new IconList(groupbox3, NULL, 0, this, ID_XFI_BINDINGS_LIST,
-                                   ICONLIST_STANDARD | HSCROLLER_NEVER | ICONLIST_BROWSESELECT |
-                                   LAYOUT_SIDE_TOP | LAYOUT_LEFT | LAYOUT_FILL_X | LAYOUT_FILL_Y);
-
-    // Fourth tab is Xfw key bindings
+    // Third tab is Xfw key bindings
     new DialogTabItem(tabbook, _("Xf&w Key Bindings"), NULL);
     FXVerticalFrame* frame4 = new FXVerticalFrame(tabbook, LAYOUT_SIDE_TOP | FRAME_NONE | LAYOUT_FILL_X | LAYOUT_FILL_Y,
                                                   0, 0, 0, 0, 0, 0, 20, 20);
@@ -157,9 +136,6 @@ KeyBindingsBox::KeyBindingsBox(FXWindow* win, FXStringDict* glbbindings, FXStrin
     xfeBindingsList->appendHeader(_("Registry Key"), NULL, hsize2);
     xfeBindingsList->appendHeader(_("Key Binding"), NULL, hsize2);
 
-    xfiBindingsList->appendHeader(_("Action Name"), NULL, hsize1);
-    xfiBindingsList->appendHeader(_("Registry Key"), NULL, hsize2);
-    xfiBindingsList->appendHeader(_("Key Binding"), NULL, hsize2);
 
     xfwBindingsList->appendHeader(_("Action Name"), NULL, hsize1);
     xfwBindingsList->appendHeader(_("Registry Key"), NULL, hsize2);
@@ -168,13 +144,11 @@ KeyBindingsBox::KeyBindingsBox(FXWindow* win, FXStringDict* glbbindings, FXStrin
     // Initialize sort functions
     glbBindingsList->setSortFunc(ascendingActionName);
     xfeBindingsList->setSortFunc(ascendingActionName);
-    xfiBindingsList->setSortFunc(ascendingActionName);
     xfwBindingsList->setSortFunc(ascendingActionName);
 
     // Initialize initial binding dicts
     glbBindingsDict_prev = new FXStringDict();
     xfeBindingsDict_prev = new FXStringDict();
-    xfiBindingsDict_prev = new FXStringDict();
     xfwBindingsDict_prev = new FXStringDict();
 
     // Changed flag
@@ -190,7 +164,7 @@ void KeyBindingsBox::create()
     int i;
     FXString str, data, action, keybinding;
 
-    // Fullfill the four lists
+    // Fill the three lists
     glbBindingsList->clearItems();
     for (i = glbBindingsDict->first(); i < glbBindingsDict->size(); i = glbBindingsDict->next(i))
     {
@@ -213,17 +187,6 @@ void KeyBindingsBox::create()
     }
     xfeBindingsList->sortItems();
 
-    xfiBindingsList->clearItems();
-    for (i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-    {
-        data = xfiBindingsDict->data(i);
-        action = data.before('\t');
-        keybinding = data.after('\t');
-        str = action + TAB + xfiBindingsDict->key(i) + TAB + keybinding;
-        xfiBindingsList->appendItem(str);
-    }
-    xfiBindingsList->sortItems();
-
     xfwBindingsList->clearItems();
     for (i = xfwBindingsDict->first(); i < xfwBindingsDict->size(); i = xfwBindingsDict->next(i))
     {
@@ -238,7 +201,6 @@ void KeyBindingsBox::create()
     // Deselect all items
     glbBindingsList->killSelection();
     xfeBindingsList->killSelection();
-    xfiBindingsList->killSelection();
     xfwBindingsList->killSelection();
 }
 
@@ -248,11 +210,9 @@ KeyBindingsBox::~KeyBindingsBox()
 {
     delete glbBindingsList;
     delete xfeBindingsList;
-    delete xfiBindingsList;
     delete xfwBindingsList;
     delete glbBindingsDict_prev;
     delete xfeBindingsDict_prev;
-    delete xfiBindingsDict_prev;
     delete xfwBindingsDict_prev;
 }
 
@@ -276,13 +236,6 @@ long KeyBindingsBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
         {
             regkey = xfeBindingsDict->key(i);
             data = xfeBindingsDict->data(i);
-            keybinding = data.after('\t');
-            getApp()->reg().writeStringEntry("KEYBINDINGS", regkey.text(), keybinding.text());
-        }
-        for (int i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-        {
-            regkey = xfiBindingsDict->key(i);
-            data = xfiBindingsDict->data(i);
             keybinding = data.after('\t');
             getApp()->reg().writeStringEntry("KEYBINDINGS", regkey.text(), keybinding.text());
         }
@@ -329,12 +282,6 @@ long KeyBindingsBox::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
         regkey = xfeBindingsDict_prev->key(i);
         data = xfeBindingsDict_prev->data(i);
         xfeBindingsDict->replace(regkey.text(), data.text());
-    }
-    for (int i = xfiBindingsDict_prev->first(); i < xfiBindingsDict_prev->size(); i = xfiBindingsDict_prev->next(i))
-    {
-        regkey = xfiBindingsDict_prev->key(i);
-        data = xfiBindingsDict_prev->data(i);
-        xfiBindingsDict->replace(regkey.text(), data.text());
     }
     for (int i = xfwBindingsDict_prev->first(); i < xfwBindingsDict_prev->size(); i = xfwBindingsDict_prev->next(i))
     {
@@ -542,72 +489,6 @@ long KeyBindingsBox::onCmdXfeSortByKeyBinding(FXObject*, FXSelector, void*)
 }
 
 
-// Sort Xfi list by action name
-long KeyBindingsBox::onCmdXfiSortByActionName(FXObject*, FXSelector, void*)
-{
-    xfiBindingsList->setSortFunc((xfiBindingsList->getSortFunc() ==
-                                  ascendingActionName) ? descendingActionName : ascendingActionName);
-    xfiBindingsList->setSortHeader(0);
-    xfiBindingsList->clearItems();
-    FXString str, data, action, keybinding;
-    for (int i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-    {
-        data = xfiBindingsDict->data(i);
-        action = data.before('\t');
-        keybinding = data.after('\t');
-        str = action + TAB + xfiBindingsDict->key(i) + TAB + keybinding;
-        xfiBindingsList->appendItem(str);
-    }
-    xfiBindingsList->sortItems();
-
-    return 1;
-}
-
-
-// Sort Xfi list by registry key name
-long KeyBindingsBox::onCmdXfiSortByRegistryKey(FXObject*, FXSelector, void*)
-{
-    xfiBindingsList->setSortFunc((xfiBindingsList->getSortFunc() ==
-                                  ascendingRegistryKey) ? descendingRegistryKey : ascendingRegistryKey);
-    xfiBindingsList->setSortHeader(1);
-    xfiBindingsList->clearItems();
-    FXString str, data, action, keybinding;
-    for (int i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-    {
-        data = xfiBindingsDict->data(i);
-        action = data.before('\t');
-        keybinding = data.after('\t');
-        str = action + TAB + xfiBindingsDict->key(i) + TAB + keybinding;
-        xfiBindingsList->appendItem(str);
-    }
-    xfiBindingsList->sortItems();
-
-    return 1;
-}
-
-
-// Sort Xfi list by key binding
-long KeyBindingsBox::onCmdXfiSortByKeyBinding(FXObject*, FXSelector, void*)
-{
-    xfiBindingsList->setSortFunc((xfiBindingsList->getSortFunc() ==
-                                  ascendingKeyBinding) ? descendingKeyBinding : ascendingKeyBinding);
-    xfiBindingsList->setSortHeader(2);
-    xfiBindingsList->clearItems();
-    FXString str, data, action, keybinding;
-    for (int i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-    {
-        data = xfiBindingsDict->data(i);
-        action = data.before('\t');
-        keybinding = data.after('\t');
-        str = action + TAB + xfiBindingsDict->key(i) + TAB + keybinding;
-        xfiBindingsList->appendItem(str);
-    }
-    xfiBindingsList->sortItems();
-
-    return 1;
-}
-
-
 // Sort Xfw list by action name
 long KeyBindingsBox::onCmdXfwSortByActionName(FXObject*, FXSelector, void*)
 {
@@ -724,31 +605,6 @@ long KeyBindingsBox::onCmdXfeHeaderClicked(FXObject*, FXSelector, void* ptr)
 }
 
 
-// Clicked on a Xfi list header button
-long KeyBindingsBox::onCmdXfiHeaderClicked(FXObject*, FXSelector, void* ptr)
-{
-    FXuint num = (FXuint)(FXuval)ptr;
-
-    if (num < 3)
-    {
-        if (num == 0)
-        {
-            handle(this, FXSEL(SEL_COMMAND, ID_XFI_SORT_BY_ACTIONNAME), NULL);
-        }
-        else if (num == 1)
-        {
-            handle(this, FXSEL(SEL_COMMAND, ID_XFI_SORT_BY_REGISTRYKEY), NULL);
-        }
-        else if (num == 2)
-        {
-            handle(this, FXSEL(SEL_COMMAND, ID_XFI_SORT_BY_KEYBINDING), NULL);
-        }
-    }
-
-    return 1;
-}
-
-
 // Clicked on a Xfw list header button
 long KeyBindingsBox::onCmdXfwHeaderClicked(FXObject*, FXSelector, void* ptr)
 {
@@ -844,41 +700,6 @@ long KeyBindingsBox::onUpdXfeHeader(FXObject*, FXSelector, void*)
 }
 
 
-// Update Xfi list header
-long KeyBindingsBox::onUpdXfiHeader(FXObject*, FXSelector, void*)
-{
-    // Update header arrow
-    xfiBindingsList->getHeader()->setArrowDir(0,
-                                              (xfiBindingsList->getSortFunc() ==
-                                               ascendingActionName) ? false : (xfiBindingsList->getSortFunc() ==
-                                                                               descendingActionName) ? true : MAYBE);
-    xfiBindingsList->getHeader()->setArrowDir(1,
-                                              (xfiBindingsList->getSortFunc() ==
-                                               ascendingRegistryKey) ? false : (xfiBindingsList->getSortFunc() ==
-                                                                                descendingRegistryKey) ? true : MAYBE);
-    xfiBindingsList->getHeader()->setArrowDir(2,
-                                              (xfiBindingsList->getSortFunc() ==
-                                               ascendingKeyBinding) ? false : (xfiBindingsList->getSortFunc() ==
-                                                                               descendingKeyBinding) ? true : MAYBE);
-
-    // Set minimum header size
-    if (xfiBindingsList->getHeaderSize(0) < MIN_HEADER_SIZE)
-    {
-        xfiBindingsList->setHeaderSize(0, MIN_HEADER_SIZE);
-    }
-    if (xfiBindingsList->getHeaderSize(1) < MIN_HEADER_SIZE)
-    {
-        xfiBindingsList->setHeaderSize(1, MIN_HEADER_SIZE);
-    }
-    if (xfiBindingsList->getHeaderSize(2) < MIN_HEADER_SIZE)
-    {
-        xfiBindingsList->setHeaderSize(2, MIN_HEADER_SIZE);
-    }
-
-    return 1;
-}
-
-
 // Update Xfw list header
 long KeyBindingsBox::onUpdXfwHeader(FXObject*, FXSelector, void*)
 {
@@ -961,7 +782,7 @@ long KeyBindingsBox::onCmdDefineGlbKeyBindings(FXObject*, FXSelector, void*)
         if (newkey != "")
         {
             FXString dictdata, dictkey;
-            FXbool exist_in_glb = false, exist_in_xfe = false, exist_in_xfi = false, exist_in_xfw = false;
+            FXbool exist_in_glb = false, exist_in_xfe = false, exist_in_xfw = false;
             for (int i = glbBindingsDict->first(); i < glbBindingsDict->size(); i = glbBindingsDict->next(i))
             {
                 dictdata = glbBindingsDict->data(i);
@@ -996,26 +817,6 @@ You should erase the existing key binding before assigning it again."),
             {
                 MessageBox::error(this, BOX_OK, _("Error"),
                                   _("The key binding %s is already used in the Swordfish section.\n\
-You should erase the existing key binding before assigning it again."),
-                                  newkey.text());
-
-                delete kbdialog;
-                return 0;
-            }
-            for (int i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-            {
-                dictdata = xfiBindingsDict->data(i);
-                dictkey = dictdata.after('\t');
-                if (dictkey == newkey)
-                {
-                    exist_in_xfi = true;
-                    break;
-                }
-            }
-            if (exist_in_xfi)
-            {
-                MessageBox::error(this, BOX_OK, _("Error"),
-                                  _("The key binding %s is already used in the Xfi section.\n\
 You should erase the existing key binding before assigning it again."),
                                   newkey.text());
 
@@ -1178,118 +979,6 @@ You should erase the existing key binding before assigning it again."),
 }
 
 
-// Double clicked on an item in the Xfi list
-long KeyBindingsBox::onCmdDefineXfiKeyBindings(FXObject*, FXSelector, void*)
-{
-    // Get selected item string
-    FXString itemtext = "";
-    int index = -1;
-
-    for (int u = 0; u < xfiBindingsList->getNumItems(); u++)
-    {
-        if (xfiBindingsList->isItemSelected(u))
-        {
-            itemtext = xfiBindingsList->getItemText(u);
-            index = u;
-        }
-    }
-    if (index < 0) // Should not happen
-    {
-        return 0;
-    }
-
-    // Decompose item text
-    FXString data = itemtext.rbefore('\t');
-    FXString key = itemtext.rafter('\t');
-    FXString action = data.before('\t');
-    FXString regkey = data.after('\t');
-
-    // Input dialog
-    FXString message;
-    message.format(_("Press the combination of keys you want to use for the action: %s"), action.text());
-    message = message + "\n" + _("[Press space to disable the key binding for this action]");
-    KeyBindingsDialog* kbdialog = new KeyBindingsDialog(this, key, message, _("Modify Key Binding"),
-                                                        bigkeybindingsicon);
-
-    // Accept was pressed
-    if (kbdialog->execute(PLACEMENT_CURSOR))
-    {
-        // Convert the entered string into a valid key binding string
-        FXString newkey = kbdialog->getKey();
-        if (newkey == "Space")
-        {
-            newkey = "";
-        }
-
-        // Check if the new key binding is not already used elsewhere
-        if (newkey != "")
-        {
-            FXString dictdata, dictkey;
-            FXbool exist_in_glb = false, exist_in_xfi = false;
-            for (int i = glbBindingsDict->first(); i < glbBindingsDict->size(); i = glbBindingsDict->next(i))
-            {
-                dictdata = glbBindingsDict->data(i);
-                dictkey = dictdata.after('\t');
-                if (dictkey == newkey)
-                {
-                    exist_in_glb = true;
-                    break;
-                }
-            }
-            if (exist_in_glb)
-            {
-                MessageBox::error(this, BOX_OK, _("Error"),
-                                  _("The key binding %s is already used in the global section.\n\
-You should erase the existing key binding before assigning it again."),
-                                  newkey.text());
-
-                delete kbdialog;
-                return 0;
-            }
-            for (int i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-            {
-                dictdata = xfiBindingsDict->data(i);
-                dictkey = dictdata.after('\t');
-                if (dictkey == newkey)
-                {
-                    exist_in_xfi = true;
-                    break;
-                }
-            }
-            if (exist_in_xfi)
-            {
-                MessageBox::error(this, BOX_OK, _("Error"),
-                                  _("The key binding %s is already used in the Xfi section.\n\
-You should erase the existing key binding before assigning it again."),
-                                  newkey.text());
-
-                delete kbdialog;
-                return 0;
-            }
-        }
-
-        // Modify the item text
-        itemtext = data + TAB + newkey;
-        xfiBindingsList->setItemText(index, itemtext);
-
-        // Update dictionary
-        FXString str = action + TAB + newkey;
-        xfiBindingsDict->replace(regkey.text(), str.text());
-
-        changed = true;
-    }
-    // Cancel was pressed
-    else
-    {
-        delete kbdialog;
-        return 0;
-    }
-
-    delete kbdialog;
-    return 1;
-}
-
-
 // Double clicked on an item in the Xfw list
 long KeyBindingsBox::onCmdDefineXfwKeyBindings(FXObject*, FXSelector, void*)
 {
@@ -1419,12 +1108,6 @@ FXuint KeyBindingsBox::execute(FXuint placement)
         regkey = xfeBindingsDict->key(i);
         data = xfeBindingsDict->data(i);
         xfeBindingsDict_prev->replace(regkey.text(), data.text());
-    }
-    for (int i = xfiBindingsDict->first(); i < xfiBindingsDict->size(); i = xfiBindingsDict->next(i))
-    {
-        regkey = xfiBindingsDict->key(i);
-        data = xfiBindingsDict->data(i);
-        xfiBindingsDict_prev->replace(regkey.text(), data.text());
     }
     for (int i = xfwBindingsDict->first(); i < xfwBindingsDict->size(); i = xfwBindingsDict->next(i))
     {

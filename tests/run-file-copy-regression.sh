@@ -11,7 +11,7 @@ objcopy --redefine-sym main=swordfish_main "$native/src/main.o" "$run_dir/main.o
 objects=()
 for object in "$native"/src/*.o; do
     case "$(basename "$object")" in
-        main.o|swordfish-command-link.o|NetworkDiscovery.o|swordfish_preview-PreviewWorker.o|WriteWindow.o|XFileArchive.o|XFileImage.o|XFilePackage.o|XFileWrite.o) ;;
+        main.o|swordfish-command-link.o|NetworkDiscovery.o|swordfish_preview-PreviewWorker.o|WriteWindow.o|XFileWrite.o) ;;
         *) objects+=("$object");;
     esac
 done

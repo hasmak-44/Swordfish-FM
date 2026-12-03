@@ -246,6 +246,8 @@ public:
     static FXString associationExtension(const FXString& pathname);
     static FXString associationIconPaths(const FXString& value, FXbool encode);
     static void migrateAssociationIconPaths(FXSettings& settings);
+    // Replace saved commands that start the retired image, archive and package helpers
+    static void migrateRetiredHelpers(FXSettings& settings);
 
 /*
  * Determine binding for the given file.

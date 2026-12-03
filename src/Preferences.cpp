@@ -4088,48 +4088,6 @@ long PreferencesBox::onCmdChangeKeyBindings(FXObject*, FXSelector, void*)
     str = _("New tab") + TAB + key;
     xfeBindingsDict->insert("new_tab", str.text());
 
-    // Key bindings specific to X File Image (Xfi)
-    if (xfiBindingsDict == NULL)
-    {
-        xfiBindingsDict = new FXStringDict();
-    }
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "view_prev", "Ctrl-J");
-    str = _("View previous image") + TAB + key;
-    xfiBindingsDict->insert("view_prev", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "view_next", "Ctrl-K");
-    str = _("View next image") + TAB + key;
-    xfiBindingsDict->insert("view_next", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "zoom_win", "Ctrl-F");
-    str = _("Zoom to fit window") + TAB + key;
-    xfiBindingsDict->insert("zoom_win", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "zoom_100", "Ctrl-I");
-    str = _("Zoom image to 100%") + TAB + key;
-    xfiBindingsDict->insert("zoom_100", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "zoom_win", "Ctrl-F");
-    str = _("Zoom to fit window") + TAB + key;
-    xfiBindingsDict->insert("zoom_win", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "rotate_left", "Ctrl-L");
-    str = _("Rotate image to left") + TAB + key;
-    xfiBindingsDict->insert("rotate_left", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "rotate_right", "Ctrl-R");
-    str = _("Rotate image to right") + TAB + key;
-    xfiBindingsDict->insert("rotate_right", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "mirror_horizontally", "Ctrl-Shift-H");
-    str = _("Mirror image horizontally") + TAB + key;
-    xfiBindingsDict->insert("mirror_horizontally", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "mirror_vertically", "Ctrl-Shift-V");
-    str = _("Mirror image vertically") + TAB + key;
-    xfiBindingsDict->insert("mirror_vertically", str.text());
-
     // Key bindings specific to X File Write (Xfw)
     if (xfwBindingsDict == NULL)
     {
@@ -4179,7 +4137,7 @@ long PreferencesBox::onCmdChangeKeyBindings(FXObject*, FXSelector, void*)
     // Display the key bindings dialog box
     if (bindingsbox == NULL)
     {
-        bindingsbox = new KeyBindingsBox(this, glbBindingsDict, xfeBindingsDict, xfiBindingsDict, xfwBindingsDict);
+        bindingsbox = new KeyBindingsBox(this, glbBindingsDict, xfeBindingsDict, xfwBindingsDict);
     }
 
     bindingsbox->execute(PLACEMENT_OWNER);
@@ -4273,16 +4231,6 @@ long PreferencesBox::onCmdRestoreKeyBindings(FXObject*, FXSelector, void*)
     getApp()->reg().writeStringEntry("KEYBINDINGS", "hidden_dirs", "Ctrl-F5");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "filter", "Ctrl-D");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "new_tab", "Shift-F1");
-
-    // Key bindings specific to X File Image (Xfi)
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "zoom_100", "Ctrl-I");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "zoom_win", "Ctrl-F");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "view_prev", "Ctrl-J");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "view_next", "Ctrl-K");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "rotate_left", "Ctrl-L");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "rotate_right", "Ctrl-R");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "mirror_horizontally", "Ctrl-Shift-H");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "mirror_vertically", "Ctrl-Shift-V");
 
     // Key bindings specific to X File Write (Xfw)
     getApp()->reg().writeStringEntry("KEYBINDINGS", "new", "Ctrl-N");

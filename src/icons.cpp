@@ -221,9 +221,6 @@ FXIcon* miniremovetabicon;
 FXIcon* miniservericon;
 
 FXIcon* xfeicon;
-FXIcon* xfaicon;
-FXIcon* xfiicon;
-FXIcon* xfpicon;
 FXIcon* xfwicon;
 
 FXIcon* cmymodeicon;
@@ -878,9 +875,6 @@ load:
 
     // Mini icons with base color background
     success = ((xfeicon = xf_loadiconfile(app, iconpath, "xfe.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((xfaicon = xf_loadiconfile(app, iconpath, "xfa.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((xfiicon = xf_loadiconfile(app, iconpath, "xfi.png", scalefrac, baseColor)) != NULL) & success;
-    success = ((xfpicon = xf_loadiconfile(app, iconpath, "xfp.png", scalefrac, baseColor)) != NULL) & success;
     success = ((xfwicon = xf_loadiconfile(app, iconpath, "xfw.png", scalefrac, baseColor)) != NULL) & success;
 
     // Mini icons with base color background

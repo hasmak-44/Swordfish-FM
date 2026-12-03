@@ -81,7 +81,7 @@ cd "$source_copy"
 # Never reuse objects compiled on the host: they may need a newer glibc.
 find . \( -name '*.o' -o -name '*.a' -o -name '.dirstamp' \) -type f -delete
 find . -name '.deps' -type d -prune -exec rm -rf {} +
-rm -f src/swordfish src/swfa src/swfi src/swfp src/swfw config.status config.cache
+rm -f src/swordfish src/swfw config.status config.cache
 # Older bases ship an older gettext; match the requested version to it.
 gettext_version=$(gettext --version | sed -n '1s/.* \([0-9]*\.[0-9]*\(\.[0-9]*\)\{0,1\}\).*$/\1/p')
 sed -i "s/^AM_GNU_GETTEXT_VERSION(\[[0-9.]*\])/AM_GNU_GETTEXT_VERSION([$gettext_version])/" configure.ac
@@ -94,7 +94,7 @@ mkdir -p "$output_dir"
 DESTDIR="$output_dir" make install
 
 deploy_args=(--appdir "$output_dir")
-for program in swordfish swfa swfi swfp swfw swordfish-preview swordfish-network swf-automount; do
+for program in swordfish swfw swordfish-preview swordfish-network swf-automount; do
     executable="$output_dir/usr/bin/$program"
     if [ ! -x "$executable" ]; then
         printf 'Expected installed program is missing: %s\n' "$executable" >&2
@@ -140,11 +140,8 @@ install -m 755 src/swordfish-network "$output_dir/usr/bin/swordfish-network"
 mkdir -p "$output_dir/usr/share/mime"
 cp -a /usr/share/mime/. "$output_dir/usr/share/mime/"
 
-# Keep the original Xfe executable names working for saved settings and
+# Keep the original Xfe editor name working for saved settings and
 # file associations, while using the Swordfish names as the packaged programs.
-ln -s swfa "$output_dir/usr/bin/xfa"
-ln -s swfi "$output_dir/usr/bin/xfi"
-ln -s swfp "$output_dir/usr/bin/xfp"
 ln -s swfw "$output_dir/usr/bin/xfw"
 
 # Bundle the generic GLVND dispatch libraries, but leave graphics drivers to
@@ -177,9 +174,7 @@ mkdir -p "$output_dir/usr/share/doc/libraw"
 for notice in COPYRIGHT LICENSE.LGPL LICENSE.CDDL; do
     install -m 644 "/tmp/LibRaw-$libraw_version/$notice" "$output_dir/usr/share/doc/libraw/$notice"
 done
-for program in swfa swfi swfp swfw; do
-    ln -s AppRun "$output_dir/run-$program"
-done
+ln -s AppRun "$output_dir/run-swfw"
 ln -s usr/share/swordfish/app-icon "$output_dir/app-icon"
 
 for directory in config data cache state scripts themes/colors textures patterns images icons/custom-actions custom-actions addons; do

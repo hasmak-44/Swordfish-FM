@@ -126,9 +126,6 @@
    - Places panel with customizable bookmarks
    - Customizable columns in detailed file list mode
    - Integrated text editor and viewer (X File Write, Xfw)
-   - Integrated image viewer (X File Image, Xfi)
-   - Integrated archive viewer and extractor (X File Archive, Xfa)
-   - Integrated package (rpm or deb) viewer / installer / uninstaller (X File Package, Xfp)
    - Custom shell scripts (like Nautilus scripts)
    - Mount/Unmount devices with optional automounter (Linux only, supports MTP devices)
    - Managing network shares (Windows shares or connecting to SSH server)
@@ -235,19 +232,6 @@
     * Connect to Server                 - Shift-F5
 
 
- Below are the default X File Image key bindings. These key bindings are specific to the Xfi application.
-
-    * View previous image               - Ctrl-J
-    * View next image                   - Ctrl-K
-    * Zoom to fit window                - Ctrl-F
-    * Zoom to fit window                - Ctrl-F
-    * Mirror image horizontally         - Ctrl-H
-    * Zoom image to 100%                - Ctrl-I
-    * Rotate image to left              - Ctrl-L
-    * Rotate image to right             - Ctrl-R
-    * Mirror image vertically           - Ctrl-V
-
-
  Below are the default X File Write key bindings. These key bindings are specific to the Xfw application.
 
     * Toggle word wrap mode             - Ctrl-K
@@ -261,8 +245,6 @@
     * Redo last change                  - Ctrl-Y
     * Undo last change                  - Ctrl-Z
 
-
- X File Archive (Xfa) and X File Package (Xfp) only use some of the global key bindings.
 
  Note that all the default key bindings listed above can be customized in the Xfe Preferences dialog. However,
  some key actions are hardcoded an cannot be changed. These include:

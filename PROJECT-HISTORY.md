@@ -5303,6 +5303,47 @@ confirmed the branch and read the checkpoint. Git does not transfer ignored
 or untracked assets, so the ignored `build/` notes and any needed portable
 profiles must be copied separately. This section is intended to make
 `PROJECT-HISTORY.md` itself sufficient for the code handoff.
+
+### 3.155. Legacy cleanup decisions and helper retirement (3 December 2026)
+
+The user's objective, confirmed in discussion: Swordfish uses Freedesktop
+icon themes only. Built-in themes are Freedesktop themes, installed system
+themes are read directly, and users may add Freedesktop theme folders. From
+this version, existing users get the new look; old-format imported icon sets
+are no longer used. Decisions so far (discussed one point at a time in chat;
+the user does not want the ask_user form for these):
+
+- Remove the 17 converted legacy themes, the Xfe `gnome-theme`, `kde-theme`
+  and `xfce-theme` folders, and the system-theme conversion code. Keep
+  `default-theme` as the hidden per-icon fallback (not selectable).
+- Keep GNOME Colors with all five variants. Measured: three variants would
+  save only about 3.2 MB installed / 0.43 MB download.
+- Still open: bundling a trimmed (16–48 px, ~2.4 MB download) hidden
+  `gnome` base theme to fill GNOME Colors gaps (158 of 345 mappings fall back
+  without it); optional small extra themes (elementary-xfce leads; it is
+  PNG-only, so no SVG conversion cost); migration of saved `iconpath` values
+  that point to removed themes.
+
+Helper programs (implemented, committed locally): the user retired the Xfe
+image viewer `swfi`, archive browser `swfa` and package viewer `swfp`.
+Images, archives and packages open in the desktop's applications through
+`swordfish-open`. `swfw` stays until editing as root through
+`swordfish-open` has been tested; that test is still to do.
+
+- The default `.rpm`/`.deb` associations named `xfp` since the Xfe import.
+  Double-click was unaffected (program mode always replaces the open command
+  with `swordfish-open`), but View and Edit failed with "Program xfp not
+  found". They now use `swordfish-open` for all three commands.
+- `FileDict::migrateRetiredHelpers`, called at startup in `main.cpp`,
+  rewrites saved FILETYPES fields naming `swfa/swfi/swfp/xfa/xfi/xfp` to
+  `swordfish-open`, clears such fields in USER_ASSOCIATIONS (deleting entries
+  that become empty), deletes such EDIT_ASSOCIATIONS and resets such PROGS
+  to `swordfish-open`. Covered in `tests/theme-workflow-regression.cpp`.
+- Removed: the three programs' sources, desktop files, man pages, app icons,
+  `xfa/xfi/xfp.png` theme icons, the Image tab in Key Bindings and its
+  default bindings, the portable `run-swfa/swfi/swfp` launchers and
+  `xfa/xfi/xfp` aliases, and the stale `swfbrc` install touch.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

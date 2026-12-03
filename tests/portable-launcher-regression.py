@@ -53,8 +53,8 @@ class PortableLauncherTests(unittest.TestCase):
             "print(json.dumps({'environment': {key: os.environ.get(key) for key in keys}, "
             "'arguments': sys.argv[1:]}))\n")
         (binary / "swordfish").chmod(0o755)
-        (binary / "swfa").symlink_to("swordfish")
-        (self.bundle / "run-swfa").symlink_to("AppRun")
+        (binary / "swfw").symlink_to("swordfish")
+        (self.bundle / "run-swfw").symlink_to("AppRun")
         (self.bundle / "usr/lib/swordfish/pixbuf-loaders").mkdir(parents=True)
         (binary / "gdk-pixbuf-query-loaders").write_text("#!/bin/sh\nprintf '# fixture loaders\\n'\n")
         (binary / "gdk-pixbuf-query-loaders").chmod(0o755)
@@ -207,7 +207,7 @@ class PortableLauncherTests(unittest.TestCase):
 
     def test_appimage_profile_and_companion_launcher(self):
         env = dict(self.env, APPDIR=str(self.bundle), APPIMAGE=str(self.root / "test.AppImage"))
-        result = self.launch(env, "run-swfa")
+        result = self.launch(env, "run-swfw")
         self.check_host(result, self.expected)
         self.assertEqual(
             result["environment"]["SWORDFISH_PORTABLE_DATA"], str(self.root / "test.AppImage.data"))

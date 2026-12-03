@@ -3370,6 +3370,34 @@ int main(int argc, char** argv)
                    destinationIcon + ":minibookmark.png");
         }
         app.reg().deleteEntry("FILETYPES", "portable-icon-test");
+        {
+            // Saved commands for the retired swfa/swfi/swfp helpers fall back to the desktop default
+            FXSettings saved;
+            saved.writeStringEntry("FILETYPES", "deb", "xfp,xfp,xfp;DEB Package;deb_32x32.png;deb_16x16.png;;");
+            saved.writeStringEntry("FILETYPES", "png", "<imgviewer>,/usr/bin/swfi -r,gimp;PNG;a.png;b.png;;");
+            saved.writeStringEntry("FILETYPES", "txt", "<txteditor>,<txtviewer>,swfw;Text;a.png;b.png;;");
+            saved.writeStringEntry("USER_ASSOCIATIONS", "zip", "swfa,,xarchiver");
+            saved.writeStringEntry("USER_ASSOCIATIONS", "rpm", "xfp,swfp,");
+            saved.writeStringEntry("EDIT_ASSOCIATIONS", "jpg", "\"swfi\" --edit");
+            saved.writeStringEntry("EDIT_ASSOCIATIONS", "c", "swfw");
+            saved.writeStringEntry("PROGS", "imgviewer", "swfi");
+            saved.writeStringEntry("PROGS", "archiver", "xfa");
+            saved.writeStringEntry("PROGS", "txteditor", "swfw");
+            FileDict::migrateRetiredHelpers(saved);
+            assert(FXString(saved.readStringEntry("FILETYPES", "deb", "")) ==
+                   "swordfish-open,swordfish-open,swordfish-open;DEB Package;deb_32x32.png;deb_16x16.png;;");
+            assert(FXString(saved.readStringEntry("FILETYPES", "png", "")) ==
+                   "<imgviewer>,swordfish-open,gimp;PNG;a.png;b.png;;");
+            assert(FXString(saved.readStringEntry("FILETYPES", "txt", "")) ==
+                   "<txteditor>,<txtviewer>,swfw;Text;a.png;b.png;;");
+            assert(FXString(saved.readStringEntry("USER_ASSOCIATIONS", "zip", "")) == ",,xarchiver");
+            assert(!saved.existingEntry("USER_ASSOCIATIONS", "rpm"));
+            assert(!saved.existingEntry("EDIT_ASSOCIATIONS", "jpg"));
+            assert(FXString(saved.readStringEntry("EDIT_ASSOCIATIONS", "c", "")) == "swfw");
+            assert(FXString(saved.readStringEntry("PROGS", "imgviewer", "")) == "swordfish-open");
+            assert(FXString(saved.readStringEntry("PROGS", "archiver", "")) == "swordfish-open");
+            assert(FXString(saved.readStringEntry("PROGS", "txteditor", "")) == "swfw");
+        }
         assert(xf_resolveportablepath("@portable/../../outside") == "@portable/../../outside");
         { std::ofstream outside((fixture + "/outside.png").text()); outside << "outside"; }
         assert(symlink((fixture + "/outside.png").text(), (destination + "/icons/escape.png").text()) == 0);

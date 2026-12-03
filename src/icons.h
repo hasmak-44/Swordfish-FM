@@ -217,9 +217,6 @@ extern FXIcon* miniremovetabicon;
 extern FXIcon* miniservericon;
 
 extern FXIcon* xfeicon;
-extern FXIcon* xfaicon;
-extern FXIcon* xfiicon;
-extern FXIcon* xfpicon;
 extern FXIcon* xfwicon;
 
 extern FXIcon* cmymodeicon;

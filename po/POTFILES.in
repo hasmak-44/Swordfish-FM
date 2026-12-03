@@ -31,9 +31,6 @@ src/TextWindow.cpp
 src/Transfer.cpp
 src/WriteWindow.cpp
 src/XFileExplorer.cpp
-src/XFileArchive.cpp
-src/XFileImage.cpp
-src/XFilePackage.cpp
 src/XFileWrite.cpp
 src/foxhacks.cpp
 src/help.h
@@ -42,8 +39,5 @@ src/startupnotification.cpp
 src/xfeutils.cpp
 automount/xfe-automount.cpp
 swordfish.desktop.in
-swfa.desktop.in
-swfi.desktop.in
-swfp.desktop.in
 swfw.desktop.in
 org.swordfish.root.policy.in.in

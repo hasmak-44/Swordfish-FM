@@ -11,9 +11,6 @@ stamp-h1
 Makefile
 src/Makefile
 src/swordfish
-src/swfa
-src/swfi
-src/swfp
 src/swfw
 src/swordfish-command-link
 src/swordfish-network
