@@ -49,6 +49,12 @@ version="$(printf '%s' "$upstream" | sed 's/-\(alpha\|beta\|rc\)/~\1/')-$revisio
 top=$(tar -tzf "$tarball" | head -n 1 | cut -d/ -f1)
 tar -xzOf "$tarball" "$top/AppRun" >/dev/null ||
     { echo "$name has no $top/AppRun" >&2; exit 1; }
+# postinst moves the user's portable-data into the fresh copy; a shipped one
+# would make mv nest the settings inside it.
+if tar -tzf "$tarball" | grep -q "^$top/portable-data\(/\|\$\)"; then
+    echo "$name contains $top/portable-data; remove it before packaging" >&2
+    exit 1
+fi
 actual_elf=$(tar -xzOf "$tarball" "$top/usr/bin/swordfish" | od -An -tu1 -j4 -N1)
 actual_elf="$(echo $actual_elf) $(tar -xzOf "$tarball" "$top/usr/bin/swordfish" | od -An -tu2 -j18 -N2)"
 actual_elf=$(echo $actual_elf)

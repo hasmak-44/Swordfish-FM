@@ -44,7 +44,9 @@ packaging/deb-portable/build-deb.sh -o /tmp/deb Swordfish-Portable-0.0.3.tar.gz
 The archive can be for amd64, i386, armhf or arm64. The architecture is
 taken from `-a ARCH`, otherwise from a `-ARCH` suffix in the archive name
 (`Swordfish-Portable-<version>-arm64.tar.gz`), otherwise amd64. The script
-refuses an archive whose programs are for a different architecture.
+refuses an archive whose programs are for a different architecture, or one
+that contains a `portable-data` folder (remove it from the build output
+first, as the release workflow does).
 `-r` sets the Debian revision (default 1). Set `DEB_MAINTAINER` to change
 the maintainer field.
 
