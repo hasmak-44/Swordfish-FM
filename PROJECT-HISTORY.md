@@ -84,6 +84,10 @@ Important established direction:
 - Build-retention preferences changed with disk pressure: first retain
   comparison builds, later keep only the latest local bundle when necessary.
   Do not apply either instruction as blanket permission to delete artifacts.
+- Test builds (from 3 December 2026): deliver only the portable `.tar.gz`
+  (no `.deb` or `.zip`), name it by build date and time
+  (`0.0.4+test.YYYYMMDD-HHMM`), not by commit hash, and offer it through a
+  private forwarded Codespace port; VS Code Explorer downloads did not start.
 
 ## 3. Chronological history
 
@@ -5401,11 +5405,34 @@ Follow-up fixes:
   scheme with elementary Xfce and the default dark scheme with GNOME-Human, an
   independent screenshot review, and all regression suites.
 
+Packaging guard (`93f3dca`): a hand-packaged `.deb` first failed the reinstall
+regression because its payload still contained the empty `portable-data`
+that `build-portable.sh` creates; postinst's `mv` then nested the user's
+settings inside it. The release workflow already strips that folder.
+`packaging/deb-portable/build-deb.sh` now refuses such payloads.
+
+Test build (3 December 2026): `Swordfish-Portable-0.0.4+test.eba01d1-amd64.tar.gz`
+built from `eba01d1` with the Debian 10 builder (glibc 2.28), 87 MB, SHA256
+`af59bfc349848c3e066531f061202b8a3b749d36cada13e1e7abfe6cbefa4057`.
+Command-link and portable-deb regressions pass. Delivered through a private
+forwarded port; the user downloaded it and the server was stopped. Not a
+release, no tag.
+
 Open:
+- User testing of this build, especially root mode and upgrading an existing
+  install with its settings kept.
 - Root-mode editing through `swordfish-open` must still be tested before
   `swfw` can be retired.
 - `po/*.pot` still has the old "Xf&w Key Bindings" msgid until the next
-  `update-po`.
+  `update-po`; translations are deferred to the next release.
+- Old icon sources (`sfm_icons_official_3sets.zip`, `icons/desktop_menu_primary`,
+  `icons/panel_tray_*`) remain in the repo, unused by the build, at the user's
+  request.
+- Portable builds print linuxdeploy "Could not find copyright files" warnings
+  for Swordfish's own binaries and the locally built LibRaw. Licences are
+  installed separately, so they are harmless; the user has not yet decided
+  whether to silence them.
+- Local branch `copy-move-force-close` (`905653a`) is unfinished and unpushed.
 
 ## 4. The archive-command / false idle-timeout bug
 
