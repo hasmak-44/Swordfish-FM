@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -34,6 +35,7 @@ static const char* logFilename(AppLogCategory category)
 }
 
 static int currentLevel = -1;
+static const off_t appLogFileLimit = 2 * 1024 * 1024;
 
 static FXuint clampLevel(long level)
 {
@@ -132,7 +134,8 @@ static bool ensureDirectory(const FXString& pathname)
             struct stat info;
             if (stat(path, &info) != 0)
             {
-                if (errno != ENOENT || mkdir(path, 0700) != 0)
+                if (errno != ENOENT ||
+                    (mkdir(path, 0700) != 0 && (errno != EEXIST || stat(path, &info) != 0 || !S_ISDIR(info.st_mode))))
                 {
                     free(path);
                     return false;
@@ -140,6 +143,7 @@ static bool ensureDirectory(const FXString& pathname)
             }
             else if (!S_ISDIR(info.st_mode))
             {
+                errno = ENOTDIR;
                 free(path);
                 return false;
             }
@@ -156,20 +160,37 @@ static bool ensureDirectory(const FXString& pathname)
     return true;
 }
 
-static void appendLogText(const char* filename, const FXString& text)
+static void writeLogText(int directory, const char* filename, const FXString& text, off_t limit)
 {
-    FXString directory = appLogDirectory();
-    if (!ensureDirectory(directory))
+    struct stat info;
+    bool existed = fstatat(directory, filename, &info, AT_SYMLINK_NOFOLLOW) == 0;
+    if ((existed && !S_ISREG(info.st_mode)) || (!existed && errno != ENOENT))
     {
-        fprintf(stderr, "Swordfish: cannot create log directory %s: %s\n", directory.text(), strerror(errno));
+        fprintf(stderr, "Swordfish: cannot inspect log file %s: %s\n", filename,
+                existed ? "not a regular file" : strerror(errno));
         return;
     }
 
-    FXString pathname = directory + PATHSEPSTRING + filename;
-    int descriptor = open(pathname.text(), O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
+    bool rotate = existed && info.st_size > limit - text.length();
+    if (rotate && renameat(directory, filename, directory, (FXString(filename) + ".1").text()) != 0)
+    {
+        fprintf(stderr, "Swordfish: cannot rotate log file %s: %s\n", filename, strerror(errno));
+        return;
+    }
+    int flags = O_WRONLY | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK;
+    if (!existed || rotate) flags |= O_CREAT | O_EXCL;
+    int descriptor = openat(directory, filename, flags, 0600);
     if (descriptor < 0)
     {
-        fprintf(stderr, "Swordfish: cannot open log file %s: %s\n", pathname.text(), strerror(errno));
+        fprintf(stderr, "Swordfish: cannot open log file %s: %s\n", filename, strerror(errno));
+        return;
+    }
+
+    // A root window rotating a shared log must not take ownership from the regular window.
+    if (rotate && geteuid() == 0 && fchown(descriptor, info.st_uid, info.st_gid) != 0)
+    {
+        fprintf(stderr, "Swordfish: cannot preserve log owner for %s: %s\n", filename, strerror(errno));
+        close(descriptor);
         return;
     }
 
@@ -184,17 +205,52 @@ static void appendLogText(const char* filename, const FXString& text)
             {
                 continue;
             }
-            fprintf(stderr, "Swordfish: cannot write log file %s: %s\n", pathname.text(), strerror(errno));
+            fprintf(stderr, "Swordfish: cannot write log file %s: %s\n", filename, strerror(errno));
             break;
         }
         if (written == 0)
         {
-            fprintf(stderr, "Swordfish: zero-length write to log file %s\n", pathname.text());
+            fprintf(stderr, "Swordfish: zero-length write to log file %s\n", filename);
             break;
         }
         next += written;
         remaining -= static_cast<FXint>(written);
     }
+    close(descriptor);
+}
+
+static void appendLogText(const char* filename, const FXString& text, off_t limit = appLogFileLimit)
+{
+    if (text.length() > limit)
+    {
+        fprintf(stderr, "Swordfish: record exceeds the size limit for %s\n", filename);
+        return;
+    }
+
+    FXString directory = appLogDirectory();
+    if (!ensureDirectory(directory))
+    {
+        fprintf(stderr, "Swordfish: cannot create log directory %s: %s\n", directory.text(), strerror(errno));
+        return;
+    }
+    int descriptor = open(directory.text(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (descriptor < 0)
+    {
+        fprintf(stderr, "Swordfish: cannot open log directory %s: %s\n", directory.text(), strerror(errno));
+        return;
+    }
+
+    // Lock the directory, not the file that rotation replaces.
+    int locked;
+    do
+    {
+        locked = flock(descriptor, LOCK_EX);
+    }
+    while (locked < 0 && errno == EINTR);
+    if (locked < 0)
+        fprintf(stderr, "Swordfish: cannot lock log directory %s: %s\n", directory.text(), strerror(errno));
+    else
+        writeLogText(descriptor, filename, text, limit);
     close(descriptor);
 }
 
@@ -226,8 +282,8 @@ void appLog(AppLogCategory category, const FXString& event, const FXString& deta
     safeDetails.substitute('\r', ' ');
 
     FXString line;
-    line.format("%s pid=%ld event=%s %s\n", timeBuffer, static_cast<long>(getpid()), safeEvent.text(),
-                safeDetails.text());
+    line.format("%s pid=%ld event=", timeBuffer, static_cast<long>(getpid()));
+    line += safeEvent + " " + safeDetails + "\n";
     appendLogText(logFilename(category), line);
 }
 
@@ -318,7 +374,7 @@ void appStartupMark(const char* step)
     startupPrevious = now;
     if (categoryEnabled(APP_LOG_APPLICATION))
     {
-        appendLogText(startupLogName, line);
+        appendLogText(startupLogName, line, startupLogLimit);
     }
 }
 
@@ -336,20 +392,12 @@ void appStartupFinish(const char* step)
         return;
     }
 
-    // Keep one previous file so repeated measurement runs stay available without unbounded growth
-    FXString pathname = appLogDirectory() + PATHSEPSTRING + startupLogName;
-    struct stat info;
-    if (stat(pathname.text(), &info) == 0 && info.st_size > startupLogLimit)
-    {
-        rename(pathname.text(), (pathname + ".1").text());
-    }
-
     char timeBuffer[32];
     formatTimestamp(timeBuffer, sizeof(timeBuffer));
     FXString header;
     header.format("=== %s pid=%ld version=%s portable=%s origin=%s\n", timeBuffer, static_cast<long>(getpid()),
                   VERSION, getenv("SWORDFISH_PORTABLE") ? "yes" : "no",
                   startupLines.find("launcher-start") >= 0 ? "launcher" : "process");
-    appendLogText(startupLogName, header + startupLines);
+    appendLogText(startupLogName, header + startupLines, startupLogLimit);
     startupLines = "";
 }

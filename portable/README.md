@@ -120,8 +120,13 @@ drives. **Restore Selected Items** uses each item's own restore information.
 Unmounted drives are unavailable until mounted again. Contents left in an
 older portable bundle's private `portable-data/data/Trash` are not moved or
 deleted automatically and are not part of this combined view.
-Existing Trash folders on remote or FUSE mounts are not listed; items trashed
-from those mounts are copied to Home Trash.
+Existing Trash folders on remote mounts are not listed. For items on network
+shares or removable drives, **Move to Trash** offers **Cancel** or
+**Permanently Delete** instead of moving them to Home Trash. If the selection
+also contains items that can go to Trash, split it first. **Delete** remains
+a permanent operation.
+Dragging between different mounted GVFS shares defaults to Copy, even when
+the shares are on the same server.
 
 For regular copies and moves, **Preferences > File Operations > Copy and move >
 Intermediate file** selects **Never** (default), **Local Only** or **Always**.
@@ -733,8 +738,13 @@ shows the log folder. The change applies immediately:
 - **Detailed**: adds one summary per folder load (entries read, skipped and
   shown, errors and time taken).
 - **Debug**: also logs every file in each folder load. This slows down large
-  folders and produces big logs, so use it only while investigating a problem.
+  folders and produces more log output, so use it only while investigating a problem.
 
+Each application category log rotates before an additional record would take
+it over 2 MiB. One previous file is kept with a `.1` suffix. An existing
+oversized log is kept intact as `.1` until the next rotation replaces it.
+If rotation fails, Swordfish reports the error on standard error rather than
+continuing to grow that log.
 Logs can contain private file and folder names; review them before sharing.
 `SWORDFISH_LISTING_DIAGNOSTIC=1` still forces the Debug level for one run.
 
@@ -747,7 +757,7 @@ the previous step, from `launcher-start` (when `AppRun` began, including the
 has handled its startup events). `first-search-window-shown` is added when
 Ctrl+F first opens the search window. Without `AppRun`, times start at
 `process-start` and the header shows `origin=process`. The log holds no file
-names. When it exceeds 128 KB, it becomes `startup.log.1` and a new file is
+names. Before it would exceed 128 KiB, it becomes `startup.log.1` and a new file is
 started. To report slow startup, launch Swordfish a few times and send this
 file.
 

@@ -95,6 +95,10 @@ and close older Swordfish windows before trying a different build.
   from absent columns.
 - Invalid file-list header lookups now log an error and return safely instead
   of terminating the entire application.
+- Application logs rotate at 2 MiB and keep one previous file. Trash discovery
+  no longer logs expected permission denials on inaccessible mounts.
+- Move to Trash on network shares and removable drives offers Cancel or
+  Permanently Delete. Dragging between different GVFS shares defaults to Copy.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

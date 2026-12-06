@@ -105,6 +105,8 @@ protected:
     }
     FXString targetDirectory() const;
     void deselectParentItem(FileList* l);
+    vector_FXString selectedRemovalPaths(FileList* l) const;
+    long deleteSelectedFiles(const vector_FXString* confirmedPaths = NULL);
     FXbool checkTargetParents(FileList* l);
     void refreshAfterAction(FileList* l);
 public:

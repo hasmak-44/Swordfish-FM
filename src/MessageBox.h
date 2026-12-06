@@ -15,7 +15,8 @@ enum
     BOX_QUIT_CANCEL          = 0x50000000,           // Message box has QUIT and CANCEL buttons
     BOX_QUIT_SAVE_CANCEL     = 0x60000000,           // Message box has QUIT, SAVE, and CANCEL buttons
     BOX_YES_NO_ALL_CANCEL    = 0x70000000,           // Message box has YES, NO, ALL and CANCEL buttons
-    BOX_OK_SU                = 0x80000000            // Message box has OK and SU buttons
+    BOX_OK_SU                = 0x80000000,           // Message box has OK and SU buttons
+    BOX_DELETE_CANCEL        = 0x90000000            // Message box has Permanent Delete and Cancel buttons
 };
 enum
 {

@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 6 December 2026, through in-process list recovery work
-(section 3.158).
+Last updated: 6 December 2026, through bounded logs, remote Trash and
+cross-share drops (section 3.159).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.143-3.158. Older beta and RC notes are
+9. For the latest state, read sections 3.143-3.159. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -5520,6 +5520,29 @@ Proposed archive replacement (discussion, not implemented):
 - Decisions still needed: display compressed or uncompressed archive size;
   sort archive rows with folders or with files. The implementation and
   process-isolation scope must be agreed before this redesign starts.
+
+### 3.159. Bounded logs, remote Trash and cross-share drops (6 December 2026, local work)
+
+Application category logs rotate before exceeding 2 MiB; startup timing
+keeps its 128 KiB limit. Both retain one previous file. A log already over its
+limit is retained as the first `.1` backup, not truncated. Inaccessible
+system mount paths no longer generate expected permission-denied errors
+during Trash discovery.
+
+Move to Trash on recognized network shares and removable devices offers
+Cancel (the default) or Permanently Delete. Mixed selections and mount points
+are blocked; a change in the selected paths or their mount status while the
+confirmation is open also cancels the operation. Local Trash and the direct
+Delete preference are unchanged. Default drops between different GVFS shares
+copy even when the shares are on the same server and report the same device.
+Within one share the normal move default still applies.
+
+An isolated native build and install passed, as did the file-copy,
+folder-expansion and search-window regressions. Mount regressions use simulated
+SMB and USB devices. Verify these operations on the affected machine before
+closing the user's live report.
+Trash folder sizes, icon-theme categorization and contrast, Mount/Unmount
+dimming, process isolation and the proposed archive view remain separate work.
 
 ## 4. The archive-command / false idle-timeout bug
 

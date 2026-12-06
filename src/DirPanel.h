@@ -130,6 +130,7 @@ protected:
     FXSplitter* splitter = NULL;                   // Splitter for mounts and bookmarks list
 
     FXuint single_click = SINGLE_CLICK_NONE;
+    long deleteDirectory(const FXString& pathname, FXbool confirmed);
 
 public:
     FXString getDesktopDirectory() const

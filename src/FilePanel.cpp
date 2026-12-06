@@ -2838,6 +2838,15 @@ FXbool FilePanel::checkTargetParents(FileList* l)
     return true;
 }
 
+vector_FXString FilePanel::selectedRemovalPaths(FileList* l) const
+{
+    vector_FXString paths;
+    for (FXint i = 0; i < l->getNumItems(); ++i)
+        if (l->isItemSelected(i) && l->getItemFilename(i) != "..")
+            paths.push_back(l->getItemPathname(i));
+    return paths;
+}
+
 
 // Show the result of a file operation; search results that are gone are dropped and the panels
 // notice the change on their own refresh, so their selection is kept
@@ -4680,6 +4689,17 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
     l->setFocus();
     FXString dir = current->targetDirectory();
 
+    deselectParentItem(l);
+    vector_FXString paths = selectedRemovalPaths(l);
+    if (paths.empty()) return 0;
+    TrashSelection selection = xf_trashselection(paths);
+    if (selection != TrashSelection::Available)
+    {
+        if (xf_confirmtrashdelete(dialogOwner(), selection, paths))
+            return deleteSelectedFiles(&paths);
+        return 0;
+    }
+
     FXbool confirm_trash = getApp()->reg().readUnsignedEntry("OPTIONS", "confirm_trash", true);
 
     // If we don't have permission to write to the parent folders
@@ -4717,9 +4737,6 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
     // If exist selected files, use them
     if (num >= 1)
     {
-        // Possibly deselect the '..' directory
-        deselectParentItem(l);
-
         if (confirm_trash)
         {
             FXString message;
@@ -5139,8 +5156,19 @@ end:
 // Definitively delete files from the file list or the tree list (no trash can)
 long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
 {
+    return deleteSelectedFiles();
+}
+
+long FilePanel::deleteSelectedFiles(const vector_FXString* confirmedPaths)
+{
     FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
+    if (confirmedPaths && selectedRemovalPaths(l) != *confirmedPaths)
+    {
+        appLog(APP_LOG_ERRORS, "permanent-delete-selection-changed");
+        MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"), _("The selection changed. No items were deleted."));
+        return 0;
+    }
     int firstitem = 0;
     File* f = NULL;
 
@@ -5180,7 +5208,7 @@ long FilePanel::onCmdFileDelete(FXObject*, FXSelector, void*)
         // Possibly deselect the '..' directory
         deselectParentItem(l);
 
-        if (confirm_del)
+        if (confirm_del && !confirmedPaths)
         {
             FXString message;
             if (num == 1)

@@ -790,6 +790,17 @@ void xf_cleanuptrashinfo(const FXString& pathname);
 // (topdir is set to that drive's mount folder) so the move is a fast rename
 void xf_trashfor(const FXString& pathname, FXString& files, FXString& info, FXString& topdir);
 
+enum class TrashSelection
+{
+    Available,
+    Unavailable,
+    MountPoint,
+    Mixed,
+    Unknown
+};
+TrashSelection xf_trashselection(const vector_FXString& paths);
+FXbool xf_confirmtrashdelete(FXWindow* owner, TrashSelection selection, const vector_FXString& paths);
+
 FXArrowButton* xf_historybutton(FXComposite*, FXObject*, FXSelector, const FXString&);
 
 // Background color of a bar, shaded from the base color (level 0 = base color)

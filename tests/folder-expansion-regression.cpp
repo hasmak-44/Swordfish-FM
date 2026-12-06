@@ -1,4 +1,5 @@
 #include <fx.h>
+#include <fxkeys.h>
 #include "FileList.h"
 #include "DirList.h"
 #include "Places.h"
@@ -25,6 +26,7 @@
 #include <dlfcn.h>
 #include <ctime>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -54,6 +56,7 @@ static FXString simulatedInterfaces = "eth0 192.168.1.106\n";
 static bool expanding;
 static int remoteFilesystemCalls;
 static FXString simulatedMount;
+static FXString secondDropShare;
 static bool simulateStillMounted;
 static FXString simulatedGvfsDirectory;
 static FXString simulatedMountTable;
@@ -64,6 +67,7 @@ static FXString simulatedMtpRoot;
 static FXString simulatedAfcPath;
 static FXString simulatedAfcRoot;
 static int terminalPhoneChannel = -1;
+static struct stat terminalPhoneSocket;
 static int phoneErrorEofs = 0;
 
 extern "C" ssize_t read(int fd, void* bytes, size_t size)
@@ -72,11 +76,22 @@ extern "C" ssize_t read(int fd, void* bytes, size_t size)
     static Read realRead = reinterpret_cast<Read>(dlsym(RTLD_NEXT, "read"));
     ssize_t count = realRead(fd, bytes, size);
     if (count >= 6 && memcmp(bytes, "ERROR\t", 6) == 0)
-        terminalPhoneChannel = fd;
+    {
+        struct stat info;
+        if (fstat(fd, &info) == 0 && S_ISSOCK(info.st_mode))
+        {
+            terminalPhoneChannel = fd;
+            terminalPhoneSocket = info;
+        }
+    }
     if (count == 0 && fd == terminalPhoneChannel && testApp)
     {
         MessageBox* dialog = dynamic_cast<MessageBox*>(testApp->getModalWindow());
-        if (dialog && dialog->getTitle() == "Error") ++phoneErrorEofs;
+        // The error dialog may read from a different file that reused the closed socket's descriptor.
+        struct stat info;
+        if (dialog && dialog->getTitle() == "Error" && fstat(fd, &info) == 0 &&
+            info.st_dev == terminalPhoneSocket.st_dev && info.st_ino == terminalPhoneSocket.st_ino)
+            ++phoneErrorEofs;
     }
     return count;
 }
@@ -164,6 +179,7 @@ extern "C" int stat(const char* path, struct stat* info) noexcept
     checkRemote(path);
     typedef int (*Stat)(const char*, struct stat*);
     static Stat realStat = reinterpret_cast<Stat>(dlsym(RTLD_NEXT, "stat"));
+    if (!secondDropShare.empty() && simulatedMount == path) return realStat(fixture.text(), info);
     checkBusy(path);
     if (measuredChild(path)) { ++stats; usleep(1000); }
     if (!simulatedBlockNodes.empty() &&
@@ -185,6 +201,9 @@ extern "C" int lstat(const char* path, struct stat* info) noexcept
     checkRemote(path);
     typedef int (*Stat)(const char*, struct stat*);
     static Stat realStat = reinterpret_cast<Stat>(dlsym(RTLD_NEXT, "lstat"));
+    if (!secondDropShare.empty() &&
+        (simulatedMount + "/file.txt" == path || secondDropShare + "/file.txt" == path))
+        return realStat((fixture + "/folder/nested.txt").text(), info);
     checkBusy(path);
     if (measuredChild(path)) { ++lstats; usleep(1000); }
     if (!simulatedMtpPath.empty() && simulatedMtpPath == path) return realStat(simulatedMtpRoot.text(), info);
@@ -673,8 +692,13 @@ class TrashConfirmation : public FXObject
 public:
     bool cancel = false;
     bool expectError = false;
+    bool unavailable = false;
+    bool pressEnter = false;
+    bool closeWindow = false;
+    std::function<void()> beforeAccept;
     int answered = 0;
     int errors = 0;
+    int pathWarnings = 0;
     long handle(FXObject*, FXSelector, void*) override
     {
         MessageBox* dialog = dynamic_cast<MessageBox*>(testApp->getModalWindow());
@@ -690,11 +714,28 @@ public:
             dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_CANCEL), NULL);
             return 1;
         }
-        assert(dialog->getTitle() == "Empty trash can");
+        if (dialog->getTitle() == "Warning")
+        {
+            assert(beforeAccept && hasLabel(dialog, "The selected items or their mounts changed. No items were deleted."));
+            ++pathWarnings;
+            dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+            return 1;
+        }
+        assert(dialog->getTitle() == (unavailable ? "Trash Unavailable" : "Empty trash can"));
+        if (unavailable) assert(hasLabel(dialog, "Cancel") && hasLabel(dialog, "Permanently Delete"));
         ++answered;
-        dialog->handle(this, FXSEL(SEL_COMMAND,
-                       cancel ? MessageBox::ID_CLICKED_CANCEL : MessageBox::ID_CLICKED_OK), NULL);
-        if (expectError) testApp->addTimeout(this, 1, 20);
+        if (beforeAccept) beforeAccept();
+        if (pressEnter)
+        {
+            FXEvent event{};
+            event.code = KEY_Return;
+            dialog->handle(this, FXSEL(SEL_KEYPRESS, 0), &event);
+            dialog->handle(this, FXSEL(SEL_KEYRELEASE, 0), &event);
+        }
+        else if (closeWindow) dialog->handle(this, FXSEL(SEL_CLOSE, 0), NULL);
+        else dialog->handle(this, FXSEL(SEL_COMMAND,
+                            cancel ? MessageBox::ID_CLICKED_CANCEL : MessageBox::ID_CLICKED_OK), NULL);
+        if (expectError || beforeAccept) testApp->addTimeout(this, 1, 20);
         return 1;
     }
 };
@@ -1627,6 +1668,76 @@ int main(int argc, char** argv)
         assert(FXStat::exists(oldPortable + "/files/keep.txt"));
         puts("PASS: actual Empty Trash cancellation preserves all items; partial deletion failure preserves remaining restore metadata; success empties Home and mounted drives without touching old portable Trash");
 
+        const FXString remoteDrive = fixture + "/remote-trash";
+        const FXString usbDrive = fixture + "/usb-trash";
+        for (const FXString& path : {remoteDrive, usbDrive})
+            assert(xf_mkpath(path.text(), 0700) == 0);
+        auto addExternalMounts = [&]()
+        {
+            std::ofstream output(simulatedMountTable.text(), std::ios::app);
+            output << "//server/share " << remoteDrive.text() << " cifs rw 0 0\n";
+            output << "/dev/test-usb1 " << usbDrive.text() << " vfat rw 0 0\n";
+        };
+        addExternalMounts();
+        const FXString remoteAlias = fixture + "/remote-alias";
+        assert(symlink(remoteDrive.text(), remoteAlias.text()) == 0);
+        assert(xf_trashselection({remoteAlias}) == TrashSelection::Available);
+        assert(xf_trashselection({remoteAlias + "/item.txt"}) == TrashSelection::Unavailable);
+        FXuint confirmDelete = app.reg().readUnsignedEntry("OPTIONS", "confirm_delete", true);
+        app.reg().writeUnsignedEntry("OPTIONS", "confirm_delete", true);
+        for (const FXString& path : {remoteDrive, usbDrive})
+        {
+            const FXString item = path + "/no-trash.txt";
+            put(item, "disposable");
+            assert(xf_trashselection({item, homeOriginal}) == TrashSelection::Mixed);
+            assert(xf_trashselection({path}) == TrashSelection::MountPoint);
+            panel->setDirectory(path);
+            files->onCmdRefresh(NULL, 0, NULL);
+            files->killSelection();
+            assert(pathIndex(item) >= 0);
+            files->selectItem(pathIndex(item));
+            TrashConfirmation fallback;
+            fallback.unavailable = true;
+            fallback.cancel = true;
+            app.addTimeout(&fallback, 1, 20);
+            assert(!panel->onCmdFileTrash(NULL, 0, NULL));
+            assert(fallback.answered == 1 && FXStat::exists(item));
+            fallback.cancel = false;
+            fallback.pressEnter = true;
+            app.addTimeout(&fallback, 1, 20);
+            assert(!panel->onCmdFileTrash(NULL, 0, NULL));
+            assert(fallback.answered == 2 && FXStat::exists(item));
+            fallback.pressEnter = false;
+            fallback.closeWindow = true;
+            app.addTimeout(&fallback, 1, 20);
+            assert(!panel->onCmdFileTrash(NULL, 0, NULL));
+            assert(fallback.answered == 3 && FXStat::exists(item));
+            fallback.closeWindow = false;
+            fallback.beforeAccept = [&]() { writeTrashMounts(true); };
+            app.addTimeout(&fallback, 1, 20);
+            assert(!panel->onCmdFileTrash(NULL, 0, NULL));
+            assert(fallback.answered == 4 && fallback.pathWarnings == 1 && FXStat::exists(item));
+            addExternalMounts();
+            const FXString original = path + "/original.txt";
+            fallback.beforeAccept = [&]()
+            {
+                assert(rename(item.text(), original.text()) == 0);
+                put(item, "replacement");
+            };
+            app.addTimeout(&fallback, 1, 20);
+            assert(!panel->onCmdFileTrash(NULL, 0, NULL));
+            assert(fallback.answered == 5 && fallback.pathWarnings == 2 &&
+                   FXStat::exists(item) && FXStat::exists(original));
+            fallback.beforeAccept = nullptr;
+            app.addTimeout(&fallback, 1, 20);
+            panel->onCmdFileTrash(NULL, 0, NULL);
+            assert(fallback.answered == 6 && !FXStat::exists(item) && FXStat::exists(original));
+            assert(!FXStat::exists(homeTrash + "/files/no-trash.txt") &&
+                   !FXStat::exists(homeTrash + "/info/no-trash.txt.trashinfo"));
+        }
+        app.reg().writeUnsignedEntry("OPTIONS", "confirm_delete", confirmDelete);
+        puts("PASS: remote and USB Trash require explicit deletion; Cancel, Enter, close, unmount, and path replacement leave files untouched");
+
         // Move to Trash on another drive must use that drive's own trash can (needs a second real device)
         char driveRoot[] = "/dev/shm/swordfish-trash-drive.XXXXXX";
         struct stat homeInfo, driveInfo;
@@ -2472,6 +2583,11 @@ int main(int argc, char** argv)
     simulatedMount = gvfsBase + "smb-share:server=unmount.test,share=Team%20files";
     assert(xf_gvfsmount(simulatedMount + "/nested") == simulatedMount);
     assert(xf_gvfsmount(fixture).empty());
+    secondDropShare = gvfsBase + "smb-share:server=unmount.test,share=Other";
+    assert(xf_defaultdropaction(FXURL::encode(xf_filetouri(simulatedMount + "/file.txt")), simulatedMount) == DRAG_MOVE);
+    assert(xf_defaultdropaction(FXURL::encode(xf_filetouri(secondDropShare + "/file.txt")), simulatedMount) == DRAG_COPY);
+    secondDropShare.clear();
+    puts("PASS: same-device GVFS drops move within one share and copy across shares on the same server");
     assert(xf_gvfsmounturi(simulatedMount) == "smb://unmount.test/Team%20files/");
     assert(xf_gvfsmounturi(gvfsBase + "smb-share:domain=MAKHLOUF,user=Hassanein,server=localhost,share=data") ==
            "smb://MAKHLOUF;Hassanein@localhost/data/");

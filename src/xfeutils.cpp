@@ -19,6 +19,7 @@
 #include <linux/magic.h>
 #endif
 #include <fstream>
+#include <map>
 #include <set>
 #if defined(linux)
 #include <mntent.h>
@@ -1739,6 +1740,7 @@ FXDragAction xf_dragaction(FXApp* app, FXint rootx, FXint rooty, FXDragAction ac
 
 FXDragAction xf_defaultdropaction(const FXString& uris, const FXString& directory)
 {
+    const FXString destinationShare = xf_gvfsmount(FXPath::simplify(directory));
     struct stat destination;
     if (xf_stat(directory.text(), &destination) != 0)
     {
@@ -1755,6 +1757,8 @@ FXDragAction xf_defaultdropaction(const FXString& uris, const FXString& director
         start = end + 1;
         if (uri.empty() || uri[0] == '#') continue;
         FXString path = FXURL::decode(FXURL::fileFromURL(uri));
+        // GVFS presents separate shares through one FUSE filesystem and device number.
+        if (!path.empty() && xf_gvfsmount(FXPath::simplify(path)) != destinationShare) return DRAG_COPY;
         struct stat source;
         if (path.empty() || xf_lstat(path.text(), &source) != 0)
         {
@@ -2745,26 +2749,42 @@ static FXString lsblkvalue(const FXString& line, const FXString& key)
     return value;
 }
 
-// True for USB and other plug-in drives (internal disks must never be powered off); cached briefly
-FXbool xf_hotplugdevice(const FXString& device)
-{
 #if defined(linux)
+// Don't treat a failed inventory query as an internal disk.
+static FXbool xf_devicehotplugstatus(const FXString& device, FXbool& hotplug)
+{
     static FXString lastdevice;
     static FXbool lastresult = false;
     static FXlong lasttime = 0;
     FXlong now = FXThread::time();
     if (device == lastdevice && now - lasttime < 5000000000LL)
     {
-        return lastresult;
+        hotplug = lastresult;
+        return true;
     }
     FXString output;
-    lastresult = device.left(5) == "/dev/" &&
-                 xf_hostcommandoutput("timeout -k 1 5 lsblk -n -d -o HOTPLUG " + xf_quote(device) + " </dev/null",
-                                      output) &&
-                 output.trim() == "1";
+    FXbool ok = xf_hostcommandoutput("timeout -k 1 5 lsblk -n -d -o HOTPLUG " + xf_quote(device) + " </dev/null",
+                                     output);
+    FXString value = output.trim();
+    if (!ok || (value != "0" && value != "1"))
+    {
+        appLog(APP_LOG_ERRORS, "device-hotplug-check-failed", device + ": " +
+               (value.empty() ? FXString("No hotplug status returned") : value));
+        return false;
+    }
+    hotplug = lastresult = value == "1";
     lastdevice = device;
     lasttime = now;
-    return lastresult;
+    return true;
+}
+#endif
+
+// True for USB and other plug-in drives (internal disks must never be powered off).
+FXbool xf_hotplugdevice(const FXString& device)
+{
+#if defined(linux)
+    FXbool hotplug;
+    return device.left(5) == "/dev/" && xf_devicehotplugstatus(device, hotplug) && hotplug;
 #else
     return false;
 #endif
@@ -3478,6 +3498,141 @@ static FXbool xf_remotetrashmount(const struct mntent* mount)
 #endif
 
 
+TrashSelection xf_trashselection(const vector_FXString& paths)
+{
+#if defined(linux)
+    struct Mount
+    {
+        FXString source;
+        FXbool remote;
+    };
+    std::map<FXString, Mount> entries;
+    FILE* mounts = setmntent(MTAB_PATH, "r");
+    if (!mounts)
+    {
+        appLog(APP_LOG_ERRORS, "trash-mounts", strerror(errno));
+        return TrashSelection::Unknown;
+    }
+    struct mntent* mount;
+    while ((mount = getmntent(mounts)))
+        entries[FXPath::simplify(mount->mnt_dir)] = {mount->mnt_fsname, xf_remotetrashmount(mount)};
+    endmntent(mounts);
+
+    std::map<FXString, FXString> parents;
+    std::map<FXString, FXbool> hotplugDevices;
+    FXbool canTrash = false, cannotTrash = false;
+    for (const FXString& pathname : paths)
+    {
+        const FXString name = FXPath::name(pathname);
+        if (pathname == ROOTDIR) return TrashSelection::MountPoint;
+        if (!FXPath::isAbsolute(pathname) || name.empty() || name == "." || name == "..")
+        {
+            appLog(APP_LOG_ERRORS, "trash-invalid-path", pathname);
+            return TrashSelection::Unknown;
+        }
+        // Resolve only the parent: deleting a symlink removes the link itself.
+        const FXString parent = FXPath::directory(pathname);
+        auto saved = parents.emplace(parent, FXString::null);
+        if (saved.second)
+        {
+            char resolved[MAXPATHLEN];
+            if (!realpath(parent.text(), resolved))
+            {
+                appLog(APP_LOG_ERRORS, "trash-parent-resolution", parent + ": " + strerror(errno));
+                return TrashSelection::Unknown;
+            }
+            saved.first->second = resolved;
+        }
+        const FXString path = FXPath::simplify(saved.first->second + "/" + name);
+        const FXString share = xf_gvfsmount(path);
+
+        const FXString prefix = path + "/";
+        auto nested = entries.lower_bound(prefix);
+        if (path == share || entries.count(path) ||
+            (nested != entries.end() && nested->first.left(prefix.length()) == prefix))
+            return TrashSelection::MountPoint;
+
+        FXbool unavailable = !share.empty();
+        if (!unavailable)
+        {
+            FXString ancestor = saved.first->second;
+            auto entry = entries.find(ancestor);
+            while (entry == entries.end() && !ancestor.empty() && ancestor != ROOTDIR)
+            {
+                ancestor = FXPath::directory(ancestor);
+                entry = entries.find(ancestor);
+            }
+            if (entry == entries.end())
+            {
+                appLog(APP_LOG_ERRORS, "trash-mounts", "No mount found for " + path);
+                return TrashSelection::Unknown;
+            }
+            const Mount& volume = entry->second;
+            unavailable = volume.remote;
+            if (!unavailable && ancestor != ROOTDIR && volume.source.left(5) == "/dev/")
+            {
+                auto device = hotplugDevices.emplace(volume.source, false);
+                if (device.second && !xf_devicehotplugstatus(volume.source, device.first->second))
+                    return TrashSelection::Unknown;
+                unavailable = device.first->second;
+            }
+        }
+        cannotTrash |= unavailable;
+        canTrash |= !unavailable;
+    }
+    if (cannotTrash) return canTrash ? TrashSelection::Mixed : TrashSelection::Unavailable;
+#endif
+    return TrashSelection::Available;
+}
+
+
+FXbool xf_confirmtrashdelete(FXWindow* owner, TrashSelection selection, const vector_FXString& paths)
+{
+    if (selection != TrashSelection::Unavailable)
+    {
+        const char* reason = (selection == TrashSelection::Mixed) ?
+            _("Some selected items cannot be moved to the Trash. Select them separately.") :
+            (selection == TrashSelection::MountPoint) ?
+            _("The selection includes or contains a mount point. Unmount it before trying again.") :
+            _("Could not determine whether the selection can be moved to the Trash.");
+        MessageBox::warning(owner, BOX_OK, _("Trash Unavailable"), "%s", reason);
+        return false;
+    }
+
+    std::vector<struct stat> originals(paths.size());
+    for (size_t i = 0; i < paths.size(); ++i)
+    {
+        if (lstat(paths[i].text(), &originals[i]) != 0)
+        {
+            appLog(APP_LOG_ERRORS, "permanent-delete-stat", paths[i] + ": " + strerror(errno));
+            MessageBox::warning(owner, BOX_OK, _("Trash Unavailable"),
+                                _("Could not verify the selected items. No items were deleted."));
+            return false;
+        }
+    }
+
+    if (MessageBox::warning(owner, BOX_DELETE_CANCEL, _("Trash Unavailable"),
+        _("Network shares and removable devices do not use the Trash.\nPermanently delete the selected items?")) !=
+        BOX_CLICKED_OK)
+        return false;
+
+    FXbool unchanged = xf_trashselection(paths) == TrashSelection::Unavailable;
+    for (size_t i = 0; unchanged && i < paths.size(); ++i)
+    {
+        struct stat current;
+        unchanged = lstat(paths[i].text(), &current) == 0 &&
+                    current.st_dev == originals[i].st_dev && current.st_ino == originals[i].st_ino;
+    }
+    if (!unchanged)
+    {
+        appLog(APP_LOG_ERRORS, "permanent-delete-path-changed");
+        MessageBox::warning(owner, BOX_OK, _("Warning"),
+                            _("The selected items or their mounts changed. No items were deleted."));
+    }
+    return unchanged;
+}
+
+
 std::vector<TrashLocation> xf_trashlocations()
 {
     std::vector<TrashLocation> locations;
@@ -3509,7 +3664,8 @@ std::vector<TrashLocation> xf_trashlocations()
             if (i == 0 && !sharedSafe) continue;
             if (lstat(candidates[i].text(), &info) != 0)
             {
-                if (errno != ENOENT && errno != ENOTDIR)
+                // Unreadable system mounts (/sys, /run/credentials) cannot hold this user's trash
+                if (errno != ENOENT && errno != ENOTDIR && errno != EACCES && errno != EPERM)
                     appLog(APP_LOG_ERRORS, "trash-discovery", candidates[i] + ": " + strerror(errno));
                 continue;
             }

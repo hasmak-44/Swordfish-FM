@@ -4756,6 +4756,11 @@ long DirPanel::onCmdDirDelete(FXObject*, FXSelector, void*)
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
     FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    return deleteDirectory(pathname, false);
+}
+
+long DirPanel::deleteDirectory(const FXString& pathname, FXbool confirmed)
+{
     FXString parentdir = FXPath::directory(pathname);
 
     // If we don't have permission to write to the parent directory
@@ -4768,7 +4773,7 @@ long DirPanel::onCmdDirDelete(FXObject*, FXSelector, void*)
     FXbool confirm_del = getApp()->reg().readUnsignedEntry("OPTIONS", "confirm_delete", true);
     FXbool confirm_del_emptydir = getApp()->reg().readUnsignedEntry("OPTIONS", "confirm_delete_emptydir", true);
 
-    if (confirm_del)
+    if (confirm_del && !confirmed)
     {
         FXString message;
         message.format(_("Definitively delete folder %s ?"), pathname.text());
@@ -4871,6 +4876,14 @@ long DirPanel::onCmdDirTrash(FXObject*, FXSelector, void*)
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
     FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    const vector_FXString paths = {pathname};
+    TrashSelection selection = xf_trashselection(paths);
+    if (selection != TrashSelection::Available)
+    {
+        if (xf_confirmtrashdelete(this, selection, paths))
+            return deleteDirectory(pathname, true);
+        return 0;
+    }
     FXString parentdir = FXPath::directory(pathname);
 
     // If we don't have permission to write to the parent directory

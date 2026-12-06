@@ -2,6 +2,7 @@
 
 #include <fx.h>
 #include <X11/Xlib.h>
+#include "AppLogger.h"
 #include "i18n.h"
 #include "xfedefs.h"
 #include "File.h"
@@ -87,6 +88,65 @@ static std::string readFile(const FXString& path)
     return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 
+static void checkLogRotation(const FXString& root)
+{
+    const char* saved = getenv("SWORDFISH_PORTABLE_DATA");
+    const bool hadProfile = saved != NULL;
+    FXString previousProfile = hadProfile ? saved : "";
+    FXString profile = root + "/log-profile";
+    assert(setenv("SWORDFISH_PORTABLE_DATA", profile.text(), 1) == 0);
+    FXuint previousLevel = appLogLevel();
+    appLogSetLevel(APP_LOG_LEVEL_DETAILED);
+
+    const FXString active = profile + "/logs/listing-diagnostic.log";
+    const FXString archive = active + ".1";
+    const off_t limit = 2 * 1024 * 1024;
+    appLog(APP_LOG_LISTING_DIAGNOSTIC, "initial");
+    const std::string previous(limit - 1, 'L');
+    writeFile(active, previous);
+    writeFile(archive, "older rotation");
+    appLog(APP_LOG_LISTING_DIAGNOSTIC, "rotated", "keep the entire record");
+    assert(readFile(archive) == previous);
+    assert(readFile(active).find("event=rotated keep the entire record\n") != std::string::npos);
+
+    const std::string almostFull(limit - 1, 'A');
+    writeFile(active, almostFull);
+    pid_t child = fork();
+    assert(child >= 0);
+    FXString details('B', limit / 3);
+    for (int i = 0; i < 2; ++i)
+        appLog(APP_LOG_LISTING_DIAGNOSTIC, child ? "parent-writer" : "child-writer", details);
+    if (child == 0) _exit(0);
+    int status;
+    assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    std::string current = readFile(active), rotated = readFile(archive);
+    assert(current.size() <= static_cast<size_t>(limit) && rotated.size() <= static_cast<size_t>(limit));
+    const std::string combined = rotated + current;
+    for (const char* marker : {"event=parent-writer ", "event=child-writer "})
+    {
+        size_t first = combined.find(marker);
+        size_t second = combined.find(marker, first + 1);
+        assert(first != std::string::npos && second != std::string::npos &&
+               combined.find(marker, second + 1) == std::string::npos);
+    }
+
+    const FXString startup = profile + "/logs/startup.log";
+    appStartupBegin();
+    appStartupFinish("test-ready");
+    const std::string previousStartup(128 * 1024 - 1, 'S');
+    writeFile(startup, previousStartup);
+    appStartupMark("test-later-step");
+    assert(readFile(startup + ".1") == previousStartup);
+    assert(readFile(startup).find("test-later-step\n") != std::string::npos);
+    assert(unlink(startup.text()) == 0 && unlink((startup + ".1").text()) == 0);
+    assert(unlink(active.text()) == 0 && unlink(archive.text()) == 0);
+    assert(rmdir((profile + "/logs").text()) == 0 && rmdir(profile.text()) == 0);
+    if (hadProfile) assert(setenv("SWORDFISH_PORTABLE_DATA", previousProfile.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_PORTABLE_DATA") == 0);
+    appLogSetLevel(previousLevel);
+    puts("PASS: diagnostic logs rotate at 2 MiB with concurrent writers; startup logs rotate at 128 KiB");
+}
+
 static void observeCopy(void*, const FXString& changed)
 {
     FXString part = watchedTarget + ".part";
@@ -151,6 +211,7 @@ int main(int argc, char* argv[])
     char directory[] = "/tmp/swordfish-file-copy-XXXXXX";
     assert(mkdtemp(directory));
     FXString root(directory);
+    checkLogRotation(root);
     FXString source = root + "/source.bin";
     FXString target = root + "/destination.bin";
     FXString part = target + ".part";

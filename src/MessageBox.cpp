@@ -28,7 +28,7 @@ extern FXMainWindow* mainWindow;
 #define VERT_PAD    2
 
 #define BOX_BUTTON_MASK    (BOX_OK | BOX_OK_CANCEL | BOX_YES_NO | BOX_YES_NO_CANCEL | BOX_QUIT_CANCEL | \
-                            BOX_QUIT_SAVE_CANCEL | BOX_OK_SU | BOX_YES_NO_ALL_CANCEL)
+                            BOX_QUIT_SAVE_CANCEL | BOX_OK_SU | BOX_YES_NO_ALL_CANCEL | BOX_DELETE_CANCEL)
 
 
 // Map
@@ -292,13 +292,14 @@ void MessageBox::initialize(const FXString& text, FXIcon* ic, FXuint whichbutton
         }
         initial->setFocus();
     }
-    else if (whichbuttons == BOX_OK_CANCEL)
+    else if (whichbuttons == BOX_OK_CANCEL || whichbuttons == BOX_DELETE_CANCEL)
     {
         initial = new FXButton(buttons, _("&Cancel"), NULL, this, ID_CLICKED_CANCEL,
                                BUTTON_INITIAL | BUTTON_DEFAULT | FRAME_GROOVE | LAYOUT_TOP | LAYOUT_LEFT |
                                LAYOUT_CENTER_X,
                                0, 0, 0, 0, HORZ_PAD, HORZ_PAD, VERT_PAD, VERT_PAD);
-        new FXButton(buttons, _("&OK"), NULL, this, ID_CLICKED_OK,
+        new FXButton(buttons, whichbuttons == BOX_DELETE_CANCEL ? _("&Permanently Delete") : _("&OK"), NULL,
+                     this, ID_CLICKED_OK,
                      BUTTON_DEFAULT | FRAME_GROOVE | LAYOUT_TOP | LAYOUT_LEFT | LAYOUT_CENTER_X,
                      0, 0, 0, 0, HORZ_PAD, HORZ_PAD, VERT_PAD, VERT_PAD);
         initial->setFocus();
