@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 2 December 2026, through the partial icon-theme checkpoint
-(section 3.154).
+Last updated: 3 December 2026, through the icon-theme test-build checkpoint
+(section 3.156).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.118-3.152. Older beta and RC notes are
+9. For the latest state, read sections 3.143-3.156. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
