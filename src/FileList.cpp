@@ -704,6 +704,51 @@ std::vector<FXuint> FileList::getColumnLayout() const
     return std::vector<FXuint>(idCol, idCol + nbCols);
 }
 
+std::vector<FXuint> FileList::loadLegacyColumnLayout(FXSettings& settings)
+{
+    const char* keys[] = {
+        "view_col_name", "view_col_size", "view_col_type", "view_col_ext", "view_col_date",
+        "view_col_user", "view_col_group", "view_col_perms", "view_col_link"
+    };
+    FXbool visible[NMAX_COLS], seen[NMAX_COLS] = {false};
+    for (FXuint i = 0; i < NMAX_COLS; ++i)
+        visible[i] = settings.readBoolEntry("SETTINGS", keys[i], true);
+    visible[0] = true;
+    std::vector<FXuint> columns(1, ID_COL_NAME);
+    seen[0] = true;
+    FXuint first = settings.readUnsignedEntry("SETTINGS", "id_col_0", ID_COL_NAME);
+    if (!first)
+    {
+        appLog(APP_LOG_ERRORS, "legacy-column-layout-invalid", "Name column ID is zero");
+        first = ID_COL_NAME;
+    }
+    // The first saved column is Name; offsets survive changes to FOX message IDs.
+    for (FXuint i = 1; i < NMAX_COLS; ++i)
+    {
+        FXString key = "id_col_" + FXStringVal(i);
+        FXuint id = settings.readUnsignedEntry("SETTINGS", key.text(), 0);
+        if (!id) continue;
+        if (id < first || id - first >= NMAX_COLS || seen[id - first])
+        {
+            appLog(APP_LOG_ERRORS, "legacy-column-layout-invalid", key + "=" + FXStringVal(id));
+            continue;
+        }
+        FXuint offset = id - first;
+        seen[offset] = true;
+        if (visible[offset]) columns.push_back(ID_COL_NAME + offset);
+    }
+    for (FXuint i = 1; i < NMAX_COLS; ++i)
+        if (visible[i] && !seen[i]) columns.push_back(ID_COL_NAME + i);
+    if (first != ID_COL_NAME)
+        appLog(APP_LOG_SETTINGS, "legacy-column-layout-migrated",
+               "Name ID " + FXStringVal(first) + " -> " + FXStringVal(ID_COL_NAME));
+    settings.writeBoolEntry("SETTINGS", keys[0], true);
+    for (FXuint i = 0; i < NMAX_COLS; ++i)
+        settings.writeUnsignedEntry("SETTINGS", ("id_col_" + FXStringVal(i)).text(),
+                                    i < columns.size() ? columns[i] : 0);
+    return columns;
+}
+
 void FileList::saveColumnSizing(FXSettings& settings, const char* section, const FXString& suffix,
                                 const ColumnSizing& sizing)
 {

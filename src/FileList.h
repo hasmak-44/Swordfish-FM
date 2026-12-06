@@ -536,6 +536,7 @@ public:
     // Scan the current directory and update the items if needed, or if force is true
     void scan(FXbool force = true);
     std::vector<FXuint> getColumnLayout() const;
+    static std::vector<FXuint> loadLegacyColumnLayout(FXSettings& settings);
     void setColumnLayout(const std::vector<FXuint>&);
     void bindColumnSettings(const char* section, const char* legacyTabs);
     FXbool applyColumnWidths() override;

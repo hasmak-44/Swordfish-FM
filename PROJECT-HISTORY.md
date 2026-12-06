@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 3 December 2026, through the icon-theme test-build checkpoint
-(section 3.156).
+Last updated: 6 December 2026, through the file-chooser crash investigation
+(section 3.157).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.143-3.156. Older beta and RC notes are
+9. For the latest state, read sections 3.143-3.157. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -5433,6 +5433,81 @@ Open:
   installed separately, so they are harmless; the user has not yet decided
   whether to silence them.
 - Local branch `copy-move-force-close` (`905653a`) is unfinished and unpushed.
+
+### 3.157. December 3 bug report and file-chooser exit fix (6 December 2026, local work)
+
+The user supplied the December 3 test report and `chooser-crash-logs.tar.gz`.
+The logs contain launches without normal shutdown records, but no crash
+backtrace; they also contain permission errors reading system MIME defaults
+and probing Trash on inaccessible mounts. These errors do not establish the
+cause of the chooser exit.
+
+Confirmed chooser defect: adding `IconList::ID_REDUCE_SELECTION` in the
+December 1 search rewrite shifted `FileList::ID_COL_NAME` and the other column
+IDs by one. Older profiles persist the raw IDs in `SETTINGS/id_col_*`.
+The chooser interpreted them as current IDs, lost a column, then its
+destructor called `getHeaderSize(-1)` because the global visibility flag still
+said that column existed. `IconList::getHeaderSize` deliberately exits on an
+invalid index, taking the whole application down. A regression reproduces
+the exit with `FileList::getHeaderSize: index out of range`. The user's logs
+also show root mode (`pkexec`) aborting with `ColumnHeader::getItemSize: index
+out of range`: the same stale IDs read by the main window, also fixed here.
+
+Local fix (committed and pushed to `portable-layout`, no release or tag):
+- `FileList::loadLegacyColumnLayout` interprets the saved order relative to
+  the first column (always Name), preserves named visibility flags and valid
+  order, fills missing visible columns, and normalizes the saved IDs.
+  Migration and invalid entries are logged. Both the main window and file
+  chooser use this shared reader instead of indexing arrays by unchecked
+  saved IDs.
+- The chooser saves widths only for headers that actually exist, rather
+  than assuming global visibility flags match its current list.
+- Clean native build in `/tmp`, focused chooser tests, full theme/dialog
+  workflow and search-window regressions pass. Tests cover Cancel, OK, Enter
+  and window close with pre-search IDs, Open With and Preferences executable
+  browsing, and reordered/hidden columns whose widths remain intact.
+- User verification on the affected machine and a new portable test build
+  remain pending. No release or tag was made. Without the source fix the new
+  chooser test aborts with the reported error; with it the suite passes.
+
+The user's proposal to run all child windows in separate processes is a
+separate architectural decision, not implemented by this fix. Normal chooser
+Cancel/Accept stops its modal dialog; it does not intentionally close SFM.
+
+Remaining reported bugs (not yet reproduced or fixed in this stage):
+- Remote-share Delete/Move to Trash can fail erratically. Requested behavior:
+  on remote shares and removable USB devices, Move to Trash warns and offers
+  Cancel or Permanent Delete; Delete permanently deletes rather than looking
+  for a remote/device Trash.
+- Drag/drop between two remote shares on the same server defaults to Move;
+  it should default to Copy rather than treating the server as one partition.
+- Trash does not display folder sizes.
+- The icon-theme category dropdown only has All; it should also offer Built
+  In, System and User.
+- The six layout icons and other toolbar icons do not adapt to light themes;
+  sidebar expansion indicators and indent lines do not adapt to light/dark
+  themes.
+- Mount/Unmount icons are not disabled/greyed without an applicable selection.
+- Archive mounts remain visible to other file managers, writable and mounted
+  after SFM closes; external unmount can write changes without SFM's `.orig`
+  backup. This is a reported data-integrity risk, not a verified corruption
+  diagnosis. Prior read-only/write-back safeguards must be checked against
+  the user's observed behavior.
+
+Proposed archive replacement (discussion, not implemented):
+- Replace filesystem archive mounts with an SFM-only archive view backed by
+  7-Zip or similar. Phase 1 is read-only: allow copying/dragging items out for
+  extraction, but no moving out or insertion.
+- Phase 2 allows editing a working view, but saves only to a new archive name.
+  Offer Save As or Cancel/Discard when changing/closing tabs or exiting SFM;
+  refuse overwrite and preserve the original archive.
+- Preferences: View Archives as Folders; Allow Editing Archive Folders is
+  enabled only when viewing is enabled.
+- Archive rows retain their archive icon and support expansion/collapse,
+  double-click into the same tab and Open in New Tab.
+- Decisions still needed: display compressed or uncompressed archive size;
+  sort archive rows with folders or with files. The implementation and
+  process-isolation scope must be agreed before this redesign starts.
 
 ## 4. The archive-command / false idle-timeout bug
 

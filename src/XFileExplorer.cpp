@@ -1151,67 +1151,13 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     // Single click navigation
     single_click = getApp()->reg().readUnsignedEntry("SETTINGS", "single_click", SINGLE_CLICK_NONE);
 
-    // Read file list columns order and shown status
-    FXuint i = FileList::ID_COL_NAME;
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_name", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_size", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_type", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_ext", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_date", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_user", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_group", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_perms", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_link", 1);
-
-    FXuint id = 0;
-    i = 0;
-
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_0", FileList::ID_COL_NAME);
-    if (id > 0 && colShown[id])
+    std::vector<FXuint> columns = FileList::loadLegacyColumnLayout(getApp()->reg());
+    nbCols = columns.size();
+    for (FXuint i = 0; i < nbCols; ++i)
     {
-        idCol[i++] = id;
+        idCol[i] = columns[i];
+        colShown[idCol[i]] = true;
     }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_1", FileList::ID_COL_SIZE);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_2", FileList::ID_COL_TYPE);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_3", FileList::ID_COL_EXT);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_4", FileList::ID_COL_DATE);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_5", FileList::ID_COL_USER);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_6", FileList::ID_COL_GROUP);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_7", FileList::ID_COL_PERMS);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_8", FileList::ID_COL_LINK);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    nbCols = i;
 
     // File panels on the right : remembers size of each field
     lpanel = new FilePanel(this, "LEFT PANEL", panelsplit, dirpanel, idCol, nbCols,

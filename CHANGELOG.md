@@ -89,6 +89,10 @@ and close older Swordfish windows before trying a different build.
 - The Key Bindings tab "Xfw Key Bindings" is now "Swordfish Write Key
   Bindings", and the `swordfish` and `swfw` man pages describe Swordfish
   instead of Xfe (`man swfw` now finds its page).
+- Fixed file choosers closing Swordfish on Cancel, OK, Enter or window close
+  with column settings saved by older versions. Saved column order and
+  visibility are migrated, and closing a chooser no longer reads widths
+  from absent columns.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

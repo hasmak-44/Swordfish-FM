@@ -617,6 +617,127 @@ static void checkDialogLayout(FXApp& app, XFileExplorer& owner)
     puts("PASS: initial natural dialog size and persistent ordered actions after shrinking");
 }
 
+static void chooserCloseRegression(FXApp& app, XFileExplorer& owner, const FXString& path)
+{
+    const char* visibleKeys[] = {
+        "view_col_name", "view_col_size", "view_col_type", "view_col_ext", "view_col_date",
+        "view_col_user", "view_col_group", "view_col_perms", "view_col_link"
+    };
+    FXuint savedIds[NMAX_COLS], savedVisible[NMAX_COLS];
+    for (FXuint i = 0; i < NMAX_COLS; ++i)
+    {
+        FXString key = "id_col_" + FXStringVal(i);
+        savedIds[i] = app.reg().readUnsignedEntry("SETTINGS", key.text(), FileList::ID_COL_NAME + i);
+        savedVisible[i] = app.reg().readUnsignedEntry("SETTINGS", visibleKeys[i], 1);
+    }
+    for (FXint action = 0; action < 4; ++action)
+    {
+        for (FXuint i = 0; i < NMAX_COLS; ++i)
+        {
+            // Adding IconList::ID_REDUCE_SELECTION shifted all saved column IDs by one.
+            app.reg().writeUnsignedEntry("SETTINGS", ("id_col_" + FXStringVal(i)).text(),
+                                        FileList::ID_COL_NAME - 1 + i);
+            app.reg().writeUnsignedEntry("SETTINGS", visibleKeys[i], 1);
+        }
+        puts("Checking chooser teardown with pre-search column IDs");
+        FXint columns = 0;
+        {
+            FileDialog chooser(&owner, "Chooser close regression");
+            chooser.setSelectMode(SELECT_FILE_EXISTING);
+            chooser.setFilename(path);
+            ActionTimer close([&] {
+                if (action == 3)
+                    chooser.handle(&chooser, FXSEL(SEL_CLOSE, 0), NULL);
+                else if (action == 2)
+                {
+                    FXWindow* field = findClass(&chooser, "FXTextField");
+                    assert(field);
+                    FXEvent event = {};
+                    event.code = KEY_Return;
+                    field->handle(field, FXSEL(SEL_KEYPRESS, 0), &event);
+                }
+                else
+                {
+                    FXButton* button = findButton(&chooser, action == 0 ? "Cancel" : "OK");
+                    assert(button);
+                    button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
+                }
+            });
+            app.addTimeout(&close, 1, 100);
+            assert(chooser.execute(PLACEMENT_SCREEN) == (action == 1 || action == 2));
+            FileList* list = dynamic_cast<FileList*>(findClass(&chooser, "FileList"));
+            assert(list);
+            columns = list->getNumHeaders();
+            if (action == 1 || action == 2) assert(chooser.getFilename() == path);
+        }
+        assert(columns == NMAX_COLS && owner.shown() && app.getModalWindow() == NULL);
+        pump(app);
+    }
+    HistInputDialog openWith(&owner, "Open With", "Custom command", "/bin/true", "", NULL,
+                             false, false, HIST_INPUT_EXECUTABLE_FILE);
+    openWith.create();
+    openWith.show(PLACEMENT_SCREEN);
+    PreferencesBox preferences(&owner);
+    preferences.create();
+    for (FXint caller = 0; caller < 2; ++caller)
+    {
+        for (FXint accept = 0; accept < 2; ++accept)
+        {
+            for (FXuint i = 0; i < NMAX_COLS; ++i)
+                app.reg().writeUnsignedEntry("SETTINGS", ("id_col_" + FXStringVal(i)).text(),
+                                            FileList::ID_COL_NAME - 1 + i);
+            FXString before = openWith.getText();
+            ActionTimer close([&] {
+                FileDialog* chooser = dynamic_cast<FileDialog*>(app.getModalWindow());
+                assert(chooser);
+                chooser->setFilename("/bin/echo");
+                FXButton* button = findButton(chooser, accept ? "OK" : "Cancel");
+                assert(button);
+                button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
+            });
+            app.addTimeout(&close, 1, 100);
+            if (caller == 0)
+            {
+                openWith.onCmdBrowsePath(NULL, 0, NULL);
+                assert(openWith.getText() == (accept ? FXString("/bin/echo") : before));
+                assert(openWith.shown());
+            }
+            else
+                preferences.onCmdBrowse(NULL, FXSEL(SEL_COMMAND, PreferencesBox::ID_BROWSE_TXTEDIT), NULL);
+            assert(owner.shown() && app.getModalWindow() == NULL);
+        }
+    }
+    openWith.hide();
+    for (FXuint i = 0; i < NMAX_COLS; ++i)
+    {
+        app.reg().writeUnsignedEntry("SETTINGS", visibleKeys[i], i == 0 || i == 1 || i == 8);
+        app.reg().writeUnsignedEntry("SETTINGS", ("id_col_" + FXStringVal(i)).text(), 0);
+    }
+    FXuint oldName = FileList::ID_COL_NAME - 1;
+    app.reg().writeUnsignedEntry("SETTINGS", "id_col_0", oldName);
+    app.reg().writeUnsignedEntry("SETTINGS", "id_col_1", oldName + 8);
+    app.reg().writeUnsignedEntry("SETTINGS", "id_col_2", oldName + 1);
+    app.reg().writeUnsignedEntry("FILEDIALOG", "size_size", 177);
+    {
+        FileDialog chooser(&owner, "Chooser column regression");
+        chooser.setFilename(path);
+        FileList* list = dynamic_cast<FileList*>(findClass(&chooser, "FileList"));
+        assert(list);
+        const std::vector<FXuint> expected = {FileList::ID_COL_NAME, FileList::ID_COL_LINK, FileList::ID_COL_SIZE};
+        assert(list->getColumnLayout() == expected);
+        list->setColumnLayout({FileList::ID_COL_NAME, FileList::ID_COL_LINK});
+        list->setHeaderSize(list->getHeaderIndex(FileList::ID_COL_LINK), 141);
+    }
+    assert(app.reg().readUnsignedEntry("FILEDIALOG", "link_size", 0) == 141);
+    assert(app.reg().readUnsignedEntry("FILEDIALOG", "size_size", 0) == 177);
+    for (FXuint i = 0; i < NMAX_COLS; ++i)
+    {
+        app.reg().writeUnsignedEntry("SETTINGS", ("id_col_" + FXStringVal(i)).text(), savedIds[i]);
+        app.reg().writeUnsignedEntry("SETTINGS", visibleKeys[i], savedVisible[i]);
+    }
+    puts("PASS: chooser Cancel, OK, Enter and window close survive pre-search, reordered and hidden columns");
+}
+
 static FXColor pngPixel(FXApp& app, const FXString& path)
 {
     FXPNGImage image(&app, NULL, IMAGE_KEEP);
@@ -3555,6 +3676,9 @@ int main(int argc, char** argv)
     app.create();
     vector_FXString paths;
     paths.push_back(fixture);
+    for (FXuint i = 0; i < NMAX_COLS; ++i)
+        app.reg().writeUnsignedEntry("SETTINGS", ("id_col_" + FXStringVal(i)).text(),
+                                    FileList::ID_COL_NAME - 1 + i);
     XFileExplorer* window = new XFileExplorer(&app, paths, 3);
     mainWindow = window;
     window->create();
@@ -3563,6 +3687,10 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    chooserCloseRegression(app, *window, fixture + "/real-preview-file.txt");
+    if (getenv("SWORDFISH_TEST_CHOOSER_ONLY"))
+        std::_Exit(0);
 
     if (getenv("SWORDFISH_TEST_DIALOG_LAYOUT_ONLY"))
     {

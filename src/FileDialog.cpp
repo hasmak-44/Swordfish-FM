@@ -108,71 +108,8 @@ FileSelector::FileSelector(FXComposite* p, FXObject* tgt, FXSelector sel, FXuint
     FXbool showthumbnails = getApp()->reg().readUnsignedEntry("FILEDIALOG", "showthumbnails", false);
 
 
-    // Read file list columns order and shown status
-    FXuint idCol[NMAX_COLS] = { 0 };
-    FXbool colShown[FileList::ID_COL_NAME + NMAX_COLS] = { 0 };
-    FXuint nbCols = 0;
-
-    FXuint i = FileList::ID_COL_NAME;
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_name", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_size", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_type", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_ext", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_date", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_user", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_group", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_perms", 1);
-    colShown[i++] = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_link", 1);
-
-    FXuint id = 0;
-    i = 0;
-
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_0", FileList::ID_COL_NAME);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_1", FileList::ID_COL_SIZE);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_2", FileList::ID_COL_TYPE);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_3", FileList::ID_COL_EXT);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_4", FileList::ID_COL_DATE);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_5", FileList::ID_COL_USER);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_6", FileList::ID_COL_GROUP);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_7", FileList::ID_COL_PERMS);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    id = getApp()->reg().readUnsignedEntry("SETTINGS", "id_col_8", FileList::ID_COL_LINK);
-    if (id > 0 && colShown[id])
-    {
-        idCol[i++] = id;
-    }
-    nbCols = i;
+    std::vector<FXuint> idCol = FileList::loadLegacyColumnLayout(getApp()->reg());
+    FXuint nbCols = idCol.size();
 
     // Sidebar with recent folders, places and mounted devices, then the file list
     sidesplit = new FXSplitter(cont, SPLITTER_HORIZONTAL | SPLITTER_TRACKING | LAYOUT_FILL_X | LAYOUT_FILL_Y);
@@ -183,7 +120,7 @@ FileSelector::FileSelector(FXComposite* p, FXObject* tgt, FXSelector sel, FXuint
     sideframe->setWidth(getApp()->reg().readUnsignedEntry("FILEDIALOG", "sidebar_width", 180));
     FXVerticalFrame* listframe = new FXVerticalFrame(sidesplit, LAYOUT_FILL_X | LAYOUT_FILL_Y | FRAME_LINE,
                                                      0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    list = new FileList(this, listframe, idCol, nbCols, this, ID_FILELIST, showthumbnails, 0, 0, options);
+    list = new FileList(this, listframe, idCol.data(), nbCols, this, ID_FILELIST, showthumbnails, 0, 0, options);
 
     // Set list colors and columns size for detailed mode
     list->setTextColor(getApp()->reg().readColorEntry("SETTINGS", "listforecolor", FXRGB(0, 0, 0)));
@@ -1830,56 +1767,16 @@ FileSelector::~FileSelector()
 {
     // Write options to the registry
     getApp()->reg().writeUnsignedEntry("FILEDIALOG", "sidebar_width", sideframe->getWidth());
-    getApp()->reg().writeUnsignedEntry("FILEDIALOG", "name_size", list->getHeaderSize(0)); // Name is at position 0
-
-    FXbool isShown;
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_size", 1);
-    if (isShown)
+    const char* widthKeys[] = {
+        "name_size", "size_size", "type_size", "ext_size", "date_size",
+        "user_size", "group_size", "perms_size", "link_size"
+    };
+    for (FXint i = 0; i < list->getNumHeaders(); ++i)
     {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "size_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_SIZE)));
-    }
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_type", 1);
-    if (isShown)
-    {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "type_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_TYPE)));
-    }
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_ext", 1);
-    if (isShown)
-    {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "ext_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_EXT)));
-    }
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_date", 1);
-    if (isShown)
-    {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "date_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_DATE)));
-    }
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_user", 1);
-    if (isShown)
-    {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "user_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_USER)));
-    }
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_group", 1);
-    if (isShown)
-    {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "group_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_GROUP)));
-    }
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_perms", 1);
-    if (isShown)
-    {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "perms_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_PERMS)));
-    }
-    isShown = getApp()->reg().readUnsignedEntry("SETTINGS", "view_col_link", 1);
-    if (isShown)
-    {
-        getApp()->reg().writeUnsignedEntry("FILEDIALOG", "link_size",
-                                           (FXuint)list->getHeaderSize((FXuint)list->getHeaderIndex(FileList::ID_COL_LINK)));
+        FXuint id = list->getHeaderId(i);
+        if (id >= FileList::ID_COL_NAME && id <= FileList::ID_COL_LINK)
+            getApp()->reg().writeUnsignedEntry("FILEDIALOG", widthKeys[id - FileList::ID_COL_NAME],
+                                               list->getHeaderSize(i));
     }
 
     getApp()->reg().writeUnsignedEntry("FILEDIALOG", "liststyle", getFileBoxStyle());
