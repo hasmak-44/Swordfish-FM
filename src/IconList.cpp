@@ -2711,8 +2711,9 @@ void IconList::setHeaderSize(int index, int size)
 {
     if ((index < 0) || (header->getNumItems() <= index))
     {
-        fprintf(stderr, "%s::setHeaderSize: index out of range.\n", getClassName());
-        exit(EXIT_FAILURE);
+        appLog(APP_LOG_ERRORS, "icon-list-header-index-invalid",
+               FXString(getClassName()) + "::setHeaderSize: " + FXStringVal(index));
+        return;
     }
     header->setItemSize(index, size);
 }
@@ -2723,8 +2724,9 @@ int IconList::getHeaderSize(int index) const
 {
     if ((index < 0) || (header->getNumItems() <= index))
     {
-        fprintf(stderr, "%s::getHeaderSize: index out of range.\n", getClassName());
-        exit(EXIT_FAILURE);
+        appLog(APP_LOG_ERRORS, "icon-list-header-index-invalid",
+               FXString(getClassName()) + "::getHeaderSize: " + FXStringVal(index));
+        return 0;
     }
     return header->getItemSize(index);
 }
@@ -6083,6 +6085,13 @@ void IconList::setIgnoreCase(FXbool icase)
 // Return 0 when position is not valid
 FXuint IconList::getHeaderId(int index)
 {
+    if (index < 0 || index >= getNumHeaders())
+    {
+        appLog(APP_LOG_ERRORS, "icon-list-header-index-invalid",
+               FXString(getClassName()) + ": " + FXStringVal(index));
+        return 0;
+    }
+
     int id = 0;
 
     // In a search list

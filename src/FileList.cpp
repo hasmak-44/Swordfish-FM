@@ -6656,6 +6656,12 @@ void FileList::setAssociations(FileDict* assocs)
 // Change header size
 void FileList::setHeaderSize(FXuint index, FXuint size)
 {
+    if (index >= (FXuint)getNumHeaders())
+    {
+        appLog(APP_LOG_ERRORS, "file-list-header-index-invalid", FXString(getClassName()) + "::setHeaderSize");
+        return;
+    }
+
     if (getHeaderId(index) == ID_COL_ORIGPATH)
     {
         origpath_size = size;
@@ -6682,6 +6688,12 @@ void FileList::setHeaderSize(FXuint index, FXuint size)
 // Get header size
 int FileList::getHeaderSize(FXuint index)
 {
+    if (index >= (FXuint)getNumHeaders())
+    {
+        appLog(APP_LOG_ERRORS, "file-list-header-index-invalid", FXString(getClassName()) + "::getHeaderSize");
+        return 0;
+    }
+
     if (getHeaderId(index) == ID_COL_ORIGPATH)
     {
         return origpath_size;
@@ -6690,12 +6702,6 @@ int FileList::getHeaderSize(FXuint index)
     if (getHeaderId(index) == ID_COL_DELDATE)
     {
         return deldate_size;
-    }
-
-    if ((FXuint)index >= (FXuint)header->getNumItems())
-    {
-        fprintf(stderr, "%s::getHeaderSize: index out of range.\n", getClassName());
-        exit(EXIT_FAILURE);
     }
 
     return header->getItemSize(index);

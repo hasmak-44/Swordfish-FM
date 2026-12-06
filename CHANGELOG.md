@@ -93,6 +93,8 @@ and close older Swordfish windows before trying a different build.
   with column settings saved by older versions. Saved column order and
   visibility are migrated, and closing a chooser no longer reads widths
   from absent columns.
+- Invalid file-list header lookups now log an error and return safely instead
+  of terminating the entire application.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 

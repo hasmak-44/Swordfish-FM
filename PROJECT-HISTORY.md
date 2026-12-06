@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 6 December 2026, through the file-chooser crash investigation
-(section 3.157).
+Last updated: 6 December 2026, through in-process list recovery work
+(section 3.158).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.143-3.157. Older beta and RC notes are
+9. For the latest state, read sections 3.143-3.158. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -5473,6 +5473,18 @@ Local fix (committed and pushed to `portable-layout`, no release or tag):
 The user's proposal to run all child windows in separate processes is a
 separate architectural decision, not implemented by this fix. Normal chooser
 Cancel/Accept stops its modal dialog; it does not intentionally close SFM.
+
+### 3.158. Recovering in-process from invalid list columns (6 December 2026, local work)
+
+Following the user's choice to harden the current in-process design before
+discussing process isolation, `IconList` and `FileList` header accessors now
+validate indices before calling FOX. Invalid header IDs/sizes are logged;
+getters return a safe zero value and setters leave the list unchanged rather
+than calling `exit(EXIT_FAILURE)` or reaching FOX's fatal `FXHeader` accessor.
+The theme-workflow regression exercises negative and out-of-range indices on
+both the base list and file-list APIs. A clean isolated build and the full
+theme-workflow regression pass. The fix is committed and pushed on
+`portable-layout`; no release or tag.
 
 Remaining reported bugs (not yet reproduced or fixed in this stage):
 - Remote-share Delete/Move to Trash can fail erratically. Requested behavior:

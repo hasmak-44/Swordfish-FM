@@ -3086,6 +3086,15 @@ public:
             FXint leftX, rightX, unused;
             IconList* leftList = window.getLeftPanel()->getList();
             IconList* rightList = window.getRightPanel()->getList();
+            FileList* leftFiles = dynamic_cast<FileList*>(leftList);
+            assert(leftFiles);
+            assert(leftList->getHeaderSize(-1) == 0);
+            assert(leftList->getHeaderSize(leftList->getNumHeaders()) == 0);
+            assert(leftList->getHeaderId(-1) == 0);
+            leftList->setHeaderSize(-1, 200);
+            leftList->setHeaderSize(leftList->getNumHeaders(), 200);
+            assert(leftFiles->getHeaderSize(static_cast<FXuint>(-1)) == 0);
+            leftFiles->setHeaderSize(static_cast<FXuint>(-1), 200);
             leftList->translateCoordinatesTo(leftX, unused, &window, 0, 0);
             rightList->translateCoordinatesTo(rightX, unused, &window, 0, 0);
             assert(leftX != rightX);
