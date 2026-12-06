@@ -49,4 +49,18 @@ runner=()
 if [[ ${SWORDFISH_TEST_DEBUG:-0} == 1 ]]; then
     runner=(gdb --batch -ex run -ex bt --args)
 fi
-HOME="$scratch/home" timeout 180s xvfb-run -a "${runner[@]}" "$scratch/usr/bin/swordfish" "$scratch/usr" "$scratch/fixture"
+if [[ ${SWORDFISH_TEST_WM:-0} == 1 || -n ${SWORDFISH_TEST_MISSING_PATH_SCREENSHOTS:-} ]]; then
+    HOME="$scratch/home" timeout 180s xvfb-run -a bash -c '
+        openbox >/dev/null 2>&1 &
+        wm_pid=$!
+        trap "kill $wm_pid 2>/dev/null || true; wait $wm_pid 2>/dev/null || true" EXIT
+        for ((waited=0; waited<50; ++waited)); do
+            if xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q "window id"; then break; fi
+            sleep 0.1
+        done
+        xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q "window id"
+        "$@"
+    ' bash "${runner[@]}" "$scratch/usr/bin/swordfish" "$scratch/usr" "$scratch/fixture"
+else
+    HOME="$scratch/home" timeout 180s xvfb-run -a "${runner[@]}" "$scratch/usr/bin/swordfish" "$scratch/usr" "$scratch/fixture"
+fi

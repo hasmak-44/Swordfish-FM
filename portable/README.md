@@ -318,6 +318,10 @@ probe and read the file with libarchive without running a self-extractor; the
 normal **Run** and default-app actions remain available. Installer formats that
 libarchive does not support are not treated as archives.
 
+Standalone compressed files (`.gz`, `.bz2`, `.xz`, `.zst`, and `.Z`) appear
+as folders containing one file named without the compression suffix. A
+compressed tar archive still shows its actual contents.
+
 Archive folders accept archive files up to 2 GiB, individual members up to 1 GiB,
 at most 8 GiB of declared uncompressed contents, and at most 100,000 entries
 (including implicit folders). Larger archives must be opened with an external
@@ -329,6 +333,19 @@ Opening or editing a file inside an archive folder uses a temporary copy and
 does not change the archive; Swordfish explains this the first time. **Edit a
 Copy...** lets you save the member as a regular file first and opens that file
 in the configured editor.
+
+Dragging an archive member into another Swordfish window copies it out of the
+archive. Direct drops into other applications are disabled. To use a member
+in another application, extract it first, then drag the extracted file.
+
+Archive folders can be bookmarked and kept as tabs. When a saved folder or
+archive is missing at startup, its tab is restored dimmed with a **Path not
+found** tooltip; clicking it offers to remove the tab without changing the
+current folder. Unavailable bookmarks are dimmed too: the Bookmarks menu shows
+the missing path in its tooltip, while clicking one in the sidebar reports the
+missing path and offers to remove the bookmark. Renamed folders and moved
+archives are not located automatically; update or remove their bookmarks and
+tabs manually.
 
 Split archives (`.7z.001`, `.partN.rar`, `.r00`, `.z01` and numbered
 archive-file volumes) are handed off to an external archiver, not browsed

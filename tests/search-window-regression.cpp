@@ -1,4 +1,5 @@
 #include "config.h"
+#include "i18n.h"
 #include <fx.h>
 #include <FXInputDialog.h>
 #include <X11/Xatom.h>
@@ -32,6 +33,7 @@
 #include "ExecuteBox.h"
 #include "Execution.h"
 #include "MessageBox.h"
+#include "DialogBox.h"
 #include "Preferences.h"
 #include "TabButtons.h"
 #include "File.h"
@@ -1097,6 +1099,63 @@ public:
             ++shown;
             text = box->getText();
             box->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        }
+        app.addTimeout(this, 1, 10);
+        return 1;
+    }
+};
+
+class MissingTabResponder : public FXObject
+{
+    FXApp& app;
+    FXuint answer;
+public:
+    static void screenshot(FXApp& app, FXWindow* window, const FXString& name)
+    {
+        const char* directory = getenv("SWORDFISH_TEST_MISSING_PATH_SCREENSHOTS");
+        if (!directory || !*directory) return;
+        app.forceRefresh();
+        app.flush();
+        for (FXint i = 0; i < 5; ++i) app.runOneEvent(false);
+        Display* display = static_cast<Display*>(app.getDisplay());
+        XSync(display, False);
+        FXString activate;
+        activate.format("xdotool windowactivate --sync %lu", window->id());
+        assert(system(activate.text()) == 0);
+        FXString output = xf_quote(FXString(directory) + "/" + name + ".png");
+        FXString command = "scrot -u -o " + output;
+        assert(system(command.text()) == 0);
+    }
+private:
+    static FXString textOf(FXWindow* window)
+    {
+        FXString text;
+        if (FXLabel* label = dynamic_cast<FXLabel*>(window)) text += label->getText() + "\n";
+        if (FXText* edit = dynamic_cast<FXText*>(window)) text += edit->getText() + "\n";
+        for (FXWindow* child = window->getFirst(); child; child = child->getNext()) text += textOf(child);
+        return text;
+    }
+public:
+    FXbool shown = false;
+    FXString text;
+    FXString screenshotName;
+    MissingTabResponder(FXApp& application, FXuint response) : app(application), answer(response) {}
+    ~MissingTabResponder() { app.removeTimeout(this, 1); }
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        if (DialogBox* dialog = dynamic_cast<DialogBox*>(app.getModalWindow()))
+        {
+            if (dialog->getTitle() == _("Path not found"))
+            {
+                shown = true;
+                text = textOf(dialog);
+                if (!screenshotName.empty())
+                {
+                    app.removeTimeout(this, 1);
+                    screenshot(app, dialog, screenshotName);
+                }
+                dialog->handle(this, FXSEL(SEL_COMMAND, answer), NULL);
+            }
         }
         app.addTimeout(this, 1, 10);
         return 1;
@@ -4071,6 +4130,81 @@ int main(int argc, char** argv)
     assert(columnTabs->restoreTabs("COLUMN_TEST", 0));
     assert(files->getColumnLayout() == newDefaults);
     columnTabs->restoreState(savedTabs);
+    const FXString renamedFolder = fixture +
+        "/A-folder-name-that-is-deliberately-long-to-check-unavailable-tab-labels-and-path-not-found-messages";
+    const FXString renamedTarget = fixture + "/Z";
+    assert(mkdir(renamedFolder.text(), 0700) == 0);
+    assert(rename(renamedFolder.text(), renamedTarget.text()) == 0);
+    app.reg().deleteSection("MISSING TAB TEST");
+    app.reg().writeStringEntry("MISSING TAB TEST", "tab0", renamedFolder.text());
+    app.reg().writeStringEntry("MISSING TAB TEST", "tab1", data.text());
+    app.reg().writeUnsignedEntry("MISSING TAB TEST", "current_tab", 0);
+    columnTabs->clearTabs();
+    assert(columnTabs->restoreTabs("MISSING TAB TEST", 0));
+    assert(columnTabs->getNumActiveTabs() == 2 && columnTabs->getPath(0) == renamedFolder &&
+           columnTabs->getPath(1) == data);
+    assert(columnTabs->getCurrentTab() == 1 && files->getDirectory() == data);
+    FXButton* missingTabButton = dynamic_cast<FXButton*>(columnTabs->childAtIndex(0)->getFirst());
+    assert(missingTabButton && missingTabButton->getTextColor() == app.getShadowColor());
+    MissingTabResponder::screenshot(app, explorer, "missing-tab-default");
+    const FXint savedExplorerWidth = explorer->getWidth();
+    explorer->resize(640, explorer->getHeight());
+    app.forceRefresh();
+    MissingTabResponder::screenshot(app, explorer, "missing-tab-narrow");
+    explorer->resize(savedExplorerWidth, explorer->getHeight());
+    app.forceRefresh();
+    {
+        MissingTabResponder cancelMissingTab(app, DialogBox::ID_CANCEL);
+        cancelMissingTab.screenshotName = "missing-tab-dialog-narrow";
+        app.addTimeout(&cancelMissingTab, 1, 10);
+        explorer->resize(640, explorer->getHeight());
+        app.forceRefresh();
+        columnTabs->onCmdPathButton(NULL, FXSEL(SEL_COMMAND, TabButtons::ID_START_TAB), NULL);
+        explorer->resize(savedExplorerWidth, explorer->getHeight());
+        app.forceRefresh();
+        assert(cancelMissingTab.shown && cancelMissingTab.text.contains(renamedFolder) &&
+               columnTabs->getNumActiveTabs() == 2 &&
+               columnTabs->getCurrentTab() == 1 && files->getDirectory() == data);
+    }
+    {
+        MissingTabResponder removeMissingTab(app, DialogBox::ID_ACCEPT);
+        removeMissingTab.screenshotName = "missing-tab-dialog-default";
+        app.addTimeout(&removeMissingTab, 1, 10);
+        columnTabs->onCmdPathButton(NULL, FXSEL(SEL_COMMAND, TabButtons::ID_START_TAB), NULL);
+        assert(removeMissingTab.shown && columnTabs->getNumActiveTabs() == 1 &&
+               columnTabs->getPath(0) == data && files->getDirectory() == data);
+    }
+    columnTabs->restoreState(savedTabs);
+    app.reg().deleteSection("MISSING TAB TEST");
+    BookmarksList* sidebarBookmarks = explorer->getDirPanel()->getBookmarksList();
+    FXString missingBookmarkName = "Unavailable bookmark regression";
+    FXString missingBookmarkPath = renamedFolder;
+    FXString missingBookmarkIcon;
+    assert(sidebarBookmarks->appendBookmark(missingBookmarkName, missingBookmarkPath, missingBookmarkIcon) == 1);
+    assert(sidebarBookmarks->getItemPathname(missingBookmarkName) == renamedFolder);
+    explorer->getDirPanel()->onUpdBookmarks(NULL, 0, NULL);
+    int missingBookmarkIndex = sidebarBookmarks->findItem(missingBookmarkName);
+    assert(missingBookmarkIndex >= 0);
+    MissingTabResponder::screenshot(app, explorer, "missing-bookmark-default");
+    sidebarBookmarks->setCurrentItem(missingBookmarkIndex);
+    assert(sidebarBookmarks->getCurrentItem() == missingBookmarkName);
+    {
+        MissingTabResponder cancelMissingBookmark(app, DialogBox::ID_CANCEL);
+        cancelMissingBookmark.screenshotName = "missing-bookmark-dialog";
+        app.addTimeout(&cancelMissingBookmark, 1, 10);
+        explorer->getDirPanel()->onCmdGotoBookmark(NULL, 0, NULL);
+        assert(cancelMissingBookmark.shown && cancelMissingBookmark.text.contains(renamedFolder) &&
+               sidebarBookmarks->getItemPathname(missingBookmarkName) == renamedFolder);
+    }
+    {
+        sidebarBookmarks->setCurrentItem(missingBookmarkIndex);
+        MissingTabResponder removeMissingBookmark(app, DialogBox::ID_ACCEPT);
+        app.addTimeout(&removeMissingBookmark, 1, 10);
+        explorer->getDirPanel()->onCmdGotoBookmark(NULL, 0, NULL);
+        assert(removeMissingBookmark.shown && sidebarBookmarks->getItemPathname(missingBookmarkName).empty());
+    }
+    puts("PASS: missing saved tabs stay dimmed; selecting one reports the path, Cancel preserves it, and Remove Tab leaves the pane unchanged");
+    puts("PASS: unavailable sidebar bookmarks report the path and can be kept or removed");
     puts("PASS: tab column widths survive switching, both reorder methods, closing and saved-settings restoration");
     puts("PASS: changing tabs or restoring saved tabs preserves the panel's shared column layout");
     const FXString folder = data + "/tab target";

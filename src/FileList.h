@@ -160,6 +160,7 @@ protected:
     FXString dropActionDirectory;
     FXDragAction defaultDropAction = DRAG_COPY;
     FXString dragfiles;                                 // Dragged files
+    FXDragType dragFileType = 0;
     FXDragType rightDragType = 0;
     FXbool rightButtonDown = false;
     FXbool rightDragStarted = false;

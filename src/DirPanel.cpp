@@ -43,6 +43,24 @@
 #include "DialogBox.h"
 #include "DirPanel.h"
 #include "TabButtons.h"
+#include "ArchiveDirectory.h"
+
+static FXbool confirmRemoveMissingBookmark(FXWindow* owner, const FXString& name, const FXString& path)
+{
+    DialogBox dialog(owner, _("Path not found"), DECOR_TITLE | DECOR_BORDER | DECOR_CLOSE);
+    FXVerticalFrame* contents = new FXVerticalFrame(&dialog, LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    FXString message;
+    message.format(_("Path not found:\n%s\n\nRemove bookmark '%s'?"), path.text(), name.text());
+    FXText* messageText = new FXText(contents, NULL, 0, TEXT_READONLY | TEXT_WORDWRAP | LAYOUT_FILL_X);
+    messageText->setVisibleColumns(60);
+    messageText->setVisibleRows(7);
+    messageText->setText(message);
+    DialogButtonBox* buttons = new DialogButtonBox(&dialog, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X);
+    new FXButton(buttons, _("Remove Bookmark"), NULL, &dialog, DialogBox::ID_ACCEPT, BUTTON_NORMAL | LAYOUT_RIGHT);
+    new FXButton(buttons, _("Cancel"), NULL, &dialog, DialogBox::ID_CANCEL, BUTTON_NORMAL | LAYOUT_RIGHT);
+    xf_windowcolors(&dialog);
+    return dialog.execute(PLACEMENT_OWNER) != 0;
+}
 
 
 
@@ -1602,7 +1620,7 @@ long DirPanel::onCmdDirectory(FXObject*, FXSelector, void* ptr)
         getApp()->flush();
         xf_setwaitcursor(getApp(), BEGIN_CURSOR);
         FXString directory = dirlist->getItemPathname(item);
-        if (!xf_isreadexecutable(directory))
+        if (!ArchiveDirectory::handles(directory) && !xf_isreadexecutable(directory))
         {
             xf_setwaitcursor(getApp(), END_CURSOR);
             MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _(" Permission to: %s denied."), directory.text());
@@ -1855,7 +1873,7 @@ long DirPanel::onCmdOpenBookmarkNewTab(FXObject*, FXSelector, void*)
 
     TabButtons* tabbuttons = ((XFileExplorer*)mainWindow)->getTabButtons();
 
-    tabbuttons->addTab(directory);
+    tabbuttons->addTab(directory, true, ArchiveDirectory::exists(directory));
     bookmarkslist->restoreColumnSizing(name, ((XFileExplorer*)mainWindow)->getCurrentPanel()->getList());
 
     return 1;
@@ -2024,19 +2042,16 @@ long DirPanel::onCmdGotoBookmark(FXObject*, FXSelector, void*)
     FXString directory = bookmarkslist->getItemPathname(name);
 
     // Permission problem or does not exist
-    if (!xf_existfile(directory))
+    if (!ArchiveDirectory::exists(directory))
     {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Folder %s doesn't exist"), directory.text());
+        if (confirmRemoveMissingBookmark(this, name, directory))
+        {
+            bookmarkslist->removeItem(name);
+            mainWindow->handle(this, FXSEL(SEL_COMMAND, XFileExplorer::ID_REBUILD_BOOKMARKS_MENU), NULL);
+        }
         return 0;
     }
-    else if (!xf_isreadexecutable(directory))
-    {
-        MessageBox::error(this, BOX_OK_SU, _("Error"), _(" Permission to: %s denied."), directory.text());
-        return 0;
-    }
-
-
-    if (!xf_isreadexecutable(directory))
+    else if (!ArchiveDirectory::handles(directory) && !xf_isreadexecutable(directory))
     {
         MessageBox::error(this, BOX_OK_SU, _("Error"), _(" Permission to: %s denied."), directory.text());
         return 0;
@@ -2097,7 +2112,7 @@ long DirPanel::onUpdMoveUpBookmark(FXObject* sender, FXSelector, void*)
     for (int i = 0; i < bookmarkslist->getNumItems(); i++)
     {
         // Bookmark directory no more exists
-        if (!xf_existfile(bookmarkslist->getItemPathname(bookmarkslist->getItemText(i))))
+        if (!ArchiveDirectory::exists(bookmarkslist->getItemPathname(bookmarkslist->getItemText(i))))
         {
             bookmarkslist->disableItem(i);
         }
@@ -2122,7 +2137,7 @@ long DirPanel::onUpdMoveDownBookmark(FXObject* sender, FXSelector, void*)
     for (int i = 0; i < bookmarkslist->getNumItems(); i++)
     {
         // Bookmark directory no more exists
-        if (!xf_existfile(bookmarkslist->getItemPathname(bookmarkslist->getItemText(i))))
+        if (!ArchiveDirectory::exists(bookmarkslist->getItemPathname(bookmarkslist->getItemText(i))))
         {
             bookmarkslist->disableItem(i);
         }
@@ -2147,7 +2162,7 @@ long DirPanel::onUpdBookmarks(FXObject* sender, FXSelector, void*)
     for (int i = 0; i < bookmarkslist->getNumItems(); i++)
     {
         // Bookmark directory no more exists
-        if (!xf_existfile(bookmarkslist->getItemPathname(bookmarkslist->getItemText(i))))
+        if (!ArchiveDirectory::exists(bookmarkslist->getItemPathname(bookmarkslist->getItemText(i))))
         {
             bookmarkslist->disableItem(i);
         }
@@ -3195,7 +3210,7 @@ long DirPanel::onCmdPopupMenuBookmarks(FXObject* sender, FXSelector sel, void* p
         FXString directory = bookmarkslist->getItemPathname(key);
 
         // Permission problem or does not exist
-        if (!xf_existfile(directory))
+        if (!ArchiveDirectory::exists(directory))
         {
             // Set item as current
             bookmarkslist->setBookmark(key);

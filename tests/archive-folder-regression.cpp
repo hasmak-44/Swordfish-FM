@@ -272,6 +272,12 @@ int main(int argc, char* argv[])
     const std::string out = work + "/out";
     assert(mkdir(work.c_str(), 0755) == 0 && mkdir(out.c_str(), 0755) == 0);
 
+    const std::string unopened = work + "/unopened.zip";
+    writeArchive(unopened, archive_write_set_format_zip, NULL, {fileItem("dropped.txt", "drop from another window")});
+    assert(ArchiveDirectory::extract(&owner, {(unopened + "/dropped.txt").c_str()}, out.c_str()));
+    assert(readArchiveFile(out + "/dropped.txt") == "drop from another window");
+    printf("PASS: a receiving window can extract a dropped member before listing any archive\n");
+
     const std::string sfxPayload = work + "/sfx-payload.zip";
     const std::string sfx = work + "/setup.exe";
     writeArchive(sfxPayload, archive_write_set_format_zip, NULL,
@@ -286,6 +292,39 @@ int main(int argc, char* argv[])
     assert(!leftovers(sfxOut));
     printf("PASS: an unindexed self-extracting ZIP can be extracted and opened without running its stub\n");
 
+    const std::string compressed = work + "/report.txt.GZ";
+    writeArchive(compressed, archive_write_set_format_raw, archive_write_add_filter_gzip,
+                 {fileItem("ignored", "compressed report\n")});
+    auto compressedRows = list(app, compressed);
+    const auto* report = row(compressedRows, "report.txt");
+    assert(compressedRows.size() == 1 && report && report->info.st_size == 18);
+    assert(ArchiveDirectory::error(compressed.c_str()).empty());
+    assert(ArchiveDirectory::extract(&owner, {(compressed + "/report.txt").c_str()}, out.c_str()));
+    assert(readArchiveFile(out + "/report.txt") == "compressed report\n");
+    const std::string emptyCompressed = work + "/empty.txt.gz";
+    writeArchive(emptyCompressed, archive_write_set_format_raw, archive_write_add_filter_gzip,
+                 {fileItem("ignored", "")});
+    auto emptyRows = list(app, emptyCompressed);
+    const auto* empty = row(emptyRows, "empty.txt");
+    assert(emptyRows.size() == 1 && empty && empty->info.st_size == 0);
+    assert(ArchiveDirectory::extract(&owner, {(emptyCompressed + "/empty.txt").c_str()}, out.c_str()));
+    assert(exists(out + "/empty.txt") && readArchiveFile(out + "/empty.txt").empty());
+    const std::string fakeCompressed = work + "/fake.txt.gz";
+    writeText(fakeCompressed, "not compressed");
+    assert(list(app, fakeCompressed).empty() && !ArchiveDirectory::error(fakeCompressed.c_str()).empty());
+    printf("PASS: a standalone compressed file shows one member with the suffix removed; plain text is rejected\n");
+
+    const std::string damaged = work + "/truncated.tar";
+    writeArchive(damaged, archive_write_set_format_pax_restricted, NULL,
+                 {fileItem("complete.txt", "complete"), fileItem("incomplete.txt", std::string(4096, 'a'))});
+    assert(truncate(damaged.c_str(), 1600) == 0);
+    auto damagedRows = list(app, damaged);
+    assert(row(damagedRows, "complete.txt") && !ArchiveDirectory::error(damaged.c_str()).empty());
+    assert(!ArchiveDirectory::extract(&owner, {(damaged + "/incomplete.txt").c_str()}, out.c_str()));
+    assert(!answerer.seen.empty() && !exists(out + "/incomplete.txt") && !leftovers(out));
+    answerer.seen.clear();
+    printf("PASS: truncated archives report damage and don't publish incomplete files\n");
+
     // Unsafe names, special modes and links
     const std::string tar = work + "/safe.tar";
     writeArchive(tar, archive_write_set_format_pax_restricted, NULL,
@@ -297,6 +336,13 @@ int main(int argc, char* argv[])
     assert(top.size() == 3 && row(top, "docs") && row(top, "dot") && row(top, "abs.txt") && !row(top, "evil.txt"));
     assert(ArchiveDirectory::error(tar.c_str()).empty());
     std::vector<RemoteDirectory::Entry> docs = list(app, tar + "/docs");
+    assert(ArchiveDirectory::exists(tar.c_str()));
+    assert(ArchiveDirectory::exists((tar + "/docs").c_str()));
+    assert(!ArchiveDirectory::exists((tar + "/missing").c_str()));
+    const std::string movedTar = work + "/moved.tar";
+    assert(rename(tar.c_str(), movedTar.c_str()) == 0);
+    assert(!ArchiveDirectory::exists((tar + "/docs").c_str()));
+    assert(rename(movedTar.c_str(), tar.c_str()) == 0);
     assert(docs.size() == 5);
     assert(row(docs, "readme.txt")->info.st_size == 5);
     assert(row(docs, "hard")->info.st_size == 5);

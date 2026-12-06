@@ -73,6 +73,7 @@ struct Index
 struct Job
 {
     std::string source;
+    std::string name;
     std::string parentSource;
     la_int64_t parentOrdinal = -1;
     std::atomic<bool> done{false};
@@ -366,7 +367,21 @@ FXbool carriesOwnership(int format)
     }
 }
 
-struct archive* openReader(const std::string& file, FXString& diagnostic, const std::string& passphrase = "")
+std::string compressedMemberName(const std::string& path)
+{
+    const std::string name = baseName(path);
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos || dot == 0) return "";
+    const char* suffix = name.c_str() + dot;
+    if (strcasecmp(suffix, ".gz") && strcasecmp(suffix, ".bz2") && strcasecmp(suffix, ".xz") &&
+        strcasecmp(suffix, ".zst") && strcasecmp(suffix, ".z")) return "";
+    const std::string member = name.substr(0, dot);
+    if (member.size() >= 4 && !strcasecmp(member.c_str() + member.size() - 4, ".tar")) return "";
+    return member;
+}
+
+struct archive* openReader(const std::string& file, FXString& diagnostic, const std::string& passphrase = "",
+                           FXbool allowRaw = false)
 {
     struct stat info;
     if (stat(file.c_str(), &info) != 0)
@@ -391,7 +406,7 @@ struct archive* openReader(const std::string& file, FXString& diagnostic, const 
         return NULL;
     }
     archive_read_support_filter_all(reader);
-    // Every format of archive_read_support_format_all() except mtree, which accepts plain text files
+    // Mtree accepts plain text; raw is only allowed for recognized compressed streams.
     archive_read_support_format_7zip(reader);
     archive_read_support_format_ar(reader);
     archive_read_support_format_cab(reader);
@@ -405,6 +420,7 @@ struct archive* openReader(const std::string& file, FXString& diagnostic, const 
     archive_read_support_format_warc(reader);
     archive_read_support_format_xar(reader);
     archive_read_support_format_zip(reader);
+    if (allowRaw) archive_read_support_format_raw(reader);
     if (!passphrase.empty() && archive_read_add_passphrase(reader, passphrase.c_str()) != ARCHIVE_OK)
     {
         const char* message = archive_error_string(reader);
@@ -455,7 +471,8 @@ void buildIndex(Job& job)
 {
     struct stat archiveInfo;
     time_t folderTime = stat(job.source.c_str(), &archiveInfo) == 0 ? archiveInfo.st_mtime : 0;
-    struct archive* reader = openReader(job.source, job.diagnostic);
+    const std::string streamName = compressedMemberName(job.name);
+    struct archive* reader = openReader(job.source, job.diagnostic, "", !streamName.empty());
     if (!reader) return;
     struct archive_entry* entry;
     la_int64_t ordinal = 0;
@@ -472,7 +489,35 @@ void buildIndex(Job& job)
             break;
         }
         const la_int64_t current = ordinal++;
-        const la_int64_t declaredSize = archive_entry_size_is_set(entry) ? archive_entry_size(entry) : 0;
+        const FXbool rawStream = archive_format(reader) == ARCHIVE_FORMAT_RAW;
+        la_int64_t declaredSize = archive_entry_size_is_set(entry) ? archive_entry_size(entry) : 0;
+        if (rawStream)
+        {
+            if (archive_filter_code(reader, 0) == ARCHIVE_FILTER_NONE)
+            {
+                job.diagnostic = _("The file is not a compressed stream.");
+                break;
+            }
+            const void* buffer;
+            size_t size;
+            la_int64_t offset;
+            while (!job.cancel && (result = archive_read_data_block(reader, &buffer, &size, &offset)) == ARCHIVE_OK)
+            {
+                if (offset < 0 || (FXulong)offset > MAX_MEMBER_BYTES || size > MAX_MEMBER_BYTES - (FXulong)offset)
+                {
+                    job.diagnostic = sizeLimitMessage();
+                    break;
+                }
+                declaredSize = offset + size;
+            }
+            if (job.cancel || !job.diagnostic.empty()) break;
+            if (result != ARCHIVE_EOF)
+            {
+                const char* message = archive_error_string(reader);
+                job.diagnostic = message ? message : _("The compressed stream is damaged.");
+                break;
+            }
+        }
         if (declaredSize < 0 || (FXulong)declaredSize > MAX_MEMBER_BYTES ||
             (FXulong)declaredSize > MAX_EXPANDED_BYTES - expanded)
         {
@@ -481,7 +526,7 @@ void buildIndex(Job& job)
             break;
         }
         expanded += declaredSize;
-        const char* raw = archive_entry_pathname(entry);
+        const char* raw = rawStream ? streamName.c_str() : archive_entry_pathname(entry);
         if (!raw) raw = archive_entry_pathname_utf8(entry);
         std::string path;
         if (!sanitize(raw, path))
@@ -492,8 +537,8 @@ void buildIndex(Job& job)
         Member member;
         member.ordinal = current;
         mode_t type = archive_entry_filetype(entry);
-        member.mode = (type ? type : AE_IFREG) | (archive_entry_perm(entry) & 07777);
-        member.size = archive_entry_size_is_set(entry) ? archive_entry_size(entry) : 0;
+        member.mode = rawStream ? AE_IFREG | 0644 : (type ? type : AE_IFREG) | (archive_entry_perm(entry) & 07777);
+        member.size = declaredSize;
         member.mtime = archive_entry_mtime_is_set(entry) ? archive_entry_mtime(entry) : folderTime;
         if (carriesOwnership(archive_format(reader)))
         {
@@ -533,6 +578,22 @@ void buildIndex(Job& job)
         }
     }
     job.index.format = archive_format(reader) & ARCHIVE_FORMAT_BASE_MASK;
+    if (result == ARCHIVE_EOF && !job.cancel && job.index.format == ARCHIVE_FORMAT_EMPTY && !streamName.empty())
+    {
+        std::string path;
+        if (archive_filter_code(reader, 0) == ARCHIVE_FILTER_NONE)
+            job.diagnostic = _("The file is not a compressed stream.");
+        else if (sanitize(streamName.c_str(), path))
+        {
+            Member member;
+            member.ordinal = 0;
+            member.mode = AE_IFREG | 0644;
+            member.mtime = folderTime;
+            member.uid = getuid();
+            member.gid = getgid();
+            addMember(job.index, path, member, folderTime, conflicts);
+        }
+    }
     if (job.index.format != ARCHIVE_FORMAT_ZIP)
         for (const auto& member : job.index.members)
             if (member.second.encrypted)
@@ -850,6 +911,7 @@ FXbool startJob(Archive& archive)
         return failJob(archive, strerror(errno));
     }
     job->source = archive.source;
+    job->name = archive.root;
     archive.job = job;
     archive.state = Archive::LOADING;
     archive.diagnostic.clear();
@@ -1060,6 +1122,8 @@ Archive* locateMember(const std::string& path, std::string& member, FXbool start
 struct Extraction
 {
     std::string source;
+    FXbool rawStream = false;
+    FXbool emptyStream = false;
     std::string passphrase;
     std::string staging;
     std::string destination;
@@ -1132,7 +1196,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
     if (!x.files.empty() && !x.cancel && !safetyFailed)
     {
         FXString diagnostic;
-        struct archive* reader = openReader(x.source, diagnostic, x.passphrase);
+        struct archive* reader = openReader(x.source, diagnostic, x.passphrase, x.rawStream);
         if (!reader) x.fail(x.source, diagnostic);
         else
         {
@@ -1140,9 +1204,13 @@ void runExtraction(std::shared_ptr<Extraction> job)
             struct archive_entry* entry;
             la_int64_t ordinal = 0;
             int result = ARCHIVE_OK;
-            while (!x.cancel && !safetyFailed && ordinal <= last &&
-                   ((result = archive_read_next_header(reader, &entry)) == ARCHIVE_OK || result == ARCHIVE_WARN))
+            while (!x.cancel && !safetyFailed && ordinal <= last)
             {
+                result = archive_read_next_header(reader, &entry);
+                const FXbool emptyStream = x.emptyStream && result == ARCHIVE_EOF &&
+                    archive_format(reader) == ARCHIVE_FORMAT_EMPTY &&
+                    archive_filter_code(reader, 0) != ARCHIVE_FILTER_NONE;
+                if (result != ARCHIVE_OK && result != ARCHIVE_WARN && !emptyStream) break;
                 auto wanted = x.files.find(ordinal++);
                 if (wanted == x.files.end()) continue;
                 const Member& member = x.data[wanted->first];
@@ -1169,7 +1237,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
                     }
                 }
                 const FXulong before = x.done;
-                FXString error = outputs.empty() ? FXString::null :
+                FXString error = outputs.empty() || emptyStream ? FXString::null :
                     copyData(reader, outputs, &x.done, &x.cancel, &expanded, &safetyFailed);
                 x.done = before + member.size;
                 FXString lowerError = error;
@@ -1531,6 +1599,8 @@ FXbool ArchiveProgress::begin()
     x.mask = umask(0);
     umask(x.mask);
     const Index& index = archive->index;
+    x.rawStream = index.format == ARCHIVE_FORMAT_RAW;
+    x.emptyStream = index.format == ARCHIVE_FORMAT_EMPTY;
     auto classify = [&](const std::string& out, const Member& item)
     {
         if (S_ISDIR(item.mode)) x.dirs.push_back(std::make_pair(out, item));
@@ -1798,7 +1868,8 @@ const char* const archiveSuffixes[] =
 {
     ".zip", ".7z", ".rar", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".tzst", ".taz", ".tlz", ".tz2",
     ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tar.lz", ".tar.lzma", ".tar.lz4", ".tar.lzo", ".tar.z",
-    ".iso", ".cpio", ".deb", ".rpm", ".cab", ".lzh", ".lha", ".xar", ".ar"
+    ".iso", ".cpio", ".deb", ".rpm", ".cab", ".lzh", ".lha", ".xar", ".ar",
+    ".gz", ".bz2", ".xz", ".zst", ".z"
 };
 }
 
@@ -1966,6 +2037,18 @@ FXbool ArchiveDirectory::contains(const FXString& path)
     return findTop(norm, root) && norm != root && (enabled() || forcedArchives.count(root));
 }
 
+FXbool ArchiveDirectory::exists(const FXString& path)
+{
+    std::string root, rel, norm = archivePath(path);
+    struct stat info;
+    if (!findTop(norm, root) || !(enabled() || forcedArchives.count(root)))
+        return !path.empty() && stat(path.text(), &info) == 0;
+    // A cached index may outlive a deleted or replaced archive file
+    if (stat(root.c_str(), &info) != 0 || !S_ISREG(info.st_mode)) return false;
+    const Archive* archive = resolve(norm, rel, false);
+    return !archive || archive->state != Archive::READY || rel.empty() || archive->index.dirs.count(rel);
+}
+
 FXbool ArchiveDirectory::containsAny(const FXString& uris)
 {
     for (FXint start = 0; start < uris.length();)
@@ -2093,6 +2176,11 @@ void ArchiveDirectory::release(FXObject* object, const FXString& subtree)
     evict();
 }
 
+FXDragType ArchiveDirectory::dragType(FXApp* app)
+{
+    return app->registerDragType("application/x-swordfish-archive-members");
+}
+
 FXbool ArchiveDirectory::extract(FXWindow* owner, const std::vector<FXString>& sources, const FXString& target)
 {
     if (sources.empty()) return false;
@@ -2103,6 +2191,8 @@ FXbool ArchiveDirectory::extract(FXWindow* owner, const std::vector<FXString>& s
                               _("Items inside an archive can't be copied together with other items."));
             return false;
         }
+
+    queue.app = owner->getApp();
     appLog(APP_LOG_FILE_OPERATIONS, "archive-extract-requested",
            FXString("items=") + FXStringVal((FXlong)sources.size()) + " source=\"" + sources.front() +
            "\" target=\"" + target + "\"");

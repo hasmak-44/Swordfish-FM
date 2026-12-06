@@ -9,9 +9,35 @@
 #include "RemoteDirectory.h"
 #include "XFileExplorer.h"
 #include "xfeutils.h"
+#include "ArchiveDirectory.h"
+#include "DialogBox.h"
 
 
 extern FXString homedir;
+
+static FXbool tabPathAvailable(const FXString& path)
+{
+    if (RemoteDirectory::isServer(path)) return true;
+    if (ArchiveDirectory::handles(path)) return ArchiveDirectory::exists(path);
+    return xf_isdirectory(path) && xf_isreadexecutable(path);
+}
+
+static FXbool confirmRemoveMissingTab(FXWindow* owner, const FXString& path)
+{
+    DialogBox dialog(owner, _("Path not found"), DECOR_TITLE | DECOR_BORDER | DECOR_CLOSE);
+    FXVerticalFrame* contents = new FXVerticalFrame(&dialog, LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    FXString message;
+    message.format(_("Path not found:\n%s\n\nRemove this tab?"), path.text());
+    FXText* messageText = new FXText(contents, NULL, 0, TEXT_READONLY | TEXT_WORDWRAP | LAYOUT_FILL_X);
+    messageText->setVisibleColumns(60);
+    messageText->setVisibleRows(7);
+    messageText->setText(message);
+    DialogButtonBox* buttons = new DialogButtonBox(&dialog, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X);
+    new FXButton(buttons, _("Remove Tab"), NULL, &dialog, DialogBox::ID_ACCEPT, BUTTON_NORMAL | LAYOUT_RIGHT);
+    new FXButton(buttons, _("Cancel"), NULL, &dialog, DialogBox::ID_CANCEL, BUTTON_NORMAL | LAYOUT_RIGHT);
+    xf_windowcolors(&dialog);
+    return dialog.execute(PLACEMENT_OWNER) != 0;
+}
 
 
 // Delay before a tab hovered during a file drag becomes the current tab
@@ -428,7 +454,8 @@ public:
             return 1;
         }
         setDropSide(0);
-        if (offeredDNDType(FROM_DRAGNDROP, uriType) && tabs()->canDropFiles(index()))
+        const FXbool archiveDrag = offeredDNDType(FROM_DRAGNDROP, ArchiveDirectory::dragType(getApp()));
+        if ((archiveDrag || offeredDNDType(FROM_DRAGNDROP, uriType)) && tabs()->canDropFiles(index()))
         {
             if (!hovering && index() != tabs()->getCurrentTab())
             {
@@ -436,7 +463,7 @@ public:
                 getApp()->addTimeout(this, ID_HOVER, TAB_HOVER_DELAY);
             }
             FXEvent* event = static_cast<FXEvent*>(ptr);
-            fileDropAction = inquireDNDAction();
+            fileDropAction = archiveDrag ? DRAG_COPY : inquireDNDAction();
             if (fileDropAction == DRAG_MOVE && !(event->state & (CONTROLMASK | SHIFTMASK)))
                 fileDropAction = xf_defaultdropaction(this, tabs()->getPath(index()),
                                                       dropActionDirectory, defaultDropAction);
@@ -499,7 +526,8 @@ public:
             dragged = NULL;
             return 1;
         }
-        if (offeredDNDType(FROM_DRAGNDROP, uriType))
+        if (offeredDNDType(FROM_DRAGNDROP, uriType) ||
+            offeredDNDType(FROM_DRAGNDROP, ArchiveDirectory::dragType(getApp())))
         {
             return target->dropFiles(index(), fileDropAction, ptr);
         }
@@ -609,7 +637,8 @@ void TabButtons::setTabColor(int index, FXColor color)
     tabButtons[index]->getParent()->setBackColor(color);
     tabButtons[index]->setBackColor(color);
     closeButtons[index]->setBackColor(color);
-    tabButtons[index]->setTextColor(color == activecolor ? activeTextColor : textcolor);
+    tabButtons[index]->setTextColor(!tabPathAvailable(tabPaths[index]) ? getApp()->getShadowColor() :
+                                    color == activecolor ? activeTextColor : textcolor);
     closeButtons[index]->setTextColor(color == activecolor ? activeTextColor : textcolor);
 
     // With shaded bars, the current tab is drawn flat in the lighter base color instead of pressed
@@ -753,7 +782,7 @@ FileList::ColumnSizing TabButtons::getColumnSizing(FXuint index)
     return sizing;
 }
 
-void TabButtons::addTab(FXString pathname, FXbool activate)
+void TabButtons::addTab(FXString pathname, FXbool activate, FXbool navigate)
 {
     if (nbActiveTabs < NMAX_TABS)
     {
@@ -782,13 +811,16 @@ void TabButtons::addTab(FXString pathname, FXbool activate)
         // Tab label
         tabButtons[index]->setText(tabLabel(pathname));
 
-        // Set directory
-        filepanel->setDirectory(pathname);
-        applyColumns(index);
-        filepanel->updatePath(true);
-        if (filepanel->isActive())
+        // Set directory unless preserving an unavailable path during session restore.
+        if (navigate)
         {
-            dirpanel->setDirectory(filepanel->getDirectory(), true);
+            filepanel->setDirectory(pathname);
+            applyColumns(index);
+            filepanel->updatePath(true);
+            if (filepanel->isActive())
+            {
+                dirpanel->setDirectory(filepanel->getDirectory(), true);
+            }
         }
 
         // Change font and state
@@ -809,16 +841,22 @@ void TabButtons::addTab(FXString pathname, FXbool activate)
 // Path button was pressed
 long TabButtons::onCmdPathButton(FXObject* sender, FXSelector sel, void* ptr)
 {
-    // Set the focus on the file list
-    filepanel->setActive();
-    onUpdCurrentTab(this, 0, NULL);
-
     // Index of pressed button
     FXuint index = FXSELID(sel) - ID_START_TAB;
     if (index >= nbActiveTabs)
     {
         return 0;
     }
+    if (!tabPathAvailable(tabPaths[index]))
+    {
+        if (confirmRemoveMissingTab(this, tabPaths[index]))
+            onCmdCloseButton(this, FXSEL(SEL_COMMAND, ID_START_CLOSE + index), NULL);
+        return 1;
+    }
+
+    // Set the focus on the file list
+    filepanel->setActive();
+    onUpdCurrentTab(this, 0, NULL);
     prevTab = currentTab;
     currentTab = index;
 
@@ -1167,6 +1205,12 @@ long TabButtons::onUpdCurrentTab(FXObject* senderbj, FXSelector sel, void* ptr)
     }
     // Current path
     FXString pathname = filepanel->getDirectory();
+    if (restoringTabs && !tabPathAvailable(tabPaths[currentTab]))
+    {
+        for (FXuint i = 0; i < nbActiveTabs; ++i)
+            setTabColor(i, i == currentTab ? activecolor : basecolor);
+        return 0;
+    }
     
     // Set current name and path
     tabPaths[currentTab] = pathname;
@@ -1174,6 +1218,8 @@ long TabButtons::onUpdCurrentTab(FXObject* senderbj, FXSelector sel, void* ptr)
     tabColumnModes[currentTab] = filepanel->getList()->getColumnSizing().mode;
     for (const auto& column : captureColumns()) tabColumns[currentTab][column.first] = column.second;
     tabButtons[currentTab]->setText(tabLabel(pathname));
+    for (FXuint i = 0; i < nbActiveTabs; ++i)
+        setTabColor(i, i == currentTab ? activecolor : basecolor);
 
     return 0;
 }
@@ -1186,6 +1232,7 @@ long TabButtons::onQueryTip(FXObject* sender, FXSelector sel, void* ptr)
     FXuint index = FXSELID(sel) - ID_START_TAB;
 
     FXString tip = tabPaths[index];
+    if (!tabPathAvailable(tip)) tip = _("Path not found: ") + tip;
 
     sender->handle(this, FXSEL(SEL_COMMAND, ID_SETSTRINGVALUE), (void*)&tip);
 
@@ -1538,7 +1585,7 @@ long TabButtons::onUpdMoveRight(FXObject* sender, FXSelector sel, void* ptr)
 // Set current tab from index
 void TabButtons::setCurrentTab(FXuint index)
 {
-    if (index >= nbActiveTabs)
+    if (index >= nbActiveTabs || !tabPathAvailable(tabPaths[index]))
     {
         return;
     }
@@ -1596,7 +1643,7 @@ void TabButtons::saveTabs(const char* section)
 
 FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
 {
-    FXuint restoredSelection = 0;
+    restoringTabs = true;
     for (FXuint i = 0; i < NMAX_TABS; i++)
     {
         FXString key = "tab" + FXStringVal(i);
@@ -1606,25 +1653,27 @@ FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
         {
             break;
         }
-        if (!RemoteDirectory::isServer(path) && (!xf_isdirectory(path) || !xf_isreadexecutable(path)))
+        const FXbool available = tabPathAvailable(path);
+        if (!available)
         {
             appLog(APP_LOG_ERRORS, "tab-restore-unavailable", FXString("pane=") + section + " path=\"" + path + "\"");
-            continue;
         }
-        FXString reference = xf_portablepathreference(path);
-        if (reference != saved) getApp()->reg().writeStringEntry(section, key.text(), reference.text());
-        if (i <= selected)
+        else
         {
-            restoredSelection = nbActiveTabs;
+            FXString reference = xf_portablepathreference(path);
+            if (reference != saved) getApp()->reg().writeStringEntry(section, key.text(), reference.text());
         }
-        addTab(path, false);
+        addTab(path, false, available);
         key = "view" + FXStringVal(i);
         FXuint mode = getApp()->reg().readUnsignedEntry(section, key.text(), filepanel->getList()->getViewMode());
         if (mode > FileList::VIEW_THUMBNAILS) mode = FileList::VIEW_DETAILS;
         tabViews[currentTab] = mode;
         filepanel->getList()->setViewMode((FileList::ViewMode)mode);
-        FileList::ColumnSizing fallback = getColumnSizing(currentTab);
-        fallback.mode = FileList::ColumnSizing::LEGACY;
+        FileList::ColumnSizing fallback;
+        fallback.mode = tabColumnModes[currentTab];
+        fallback.widths = tabColumns[currentTab];
+        if (fallback.mode == FileList::ColumnSizing::LEGACY)
+            fallback.widths = captureColumns();
         FileList::ColumnSizing sizing = FileList::loadColumnSizing(getApp()->reg(), section, FXStringVal(i), fallback);
         // Tabs without their own sizing policy follow the widths chosen in Preferences
         FileList::ColumnSizing defaults = filepanel->getList()->defaultColumnSizing();
@@ -1637,8 +1686,29 @@ FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
     }
     if (!nbActiveTabs)
     {
+        restoringTabs = false;
         return false;
     }
+
+    FXuint restoredSelection = FXMIN(selected, nbActiveTabs - 1);
+    if (!tabPathAvailable(tabPaths[restoredSelection]))
+    {
+        FXuint nearest = NMAX_TABS;
+        for (FXuint i = 0; i < nbActiveTabs; ++i)
+        {
+            if (!tabPathAvailable(tabPaths[i])) continue;
+            if (nearest == NMAX_TABS ||
+                FXABS((FXint)i - (FXint)selected) < FXABS((FXint)nearest - (FXint)selected))
+                nearest = i;
+        }
+        if (nearest == NMAX_TABS)
+        {
+            addTab(filepanel->getDirectory(), false);
+            nearest = nbActiveTabs - 1;
+        }
+        restoredSelection = nearest;
+    }
     setCurrentTab(restoredSelection);
+    restoringTabs = false;
     return true;
 }

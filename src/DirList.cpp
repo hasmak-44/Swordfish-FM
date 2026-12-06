@@ -548,7 +548,9 @@ long DirList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Dropping list of filenames, or files saved by the source itself (archive managers)
-    if (offeredDNDType(FROM_DRAGNDROP, urilistType) || offeredDNDType(FROM_DRAGNDROP, xf_xdsdragtype(getApp())))
+    const FXbool archiveDrag = offeredDNDType(FROM_DRAGNDROP, ArchiveDirectory::dragType(getApp()));
+    if (archiveDrag || offeredDNDType(FROM_DRAGNDROP, urilistType) ||
+        offeredDNDType(FROM_DRAGNDROP, xf_xdsdragtype(getApp())))
     {
         // Locate drop place
         item = (TreeItem*)getItemAt(event->win_x, event->win_y);
@@ -560,7 +562,7 @@ long DirList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
             dropdirectory = getItemPathname(item);
 
             // What is being done (move,copy,link)
-            dropaction = inquireDNDAction();
+            dropaction = archiveDrag ? DRAG_COPY : inquireDNDAction();
 
             // Set open up timer
             getApp()->addTimeout(this, ID_EXPAND_TIMER, EXPAND_INTERVAL);
@@ -569,7 +571,7 @@ long DirList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
             setItemOpenIcon(item, minifolderopenicon);
 
             // See if this is writable
-            if (xf_iswritable(dropdirectory))
+            if (!ArchiveDirectory::handles(dropdirectory) && xf_iswritable(dropdirectory))
             {
                 if (dropaction == DRAG_MOVE && !(event->state & (CONTROLMASK | SHIFTMASK)) &&
                     offeredDNDType(FROM_DRAGNDROP, urilistType))
@@ -677,15 +679,17 @@ long DirList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Archive managers offer XdndDirectSave0 instead of a list of existing files
-    FXbool xdsdrop = !offeredDNDType(FROM_DRAGNDROP, urilistType) &&
+    const FXDragType archiveType = ArchiveDirectory::dragType(getApp());
+    const FXbool archiveDrag = offeredDNDType(FROM_DRAGNDROP, archiveType);
+    FXbool xdsdrop = !archiveDrag && !offeredDNDType(FROM_DRAGNDROP, urilistType) &&
                      offeredDNDType(FROM_DRAGNDROP, xf_xdsdragtype(getApp()));
 
     // Get DND data
     // This is done before displaying the popup menu to fix a drag and drop problem with konqueror and dolphin file managers
-    FXbool dnd = !xdsdrop && getDNDData(FROM_DRAGNDROP, urilistType, data, len);
+    FXbool dnd = !xdsdrop && getDNDData(FROM_DRAGNDROP, archiveDrag ? archiveType : urilistType, data, len);
 
     // Items inside an archive can only be copied out
-    const FXbool fromArchive = dnd && ArchiveDirectory::containsAny(FXString((const FXchar*)data, len));
+    const FXbool fromArchive = dnd && (archiveDrag || ArchiveDirectory::containsAny(FXString((const FXchar*)data, len)));
 
     int xx, yy;
     DirItem* item = NULL;

@@ -4882,13 +4882,19 @@ long XFileExplorer::onUpdBookmarksMenu(FXObject* sender, FXSelector, void* ptr)
     // Enable / disable items
     for (int i = 0; i < dirpanel->getNumBookmarks(); i++)
     {        
-        if (!xf_existfile(dirpanel->getBookmarkLocation(dirpanel->getBookmarkName(i))))
+        FXString path = dirpanel->getBookmarkLocation(dirpanel->getBookmarkName(i));
+        if (!ArchiveDirectory::exists(path))
         {
             bookmarkmc[i]->disable();
+            FXString tip = _("Path not found: ") + path;
+            bookmarkmc[i]->setTipText(tip);
+            bookmarkmc[i]->setHelpText(tip);
         }
         else
         {
             bookmarkmc[i]->enable();
+            bookmarkmc[i]->setTipText("");
+            bookmarkmc[i]->setHelpText("");
         }
     }
 
@@ -4926,12 +4932,12 @@ long XFileExplorer::onCmdGotoBookmark(FXObject* sender, FXSelector, void*)
     FXString pathname = dirpanel->getBookmarkLocation(key);
 
     // Permission problem or does not exist
-    if (!xf_existfile(pathname))
+    if (!ArchiveDirectory::exists(pathname))
     {
         MessageBox::error(this, BOX_OK, _("Error"), _("Folder %s doesn't exist"), pathname.text());
         return 0;
     }
-    else if (!xf_isreadexecutable(pathname))
+    else if (!ArchiveDirectory::handles(pathname) && !xf_isreadexecutable(pathname))
     {
         MessageBox::error(this, BOX_OK_SU, _("Error"), _(" Permission to: %s denied."), pathname.text());
         return 0;

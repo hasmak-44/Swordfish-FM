@@ -32,6 +32,7 @@ protected:
     FXuint nbActiveTabs = 0;                            // Number of active tabs
     FXuint currentTab = 0;                              // Index of current tab
     FXuint prevTab = 0;                                 // Index of previous current tab
+    FXbool restoringTabs = false;
     
     FilePanel* filepanel = NULL;
     DirPanel* dirpanel = NULL;
@@ -108,7 +109,7 @@ public:
     long onCmdBookmarkTab(FXObject*, FXSelector, void*);
     long onCmdBookmarkGroup(FXObject*, FXSelector, void*);
 
-    void addTab(FXString, FXbool activate = true);
+    void addTab(FXString, FXbool activate = true, FXbool navigate = true);
     FileList::ColumnSizing getColumnSizing(FXuint);
     long onQueryTip(FXObject*, FXSelector, void*);
     long onCmdNewTab(FXObject*, FXSelector, void*);

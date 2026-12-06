@@ -1716,7 +1716,9 @@ long FileList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Dropping list of filenames, or files saved by the source itself (archive managers)
-    if (offeredDNDType(FROM_DRAGNDROP, urilistType) || offeredDNDType(FROM_DRAGNDROP, xf_xdsdragtype(getApp())))
+    const FXbool archiveDrag = offeredDNDType(FROM_DRAGNDROP, ArchiveDirectory::dragType(getApp()));
+    if (archiveDrag || offeredDNDType(FROM_DRAGNDROP, urilistType) ||
+        offeredDNDType(FROM_DRAGNDROP, xf_xdsdragtype(getApp())))
     {
         index = getItemAt(event->win_x, event->win_y);
         if ((prevIndex != -1) && (prevIndex != index))
@@ -1728,7 +1730,7 @@ long FileList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
         dropdirectory = getDirectory();
 
         // What is being done (move,copy,link)
-        dropaction = inquireDNDAction();
+        dropaction = archiveDrag ? DRAG_COPY : inquireDNDAction();
 
         // Dropping on a nested file goes to the folder that contains it
         if ((0 <= index) && !isItemDirectory(index) && (((FileItem*)items[index])->treeDepth > 0))
@@ -1930,21 +1932,23 @@ long FileList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Archive managers offer XdndDirectSave0 instead of a list of existing files
-    FXbool xdsdrop = !offeredDNDType(FROM_DRAGNDROP, urilistType) &&
+    const FXDragType archiveType = ArchiveDirectory::dragType(getApp());
+    const FXbool archiveDrag = offeredDNDType(FROM_DRAGNDROP, archiveType);
+    FXbool xdsdrop = !archiveDrag && !offeredDNDType(FROM_DRAGNDROP, urilistType) &&
                      offeredDNDType(FROM_DRAGNDROP, xf_xdsdragtype(getApp()));
     FXbool rightdnd = offeredDNDType(FROM_DRAGNDROP, rightDragType);
 
     // Get DND data
     // This is done before displaying the popup menu to fix a drag and drop problem
     // with Konqueror and Dolphin file managers
-    FXbool dnd = !xdsdrop && getDNDData(FROM_DRAGNDROP, urilistType, data, len);
+    FXbool dnd = !xdsdrop && getDNDData(FROM_DRAGNDROP, archiveDrag ? archiveType : urilistType, data, len);
     if (dnd)
     {
         FXRESIZE(&data, FXuchar, len + 1);
         data[len] = '\0';
     }
     // Items inside an archive can only be copied out
-    const FXbool fromArchive = dnd && ArchiveDirectory::containsAny(FXString((const FXchar*)data, len));
+    const FXbool fromArchive = dnd && (archiveDrag || ArchiveDirectory::containsAny(FXString((const FXchar*)data, len)));
     std::vector<FXString> rightDropPaths;
     if (rightdnd && dnd)
     {
@@ -2396,7 +2400,7 @@ long FileList::onDNDRequest(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Return list of filenames as a uri-list
-    if (event->target == urilistType)
+    if (event->target == dragFileType)
     {
         if (!dragfiles.empty())
         {
@@ -2421,38 +2425,36 @@ long FileList::onDNDRequest(FXObject* sender, FXSelector sel, void* ptr)
 long FileList::onBeginDrag(FXObject* sender, FXSelector sel, void* ptr)
 {
     if (RemoteDirectory::isServer(directory)) return 0;
-    int i;
 
     if (IconList::onBeginDrag(sender, sel, ptr))
     {
         return 1;
     }
+    dragfiles.clear();
+    for (int i = 0; i < getNumItems(); ++i)
+    {
+        if (!isItemSelected(i)) continue;
+        if (getItemFilename(i) == "..") deselectItem(i);
+        else
+        {
+            dragfiles += FXURL::encode(::xf_filetouri(getItemFullPathname(i)));
+            dragfiles += "\r\n";
+        }
+    }
+    if (dragfiles.empty()) return 0;
+    dragFileType = ArchiveDirectory::containsAny(dragfiles) ? ArchiveDirectory::dragType(getApp()) : urilistType;
     FXbool rightDrag = rightButtonDown;
-    FXDragType rightDragTypes[] = { urilistType, rightDragType };
+    FXDragType rightDragTypes[] = { dragFileType, rightDragType };
     rightDragStarted = rightDrag;
     FXbool started = rightDrag ? beginDrag(rightDragTypes, ARRAYNUMBER(rightDragTypes)) :
-                                 beginDrag(&urilistType, 1);
+                                 beginDrag(rightDragTypes, 1);
     if (started)
     {
         xf_keepdraggrab(this);
-        dragfiles = FXString::null;
-        for (i = 0; i < getNumItems(); i++)
-        {
-            if (isItemSelected(i))
-            {
-                if (getItemFilename(i) == "..")
-                {
-                    deselectItem(i);
-                }
-                else
-                {
-                    dragfiles += FXURL::encode(::xf_filetouri(getItemFullPathname(i)));
-                    dragfiles += "\r\n";
-                }
-            }
-        }
         return 1;
     }
+    dragfiles.clear();
+    dragFileType = 0;
     rightDragStarted = false;
     return 0;
 }
@@ -2476,6 +2478,7 @@ long FileList::onEndDrag(FXObject* sender, FXSelector sel, void* ptr)
     endDrag((didAccept() != DRAG_REJECT));
     setDragCursor(getDefaultCursor());
     dragfiles = FXString::null;
+    dragFileType = 0;
     return 1;
 }
 
@@ -2512,6 +2515,7 @@ long FileList::onDragged(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     action = xf_dragaction(getApp(), event->root_x, event->root_y, action);
+    if (dragFileType == ArchiveDirectory::dragType(getApp())) action = DRAG_COPY;
     handleDrag(event->root_x, event->root_y, action);
     if (didAccept() != DRAG_REJECT)
     {

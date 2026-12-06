@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 6 December 2026, through phase 1 of mount-free archive folders
-(section 3.161).
+Last updated: 6 December 2026, through unavailable bookmark and tab recovery
+(section 3.167).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.143-3.161. Older beta and RC notes are
+9. For the latest state, read sections 3.143-3.167. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -5721,6 +5721,35 @@ Open questions and observations for the user:
 - Xvfb verified an actual external-launch callback and cancellation, with
   normal/narrow dialog screenshots checked against dark/light application
   settings. No portable bundle, commit or publication was made in this step.
+
+### 3.166. Standalone compressed files and archive drag-and-drop
+
+- Standalone compressed files appear as folders containing one file named
+  without the compression suffix. Compressed tar archives still show their
+  contents. Regression tests cover empty streams, invalid input, and truncated
+  archives that must not publish incomplete files.
+- Archive-member drags are copy-only and use a Swordfish-specific drag type.
+  To drop a member into another application, extract it to a real file first.
+  Drops into a fresh Swordfish window can copy members without opening the
+  archive in that window first.
+
+### 3.167. Missing bookmark and saved-tab recovery
+
+- Bookmarks to unavailable filesystem or archive folders remain in place and
+  are dimmed. The Bookmarks menu exposes the missing path in its tooltip;
+  clicking an unavailable sidebar bookmark explains the missing path and
+  offers to remove it. The sidebar context menu also continues to offer
+  removal.
+- Saved tabs whose folders or archives disappeared while Swordfish was closed
+  are retained as dimmed tabs. Their tooltip says **Path not found**; selecting
+  one offers **Remove Tab** or **Cancel** without navigating away. Startup
+  selects the nearest available saved tab, or adds the pane's current folder if
+  all saved tabs are unavailable. Renames and archive moves are not inferred.
+- Archive-folder bookmarks and tabs use virtual archive path availability,
+  including detection of an archive file moved or removed while Swordfish was
+  closed. A clean native build and archive-folder regression suite passed,
+  including checks for existing archive paths, missing members and a moved
+  outer archive. GUI screenshot review remains outstanding.
 
 ## 4. The archive-command / false idle-timeout bug
 

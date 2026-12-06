@@ -27,8 +27,13 @@ FXbool isArchiveName(const FXString& name);
 FXbool handles(const FXString& path);
 // True only for paths strictly inside an archive
 FXbool contains(const FXString& path);
+// True when a real path exists or an archive folder path can still be opened. A folder inside an
+// archive that has not been read yet counts as present until reading shows otherwise.
+FXbool exists(const FXString& path);
 // True when a drag and drop uri list names a path inside an archive
 FXbool containsAny(const FXString& uris);
+// Virtual archive paths are offered only to Swordfish drop targets.
+FXDragType dragType(FXApp*);
 // Uncompressed size of an archive already read in this session
 FXbool knownSize(const FXString& path, FXulong& size);
 // Uncompressed size and item counts below a folder inside an archive that has been read

@@ -20,6 +20,7 @@
 #include "AppLogger.h"
 #include "icons.h"
 #include "xfeutils.h"
+#include "ArchiveDirectory.h"
 #include "startupnotification.h"
 #include "MessageBox.h"
 #include "FilePanel.h"
@@ -649,7 +650,8 @@ int main(int argc, char* argv[])
         XFileExplorer* explorer = static_cast<XFileExplorer*>(mainWindow);
         BookmarksList* bookmarks = explorer->getDirPanel()->getBookmarksList();
         FXString path = bookmarks->getItemPathname(startupBookmark);
-        if (path.empty() || !xf_isdirectory(path) || !xf_isreadexecutable(path))
+        if (path.empty() || !ArchiveDirectory::exists(path) ||
+            (!ArchiveDirectory::handles(path) && (!xf_isdirectory(path) || !xf_isreadexecutable(path))))
         {
             fprintf(stderr, _("Error: Bookmark %s is missing or its folder is unavailable\n"), startupBookmark.text());
             return EXIT_FAILURE;
