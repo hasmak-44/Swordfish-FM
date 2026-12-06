@@ -25,12 +25,16 @@ RUN apt-get update \
         file \
         ffmpegthumbnailer \
         gettext \
+        libbz2-dev \
+        libexpat1-dev \
         libfontconfig1-dev \
         libfreetype6-dev \
         libfox-1.6-dev \
         libgdk-pixbuf2.0-dev \
         libjpeg-dev \
         liblcms2-dev \
+        liblz4-dev \
+        liblzma-dev \
         libpoppler-glib-dev \
         librsvg2-dev \
         libwebp-dev \
@@ -43,6 +47,7 @@ RUN apt-get update \
         libtool \
         libx11-dev \
         libx11-xcb-dev \
+        zlib1g-dev \
         $(apt-cache show libxcb-util-dev >/dev/null 2>&1 && echo libxcb-util-dev || echo libxcb-util0-dev) \
         libxcb1-dev \
         libxft-dev \

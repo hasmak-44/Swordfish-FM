@@ -50,6 +50,7 @@
 #include "Execution.h"
 #include "PathLinker.h"
 #include "FilePanel.h"
+#include "ArchiveDirectory.h"
 
 
 // Duration (in ms) before we can stop refreshing the file list
@@ -159,6 +160,7 @@ FXDEFMAP(FilePanel) FilePanelMap[] =
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_NEW_DIR, FilePanel::onCmdNewDir),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_NEW_FILE, FilePanel::onCmdNewFile),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_NEW_SYMLINK, FilePanel::onCmdNewSymlink),
+    FXMAPFUNCS(SEL_UPDATE, FilePanel::ID_NEW_DIR, FilePanel::ID_NEW_SYMLINK, FilePanel::onUpdNewItem),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_ADD_BOOKMARK, FilePanel::onCmdAddBookmark),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_FILE_COPY, FilePanel::onCmdFileMan),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_FILE_CUT, FilePanel::onCmdFileMan),
@@ -194,6 +196,7 @@ FXDEFMAP(FilePanel) FilePanelMap[] =
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_MEDIA_OPEN_WITH, FilePanel::onCmdMediaOpenWith),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_DROP_CREATE_ARCHIVE, FilePanel::onCmdCreateArchiveFromDrop),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_DROP_EXTRACT_ARCHIVE, FilePanel::onCmdExtractArchiveFromDrop),
+    FXMAPFUNC(SEL_CHORE, FilePanel::ID_FILELIST, FilePanel::onArchiveFailed),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_SHOW_BIG_ICONS, FilePanel::onCmdShow),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_SHOW_MINI_ICONS, FilePanel::onCmdShow),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_SHOW_DETAILS, FilePanel::onCmdShow),
@@ -236,6 +239,7 @@ FXDEFMAP(FilePanel) FilePanelMap[] =
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_FILE_COPYTO, FilePanel::onUpdMenu),
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_COMPARE, FilePanel::onUpdCompare),
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_EDIT, FilePanel::onUpdOpen),
+    FXMAPFUNC(SEL_UPDATE, FilePanel::ID_EDIT_WITH, FilePanel::onUpdOpen),
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_VIEW, FilePanel::onUpdOpen),
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_OPEN, FilePanel::onUpdOpen),
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_OPEN_DEFAULT_APP, FilePanel::onUpdOpen),
@@ -252,7 +256,6 @@ FXDEFMAP(FilePanel) FilePanelMap[] =
 #if defined(linux)
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_MOUNT, FilePanel::onCmdMount),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_UMOUNT, FilePanel::onCmdMount),
-    FXMAPFUNC(SEL_COMMAND, FilePanel::ID_ARCHIVE_OPEN, FilePanel::onCmdArchiveOpen),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_ARCHIVE_CLOSE, FilePanel::onCmdArchiveClose),
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_MOUNT, FilePanel::onUpdMount),
     FXMAPFUNC(SEL_UPDATE, FilePanel::ID_UMOUNT, FilePanel::onUpdUnmount),
@@ -277,28 +280,6 @@ static FXbool archiveMountable(const FXString& name)
     }
     static const char* exts[] = { "tar", "tgz", "tbz", "tbz2", "txz", "tzst", "taz", "zip", "7z", "rar", "iso",
                                   "cpio", "lzh", NULL };
-    for (int i = 0; exts[i]; i++)
-    {
-        if (ext1 == exts[i])
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-
-// Archives whose changes archivemount can save safely. Others (ZIP, 7z, ISO...) open read-only:
-// archivemount 0.8.7 silently rewrote changed ZIP files as tar archives.
-static FXbool archiveWritable(const FXString& name)
-{
-    FXString ext1 = name.rafter('.', 1).lower();
-    FXString ext2 = name.rafter('.', 2).lower();
-    if (ext2.left(4) == "tar.")
-    {
-        return true;
-    }
-    static const char* exts[] = { "tar", "tgz", "tbz", "tbz2", "txz", "tzst", "taz", NULL };
     for (int i = 0; exts[i]; i++)
     {
         if (ext1 == exts[i])
@@ -1117,6 +1098,7 @@ FilePanel::FilePanel(FXWindow* owner, const char* nm, FXComposite* p, DirPanel* 
     list = new FileList(owner, cont2, ic, nc, this, ID_FILELIST, showthumbs, deldate_size, origpath_size,
                         options);
     list->setInlineEditTarget(this, ID_INLINE_RENAME);
+    list->setArchiveFolders(true);
 
     // Set list headers size
     for (FXuint i = 0; i < nbCols; i++)
@@ -1646,6 +1628,7 @@ long FilePanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
 {
     FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
+    if (((FXSELID(sel) == ID_CUT_CLIPBOARD) || (FXSELID(sel) == ID_ADDCUT_CLIPBOARD)) && rejectInArchive()) return 1;
 
     // Clear clipboard if normal copy or cut
     if ((FXSELID(sel) == ID_COPY_CLIPBOARD) || (FXSELID(sel) == ID_CUT_CLIPBOARD))
@@ -1759,6 +1742,7 @@ long FilePanel::onCmdCopyName(FXObject*, FXSelector sel, void*)
 long FilePanel::onCmdPaste(FXObject*, FXSelector sel, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive(false)) return 1;
     FXuchar* data;
     FXuint len;
     int beg, end, pos;
@@ -1990,6 +1974,7 @@ void FilePanel::execFile(FXString filepath, FXbool explicitAction)
 long FilePanel::onCmdExecute(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     int num, itm;
     num = l->getNumSelectedItems(&itm);
@@ -2012,6 +1997,7 @@ long FilePanel::onCmdExecute(FXObject*, FXSelector, void*)
 long FilePanel::onCmdRunAsAdministrator(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     int item;
     FXint selected = l->getNumSelectedItems(&item);
@@ -2032,6 +2018,7 @@ long FilePanel::onCmdRunAsAdministrator(FXObject*, FXSelector, void*)
 long FilePanel::onCmdRunInTerminal(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     int num, itm;
     num = l->getNumSelectedItems(&itm);
@@ -2082,6 +2069,11 @@ long FilePanel::onCmdOpenDefaultApp(FXObject*, FXSelector, void*)
         if (l->isItemSelected(u))
         {
             FXString pathname = l->getItemPathname(u);
+            // Copies opened from an archive are never run
+            const FXbool fromArchive = ArchiveDirectory::contains(pathname);
+            if (fromArchive && l->isItemDirectory(u)) continue;
+            pathname = openablePath(pathname);
+            if (pathname.empty()) continue;
             FXString cmd;
             FileAssoc* association = NULL;
             if (xf_islink(pathname))
@@ -2093,7 +2085,7 @@ long FilePanel::onCmdOpenDefaultApp(FXObject*, FXSelector, void*)
                 association = assocdict->findFileBinding(pathname.text());
             }
 
-            if (xf_executionKind(pathname) != EXECUTION_DOCUMENT &&
+            if (!fromArchive && xf_executionKind(pathname) != EXECUTION_DOCUMENT &&
                 (!association || !association->userCommand))
             {
                 getApp()->endWaitCursor();
@@ -2268,8 +2260,8 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
             filename = list->getItemFilename(item);
             pathname = list->getItemPathname(item);
 
-            // If directory, open the directory
-            if (list->isItemDirectory(item))
+            // If directory or archive folder, open it
+            if (list->isItemDirectory(item) || list->isItemArchive(item))
             {
                 // Does not have access
                 if (!RemoteDirectory::handles(pathname) && !xf_isreadexecutable(pathname))
@@ -2300,6 +2292,15 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
             }
             else if (list->isItemFile(item))
             {
+                // Copies opened from an archive are never run
+                const FXbool fromArchive = ArchiveDirectory::contains(pathname);
+                pathname = openablePath(pathname);
+                if (pathname.empty())
+                {
+                    getApp()->endWaitCursor();
+                    return 1;
+                }
+
                 // Update associations dictionary
                 FileDict* assocdict = new FileDict(getApp());
                 
@@ -2314,7 +2315,8 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
                 }
 
                 // Executables must not be handed to the generic desktop opener.
-                if (association && (association->userCommand || xf_executionKind(pathname) == EXECUTION_DOCUMENT))
+                if (association && (association->userCommand || fromArchive ||
+                                    xf_executionKind(pathname) == EXECUTION_DOCUMENT))
                 {
                     // Use it to open the file
                     if (association->command.section(',', 0) != "")
@@ -2377,7 +2379,7 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
                         }
                     }
                     // Or execute the file
-                    else if (xf_executionKind(pathname) != EXECUTION_DOCUMENT)
+                    else if (!fromArchive && xf_executionKind(pathname) != EXECUTION_DOCUMENT)
                     {
                         logFileOpen("double-click-executable", getApp(), pathname, NULL, pathname,
                                     xf_quote(pathname), true);
@@ -2395,7 +2397,7 @@ long FilePanel::onCmdItemDoubleClicked(FXObject* sender, FXSelector sel, void* p
                     }
                 }
                 // If no association but executable
-                else if (xf_executionKind(pathname) != EXECUTION_DOCUMENT)
+                else if (!fromArchive && xf_executionKind(pathname) != EXECUTION_DOCUMENT)
                 {
                     logFileOpen("double-click-executable", getApp(), pathname, NULL, pathname,
                                 xf_quote(pathname), true);
@@ -2679,7 +2681,8 @@ long FilePanel::onUpdOpenNewTab(FXObject* sender, FXSelector, void*)
 {
     const FXint index = current->list->getCurrentItem();
     const FXbool enabled = index >= 0 && current->list->getNumSelectedItems() == 1 &&
-                          current->list->isItemSelected(index) && current->list->isItemDirectory(index) &&
+                          current->list->isItemSelected(index) &&
+                          (current->list->isItemDirectory(index) || current->list->isItemArchive(index)) &&
                           current->list->getItemFilename(index) != ".." &&
                           current->tabbuttons->getNumActiveTabs() < NMAX_TABS;
     sender->handle(this, FXSEL(SEL_COMMAND, enabled ? ID_ENABLE : ID_DISABLE), NULL);
@@ -2690,7 +2693,8 @@ long FilePanel::onCmdOpenNewTab(FXObject*, FXSelector, void*)
 {
     const FXint index = current->list->getCurrentItem();
     if (index < 0 || current->list->getNumSelectedItems() != 1 ||
-        !current->list->isItemSelected(index) || !current->list->isItemDirectory(index) ||
+        !current->list->isItemSelected(index) ||
+        !(current->list->isItemDirectory(index) || current->list->isItemArchive(index)) ||
         current->list->getItemFilename(index) == ".." ||
         current->tabbuttons->getNumActiveTabs() >= NMAX_TABS)
         return 0;
@@ -2698,8 +2702,9 @@ long FilePanel::onCmdOpenNewTab(FXObject*, FXSelector, void*)
     return 1;
 }
 
-long FilePanel::onUpdOtherPane(FXObject* sender, FXSelector, void*)
+long FilePanel::onUpdOtherPane(FXObject* sender, FXSelector sel, void*)
 {
+    if (FXSELID(sel) != ID_COPY_OTHER_PANE && dimInArchive(sender)) return 1;
     const FXbool enabled = current->next->shown() && current->list->getNumSelectedItems() > 0;
     sender->handle(this, FXSEL(SEL_COMMAND, enabled ? ID_ENABLE : ID_DISABLE), NULL);
     return 1;
@@ -2763,6 +2768,55 @@ FXbool FilePanel::requiresMountedShare()
     MessageBox::warning(this, BOX_OK, _("Shared folders"),
                         _("Open a shared folder before performing file operations."));
     return true;
+}
+
+// Archive folders are read-only and hold no real files; returns true after telling the user
+FXbool FilePanel::rejectInArchive(FXbool selection)
+{
+    FileList* l = current->targetList();
+    FXString path;
+    if (!(l->getListType() & FILELIST_SEARCH) && ArchiveDirectory::handles(l->getDirectory()))
+        path = l->getDirectory();
+    for (int i = 0; selection && path.empty() && i < l->getNumItems(); i++)
+        if (l->isItemSelected(i) && ArchiveDirectory::contains(l->getItemPathname(i))) path = l->getItemPathname(i);
+    if (path.empty()) return false;
+    appLog(APP_LOG_UI, "archive-operation-unavailable", path);
+    MessageBox::warning(this, BOX_OK, _("Archive folder"),
+                        _("Archive folders are read-only. Copy the items to a folder to change or use them."));
+    return true;
+}
+
+// Dims a command that would change or run files when the panel shows an archive or the
+// current item is inside one; the command handlers still check the whole selection
+FXbool FilePanel::dimInArchive(FXObject* sender)
+{
+    FileList* l = current->targetList();
+    const FXint index = l->getCurrentItem();
+    if ((!(l->getListType() & FILELIST_SEARCH) && ArchiveDirectory::handles(l->getDirectory())) ||
+        (index >= 0 && ArchiveDirectory::contains(l->getItemPathname(index))))
+    {
+        sender->handle(this, FXSEL(SEL_COMMAND, ID_DISABLE), NULL);
+        return true;
+    }
+    return false;
+}
+
+// Keeps New File / Folder / Symlink unavailable inside archive folders
+long FilePanel::onUpdNewItem(FXObject* sender, FXSelector, void*)
+{
+    if (!dimInArchive(sender)) sender->handle(this, FXSEL(SEL_COMMAND, ID_ENABLE), NULL);
+    return 1;
+}
+
+// Files inside an archive open from a private read-only copy; returns "" when that fails
+FXString FilePanel::openablePath(const FXString& path)
+{
+    if (!ArchiveDirectory::contains(path)) return path;
+    getApp()->endWaitCursor();
+    FXString copy = ArchiveDirectory::cacheCopy(dialogOwner(), path);
+    getApp()->beginWaitCursor();
+    appLog(APP_LOG_FILE_OPERATIONS, copy.empty() ? "archive-open-failed" : "archive-open-copy", path);
+    return copy;
 }
 
 long FilePanel::handleOnList(FileList* l, FXObject* sender, FXSelector sel, void* ptr)
@@ -3507,7 +3561,7 @@ long FilePanel::onCmdContextRename(FXObject* sender, FXSelector sel, void* ptr)
     {
         // A single selected folder: bulk rename the items directly inside it
         int item = bulkRenameFolderItem();
-        if (item < 0 || requiresMountedShare())
+        if (item < 0 || requiresMountedShare() || rejectInArchive())
         {
             return 1;
         }
@@ -3562,6 +3616,7 @@ long FilePanel::onUpdContextRename(FXObject* sender, FXSelector sel, void* ptr)
     {
         return current->handle(sender, sel, ptr);
     }
+    if (dimInArchive(sender)) return 1;
     const int count = list->getNumSelectedItems();
     const FXbool enabled = (FXSELID(sel) == ID_CONTEXT_RENAME) ? count == 1 :
                            (count > 1 || bulkRenameFolderItem() >= 0);
@@ -3802,6 +3857,8 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         }
         src += path + "\n";
     }
+    // Only copies leave an archive folder; nothing goes into one
+    if (FXSELID(sel) != ID_FILE_COPY && FXSELID(sel) != ID_FILE_COPYTO && !pasting && rejectInArchive()) return 0;
     if (FXSELID(sel) == ID_FILE_RENAME && num > 1)
     {
         return bulkRename(sender, _("Rename"), sourcePaths);
@@ -4073,6 +4130,23 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
     else
     {
         targetdir = FXPath::directory(target);
+    }
+
+    // Archive folders are read-only: their items can only be copied out
+    if (ArchiveDirectory::handles(target) || ArchiveDirectory::handles(targetdir))
+    {
+        MessageBox::error(this, BOX_OK, _("Error"), _("Archive folders are read-only."));
+        return 0;
+    }
+    if (command != "copy")
+    {
+        for (const FXString& path : sourcePaths)
+            if (ArchiveDirectory::contains(path))
+            {
+                MessageBox::error(this, BOX_OK, _("Error"),
+                                  _("Archive folders are read-only. Their items can only be copied."));
+                return 0;
+            }
     }
 
     FXString operationDetails, loggedsrc = src;
@@ -4590,7 +4664,7 @@ long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
 {
     // The edited list is this panel's own, unless the rename comes from another list through handleOnList()
     FileList* l = targetList();
-    if (!ptr || requiresMountedShare())
+    if (!ptr || requiresMountedShare() || rejectInArchive())
     {
         return 1;
     }
@@ -4683,6 +4757,7 @@ long FilePanel::onCmdFileTrash(FXObject*, FXSelector, void*)
 {
     FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     int firstitem = 0;
     File* f = NULL;
 
@@ -4962,6 +5037,7 @@ end:
 long FilePanel::onCmdFileRestore(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     int firstitem = 0;
     File* f = NULL;
 
@@ -5163,6 +5239,7 @@ long FilePanel::deleteSelectedFiles(const vector_FXString* confirmedPaths)
 {
     FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     if (confirmedPaths && selectedRemovalPaths(l) != *confirmedPaths)
     {
         appLog(APP_LOG_ERRORS, "permanent-delete-selection-changed");
@@ -5464,6 +5541,7 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
 {
     if (requiresMountedShare()) return 1;
     FileList* l = current->targetList();
+    if (FXSELID(sel) == ID_EDIT && rejectInArchive()) return 1;
     if (FXSELID(sel) == ID_EDIT)
     {
         vector_FXString paths;
@@ -5508,8 +5586,16 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
     {
         if (l->isItemSelected(u))
         {
+            if (l->isItemDirectory(u) && ArchiveDirectory::contains(l->getItemPathname(u)))
+            {
+                continue;
+            }
             // Increment number of selected items
-            pathname = l->getItemPathname(u);
+            pathname = openablePath(l->getItemPathname(u));
+            if (pathname.empty())
+            {
+                continue;
+            }
             if (xf_islink(pathname))
             {
                 association = assocdict->findFileBinding(xf_readlink(pathname).text());
@@ -5855,6 +5941,7 @@ long FilePanel::onCmdEdit(FXObject*, FXSelector sel, void*)
 long FilePanel::onCmdCompare(FXObject*, FXSelector sel, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     l->setFocus();
     int num = l->getNumSelectedItems();
@@ -5970,6 +6057,7 @@ long FilePanel::onCmdProperties(FXObject* sender, FXSelector, void*)
 {
     FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     int ret;
     int num, itm;
 
@@ -6064,6 +6152,7 @@ long FilePanel::onCmdProperties(FXObject* sender, FXSelector, void*)
 long FilePanel::onCmdNewDir(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FXString dirname = "";
 
     // Focus on current panel list
@@ -6162,6 +6251,7 @@ long FilePanel::onCmdNewDir(FXObject*, FXSelector, void*)
 long FilePanel::onCmdNewFile(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FXString filename = "";
 
     // Focus on current panel list
@@ -6275,6 +6365,7 @@ long FilePanel::onCmdNewFile(FXObject*, FXSelector, void*)
 long FilePanel::onCmdNewSymlink(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FXString linkname = "";
 
     // Focus on current panel list
@@ -6448,7 +6539,15 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
             FXString pathname = l->getItemPathname(u);
 
             // If directory, skip it
-            if (xf_isdirectory(pathname))
+            if (xf_isdirectory(pathname) || l->isItemDirectory(u))
+            {
+                continue;
+            }
+
+            // Copies opened from an archive are never run
+            const FXbool fromArchive = ArchiveDirectory::contains(pathname);
+            pathname = openablePath(pathname);
+            if (pathname.empty())
             {
                 continue;
             }
@@ -6463,7 +6562,8 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
                 association = assocdict->findFileBinding(pathname.text());
             }
 
-            if (association && (association->userCommand || xf_executionKind(pathname) == EXECUTION_DOCUMENT))
+            if (association && (association->userCommand || fromArchive ||
+                                 xf_executionKind(pathname) == EXECUTION_DOCUMENT))
             {
                 FXString cmd = association->command.section(',', 0);
 
@@ -6546,7 +6646,7 @@ long FilePanel::onCmdOpen(FXObject*, FXSelector, void*)
                 }
             }
             // Or execute the file
-            else if (xf_executionKind(pathname) != EXECUTION_DOCUMENT)
+            else if (!fromArchive && xf_executionKind(pathname) != EXECUTION_DOCUMENT)
             {
                 logFileOpen("open-menu-executable", getApp(), pathname, NULL, pathname, xf_quote(pathname), true);
                 getApp()->endWaitCursor();
@@ -6618,6 +6718,7 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
     FileList* l = current->targetList();
     if (requiresMountedShare()) return 1;
     FXbool editing = FXSELID(sel) == ID_EDIT_WITH;
+    if (editing && rejectInArchive()) return 1;
     l->setFocus();
 
     if (l->getNumSelectedItems() == 0)
@@ -6701,7 +6802,8 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
         {
             if (l->isItemSelected(u))
             {
-                FXString pathname = l->getItemPathname(u);
+                FXString pathname = openablePath(l->getItemPathname(u));
+                if (pathname.empty()) return 1;
                 fullcmd += " " + xf_quote(pathname);
             }
         }
@@ -7191,7 +7293,7 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         FXString name = current->list->getItemPathname(itm);
         if ((num == 1) && archiveIsMount(name))
         {
-            new FXMenuCommand(menu, _("Close Archive Folder (save changes)"), miniunmounticon, current,
+            new FXMenuCommand(menu, _("Close Archive Mount"), miniunmounticon, current,
                               FilePanel::ID_ARCHIVE_CLOSE);
             new FXMenuSeparator(menu);
         }
@@ -7211,8 +7313,11 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
                       (ext2 == "tar.z");
         ArchiveMenuKind archiveKind = isfile && num == 1 ? archiveMenuKind(itemname) : MENU_NOT_ARCHIVE;
         const FXbool ar = archiveKind != MENU_NOT_ARCHIVE;
+        // Running, moving and linking are unavailable inside archive folders
+        const FXbool archiveSelection = ArchiveDirectory::handles(current->list->getDirectory()) ||
+                                        ArchiveDirectory::contains(current->list->getItemPathname(itm));
 
-        if (num == 1 && current->list->isItemDirectory(itm))
+        if (num == 1 && (current->list->isItemDirectory(itm) || current->list->isItemArchive(itm)))
         {
             new FXMenuCommand(menu, _("Open in New &Tab"), minifolderopenicon, current,
                               FilePanel::ID_OPEN_NEW_TAB);
@@ -7233,7 +7338,8 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
             }
             FXMenuPane* runmenu = new FileContextMenuPane(this, menu);
             ownedPanes.push_back(runmenu);
-            new FXMenuCascade(menu, _("R&un"), miniexecicon, runmenu);
+            FXMenuCascade* runcascade = new FXMenuCascade(menu, _("R&un"), miniexecicon, runmenu);
+            if (archiveSelection) runcascade->disable();
             new FXMenuCommand(runmenu, _("E&xecute"), miniexecicon, current, FilePanel::ID_EXECUTE);
             new FXMenuCommand(runmenu, _("Run from &Terminal"), minishellicon, current, FilePanel::ID_RUN_IN_TERMINAL);
             if (xf_administratorActionAvailable(num, current->list->getItemPathname(itm)))
@@ -7257,7 +7363,8 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         new FXMenuCommand(menu, _("Copy &Path"), minicopyicon, current, FilePanel::ID_COPYNAME_CLIPBOARD);
         FXMenuPane* movemenu = new FileContextMenuPane(this, menu);
         ownedPanes.push_back(movemenu);
-        new FXMenuCascade(menu, cascadeLabel(_("&Move to...")), minimoveicon, movemenu);
+        FXMenuCascade* movecascade = new FXMenuCascade(menu, cascadeLabel(_("&Move to...")), minimoveicon, movemenu);
+        if (archiveSelection) movecascade->disable();
         new FXMenuCommand(movemenu, _("Other Pane"), minimoveicon, current, ID_MOVE_OTHER_PANE);
         new FXMenuCommand(movemenu, _("Home"), minihomeicon, current, ID_FILE_MOVE_HOME);
         new FXMenuCommand(movemenu, _("Desktop"), minidesktopicon, current, ID_FILE_MOVE_DESKTOP);
@@ -7276,7 +7383,8 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         }
         FXMenuPane* linkmenu = new FileContextMenuPane(this, menu);
         ownedPanes.push_back(linkmenu);
-        new FXMenuCascade(menu, _("&Link"), minilinktoicon, linkmenu);
+        FXMenuCascade* linkcascade = new FXMenuCascade(menu, _("&Link"), minilinktoicon, linkmenu);
+        if (archiveSelection) linkcascade->disable();
         new FXMenuCommand(linkmenu, _("Other Pane"), minilinktoicon, current, ID_LINK_OTHER_PANE);
         new FXMenuSeparator(linkmenu);
         new FXMenuCommand(linkmenu, _("Choose Folder..."), minifoldericon, current, FilePanel::ID_FILE_SYMLINK);
@@ -7300,17 +7408,12 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
             new FXMenuCommand(menu, _("Install / Up&grade"), minipackageicon, current, ID_PKG_INSTALL);
             new FXMenuCommand(menu, _("Un&install"), minipackageicon, current, ID_PKG_UNINSTALL);
         }
-        // Open the archive as a folder, or close it if it is already open
+        // Archives mounted by older versions with archivemount can still be closed
         if (isfile && (num == 1) && archiveMountable(itemname))
         {
-            if (archiveMountedAt(current->list->getItemPathname(itm)).empty())
+            if (!archiveMountedAt(current->list->getItemPathname(itm)).empty())
             {
-                new FXMenuCommand(menu, _("Open Archive as &Folder"), minifoldericon, current,
-                                  FilePanel::ID_ARCHIVE_OPEN);
-            }
-            else
-            {
-                new FXMenuCommand(menu, _("Close Archive Folder (save changes)"), miniunmounticon, current,
+                new FXMenuCommand(menu, _("Close Archive Mount"), miniunmounticon, current,
                                   FilePanel::ID_ARCHIVE_CLOSE);
             }
         }
@@ -7478,6 +7581,7 @@ int FilePanel::readScriptDir(FXWindow* owner, FXMenuPane* scriptsmenu, FXString 
 long FilePanel::onCmdXTerm(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FXString terminal = xf_terminalprogram(getApp());
     if (terminal.empty() || !xf_existcommand(terminal))
     {
@@ -7517,6 +7621,19 @@ long FilePanel::onCmdCreateArchiveFromDrop(FXObject*, FXSelector, void* ptr)
 }
 
 
+// An archive that can't be read leaves the pane on the folder holding it
+long FilePanel::onArchiveFailed(FXObject*, FXSelector, void*)
+{
+    const FXString directory = list->getDirectory();
+    if (!ArchiveDirectory::handles(directory) || RemoteDirectory::error(directory).empty()) return 1;
+    list->setDirectory(ArchiveDirectory::realFolder(directory));
+    updatePath();
+    updateLocation();
+    if (current == this) dirpanel->setDirectory(list->getDirectory(), true);
+    return 1;
+}
+
+
 long FilePanel::onCmdExtractArchiveFromDrop(FXObject*, FXSelector, void* ptr)
 {
     if (!ptr)
@@ -7538,6 +7655,7 @@ long FilePanel::onCmdExtractArchiveFromDrop(FXObject*, FXSelector, void* ptr)
 void FilePanel::createArchiveFromDrop(const FXString& targetdir, const std::vector<FXString>& sources)
 {
     if (requiresMountedShare()) return;
+    if (rejectInArchive()) return;
     if (sources.empty())
     {
         MessageBox::warning(this, BOX_OK, _("Warning"), _("No files were selected to add to the archive"));
@@ -7637,6 +7755,7 @@ void FilePanel::createArchiveFromDrop(const FXString& targetdir, const std::vect
 void FilePanel::extractArchiveFromDrop(const FXString& targetdir, const FXString& archive)
 {
     if (requiresMountedShare()) return;
+    if (rejectInArchive()) return;
     if (!xf_isdirectory(targetdir))
     {
         MessageBox::error(this, BOX_OK, _("Error"), _("%s is not a folder"), targetdir.text());
@@ -7723,6 +7842,7 @@ void FilePanel::refreshPanelsShowing(const FXString& dir)
 long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     const FXString workdir = (actionlist && ptr) ? *static_cast<const FXString*>(ptr) : current->targetDirectory();
     int ret;
@@ -7909,6 +8029,7 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
 long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     FXString name, ext1, ext2, cmd, dir, archive;
     File* f;
@@ -8034,6 +8155,7 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     FXString name, pathname, ext1, ext2, cmd, dirname, dirpath, cdir;
     File* f;
@@ -8168,6 +8290,7 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
 long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     FXString name, ext1, ext2, cmd, cdir;
     File* f;
@@ -8277,6 +8400,7 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
 long FilePanel::onCmdPkgInstall(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FXString name, path, cmd, dir;
     File* f;
 
@@ -8324,6 +8448,7 @@ long FilePanel::onCmdPkgInstall(FXObject*, FXSelector, void*)
 long FilePanel::onCmdPkgUninstall(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FXString name, cmd, dir, cdir;
     File* f;
 
@@ -8543,6 +8668,7 @@ long FilePanel::onUpdToggleThumbnails(FXObject* sender, FXSelector sel, void* pt
 long FilePanel::onCmdRunScript(FXObject* sender, FXSelector, void* ptr)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(sender);
     if (!command || command->getHelpText().empty())
@@ -8705,6 +8831,7 @@ long FilePanel::onCmdMount(FXObject*, FXSelector sel, void*)
         return 1;
     }
     if (RemoteDirectory::isServer(dir) && requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
 
     current->list->setFocus();
     if (FXSELID(sel) == ID_UMOUNT && dir == ROOTDIR)
@@ -8821,156 +8948,11 @@ long FilePanel::onCmdMount(FXObject*, FXSelector sel, void*)
 }
 
 
-// Open an archive as a folder (needs archivemount)
-long FilePanel::onCmdArchiveOpen(FXObject*, FXSelector, void*)
-{
-    if (requiresMountedShare()) return 1;
-    current->list->setFocus();
-
-    FXString archive;
-    for (int u = 0; u < current->list->getNumItems(); u++)
-    {
-        if (current->list->isItemSelected(u))
-        {
-            archive = current->list->getItemPathname(u);
-        }
-    }
-    if (archive.empty() || xf_isdirectory(archive))
-    {
-        return 0;
-    }
-
-    FXString program = archiveFindProgram("archivemount");
-    if (program.empty())
-    {
-        FXuint answer = MessageBox::question(this, BOX_YES_NO, _("Archive folder support"),
-            _("Opening an archive as a folder requires archivemount, which was not found on your system.\n\n"
-              "Install archivemount using your distribution's software manager, then try again.\n"
-              "Working FUSE support is also required. You can still extract the archive without archivemount.\n\n"
-              "Open the archivemount installation page in your browser?\n"
-              "Swordfish will not download packages or install software."));
-        if (answer != BOX_CLICKED_YES) return 0;
-        const char* url = "https://github.com/cybernoid/archivemount#installation";
-        FXString opener = archiveFindProgram("xdg-open");
-        if (opener.empty())
-        {
-            MessageBox::error(this, BOX_OK, _("Error"),
-                              _("The browser launcher xdg-open was not found.\nOpen this address manually:\n%s"), url);
-            return 0;
-        }
-        FXString command = xf_hostcommand(xf_quote(opener) + " " + xf_quote(url));
-#ifdef STARTUP_NOTIFICATION
-        int result = runcmd(command, "xdg-open", ROOTDIR, startlocation, false, "");
-#else
-        int result = runcmd(command, ROOTDIR, startlocation);
-#endif
-        if (result < 0)
-            MessageBox::error(this, BOX_OK, _("Error"), _("Unable to launch the browser for %s"), url);
-        return 0;
-    }
-
-    // Already open, just show the folder
-    if (!archiveMountedAt(archive).empty())
-    {
-        current->list->boostRefresh();
-        return 1;
-    }
-
-    FXString unused, mountpoint;
-    archiveMountPoints(archive, unused, mountpoint);
-
-    FXbool created = false;
-    if (xf_existfile(mountpoint))
-    {
-        if (!xf_isdirectory(mountpoint) || !xf_isemptydir(mountpoint))
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't open archive, %s already exists"),
-                              mountpoint.text());
-            return 0;
-        }
-    }
-    else
-    {
-        if (mkdir(mountpoint.text(), 0755) < 0)
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't create folder %s: %s"), mountpoint.text(),
-                              strerror(errno));
-            return 0;
-        }
-        created = true;
-    }
-
-    // Entries without Unix ownership (e.g. Windows ISOs) are root-only 0400/0500;
-    // present them as the user's own so the mount is usable without root
-    FXbool isZip = archive.rafter('.', 1).lower() == "zip" || archiveSignature(archive) == "zip";
-    FXbool readOnly = !archiveWritable(archive) || isZip || access(archive.text(), W_OK) != 0;
-
-    FXString cmd = archiveHostEnv() + xf_quote(program) + " -o uid=" + FXStringVal((FXuint)getuid()) +
-                   ",gid=" + FXStringVal((FXuint)getgid());
-    if (readOnly)
-    {
-        cmd += " -o readonly";
-    }
-    cmd += " " + xf_quote(archive) + " " + xf_quote(mountpoint) + " 2>&1";
-
-    int ret = chdir(ROOTDIR);
-    if (ret < 0)
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"), ROOTDIR);
-        if (created)
-        {
-            rmdir(mountpoint.text());
-        }
-        return 0;
-    }
-
-    getApp()->beginWaitCursor();
-    File* f = new File(this, _("Open archive as folder..."), MOUNT);
-    f->create();
-
-    FXString output;
-    int status = -1;
-    f->mount(mountpoint, _("Please wait while opening archive:"), cmd, &output, &status);
-    delete f;
-
-    ret = chdir(startlocation.text());
-    getApp()->endWaitCursor();
-
-    if (status != 0 || !archiveIsMount(mountpoint))
-    {
-        if (created)
-        {
-            rmdir(mountpoint.text());
-        }
-        MessageBox::error(this, BOX_OK, _("Error"), _("Can't open archive %s: %s"), archive.text(),
-                          output.empty() ? _("unknown error") : output.trim().text());
-    }
-    else
-    {
-        // Show and select the new folder
-        current->list->boostRefresh();
-        if (readOnly && isZip)
-        {
-            MessageBox::information(this, BOX_OK, _("ZIP archive opened read-only"),
-                                    _("To protect your data, ZIP archives are always opened read-only.\n\n"
-                                      "Saving changes back into a ZIP archive can damage it: the archive "
-                                      "folder tool rewrites it in another format, so other programs can no "
-                                      "longer open it as a ZIP file.\n\n"
-                                      "You can browse it and drag or copy files out, but cannot add, edit, "
-                                      "rename, or delete files inside. To change its contents, extract it, make "
-                                      "your changes, then create a new archive."));
-        }
-    }
-
-    onCmdRefresh(0, 0, 0);
-    return 1;
-}
-
-
-// Close an archive folder, saving any changes to the archive
+// Close a legacy archivemount folder; archivemount saves any changes to the archive
 long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     current->list->setFocus();
 
     FXString target;
@@ -9042,12 +9024,12 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
     }
 
     getApp()->beginWaitCursor();
-    File* f = new File(this, _("Close archive folder..."), UNMOUNT);
+    File* f = new File(this, _("Close archive mount..."), UNMOUNT);
     f->create();
 
     FXString output;
     int status = -1;
-    f->mount(mountpoint, _("Closing archive folder, please wait:"), cmd, &output, &status);
+    f->mount(mountpoint, _("Closing archive mount, please wait:"), cmd, &output, &status);
     delete f;
 
     // Wait until archivemount has finished writing the archive (up to 10 minutes for large archives)
@@ -9077,7 +9059,7 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
 
     if (status != 0)
     {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Can't close archive folder %s: %s"), mountpoint.text(),
+        MessageBox::error(this, BOX_OK, _("Error"), _("Can't close archive mount %s: %s"), mountpoint.text(),
                           output.empty() ? _("unknown error") : output.trim().text());
     }
     else if (mountpoint.right(8) == "_archive")
@@ -9095,6 +9077,7 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
 // Update the Mount button
 long FilePanel::onUpdMount(FXObject* sender, FXSelector sel, void*)
 {
+    if (dimInArchive(sender)) return 1;
     FXString dir = mountTarget();
 
     FXbool enable = !dir.empty() && !xf_protectedmount(dir) &&
@@ -9116,6 +9099,7 @@ long FilePanel::onUpdMount(FXObject* sender, FXSelector sel, void*)
 // Update the Unmount button
 long FilePanel::onUpdUnmount(FXObject* sender, FXSelector sel, void*)
 {
+    if (dimInArchive(sender)) return 1;
     FXString dir = mountTarget();
 
     FXbool enable = !dir.empty() && !xf_protectedmount(dir) &&
@@ -9138,6 +9122,7 @@ long FilePanel::onUpdUnmount(FXObject* sender, FXSelector sel, void*)
 long FilePanel::onCmdPkgQuery(FXObject* sender, FXSelector sel, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     FXString cmd;
 
@@ -9242,6 +9227,7 @@ long FilePanel::onCmdPkgQuery(FXObject* sender, FXSelector sel, void*)
 // Update the package query menu
 long FilePanel::onUpdPkgQuery(FXObject* sender, FXSelector sel, void*)
 {
+    if (dimInArchive(sender)) return 1;
     // Menu item is disabled when nothing is selected or multiple selection
     // or when unique selection and the selected item is a directory
 
@@ -9277,6 +9263,7 @@ long FilePanel::onUpdPkgQuery(FXObject* sender, FXSelector sel, void*)
 long FilePanel::onCmdDirUsage(FXObject* sender, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
     FXString name, command, itemslist = " ";
     FXString cmd1 = "/usr/bin/du --apparent-size -k -s -0 -- ";
@@ -9744,6 +9731,7 @@ long FilePanel::onUpdUp(FXObject* sender, FXSelector, void*)
 // Update the paste button
 long FilePanel::onUpdPaste(FXObject* sender, FXSelector, void*)
 {
+    if (dimInArchive(sender)) return 1;
     if (RemoteDirectory::isServer(current->list->getDirectory()))
     {
         sender->handle(this, FXSEL(SEL_COMMAND, ID_DISABLE), NULL);
@@ -9857,6 +9845,11 @@ long FilePanel::onUpdPaste(FXObject* sender, FXSelector, void*)
 // Update menu items and toolbar buttons that are related to file operations
 long FilePanel::onUpdMenu(FXObject* sender, FXSelector sel, void*)
 {
+    if (FXSELID(sel) != ID_COPY_CLIPBOARD && FXSELID(sel) != ID_FILE_COPYTO && FXSELID(sel) != ID_FILE_COPY_HOME &&
+        FXSELID(sel) != ID_FILE_COPY_DESKTOP && dimInArchive(sender))
+    {
+        return 1;
+    }
     if (RemoteDirectory::isServer(current->list->getDirectory()))
     {
         sender->handle(this, FXSEL(SEL_COMMAND, ID_DISABLE), NULL);
@@ -9906,6 +9899,7 @@ long FilePanel::onUpdMenu(FXObject* sender, FXSelector sel, void*)
 // Update file delete menu item and toolbar button
 long FilePanel::onUpdFileDelete(FXObject* sender, FXSelector sel, void*)
 {
+    if (dimInArchive(sender)) return 1;
     if (RemoteDirectory::isServer(current->list->getDirectory()))
     {
         sender->handle(this, FXSEL(SEL_COMMAND, ID_DISABLE), NULL);
@@ -9942,6 +9936,7 @@ long FilePanel::onUpdFileDelete(FXObject* sender, FXSelector sel, void*)
 // Update move to trash menu item and toolbar button
 long FilePanel::onUpdFileTrash(FXObject* sender, FXSelector sel, void*)
 {
+    if (dimInArchive(sender)) return 1;
     if (RemoteDirectory::isServer(current->list->getDirectory()))
     {
         sender->handle(this, FXSEL(SEL_COMMAND, ID_DISABLE), NULL);
@@ -10004,6 +9999,7 @@ long FilePanel::onUpdFileTrash(FXObject* sender, FXSelector sel, void*)
 // Update restore from trash menu item and toolbar button
 long FilePanel::onUpdFileRestore(FXObject* sender, FXSelector sel, void*)
 {
+    if (dimInArchive(sender)) return 1;
     if (RemoteDirectory::isServer(current->list->getDirectory()))
     {
         sender->handle(this, FXSEL(SEL_COMMAND, ID_DISABLE), NULL);
@@ -10089,6 +10085,12 @@ long FilePanel::onUpdGoTrash(FXObject* sender, FXSelector sel, void*)
 // Update file open menu
 long FilePanel::onUpdOpen(FXObject* sender, FXSelector sel, void*)
 {
+    if ((FXSELID(sel) == ID_EDIT || FXSELID(sel) == ID_EDIT_WITH || FXSELID(sel) == ID_EXECUTE ||
+         FXSELID(sel) == ID_RUN_IN_TERMINAL) &&
+        dimInArchive(sender))
+    {
+        return 1;
+    }
     if (RemoteDirectory::isServer(current->list->getDirectory()))
     {
         const bool enabled = FXSELID(sel) == ID_OPEN && current->list->getNumSelectedItems() == 1;
@@ -10160,6 +10162,7 @@ long FilePanel::onUpdSelMult(FXObject* sender, FXSelector sel, void*)
 // Update the file compare menu item
 long FilePanel::onUpdCompare(FXObject* sender, FXSelector sel, void*)
 {
+    if (dimInArchive(sender)) return 1;
     // Menu item is enabled only when one file or folder is selected
     // or when two files or two folders are selected
     int num;
@@ -10193,6 +10196,7 @@ long FilePanel::onUpdCompare(FXObject* sender, FXSelector sel, void*)
 // Update Add to archive menu
 long FilePanel::onUpdAddToArch(FXObject* sender, FXSelector, void*)
 {
+    if (dimInArchive(sender)) return 1;
     // Menu item is disabled when nothing or ".." is selected
     int num, item;
 
@@ -10216,6 +10220,7 @@ long FilePanel::onUpdAddToArch(FXObject* sender, FXSelector, void*)
 // Update scripts menu item
 long FilePanel::onUpdRunScript(FXObject* sender, FXSelector, void*)
 {
+    if (dimInArchive(sender)) return 1;
     // Scripts can be run with no selected files.
     sender->handle(this, FXSEL(SEL_COMMAND, FXWindow::ID_ENABLE), NULL);
     return 1;
@@ -10225,6 +10230,7 @@ long FilePanel::onUpdRunScript(FXObject* sender, FXSelector, void*)
 // Update directory usage menu item
 long FilePanel::onUpdDirUsage(FXObject* sender, FXSelector, void*)
 {
+    if (dimInArchive(sender)) return 1;
     // Menu item is enabled only when at least two items are selected
     int num, item;
 

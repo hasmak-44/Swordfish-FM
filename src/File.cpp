@@ -40,6 +40,7 @@
 #include "TabButtons.h"
 #include "Transfer.h"
 #include "InputDialog.h"
+#include "ArchiveDirectory.h"
 
 
 // Delay before the progress bar should be shown (ms)
@@ -75,7 +76,47 @@ FXbool xf_hasTransferStarter()
 
 FXbool xf_startTransfer(FXWindow* owner, FXuint operation, const std::vector<TransferItem>& items)
 {
-    return transferStarter && transferStarter(owner, operation, items);
+    // Archive folders are read-only: their items can only be copied out
+    size_t inArchive = 0;
+    for (const TransferItem& item : items)
+    {
+        if (ArchiveDirectory::handles(item.target))
+        {
+            MessageBox::error(owner, BOX_OK, _("Error"), _("Archive folders are read-only."));
+            return false;
+        }
+        if (ArchiveDirectory::contains(item.source)) inArchive++;
+    }
+    if (inArchive == 0) return transferStarter && transferStarter(owner, operation, items);
+    if (operation != COPY)
+    {
+        MessageBox::error(owner, BOX_OK, _("Error"),
+                          _("Archive folders are read-only. Their items can only be copied."));
+        return false;
+    }
+    if (inArchive != items.size())
+    {
+        MessageBox::error(owner, BOX_OK, _("Error"),
+                          _("Items inside an archive can't be copied together with other items."));
+        return false;
+    }
+    // One extraction per target, keeping the original order
+    FXbool started = false;
+    std::vector<FXbool> done(items.size(), false);
+    for (size_t i = 0; i < items.size(); ++i)
+    {
+        if (done[i]) continue;
+        std::vector<FXString> sources;
+        for (size_t j = i; j < items.size(); ++j)
+            if (!done[j] && items[j].target == items[i].target)
+            {
+                sources.push_back(items[j].source);
+                done[j] = true;
+            }
+        if (!ArchiveDirectory::extract(owner, sources, items[i].target)) return started;
+        started = true;
+    }
+    return started;
 }
 
 FXbool xf_startDroppedTransfer(FXWindow* owner, FXuint operation, const FXString& uris,
@@ -104,6 +145,14 @@ FXbool xf_startDroppedTransfer(FXWindow* owner, FXuint operation, const FXString
     {
         MessageBox::error(owner, BOX_OK, _("Error"), _("The drop contains no files."));
         return false;
+    }
+    // Dragging out of an archive always copies
+    if (operation == MOVE)
+    {
+        FXbool archived = true;
+        for (const FXString& source : sources)
+            if (!ArchiveDirectory::contains(source)) archived = false;
+        if (archived) operation = COPY;
     }
     FXString target = directory;
     if (confirm)

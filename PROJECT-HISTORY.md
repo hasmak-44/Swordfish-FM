@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 6 December 2026, through bounded logs, remote Trash and
-cross-share drops (section 3.159).
+Last updated: 6 December 2026, through phase 1 of mount-free archive folders
+(section 3.161).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.143-3.159. Older beta and RC notes are
+9. For the latest state, read sections 3.143-3.161. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -5555,7 +5555,7 @@ light/dark, 780/1100 px, four-mode screenshot matrix passed independent review.
 
 Read-only archivemount is not enough: the mount remains visible to other
 file managers. Archive folders will become a private, mount-free view inside
-Swordfish. Nothing has been implemented yet.
+Swordfish. Phase 1 is implemented in section 3.161.
 
 - Backend: libarchive (7-Zip is not required). The portable bundle ships its
   own current libarchive; Debian 10's 3.3.3 lacks RAR5. Coverage includes
@@ -5575,6 +5575,97 @@ Swordfish. Nothing has been implemented yet.
 - Safety requirements: exact entry identity (newline and duplicate names), no
   path traversal or escaping symlinks, no implicit overwrite, explicit handling
   of encrypted/unsupported entries, batched selected extraction.
+
+### 3.161. Archive folders phase 1: read-only, libarchive, no mounts (6 December 2026, local work)
+
+Implements the design in 3.160. The Trash folder-size fix (`8bdc9d1`) was
+committed first and is pushed with this work; nothing is published.
+
+- `src/ArchiveDirectory.{h,cpp}` indexes an archive with libarchive (>= 3.4,
+  checked by `configure.ac`) and serves listings to `FileList`/`DirList`
+  under virtual paths `ARCHIVE/inner/path`. Nested archives (a `.deb`'s
+  `data.tar.xz`) are browsed as nested folders. Indexes are cached and evicted;
+  uncompressed sizes are remembered for the session (`knownSize`).
+- Names are sanitised like bsdtar: `..` entries are dropped, leading slashes
+  stripped. Symlinks are listed as links; escaping links are never followed.
+- Extraction streams into a hidden staging folder inside the destination
+  (`O_EXCL|O_NOFOLLOW`, umask applied, set-id bits dropped, symlinks last),
+  then moves items into place with `renameat2(RENAME_NOREPLACE)`. Existing
+  names are never overwritten: the user renames or skips. Cancel and failure
+  remove the staging folder. Encrypted entries report an error.
+- Plain text and mtree text are not treated as archives (libarchive would
+  accept them).
+- Inside an archive, Cut, Paste, Rename, Trash, Delete, Move and Link are
+  disabled; Copy, drag-copy and Open in New Tab work. Opening a file uses a
+  read-only (0444) temporary copy. Edit, Edit With, Run, Scripts, Compare,
+  Packages Query and the drop menu's Extract Here / Create Archive Here are
+  dimmed. Custom Actions treat an archive pane as non-local (no actions match,
+  and an archive opposite pane is not passed), so virtual paths never reach
+  commands. Folders inside an opened archive show their total size
+  (`ArchiveDirectory::folderTotals`). After the "Archive folder loading
+  failed" error, the pane returns to the folder holding the archive
+  (`FileList` posts a chore and forwards `SEL_CHORE` with its message ID, so
+  `swfw`, which links `FileList` without `FilePanel`, still builds).
+  Breadcrumbs inside an archive ignored clicks: `PathLinker::onUpdPath`
+  treated folders inside an archive as missing, so every GUI update rebuilt
+  the buttons and cancelled any press. It now accepts paths handled by
+  `ArchiveDirectory`.
+- Preferences > General > View archives as folders (default on). Turning it
+  off returns archive tabs to their real folder.
+- Legacy archivemount mounts are reported once at startup (logged as
+  `legacy-archive-mounts`) and keep the Close Archive Mount command. The old
+  Open Archive as Folder command and archivemount prompts were removed.
+- Related fixes found during smoke tests: disabled `FXMenuCascade` entries were
+  drawn embossed; `moderncontrols.cpp` mixed colour channels (`FXREDVAL`),
+  which changes the scrollbar grip shade in autumn-leaves, desert-canyon and
+  red-green-accessible-light; stand-alone popup menus (drop menu) now get
+  `themeImproveMenuContrast` through `xf_windowcolors`; the progress window no
+  longer covers questions.
+- Launch error logs (`/tmp/swordfish-launch-*`) leaked when Swordfish was
+  killed or crashed before the child was reaped. The file is now unlinked
+  right after `mkstemp` and kept as a close-on-exec fd that is read with
+  `pread` and closed on exit. `MessageBox` label text now
+  escapes `&`, which FOX treated as a hotkey marker (`>&2` showed as `>2`).
+  New `tests/run-launch-error-regression.sh` covers both; it failed before the
+  fix. The archive regression now creates its fixtures under the runner's
+  `TMPDIR`, so a failed assertion no longer leaves folders in `/tmp`.
+- The app and GUI test runners that link libarchive add `-pthread`
+  (`ARCHIVE_LIBS`); linking failed without it.
+- Benchmark (1.1 GB, 9,746 files): tar.gz 5.3 s (plus about 4 s indexing on
+  first open) against bsdtar 5.2-7.0 s and GNU tar 7.2-7.9 s; zip 6.5 s
+  against bsdtar 6.6-7.5 s and unzip 10.0 s. Extraction is as fast as external
+  archivers.
+- Tests: `tests/run-archive-folder-regression.sh` (traversal, links, umask,
+  set-id, no-overwrite, rename, text rejection, 7z, nested `.deb`, encrypted
+  zip, preference off). `tests/search-window-regression.cpp` was updated for
+  the removed archivemount commands; `tests/custom-actions-ui-regression.cpp`
+  checks that Custom Actions never receive archive paths, that archive
+  breadcrumbs keep their forward crumbs, and that an unreadable archive
+  returns the pane to its folder (all fail without the fixes). Seven GUI test runners now link gio-2.0 and libarchive. All
+  regressions pass.
+- Portable: the container builds libarchive 3.8.11 (sha256-pinned) without
+  writer tools, ACLs, xattrs, libxml2 or crypto libraries. Debian 10's zstd 1.3.8
+  is too old for libarchive 3.8, so zstd 1.6.0 (sha256-pinned) is built static
+  and linked into libarchive, keeping `.tar.zst` and zstd `.deb` support.
+
+Open questions and observations for the user:
+
+- Phase 2 (editing with Save As, never overwrite) is not started.
+- The default 100 px Size column truncates long sizes; list rows stop short of
+  the right edge and add a horizontal scrollbar; at 780 px the sidebar
+  free-space text loses its unit; the status bar counts `..` as a folder.
+- `.tar.xz` is labelled "XZip Archive" by the existing file associations.
+- Real-machine verification of the remote Trash work (3.159) is still pending.
+- `src/Transfer.cpp` creates one empty `flock` file per transferred path in
+  `/tmp/swordfish-transfer-<uid>` and never removes them (predates phase 1;
+  466 had accumulated here). A safe fix needs an unlink-and-recheck lock
+  protocol; awaiting a decision.
+- An unreadable archive still shows a folder expander until it is opened
+  (its contents are only read on demand).
+- `swordfish file.zip` on the command line opens the archive with the default
+  application and quits (inherited behaviour for file arguments); only paths
+  inside an archive open as folders. Decide whether archive files should open
+  as folders instead.
 
 ## 4. The archive-command / false idle-timeout bug
 

@@ -34,6 +34,10 @@ PKG_CHECK_MODULES([PREVIEW], [gio-2.0])
 PKG_CHECK_MODULES([PREVIEW_WORKER], [gdk-pixbuf-2.0 librsvg-2.0 poppler-glib cairo gio-2.0 libwebp libraw_r])
 CPPFLAGS="$CPPFLAGS $PREVIEW_CFLAGS"
 LIBS="$LIBS $PREVIEW_LIBS"
+PKG_CHECK_MODULES([ARCHIVE], [libarchive >= 3.4])
+CPPFLAGS="$CPPFLAGS $ARCHIVE_CFLAGS"
+# Archive reading runs in worker threads; glibc before 2.34 keeps pthread in a separate library
+ARCHIVE_LIBS="$ARCHIVE_LIBS -pthread"
 AC_PATH_PROG([FFMPEGTHUMBNAILER], [ffmpegthumbnailer])
 AS_IF([test -z "$FFMPEGTHUMBNAILER"],
       [AC_MSG_ERROR([ffmpegthumbnailer is required for video previews])])

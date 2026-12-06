@@ -1,5 +1,6 @@
 #include "config.h"
 #include "RemoteDirectory.h"
+#include "ArchiveDirectory.h"
 #include "AppLogger.h"
 #include "xfeutils.h"
 #include "DialogBox.h"
@@ -656,6 +657,8 @@ void RemoteQueue::showDownloadProgress()
 
 FXbool RemoteDirectory::handles(const FXString& path)
 {
+    // Archive folders come first: an archive on a GVFS share is still read in process
+    if (ArchiveDirectory::handles(path)) return true;
     if (isServer(path)) return true;
     // Only mounted GVFS descendants use the new loader; ordinary filesystems stay unchanged.
     int gvfs = path.find("/gvfs/");
@@ -681,6 +684,7 @@ FXbool RemoteDirectory::isServer(const FXString& path)
 const std::vector<RemoteDirectory::Entry>& RemoteDirectory::entries(
     FXApp* app, const FXString& path, FXObject* object, FXSelector selector)
 {
+    if (ArchiveDirectory::handles(path)) return ArchiveDirectory::entries(app, path, object, selector);
     queue.app = app;
     Listing& listing = queue.listings[key(path)];
     FXbool found = false;
@@ -693,12 +697,14 @@ const std::vector<RemoteDirectory::Entry>& RemoteDirectory::entries(
 
 FXbool RemoteDirectory::loading(const FXString& path)
 {
+    if (ArchiveDirectory::handles(path)) return ArchiveDirectory::loading(path);
     auto it = queue.listings.find(key(path));
     return it != queue.listings.end() && !it->second.completed;
 }
 
 FXbool RemoteDirectory::loading(FXObject* object)
 {
+    if (ArchiveDirectory::loading(object)) return true;
     for (const auto& pair : queue.listings)
         if (!pair.second.completed)
             for (const Watch& watch : pair.second.watchers)
@@ -708,12 +714,14 @@ FXbool RemoteDirectory::loading(FXObject* object)
 
 FXString RemoteDirectory::error(const FXString& path)
 {
+    if (ArchiveDirectory::handles(path)) return ArchiveDirectory::error(path);
     auto it = queue.listings.find(key(path));
     return it == queue.listings.end() ? FXString::null : it->second.diagnostic;
 }
 
 void RemoteDirectory::refresh(const FXString& path)
 {
+    if (ArchiveDirectory::handles(path)) return ArchiveDirectory::refresh(path);
     auto it = queue.listings.find(key(path));
     if (it != queue.listings.end() && it->second.completed)
     {
@@ -724,6 +732,7 @@ void RemoteDirectory::refresh(const FXString& path)
 
 void RemoteDirectory::release(FXObject* object, const FXString& subtree)
 {
+    ArchiveDirectory::release(object, subtree);
     const std::string root = subtree.empty() ? "" : key(subtree);
     for (auto it = queue.listings.begin(); it != queue.listings.end();)
     {

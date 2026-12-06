@@ -37,6 +37,7 @@
 #include "BackgroundImage.h"
 #include <set>
 #include "ProfileBackup.h"
+#include "ArchiveDirectory.h"
 
 extern FXString execpath;
 
@@ -1257,6 +1258,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
                                      ID_FILE_TOOLTIPS);
     relativeresize = new FXCheckButton(group, _("Relative resizing of file lists") + FXString(" "), this,
                                        ID_RELATIVE_RESIZE);
+    archivefolders = new FXCheckButton(group, _("View archives as folders (read-only)") + FXString(" "));
     FXGroupBox* addressModeGroup = new FXGroupBox(addressAndScripts, _("Default address bar mode"),
                                                    GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
     FXHorizontalFrame* addressModeRow = new FXHorizontalFrame(addressModeGroup, LAYOUT_FILL_X | FRAME_NONE,
@@ -1588,6 +1590,8 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
                             LIST_BROWSESELECT | LAYOUT_FILL_X | LAYOUT_FILL_Y);
     backuplist->setNumVisible(6);
     fillBackupList();
+
+    archivefolders->setCheck(ArchiveDirectory::enabled());
 
     FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
     trashcan->setCheck(use_trash_can);
@@ -4583,6 +4587,22 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     getApp()->reg().writeUnsignedEntry("OPTIONS", "auto_save_layout", autosave->getCheck());
     getApp()->reg().writeUnsignedEntry("SETTINGS", "save_win_pos", savewinpos->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "use_trash_can", trashcan->getCheck());
+    getApp()->reg().writeUnsignedEntry("OPTIONS", "view_archives_as_folders", archivefolders->getCheck());
+    if (!archivefolders->getCheck() && ArchiveDirectory::enabled())
+    {
+        // Panels showing an archive's contents go back to the folder that holds the archive
+        XFileExplorer* explorer = static_cast<XFileExplorer*>(mainWindow);
+        FilePanel* panels[] = {explorer->getLeftPanel(), explorer->getRightPanel()};
+        for (FilePanel* panel : panels)
+        {
+            if (panel && ArchiveDirectory::handles(panel->getDirectory()))
+            {
+                panel->setDirectory(ArchiveDirectory::realFolder(panel->getDirectory()));
+                panel->updatePath();
+            }
+        }
+    }
+    ArchiveDirectory::setEnabled(archivefolders->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "use_trash_bypass", trashbypass->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "ask_before_copy", ask->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "verify_copy", verify_copy->getCheck());
@@ -4858,6 +4878,7 @@ long PreferencesBox::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
 
     // First tab - General options
     trashcan->setCheck(trashcan_prev);
+    archivefolders->setCheck(archivefolders_prev);
     trashbypass->setCheck(trashbypass_prev);
     autosave->setCheck(autosave_prev);
     savewinpos->setCheck(savewinpos_prev);
@@ -5088,6 +5109,7 @@ void PreferencesBox::rememberPreferences()
     restoreprogramsettings = false;
     // First tab - Options
     trashcan_prev = trashcan->getCheck();
+    archivefolders_prev = archivefolders->getCheck();
     trashbypass_prev = trashbypass->getCheck();
     autosave_prev = autosave->getCheck();
     savewinpos_prev = savewinpos->getCheck();

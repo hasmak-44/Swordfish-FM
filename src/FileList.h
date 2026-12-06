@@ -54,7 +54,8 @@ protected:
         CHARDEV      = 512,                        // Character special item
         BLOCKDEV     = 1024,                       // Block special item
         FIFO         = 2048,                       // FIFO item
-        SOCK         = 4096                        // Socket item
+        SOCK         = 4096,                       // Socket item
+        ARCHIVE      = 8192                        // Archive file shown as a folder
     };
 public:
     // Constructor
@@ -73,6 +74,18 @@ public:
     FXbool isDirectory() const
     {
         return (state & FOLDER) != 0;
+    }
+
+    // Return true if this is an archive file shown as a folder
+    FXbool isArchive() const
+    {
+        return (state & ARCHIVE) != 0;
+    }
+
+    // Folders and archive folders sort together
+    FXbool isFolderLike() const
+    {
+        return (state & (FOLDER | ARCHIVE)) != 0;
     }
 
     // Return true if this is an executable item
@@ -178,6 +191,7 @@ protected:
     int thumbnailHidden = 0;                            // Files not shown by the Thumbnails view
     FXulong previewRevision = 0;
     FXbool remoteBusy = false;
+    FXbool archiveFolders = false;                      // Show archive files as expandable folders
     FXbool remoteChangedPending = false;
     FXString remoteError;
     void updateRemoteBusy();
@@ -281,6 +295,7 @@ public:
     long onCmdRefreshTimer(FXObject*, FXSelector, void*);
     long onSearchSortTimer(FXObject*, FXSelector, void*);
     long onRemoteChanged(FXObject*, FXSelector, void*);
+    long onArchiveFailed(FXObject*, FXSelector, void*);
     long onLeftBtnPress(FXObject*, FXSelector, void*);
     long onLeftBtnRelease(FXObject*, FXSelector, void*);
     long onRightBtnPress(FXObject*, FXSelector, void*);
@@ -521,6 +536,7 @@ public:
         ID_DRAG_ARCHIVE,
         ID_DRAG_EXTRACT,
         ID_SEARCH_SORT,
+        ID_ARCHIVE_FAILED,
         ID_LAST
     };
 public:
@@ -606,6 +622,12 @@ public:
 
     // Return true if item is a directory
     FXbool isItemDirectory(int index) const;
+    FXbool isItemArchive(int index) const;
+    // File panels browse archives as folders; file dialogs keep them as files
+    void setArchiveFolders(FXbool value)
+    {
+        archiveFolders = value;
+    }
 
     // Return true if item is a file
     FXbool isItemFile(int index) const;

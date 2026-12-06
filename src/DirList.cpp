@@ -22,6 +22,7 @@
 #include "DirList.h"
 #include "AppLogger.h"
 #include "RemoteDirectory.h"
+#include "ArchiveDirectory.h"
 
 
 #define SELECT_MASK    (TREELIST_SINGLESELECT | TREELIST_BROWSESELECT)
@@ -683,6 +684,9 @@ long DirList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
     // This is done before displaying the popup menu to fix a drag and drop problem with konqueror and dolphin file managers
     FXbool dnd = !xdsdrop && getDNDData(FROM_DRAGNDROP, urilistType, data, len);
 
+    // Items inside an archive can only be copied out
+    const FXbool fromArchive = dnd && ArchiveDirectory::containsAny(FXString((const FXchar*)data, len));
+
     int xx, yy;
     DirItem* item = NULL;
 
@@ -701,10 +705,16 @@ long DirList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
         int x, y;
         getRoot()->getCursorPosition(x, y, state);
         new FXMenuCommand(&menu, _("Copy Here"), minicopyicon, this, DirList::ID_DRAG_COPY);
-        new FXMenuCommand(&menu, _("Move Here"), minimoveicon, this, DirList::ID_DRAG_MOVE);
-        new FXMenuCommand(&menu, _("Link Here"), minilinktoicon, this, DirList::ID_DRAG_LINK);
+        FXMenuCommand* moveHere = new FXMenuCommand(&menu, _("Move Here"), minimoveicon, this, DirList::ID_DRAG_MOVE);
+        FXMenuCommand* linkHere = new FXMenuCommand(&menu, _("Link Here"), minilinktoicon, this, DirList::ID_DRAG_LINK);
+        if (fromArchive)
+        {
+            moveHere->disable();
+            linkHere->disable();
+        }
         new FXMenuSeparator(&menu);
         new FXMenuCommand(&menu, _("Cancel"), NULL, this, DirList::ID_DRAG_REJECT);
+        xf_windowcolors(&menu);
         menu.create();
         menu.popup(NULL, x, y);
         getApp()->runModalWhileShown(&menu);
@@ -759,6 +769,19 @@ long DirList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
             num = num - 1;
         }
 
+        if (fromArchive && dropaction == DRAG_LINK)
+        {
+            MessageBox::error(this, BOX_OK, _("Error"),
+                              _("Archive folders are read-only. Their items can only be copied."));
+            dropFinished(DRAG_REJECT);
+            FXFREE(&data);
+            if (item) item->setSelected(FALSE);
+            return 0;
+        }
+        if (fromArchive && dropaction == DRAG_MOVE)
+        {
+            dropaction = DRAG_COPY;
+        }
         if ((dropaction == DRAG_COPY || dropaction == DRAG_MOVE) && xf_hasTransferStarter())
         {
             FXbool confirm = (!confirm_dnd || ctrlshiftkey) && ask_before_copy && showdialog;
@@ -2412,8 +2435,13 @@ void DirList::setDirectory(const FXString& pathname, FXbool notify)
     const FXlong started = FXThread::time();
     if (!pathname.empty())
     {
-        remoteTarget = RemoteDirectory::handles(pathname) ? pathname : FXString::null;
         FXString path = FXPath::absolute(getItemPathname((TreeItem*)currentitem), pathname);
+        // Archive files are not tree folders, so the tree shows the folder that holds the archive
+        if (ArchiveDirectory::handles(path))
+        {
+            path = ArchiveDirectory::realFolder(path);
+        }
+        remoteTarget = RemoteDirectory::handles(path) ? path : FXString::null;
 
         while (!RemoteDirectory::handles(path) && !FXPath::isTopDirectory(path) && !xf_isdirectory(path))
         {

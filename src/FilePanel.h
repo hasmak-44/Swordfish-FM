@@ -238,7 +238,6 @@ public:
 #if defined(linux)
         ID_MOUNT,
         ID_UMOUNT,
-        ID_ARCHIVE_OPEN,
         ID_ARCHIVE_CLOSE,
         ID_PKG_QUERY,
         ID_PKG_INSTALL,
@@ -262,6 +261,7 @@ public:
     long onUpdZoom(FXObject*, FXSelector, void*);
     long onCmdCreateArchiveFromDrop(FXObject*, FXSelector, void*);
     long onCmdExtractArchiveFromDrop(FXObject*, FXSelector, void*);
+    long onArchiveFailed(FXObject*, FXSelector, void*);
     long onClipboardGained(FXObject*, FXSelector, void*);
     long onClipboardLost(FXObject*, FXSelector, void*);
     long onClipboardRequest(FXObject*, FXSelector, void*);
@@ -292,6 +292,7 @@ public:
     long onCmdOpenNewTab(FXObject*, FXSelector, void*);
     long onUpdOpenNewTab(FXObject*, FXSelector, void*);
     long onCmdOtherPane(FXObject*, FXSelector, void*);
+    long onUpdNewItem(FXObject*, FXSelector, void*);
     long onUpdOtherPane(FXObject*, FXSelector, void*);
     TabButtons* getTabButtons() const
     {
@@ -316,6 +317,9 @@ public:
     int resolveNetworkPath(const FXString& text, FXString& localpath, FXbool savepassword = false);
     void openServerShares(const FXString& host);
     FXbool requiresMountedShare();
+    FXbool rejectInArchive(FXbool selection = true);
+    FXbool dimInArchive(FXObject* sender);
+    FXString openablePath(const FXString& path);
     void openMediaItem(FXint index);
     void playMediaStream(const FXString& name, const FXString& url);
     void launchMediaStream(const FXString& url, const FXString& command, FXbool hostApplication);
@@ -385,7 +389,6 @@ public:
 
 #if defined(linux)
     long onCmdMount(FXObject*, FXSelector, void*);
-    long onCmdArchiveOpen(FXObject*, FXSelector, void*);
     long onCmdArchiveClose(FXObject*, FXSelector, void*);
     long onUpdMount(FXObject*, FXSelector, void*);
     long onUpdUnmount(FXObject*, FXSelector, void*);

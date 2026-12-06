@@ -437,8 +437,8 @@ long FXButton::onPaint(FXObject*, FXSelector, void* ptr)
             // !!! Hack here !!!
             FXColor backcolor = backColor;
             FXuint rk = FXREDVAL(backcolor);
-            FXuint gk = FXREDVAL(backcolor);
-            FXuint bk = FXREDVAL(backcolor);
+            FXuint gk = FXGREENVAL(backcolor);
+            FXuint bk = FXBLUEVAL(backcolor);
 
             FXuint r = FXREDVAL(borderColor);
             FXuint g = FXGREENVAL(borderColor);
@@ -680,8 +680,8 @@ long FXCheckButton::onPaint(FXObject*, FXSelector, void* ptr)
             // !!! Hack here !!!
             FXColor backcolor = backColor;
             FXuint rk = FXREDVAL(backcolor);
-            FXuint gk = FXREDVAL(backcolor);
-            FXuint bk = FXREDVAL(backcolor);
+            FXuint gk = FXGREENVAL(backcolor);
+            FXuint bk = FXBLUEVAL(backcolor);
 
             FXuint r = FXREDVAL(borderColor);
             FXuint g = FXGREENVAL(borderColor);
@@ -1269,8 +1269,8 @@ long FXScrollBar::onPaint(FXObject*, FXSelector, void* ptr)
 
         // Compute scrollbar grip color, supporting dark theme
         FXuint rs = FXREDVAL(scrollbarcolor);
-        FXuint gs = FXREDVAL(scrollbarcolor);
-        FXuint bs = FXREDVAL(scrollbarcolor);
+        FXuint gs = FXGREENVAL(scrollbarcolor);
+        FXuint bs = FXBLUEVAL(scrollbarcolor);
 
         r = FXREDVAL(borderColor);
         g = FXGREENVAL(borderColor);
@@ -1645,8 +1645,8 @@ long FXRadioButton::onPaint(FXObject*, FXSelector, void* ptr)
             // !!! Hack here !!!
             FXColor backcolor = backColor;
             FXuint rk = FXREDVAL(backcolor);
-            FXuint gk = FXREDVAL(backcolor);
-            FXuint bk = FXREDVAL(backcolor);
+            FXuint gk = FXGREENVAL(backcolor);
+            FXuint bk = FXBLUEVAL(backcolor);
 
             FXuint r = FXREDVAL(borderColor);
             FXuint g = FXGREENVAL(borderColor);
@@ -2512,8 +2512,8 @@ void FXFrame::drawDoubleRaisedRectangle(FXDCWindow& dc, FXint x, FXint y, FXint 
     // !!! Hack here !!!
     FXColor backcolor = backColor;
     FXuint rk = FXREDVAL(backcolor);
-    FXuint gk = FXREDVAL(backcolor);
-    FXuint bk = FXREDVAL(backcolor);
+    FXuint gk = FXGREENVAL(backcolor);
+    FXuint bk = FXBLUEVAL(backcolor);
 
     // Dark theme
     if ((rk + gk + bk) / 3 < DARK_COLOR_THRESHOLD)
@@ -2593,8 +2593,8 @@ long FXMenuRadio::onPaint(FXObject*, FXSelector, void* ptr)
             // !!! Hack here !!!
             FXColor backcolor = backColor;
             FXuint rk = FXREDVAL(backcolor);
-            FXuint gk = FXREDVAL(backcolor);
-            FXuint bk = FXREDVAL(backcolor);
+            FXuint gk = FXGREENVAL(backcolor);
+            FXuint bk = FXBLUEVAL(backcolor);
 
             FXColor bordercolor = hiliteColor;
             FXuint r = FXREDVAL(bordercolor);
@@ -2751,8 +2751,8 @@ long FXMenuCheck::onPaint(FXObject*, FXSelector, void* ptr)
             // !!! Hack here !!!
             FXColor backcolor = backColor;
             FXuint rk = FXREDVAL(backcolor);
-            FXuint gk = FXREDVAL(backcolor);
-            FXuint bk = FXREDVAL(backcolor);
+            FXuint gk = FXGREENVAL(backcolor);
+            FXuint bk = FXBLUEVAL(backcolor);
 
             FXColor bordercolor = hiliteColor;
             FXuint r = FXREDVAL(bordercolor);
@@ -3765,8 +3765,8 @@ long FXSeparator::onPaint(FXObject*, FXSelector, void* ptr)
     // !!! Hack here !!!
     FXColor backcolor = backColor;
     FXuint rk = FXREDVAL(backcolor);
-    FXuint gk = FXREDVAL(backcolor);
-    FXuint bk = FXREDVAL(backcolor);
+    FXuint gk = FXGREENVAL(backcolor);
+    FXuint bk = FXBLUEVAL(backcolor);
 
     FXuint r = FXREDVAL(borderColor);
     FXuint g = FXGREENVAL(borderColor);
@@ -3871,8 +3871,8 @@ long FXMenuCommand::onPaint(FXObject*, FXSelector, void* ptr)
             // !!! Hack here !!!
             FXColor backcolor = backColor;
             FXuint rk = FXREDVAL(backcolor);
-            FXuint gk = FXREDVAL(backcolor);
-            FXuint bk = FXREDVAL(backcolor);
+            FXuint gk = FXGREENVAL(backcolor);
+            FXuint bk = FXBLUEVAL(backcolor);
 
             FXColor bordercolor = hiliteColor;
             FXuint r = FXREDVAL(bordercolor);
@@ -4009,6 +4009,97 @@ long FXMenuCommand::onPaint(FXObject*, FXSelector, void* ptr)
 
 
 //
+// Hack of FXMenuCascade
+//
+
+// Draw disabled cascades like disabled menu commands, with the same icon blending
+
+// Handle repaint
+long FXMenuCascade::onPaint(FXObject*, FXSelector, void* ptr)
+{
+    FXEvent* ev = (FXEvent*)ptr;
+    FXDCWindow dc(this, ev);
+    FXint xx = LEADSPACE, yy;
+    const FXbool active = isEnabled() && isActive();
+    const FXColor fill = active ? selbackColor : backColor;
+    FXColor text = active ? seltextColor : textColor;
+
+    if (!isEnabled())
+    {
+        FXuint rk = FXREDVAL(backColor);
+        FXuint gk = FXGREENVAL(backColor);
+        FXuint bk = FXBLUEVAL(backColor);
+        FXuint r = FXREDVAL(hiliteColor);
+        FXuint g = FXGREENVAL(hiliteColor);
+        FXuint b = FXBLUEVAL(hiliteColor);
+        if ((rk + gk + bk) / 3 < DARK_COLOR_THRESHOLD)
+        {
+            text = FXRGB(FXMIN(1.1 * r, 255), FXMIN(1.1 * g, 255), FXMIN(1.1 * b, 255));
+        }
+        else
+        {
+            text = hiliteColor;
+        }
+    }
+    else if (icon)
+    {
+        FXColor* tmpdata;
+        FXuint w = icon->getWidth();
+        FXuint h = icon->getHeight();
+
+        // Save original pixels
+        if (!FXMEMDUP(&tmpdata, icon->getData(), FXColor, w * h))
+        {
+            throw FXMemoryException(_("Unable to load image"));
+        }
+
+        // Blend to the color behind the icon
+        icon->blend(fill);
+        icon->render();
+
+        // Restore original pixels
+        icon->setData(tmpdata, IMAGE_KEEP | IMAGE_OWNED, w, h);
+    }
+
+    dc.setForeground(fill);
+    dc.fillRectangle(0, 0, width, height);
+    if (icon)
+    {
+        if (isEnabled())
+        {
+            dc.drawIcon(icon, 3, (height - icon->getHeight()) / 2);
+        }
+        else
+        {
+            dc.drawIconSunken(icon, 3, (height - icon->getHeight()) / 2);
+        }
+        if (icon->getWidth() + 5 > xx)
+        {
+            xx = icon->getWidth() + 5;
+        }
+    }
+
+    // Disabled text is drawn one pixel lower and right, as in FXMenuCommand
+    const FXint shift = isEnabled() ? 0 : 1;
+    dc.setForeground(text);
+    if (!label.empty())
+    {
+        yy = font->getFontAscent() + (height - font->getFontHeight()) / 2;
+        dc.setFont(font);
+        dc.drawText(xx + shift, yy + shift, label);
+        if (0 <= hotoff)
+        {
+            dc.fillRectangle(xx + font->getTextWidth(&label[0], hotoff) + shift, yy + 1 + shift,
+                             font->getTextWidth(&label[hotoff], wclen(&label[hotoff])), 1);
+        }
+    }
+    yy = (height - 8) / 2;
+    drawTriangle(dc, width - TRAILSPACE + 4, yy, width - TRAILSPACE + 4 + 6, yy + 8);
+    return 1;
+}
+
+
+//
 // Hack of FXLabel
 //
 
@@ -4062,8 +4153,8 @@ long FXLabel::onPaint(FXObject*, FXSelector, void* ptr)
             // !!! Hack here !!!
             FXColor backcolor = backColor;
             FXuint rk = FXREDVAL(backcolor);
-            FXuint gk = FXREDVAL(backcolor);
-            FXuint bk = FXREDVAL(backcolor);
+            FXuint gk = FXGREENVAL(backcolor);
+            FXuint bk = FXBLUEVAL(backcolor);
 
             FXuint r = FXREDVAL(borderColor);
             FXuint g = FXGREENVAL(borderColor);
@@ -4169,8 +4260,8 @@ long FXGroupBox::onPaint(FXObject*, FXSelector, void* ptr)
                 // !!! Hack here !!!
                 FXColor backcolor = backColor;
                 FXuint rk = FXREDVAL(backcolor);
-                FXuint gk = FXREDVAL(backcolor);
-                FXuint bk = FXREDVAL(backcolor);
+                FXuint gk = FXGREENVAL(backcolor);
+                FXuint bk = FXBLUEVAL(backcolor);
 
                 FXuint r = FXREDVAL(borderColor);
                 FXuint g = FXGREENVAL(borderColor);
@@ -4214,8 +4305,8 @@ long FXDragCorner::onPaint(FXObject*, FXSelector, void* ptr)
     // !!! Hack here !!!
     FXColor backcolor = backColor;
     FXuint rk = FXREDVAL(backcolor);
-    FXuint gk = FXREDVAL(backcolor);
-    FXuint bk = FXREDVAL(backcolor);
+    FXuint gk = FXGREENVAL(backcolor);
+    FXuint bk = FXBLUEVAL(backcolor);
 
     FXColor bordercolor = getApp()->borderColor;
     FXuint r = FXREDVAL(bordercolor);

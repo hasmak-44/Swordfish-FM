@@ -43,7 +43,7 @@ g++ -std=gnu++11 "${configured_flags[@]}" -I"$root/src" -I"$root" $(fox-config -
     "$root/tests/theme-workflow-regression.cpp" "$scratch/main.o" "${objects[@]}" \
     "$root/st/x.o" "$root/st/st.o" "$root"/libsn/*.o \
     -lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype -lXft -lxcb -lxcb-util \
-    -lX11-xcb "${randr_libs[@]}" $(pkg-config --libs gio-2.0) -o "$scratch/usr/bin/swordfish"
+    -lX11-xcb "${randr_libs[@]}" $(pkg-config --libs gio-2.0 libarchive) -pthread -o "$scratch/usr/bin/swordfish"
 runner=()
 if [[ ${SWORDFISH_TEST_DEBUG:-0} == 1 ]]; then
     runner=(gdb --batch -ex run -ex bt --args)

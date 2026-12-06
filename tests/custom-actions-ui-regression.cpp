@@ -4,6 +4,8 @@
 #include <FXPNGIcon.h>
 #include <FXJPGIcon.h>
 #include <X11/Xlib.h>
+#include <archive.h>
+#include <archive_entry.h>
 #include "SystemIcons.h"
 #include "xfeutils.h"
 #include "CustomActionsUI.h"
@@ -632,6 +634,24 @@ public:
     {
         FXTopWindow* window = dialog(app, title);
         assert(window); click(window, button); return 1;
+    }
+};
+
+// Waits for a dialog that appears after background work, then dismisses it
+class DismissWhenShown : public FXObject
+{
+    FXApp& app;
+    const char* title;
+    const char* button;
+public:
+    FXbool seen = false;
+    DismissWhenShown(FXApp& application, const char* caption, const char* text) :
+        app(application), title(caption), button(text) {}
+    long handle(FXObject*, FXSelector, void*)
+    {
+        FXTopWindow* window = dialog(app, title);
+        if (!window) { app.addTimeout(this, 1, 50); return 1; }
+        seen = true; click(window, button); return 1;
     }
 };
 
@@ -3397,6 +3417,70 @@ int main(int argc, char** argv)
     assert(ctx.directory == fixture && ctx.opposite == fixture + "/other" && ctx.paths.size() == 2);
     right->setActive();
     assert(actions->context().directory == fixture + "/other");
+    {
+        FXString zip = fixture + "/other/actions.zip";
+        struct archive* writer = archive_write_new();
+        assert(archive_write_set_format_zip(writer) == ARCHIVE_OK);
+        assert(archive_write_open_filename(writer, zip.text()) == ARCHIVE_OK);
+        struct archive_entry* entry = archive_entry_new();
+        archive_entry_set_pathname(entry, "inside.txt");
+        archive_entry_set_filetype(entry, AE_IFREG);
+        archive_entry_set_perm(entry, 0644);
+        archive_entry_set_size(entry, 2);
+        assert(archive_write_header(writer, entry) == ARCHIVE_OK);
+        assert(archive_write_data(writer, "hi", 2) == 2);
+        archive_entry_clear(entry);
+        archive_entry_set_pathname(entry, "sub/deep.txt");
+        archive_entry_set_filetype(entry, AE_IFREG);
+        archive_entry_set_perm(entry, 0644);
+        archive_entry_set_size(entry, 2);
+        assert(archive_write_header(writer, entry) == ARCHIVE_OK);
+        assert(archive_write_data(writer, "hi", 2) == 2);
+        archive_entry_free(entry);
+        assert(archive_write_close(writer) == ARCHIVE_OK);
+        archive_write_free(writer);
+        right->setDirectory(zip); right->updatePath(); right->getList()->scan(true);
+        assert(right->getDirectory() == zip);
+        FileList* rlist = right->getList();
+        for (int tries = 0; tries < 50 && rlist->getNumItems() < 2; ++tries) { pump(app, 100); rlist->scan(true); }
+        for (int i = 0; i < rlist->getNumItems(); ++i)
+        { if (rlist->getItemFilename(i) == "inside.txt") { rlist->selectItem(i); } }
+        CustomActionContext inside = actions->context();
+        assert(!inside.local && inside.opposite == fixture && inside.paths.size() == 1);
+        for (const CustomAction& item : actions->model.items) { assert(!actions->model.matches(item, inside)); }
+        left->setActive();
+        assert(actions->context().local && actions->context().opposite.empty());
+        // Breadcrumbs inside an archive must survive GUI updates, or presses on them are lost
+        right->onCmdTogglePathMode(NULL, 0, NULL);
+        pump(app, 100);
+        checkAddressBarMode(right, true);
+        PathLinker* crumbs = widgets<PathLinker>(right)[0];
+        right->setDirectory(zip + "/sub"); right->updatePath(); pump(app, 200);
+        right->setDirectory(zip); right->updatePath(); pump(app, 200);
+        assert(crumbs->shown());
+        crumbs->handle(crumbs, FXSEL(SEL_UPDATE, 0), NULL);
+        FXbool forwardCrumb = false;
+        for (FXButton* button : widgets<FXButton>(crumbs))
+            if (button->shown() && button->getText() == "sub") forwardCrumb = true;
+        assert(forwardCrumb);
+        right->onCmdTogglePathMode(NULL, 0, NULL);
+        pump(app, 100);
+        checkAddressBarMode(right, false);
+        right->setDirectory(fixture + "/other"); right->updatePath();
+        unlink(zip.text());
+        FXString broken = fixture + "/other/broken.zip";
+        { std::ofstream out(broken.text()); out << "garbage\n"; }
+        DismissWhenShown failed(app, "Error", "OK");
+        app.addTimeout(&failed, 1, 50);
+        right->setDirectory(broken); right->updatePath(); right->getList()->scan(true);
+        for (int tries = 0; tries < 50 && right->getDirectory() == broken; ++tries) { pump(app, 100); }
+        app.removeTimeout(&failed, 1);
+        assert(failed.seen && right->getDirectory() == fixture + "/other");
+        unlink(broken.text());
+        right->backhistRemoveAllItems(); right->forwardhistRemoveAllItems();
+        puts("PASS: custom actions never receive virtual archive paths from either pane; archive breadcrumbs stay stable; "
+             "an unreadable archive returns the pane to its folder");
+    }
     left->setActive();
     select(left);
     assert(left->getNumSelectedItems() == 2);

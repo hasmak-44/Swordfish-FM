@@ -26,6 +26,6 @@ ${CXX:-g++} -std=gnu++11 -Wall "${configured_flags[@]}" -I"$native" -I"$root/src
     "$native/st/x.o" "$native/st/st.o" "$native"/libsn/*.o \
     -Wl,--wrap=syscall -Wl,--wrap=rename -Wl,--wrap=link -Wl,--wrap=open \
     -lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype -lXft -lxcb -lxcb-util \
-    -lX11-xcb -ldl "${randr_libs[@]}" $(pkg-config --libs gio-2.0) -o "$run_dir/guard"
+    -lX11-xcb -ldl "${randr_libs[@]}" $(pkg-config --libs gio-2.0 libarchive) -pthread -o "$run_dir/guard"
 "$run_dir/guard" "$run_dir"
 xvfb-run -a -s "-screen 0 1280x900x24" python3 "$root/tests/portable-profile-ui-regression.py" "$native"

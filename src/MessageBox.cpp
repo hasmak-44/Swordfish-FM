@@ -617,6 +617,8 @@ void MessageBox::setText(FXString text)
     }
     else
     {
+        // Labels treat '&' as a hotkey marker, but messages often quote commands and file names
+        formatted.substitute("&", "&&");
         msg->setText(formatted);
     }
 }

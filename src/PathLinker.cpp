@@ -4,6 +4,7 @@
 #include <sstream>
 
 #include "PathLinker.h"
+#include "ArchiveDirectory.h"
 
 
 FXDEFMAP(PathLinker) PathLinkerMap[] =
@@ -332,7 +333,9 @@ long PathLinker::onUpdPath(FXObject* sender, FXSelector sel, void* ptr)
         FXuint n = 1;
         while (path != "")
         {
-            if (!xf_existfile(path))
+            // Folders inside an archive have no file on disk; resetting here would rebuild the
+            // buttons on every update and swallow clicks
+            if (!xf_existfile(path) && !ArchiveDirectory::handles(path))
             {
                 visitedPath = filelist->getDirectory();
                 setPath(visitedPath);

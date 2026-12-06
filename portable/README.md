@@ -302,14 +302,13 @@ action shortcuts remain planned for later.
 
 ### Opening archives as folders
 
-For a single supported archive, the file-panel context menu offers **Open
-Archive as Folder**, even when the optional host tool `archivemount` is missing.
-If it is missing, Swordfish explains how to install it using your distribution's
-software manager and offers to open the
-[upstream installation page](https://github.com/cybernoid/archivemount#installation).
-The browser opens only after confirmation; Swordfish does not download packages
-or run privileged installation commands. Working host FUSE support is required.
-Normal archive extraction does not require `archivemount`.
+Supported archives open as read-only folders inside Swordfish. The bundle
+includes its own libarchive (built with a static, current zstd), so no host
+archive tools, `archivemount` or FUSE are needed and nothing is mounted.
+Contents can be copied or dragged out but not changed. Preferences > General >
+View archives as folders turns this off. Archives mounted by older versions
+with `archivemount` are reported at startup and can be closed with **Close
+Archive Mount**.
 
 ### Device controls
 

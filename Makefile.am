@@ -99,6 +99,11 @@ EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h
              tests/portable-profile-guard-regression.cpp tests/portable-profile-ui-regression.py \
              tests/run-portable-profile-regression.sh \
              tests/run-command-link-regression.sh \
+             tests/archive-folder-regression.cpp tests/run-archive-folder-regression.sh \
+             tests/launch-error-regression.cpp tests/run-launch-error-regression.sh \
+             tests/file-copy-regression.cpp tests/run-file-copy-regression.sh \
+             tests/run-portable-deb-regression.sh tests/icon-links-regression.py \
+             tests/network-discovery-diagnostic-test.py \
              tests/fake-remote-directory.py tests/fake-swordfish-network.sh tests/native-directory-helper-regression.py \
              tests/portable-launcher-regression.py textures/generate-textures.py icons/preferences/render-icons.py \
              ABOUT-NLS TODO BUGS swordfishrc.in *.desktop.in.in \

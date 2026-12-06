@@ -174,6 +174,7 @@ private:
     FXCheckButton* fileopen = NULL;
     FXCheckButton* filetooltips = NULL;
     FXCheckButton* relativeresize = NULL;
+    FXCheckButton* archivefolders = NULL;
     FXCheckButton* alwaysshowtabbar = NULL;
     FXCheckButton* restoretabs = NULL;
     FXRadioButton* addressbuttonmode = NULL;
@@ -289,6 +290,7 @@ private:
     FXbool fileopen_prev = false;
     FXbool filetooltips_prev = false;
     FXbool relativeresize_prev = false;
+    FXbool archivefolders_prev = false;
     FXbool alwaysshowtabbar_prev = false;
     FXbool restoretabs_prev = false;
     FXbool show_pathlink_prev = false;

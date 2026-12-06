@@ -10,6 +10,7 @@
 #include "AppLogger.h"
 #include "Preview.h"
 #include "RemoteDirectory.h"
+#include "ArchiveDirectory.h"
 
 #if defined(linux)
 #include <sys/statfs.h>
@@ -392,6 +393,7 @@ FXDEFMAP(FileList) FileListMap[] =
 {
     FXMAPFUNCS(SEL_COMMAND, FileList::ID_COLUMN_TOGGLE, FileList::ID_COLUMN_TOGGLE_LAST, FileList::onToggleColumn),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_REMOTE_CHANGED, FileList::onRemoteChanged),
+    FXMAPFUNC(SEL_CHORE, FileList::ID_ARCHIVE_FAILED, FileList::onArchiveFailed),
     FXMAPFUNC(SEL_TIMEOUT, FileList::ID_FOLDERSIZE_TIMER, FileList::onFolderSizeTimer),
     FXMAPFUNCS(SEL_COMMAND, FileList::ID_FOLDERSIZE_NONE, FileList::ID_FOLDERSIZE_BOTH, FileList::onCmdFolderSizeMode),
     FXMAPFUNCS(SEL_UPDATE, FileList::ID_FOLDERSIZE_NONE, FileList::ID_FOLDERSIZE_BOTH, FileList::onUpdFolderSizeMode),
@@ -1186,6 +1188,7 @@ void FileList::create()
 FileList::~FileList()
 {
     RemoteDirectory::release(this);
+    getApp()->removeChore(this, ID_ARCHIVE_FAILED);
     if (remoteBusy) xf_setwaitcursor(getApp(), END_CURSOR);
     zoomLists.erase(std::remove(zoomLists.begin(), zoomLists.end(), this), zoomLists.end());
     getApp()->removeTimeout(this, ID_REFRESH_TIMER);
@@ -1753,7 +1756,7 @@ long FileList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
         }
 
         // See if dropdirectory is writable
-        if (xf_iswritable(dropdirectory))
+        if (!ArchiveDirectory::handles(dropdirectory) && xf_iswritable(dropdirectory))
         {
             if (dropaction == DRAG_MOVE && !(event->state & (CONTROLMASK | SHIFTMASK)) &&
                 offeredDNDType(FROM_DRAGNDROP, urilistType))
@@ -1940,6 +1943,8 @@ long FileList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
         FXRESIZE(&data, FXuchar, len + 1);
         data[len] = '\0';
     }
+    // Items inside an archive can only be copied out
+    const FXbool fromArchive = dnd && ArchiveDirectory::containsAny(FXString((const FXchar*)data, len));
     std::vector<FXString> rightDropPaths;
     if (rightdnd && dnd)
     {
@@ -1974,8 +1979,13 @@ long FileList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
         int x, y;
         getRoot()->getCursorPosition(x, y, state);
         new FXMenuCommand(&menu, _("Copy Here"), minicopyicon, this, FileList::ID_DRAG_COPY);
-        new FXMenuCommand(&menu, _("Move Here"), minimoveicon, this, FileList::ID_DRAG_MOVE);
-        new FXMenuCommand(&menu, _("Link Here"), minilinktoicon, this, FileList::ID_DRAG_LINK);
+        FXMenuCommand* moveHere = new FXMenuCommand(&menu, _("Move Here"), minimoveicon, this, FileList::ID_DRAG_MOVE);
+        FXMenuCommand* linkHere = new FXMenuCommand(&menu, _("Link Here"), minilinktoicon, this, FileList::ID_DRAG_LINK);
+        if (fromArchive)
+        {
+            moveHere->disable();
+            linkHere->disable();
+        }
         if (rightdnd && !rightDropPaths.empty())
         {
             new FXMenuSeparator(&menu);
@@ -1992,12 +2002,21 @@ long FileList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
                                  (ext1 == "lzh") || (ext1 == "ace") || (ext1 == "arj");
                 if (archive)
                 {
-                    new FXMenuCommand(&menu, _("Extract Here"), miniarchexticon, this,
-                                      FileList::ID_DRAG_EXTRACT);
+                    FXMenuCommand* extractHere = new FXMenuCommand(&menu, _("Extract Here"), miniarchexticon, this,
+                                                                   FileList::ID_DRAG_EXTRACT);
+                    if (fromArchive)
+                    {
+                        extractHere->disable();
+                    }
                 }
             }
-            new FXMenuCommand(&menu, _("Create Archive Here..."), miniarchaddicon, this,
-                              FileList::ID_DRAG_ARCHIVE);
+            // Archive tools need real files, so items inside an archive must be copied out first
+            FXMenuCommand* createArchive = new FXMenuCommand(&menu, _("Create Archive Here..."), miniarchaddicon,
+                                                             this, FileList::ID_DRAG_ARCHIVE);
+            if (fromArchive)
+            {
+                createArchive->disable();
+            }
         }
         new FXMenuSeparator(&menu);
         new FXMenuCommand(&menu, _("Cancel"), NULL, this, FileList::ID_DRAG_REJECT);
@@ -2077,6 +2096,18 @@ long FileList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
             num = num - 1;
         }
 
+        if (fromArchive && dropaction == DRAG_LINK)
+        {
+            MessageBox::error(this, BOX_OK, _("Error"),
+                              _("Archive folders are read-only. Their items can only be copied."));
+            dropFinished(DRAG_REJECT);
+            FXFREE(&data);
+            return 0;
+        }
+        if (fromArchive && dropaction == DRAG_MOVE)
+        {
+            dropaction = DRAG_COPY;
+        }
         if ((dropaction == DRAG_COPY || dropaction == DRAG_MOVE) && xf_hasTransferStarter())
         {
             FXbool confirm = (!confirm_dnd || ctrlshiftkey) && ask_before_copy && showdialog;
@@ -4763,7 +4794,7 @@ int FileList::compareFlat(const IconItem* pa, const IconItem* pb,
 
     if (!mixdir)
     {
-        int diff = (int)b->isDirectory() - (int)a->isDirectory();
+        int diff = (int)b->isFolderLike() - (int)a->isFolderLike();
         if (diff)
         {
             return diff;
@@ -4926,14 +4957,14 @@ int FileList::ascendingSize(const IconItem* pa, const IconItem* pb)
         return 1;
     }
 
-    int diff = (int)b->isDirectory() - (int)a->isDirectory();
-    int sum = (int)b->isDirectory() + (int)a->isDirectory();
+    int diff = (int)b->isFolderLike() - (int)a->isFolderLike();
+    const FXbool bothFolders = b->isDirectory() && a->isDirectory();
 
     if (diff)
     {
         return diff;
     }
-    if (sum == 2)
+    if (bothFolders)
     {
         int c = compareFolderSizes(a, b);
         return c ? c : ascendingCase(pa, pb);
@@ -5036,7 +5067,7 @@ int FileList::ascendingDate(const IconItem* pa, const IconItem* pb)
         return 1;
     }
 
-    int diff = (int)b->isDirectory() - (int)a->isDirectory();
+    int diff = (int)b->isFolderLike() - (int)a->isFolderLike();
     if (diff)
     {
         return diff;
@@ -5178,7 +5209,7 @@ int FileList::ascendingDeldate(const IconItem* pa, const IconItem* pb)
         return 1;
     }
 
-    int diff = (int)b->isDirectory() - (int)a->isDirectory();
+    int diff = (int)b->isFolderLike() - (int)a->isFolderLike();
     if (diff)
     {
         return diff;
@@ -5361,13 +5392,13 @@ int FileList::descendingSize(const IconItem* pa, const IconItem* pb)
         return 1;
     }
 
-    int diff = (int)b->isDirectory() - (int)a->isDirectory();
-    int sum = (int)b->isDirectory() + (int)a->isDirectory();
+    int diff = (int)b->isFolderLike() - (int)a->isFolderLike();
+    const FXbool bothFolders = b->isDirectory() && a->isDirectory();
     if (diff)
     {
         return diff;
     }
-    if (sum == 2)
+    if (bothFolders)
     {
         int c = compareFolderSizes(a, b);
         if ((a->foldersort < 0) != (b->foldersort < 0))
@@ -5476,7 +5507,7 @@ int FileList::descendingDate(const IconItem* pa, const IconItem* pb)
         return 1;
     }
 
-    int diff = (int)b->isDirectory() - (int)a->isDirectory();
+    int diff = (int)b->isFolderLike() - (int)a->isFolderLike();
     if (diff)
     {
         return diff;
@@ -5616,7 +5647,7 @@ int FileList::descendingDeldate(const IconItem* pa, const IconItem* pb)
         return 1;
     }
 
-    int diff = (int)b->isDirectory() - (int)a->isDirectory();
+    int diff = (int)b->isFolderLike() - (int)a->isFolderLike();
     if (diff)
     {
         return diff;
@@ -5694,11 +5725,12 @@ int FileList::descendingOrigpathCaseMix(const IconItem* pa, const IconItem* pb)
 // Force an immediate update of the list
 long FileList::onCmdRefresh(FXObject*, FXSelector, void*)
 {
-    if (RemoteDirectory::handles(directory))
+    if (RemoteDirectory::handles(directory)) RemoteDirectory::refresh(directory);
+    // Expanded archives in a local folder are read in process too
+    for (const std::string& path : expandedset)
     {
-        RemoteDirectory::refresh(directory);
-        for (const std::string& path : expandedset)
-            RemoteDirectory::refresh(FXPath::absolute(directory, path.c_str()));
+        FXString nested = FXPath::absolute(directory, path.c_str());
+        if (RemoteDirectory::handles(nested)) RemoteDirectory::refresh(nested);
     }
     // Force a refresh of the file association table
     if (associations)
@@ -5765,10 +5797,16 @@ long FileList::onRemoteChanged(FXObject*, FXSelector, void*)
     sortItems();
     updateRemoteBusy();
     FXString failure = RemoteDirectory::error(directory);
+    FXbool failedArchive = !failure.empty() && ArchiveDirectory::handles(directory);
     for (const std::string& path : expandedset)
     {
-        FXString nested = RemoteDirectory::error(FXPath::absolute(directory, path.c_str()));
-        if (!nested.empty()) failure = nested;
+        FXString folder = FXPath::absolute(directory, path.c_str());
+        FXString nested = RemoteDirectory::error(folder);
+        if (!nested.empty())
+        {
+            failure = nested;
+            failedArchive = ArchiveDirectory::handles(folder);
+        }
     }
     if (!failure.empty() && !remoteBusy && failure != remoteError)
     {
@@ -5780,9 +5818,23 @@ long FileList::onRemoteChanged(FXObject*, FXSelector, void*)
                 return 1;
         }
         remoteError = failure;
-        MessageBox::error(this, BOX_OK, _("Error"), _("Remote folder loading failed: %s"), failure.text());
+        if (failedArchive)
+        {
+            MessageBox::error(this, BOX_OK, _("Error"), _("Archive folder loading failed: %s"), failure.text());
+            if (failure == RemoteDirectory::error(directory))
+                getApp()->addChore(this, ID_ARCHIVE_FAILED);
+        }
+        else
+            MessageBox::error(this, BOX_OK, _("Error"), _("Remote folder loading failed: %s"), failure.text());
     }
     if (failure.empty()) remoteError.clear();
+    return 1;
+}
+
+// Lets the owner leave an archive that can't be read
+long FileList::onArchiveFailed(FXObject*, FXSelector, void*)
+{
+    if (target) target->tryHandle(this, FXSEL(SEL_CHORE, message), NULL);
     return 1;
 }
 
@@ -6509,6 +6561,13 @@ FXbool FileList::isItemDirectory(int index) const
 }
 
 
+// Return true if item is an archive shown as a folder
+FXbool FileList::isItemArchive(int index) const
+{
+    return (index >= 0) && (index < items.no()) && ((FileItem*)items[index])->isArchive();
+}
+
+
 // Is file
 FXbool FileList::isItemFile(int index) const
 {
@@ -6862,7 +6921,7 @@ FXbool FileList::beginInlineRename(int index)
         return false;
     }
     FXString name = FXPath::name(getItemFilename(index));
-    if (name.empty() || (name == "..") || (name == "."))
+    if (name.empty() || (name == "..") || (name == ".") || ArchiveDirectory::contains(getItemPathname(index)))
     {
         return false;
     }
@@ -7731,6 +7790,8 @@ void FileList::listItems(FXbool force)
     struct dirent* dp;
     DIR* dirp;
     FXbool isLink, isBrokenLink, isLinkToDir;
+    FXbool archiveItem = false, archiveSized = false;
+    FXulong archiveSize = 0;
     FXlong deldate;
 
     // Read time format
@@ -8086,12 +8147,19 @@ fnd:
                 *pn = item;
                 pn = &item->link;
 
+                // Archive files open as read-only folders
+                archiveItem = archiveFolders && !inTrash && name != ".." && ArchiveDirectory::enabled() &&
+                              ArchiveDirectory::isArchiveName(name) &&
+                              (S_ISREG(linfo.st_mode) || (isLink && !isBrokenLink && S_ISREG(info.st_mode)));
+                archiveSize = 0;
+                archiveSized = archiveItem && ArchiveDirectory::knownSize(pathname, archiveSize);
+
                 // Expandable folder state
                 item->treeDepth = jobdepth;
                 item->parentitem = jobparent;
                 if (expandFolders)
                 {
-                    FXbool realdir = (S_ISDIR(linfo.st_mode) || isLinkToDir) && (name != "..");
+                    FXbool realdir = (S_ISDIR(linfo.st_mode) || isLinkToDir || archiveItem) && (name != "..");
                     // Discover empty folders on expansion, never by opening every child.
                     if (realdir && !force && item->isDirectory() && item->treeMark == 0 &&
                         item->date == filemtime && item->cdate == filectime)
@@ -8124,7 +8192,8 @@ fnd:
 
                 // Update only if forced, or if the item has changed (mtime or ctime)
                 if (force || newItem || (remote && item->remoteRevision != remoteEntry->revision) ||
-                    (item->date != filemtime) || (item->cdate != filectime))
+                    (item->date != filemtime) || (item->cdate != filectime) || (archiveItem != item->isArchive()) ||
+                    (archiveItem && item->size != (archiveSized ? archiveSize : (FXulong)linfo.st_size)))
                 {
                     if (remote) item->remoteRevision = remoteEntry->revision;
                     // Obtain user name
@@ -8151,6 +8220,12 @@ fnd:
 
                     // Mod time
                     mod = FXSystem::time(timeformat.text(), filemtime);
+
+                    // The ".." row of a network or archive folder has no real metadata
+                    if (remoteEntry == &parentEntry)
+                    {
+                        usrid = grpid = mod = "";
+                    }
 
                     // If we are in trash can, obtain the deletion time and the original path
                     deldate = 0;
@@ -8277,6 +8352,15 @@ fnd:
                     else
                     {
                         item->state &= ~FileItem::EXECUTABLE;
+                    }
+
+                    if (archiveItem)
+                    {
+                        item->state |= FileItem::ARCHIVE;
+                    }
+                    else
+                    {
+                        item->state &= ~FileItem::ARCHIVE;
                     }
 
                     // We can drag items
@@ -8472,6 +8556,13 @@ fnd:
 
                     // Real folders can show a background size; links do not.
                     const FXbool summarizeFolder = details && !remote && S_ISDIR(linfo.st_mode) && name != "..";
+                    // Folders inside an archive are totalled from its index at once
+                    FolderSizeInfo archiveFolder;
+                    archiveFolder.ok = archiveFolder.sized = archiveFolder.done =
+                        details && remote && folderSizeMode != 0 && S_ISDIR(linfo.st_mode) && name != ".." &&
+                        ArchiveDirectory::contains(pathname) &&
+                        ArchiveDirectory::folderTotals(pathname, archiveFolder.size, archiveFolder.dirs,
+                                                       archiveFolder.files);
                     FXString hsize;
                     if (S_ISDIR(linfo.st_mode) || S_ISLNK(linfo.st_mode))
                     {
@@ -8479,14 +8570,20 @@ fnd:
                         {
                             hsize = folderSizeLabel(pathname, filemtime);
                         }
+                        else if (archiveFolder.ok)
+                        {
+                            hsize = formatFolderSize(archiveFolder);
+                        }
                     }
                     else
                     {
+                        // Archives show their uncompressed size once they have been read
+                        const FXulong shownSize = archiveSized ? archiveSize : (FXulong)linfo.st_size;
                         char size[64];
 #if __WORDSIZE == 64
-                        snprintf(size, sizeof(size), "%lu", (FXulong)linfo.st_size);
+                        snprintf(size, sizeof(size), "%lu", shownSize);
 #else
-                        snprintf(size, sizeof(size), "%llu", (FXulong)linfo.st_size);
+                        snprintf(size, sizeof(size), "%llu", shownSize);
 #endif
                         hsize = xf_humansize(size);
                     }
@@ -8515,8 +8612,8 @@ fnd:
                     loadPreviewIcons(item, pathname, isLink, isBrokenLink);
 
                     // Set other item attributes
-                    item->size = (FXulong)linfo.st_size;
-                    item->foldersort = -1;
+                    item->size = archiveSized ? archiveSize : (FXulong)linfo.st_size;
+                    item->foldersort = archiveFolder.ok ? folderSortKey(archiveFolder) : -1;
                     if (summarizeFolder)
                     {
                         std::map<std::string, FolderSizeInfo>::iterator fs = foldersizes.find(pathname.text());

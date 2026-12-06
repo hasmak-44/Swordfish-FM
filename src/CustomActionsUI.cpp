@@ -8,6 +8,7 @@
 #include "MessageBox.h"
 #include "FileDialog.h"
 #include "RemoteDirectory.h"
+#include "ArchiveDirectory.h"
 #include "icons.h"
 #include "AppLogger.h"
 #include "SystemIcons.h"
@@ -1717,10 +1718,11 @@ CustomActionContext CustomActionsUI::context(FilePanel* panel) const
     CustomActionContext ctx;
     if (!panel) { panel = owner->getCurrentPanel(); }
     ctx.directory = panel->getDirectory();
-    ctx.local = !RemoteDirectory::isServer(ctx.directory);
+    // Items inside archive folders have no real path that an action could use
+    ctx.local = !RemoteDirectory::isServer(ctx.directory) && !ArchiveDirectory::handles(ctx.directory);
     FilePanel* other = panel == owner->getLeftPanel() ? owner->getRightPanel() : owner->getLeftPanel();
     FXString opposite = other->getDirectory();
-    if (!RemoteDirectory::isServer(opposite)) { ctx.opposite = opposite; }
+    if (!RemoteDirectory::isServer(opposite) && !ArchiveDirectory::handles(opposite)) { ctx.opposite = opposite; }
     FileList* list = panel->getList();
     for (int i = 0; i < list->getNumItems(); ++i)
     {

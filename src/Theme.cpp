@@ -513,4 +513,6 @@ void xf_windowcolors(FXWindow* window)
         shell->handle(window, FXSEL(SEL_COMMAND, XFileExplorer::ID_THEME_REQUEST), window);
     else
         xf_dialogcolors(window);
+    // Standalone popups need the same disabled-text contrast as menus opened from buttons
+    if (FXMenuPane* pane = dynamic_cast<FXMenuPane*>(window)) themeImproveMenuContrast(pane);
 }

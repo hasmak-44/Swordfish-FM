@@ -44,7 +44,7 @@ g++ -std=gnu++11 "${configured_flags[@]}" -I"$native" -I"$root/src" -I"$root" $(
     "$native/st/x.o" "$native/st/st.o" "$native"/libsn/*.o \
     -lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype -lXft -lxcb -lxcb-util \
     -lX11-xcb -ldl -Wl,--wrap=_ZN2FX5FXApp15beginWaitCursorEv \
-    -Wl,--wrap=_ZN2FX5FXApp13endWaitCursorEv "${randr_libs[@]}" $(pkg-config --libs gio-2.0) -o "$scratch/usr/bin/swordfish"
+    -Wl,--wrap=_ZN2FX5FXApp13endWaitCursorEv "${randr_libs[@]}" $(pkg-config --libs gio-2.0 libarchive) -pthread -o "$scratch/usr/bin/swordfish"
 runner=()
 if [[ ${SWORDFISH_TEST_DEBUG:-0} == 1 ]]; then
     runner=(gdb --batch -ex run -ex bt --args)

@@ -38,6 +38,27 @@ and close older Swordfish windows before trying a different build.
   progress, and avoided probing remote/FUSE Trash mounts.
 - The Trash Size column now follows the Folder Sizes preference, calculating
   per-folder sizes and item counts in the background.
+- Archives open as read-only folders inside Swordfish, using a bundled
+  libarchive instead of `archivemount`. Nothing is mounted, so other programs
+  never see or change archive contents. ZIP, 7z, RAR/RAR5, tar variants (gz,
+  bz2, xz, zst, lz4, ...), ISO, cpio, cab, `.deb` and `.rpm` are supported,
+  including nested archives such as the `data.tar.xz` inside a `.deb`.
+  Archives sort with folders. Their Size shows the file size until opened,
+  then the uncompressed size. Folders inside an opened archive show their
+  total size. Items can be copied or dragged out, never moved, linked, renamed
+  or deleted inside; commands that need real files (Edit, Run, Scripts, Custom
+  Actions, Extract Here) are dimmed. Existing files are never overwritten,
+  unsafe names (`..`) are skipped and encrypted items are reported. An archive
+  that can't be read reports an error and returns to its folder. Opening a
+  file from an archive uses a read-only temporary copy.
+  Preferences > General > View archives as folders turns this off. Existing
+  archivemount folders are reported at startup and can be closed with Close
+  Archive Mount; they are never unmounted automatically.
+- Program launch error logs are no longer left in `/tmp`, and `&` in error
+  messages (such as `>&2`) is shown instead of being dropped.
+- Disabled menu items in drag-and-drop and other stand-alone popup menus now
+  use the same readable dimmed colour as context menus, and disabled cascade
+  entries (Move to, Link) are no longer drawn with blurred embossed text.
 - Column width defaults apply only to new tabs in the selected pane; existing
   tabs retain their sizing choices. Fixed legacy Name-width resizing.
 - Unmodified drag/drop moves within one filesystem and copies between

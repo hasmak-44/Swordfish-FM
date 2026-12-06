@@ -15,6 +15,7 @@
 #include <cmath>
 
 #include <fx.h>
+#include <mntent.h>
 #include <fxkeys.h>
 #include <FXPNGIcon.h>
 #include <X11/Xlib.h>
@@ -24,6 +25,7 @@
 #include "BackgroundImage.h"
 #include "Preview.h"
 #include "RemoteDirectory.h"
+#include "ArchiveDirectory.h"
 #include "xfedefs.h"
 #include "icons.h"
 #include "xfeutils.h"
@@ -2319,7 +2321,7 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     // Get the number of files to open, if any
     for (FXuint n = 0; n < startURIs.size(); n++)
     {
-        if (xf_isdirectory(startURIs[n]))
+        if (xf_isdirectory(startURIs[n]) || ArchiveDirectory::contains(startURIs[n]))
         {
             if (startdir1 == "")
             {
@@ -3687,6 +3689,35 @@ void XFileExplorer::create()
                 MessageBox::warning(this, BOX_OK, _("Warning"), _("Mount point %s is not responding..."),
                                     updevices->key(d));
             }
+        }
+
+        // Archives opened by older versions with archivemount stay writable and visible to other programs
+        FXString archivemounts;
+        FILE* mtab = setmntent("/proc/self/mounts", "r");
+        if (mtab)
+        {
+            struct mntent* mnt;
+            while ((mnt = getmntent(mtab)) != NULL)
+            {
+                if (strcmp(mnt->mnt_type, "fuse.archivemount") == 0 &&
+                    xf_isdirectory(mnt->mnt_dir) && access(mnt->mnt_dir, R_OK) == 0)
+                {
+                    archivemounts += FXString("\n") + mnt->mnt_dir;
+                }
+            }
+            endmntent(mtab);
+        }
+        if (!archivemounts.empty())
+        {
+            archivemounts = archivemounts.after('\n');
+            FXString logged = archivemounts;
+            appLog(APP_LOG_FILE_OPERATIONS, "legacy-archive-mounts",
+                   "paths=\"" + logged.substitute('\n', ':') + "\"");
+            MessageBox::warning(this, BOX_OK, _("Archive Mounts"),
+                                _("These archives were opened as folders by an earlier version and are still mounted:\n%s\n\n"
+                                  "Other programs can see and change their contents. To save any changes and close a mount, "
+                                  "right-click the mount folder and choose Close Archive Mount."),
+                                archivemounts.text());
         }
     }
 #endif
@@ -6886,7 +6917,7 @@ long XFileExplorer::onUpdFileRestore(FXObject* sender, FXSelector, void* ptr)
 
 
 // Update file operation menu items
-long XFileExplorer::onUpdFileMan(FXObject* sender, FXSelector, void*)
+long XFileExplorer::onUpdFileMan(FXObject* sender, FXSelector sel, void*)
 {
     // Update show tab bar
     tabtoolbar->hide();
@@ -6927,6 +6958,14 @@ long XFileExplorer::onUpdFileMan(FXObject* sender, FXSelector, void*)
         // Set default copy names menu label
         copynamesmc->setText(_("Copy &Path"));
 
+        // Archive folders are read-only
+        const FXuint id = FXSELID(sel);
+        if ((id == ID_FILE_PROPERTIES || id == ID_FILE_MOVETO || id == ID_FILE_SYMLINK || id == ID_FILE_CUT) &&
+            lpanel->getCurrent()->dimInArchive(sender))
+        {
+            return 1;
+        }
+
         int num = lpanel->getCurrent()->getNumSelectedItems();
         if (num == 0)
         {
@@ -6959,6 +6998,10 @@ long XFileExplorer::onUpdFileMan(FXObject* sender, FXSelector, void*)
 // Update the file rename menu items
 long XFileExplorer::onUpdFileRename(FXObject* sender, FXSelector, void*)
 {
+    if (!dirpanel->isActive() && lpanel->getCurrent()->dimInArchive(sender))
+    {
+        return 1;
+    }
     int num = lpanel->getCurrent()->getNumSelectedItems();
 
     if (num == 1)

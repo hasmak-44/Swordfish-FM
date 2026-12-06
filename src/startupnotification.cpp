@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <sys/wait.h>
 #include <errno.h>
 #include <assert.h>
@@ -16,28 +17,21 @@
 #include "startupnotification.h"
 #include "AppLogger.h"
 #include "MessageBox.h"
+#include "ArchiveDirectory.h"
+
+// Commands started from an archive folder run in the real folder that holds the archive
+static FXString launchFolder(const FXString& dir)
+{
+    return ArchiveDirectory::handles(dir) ? ArchiveDirectory::realFolder(dir) : dir;
+}
 
 struct LaunchedCommand
 {
     FXString command;
-    FXString errorFile;
+    int errorFd;
 };
 
 static std::map<pid_t, LaunchedCommand> launchedCommands;
-
-struct LaunchFileCleanup
-{
-    ~LaunchFileCleanup()
-    {
-        for (std::map<pid_t, LaunchedCommand>::const_iterator entry = launchedCommands.begin();
-             entry != launchedCommands.end(); ++entry)
-        {
-            unlink(entry->second.errorFile.text());
-        }
-    }
-};
-
-static LaunchFileCleanup launchFileCleanup;
 
 static FXbool bundledProgram(const FXString& program)
 {
@@ -63,6 +57,9 @@ static int launchCommand(const FXString& command, const FXString& program
         perror("Cannot create launch error log");
         return -1;
     }
+    // The log only lives through its descriptors, so nothing is left behind if Swordfish is killed
+    unlink(errorFile);
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
     pid_t pid = fork();
     if (pid == 0)
     {
@@ -83,16 +80,15 @@ static int launchCommand(const FXString& command, const FXString& program
         perror("Cannot start command");
         _exit(127);
     }
-    close(fd);
     if (pid < 0)
     {
-        unlink(errorFile);
+        close(fd);
         perror("Cannot fork command");
         return -1;
     }
     LaunchedCommand launched;
     launched.command = command;
-    launched.errorFile = errorFile;
+    launched.errorFd = fd;
     launchedCommands[pid] = launched;
     return 0;
 }
@@ -107,17 +103,15 @@ void handleCommandExit(FXWindow* owner, pid_t pid, int status)
     LaunchedCommand launched = entry->second;
     launchedCommands.erase(entry);
     FXString details;
-    FILE* errors = fopen(launched.errorFile.text(), "r");
-    if (errors)
+    char buffer[1024];
+    off_t offset = 0;
+    ssize_t count;
+    while (details.length() < 8192 && (count = pread(launched.errorFd, buffer, sizeof(buffer), offset)) > 0)
     {
-        char buffer[1024];
-        while (details.length() < 8192 && fgets(buffer, sizeof(buffer), errors))
-        {
-            details += buffer;
-        }
-        fclose(errors);
+        details.append(buffer, (FXint)count);
+        offset += count;
     }
-    unlink(launched.errorFile.text());
+    close(launched.errorFd);
     if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
     {
         return;
@@ -201,7 +195,7 @@ int runcmd(FXString cmd, FXString cmdname, FXString dir, FXString startdir, FXbo
            FXString snexcepts = "")
 {
     // Change to current directory
-    int ret = chdir(dir.text());
+    int ret = chdir(launchFolder(dir).text());
     if (ret < 0)
     {
         int errcode = errno;
@@ -322,7 +316,7 @@ int runcmd(FXString cmd, FXString cmdname, FXString dir, FXString startdir, FXbo
 int runcmd(FXString cmd, FXString dir, FXString startdir)
 {
     // Change to current directory
-    int ret = chdir(dir.text());
+    int ret = chdir(launchFolder(dir).text());
     if (ret < 0)
     {
         int errcode = errno;

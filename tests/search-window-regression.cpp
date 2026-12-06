@@ -757,52 +757,12 @@ static void checkUnreadableSearchFolders(FXApp& app, const FXString& fixture)
     puts("PASS: unreadable-folder status and details report counts above the retained path limit");
 }
 
-class ArchivePrompt : public FXObject
-{
-public:
-    FXApp* app;
-    FXbool accept = false;
-    FXbool seen = false;
-    ArchivePrompt(FXApp* application) : app(application) {}
-    long handle(FXObject*, FXSelector, void*) override
-    {
-        MessageBox* dialog = dynamic_cast<MessageBox*>(app->getModalWindow());
-        if (!dialog) { app->addTimeout(this, 1, 10); return 1; }
-        assert(dialog->getTitle() == "Archive folder support");
-        assert(dialog->getText().contains("archivemount"));
-        assert(dialog->getText().contains("will not download packages or install software"));
-        seen = true;
-        dialog->handle(this, FXSEL(SEL_COMMAND, accept ? MessageBox::ID_CLICKED_YES : MessageBox::ID_CLICKED_NO), NULL);
-        return 1;
-    }
-};
-
-class ArchiveReadOnlyNotice : public FXObject
-{
-public:
-    FXApp* app;
-    FXbool seen = false;
-    ArchiveReadOnlyNotice(FXApp* application) : app(application) {}
-    long handle(FXObject*, FXSelector, void*) override
-    {
-        MessageBox* dialog = dynamic_cast<MessageBox*>(app->getModalWindow());
-        if (!dialog) { app->addTimeout(this, 1, 10); return 1; }
-        assert(dialog->getTitle() == "ZIP archive opened read-only");
-        assert(dialog->getText().contains("To protect your data, ZIP archives are always opened read-only"));
-        assert(dialog->getText().contains("drag or copy files out"));
-        assert(dialog->getText().contains("cannot add, edit, rename, or delete"));
-        seen = true;
-        dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
-        return 1;
-    }
-};
-
 class ArchiveMenu : public FXObject
 {
 public:
     FXApp* app;
     FXbool seen = false;
-    FXuint selector = FilePanel::ID_ARCHIVE_OPEN;
+    FXuint selector = FilePanel::ID_OPEN_NEW_TAB;
     ArchiveMenu(FXApp* application) : app(application) {}
     long handle(FXObject*, FXSelector, void*) override
     {
@@ -4240,7 +4200,7 @@ int main(int argc, char** argv)
         FXString previous;
         for (FXint i = 0; i < left->getNumItems(); ++i)
         {
-            if (left->isItemDirectory(i)) continue;
+            if (left->isItemDirectory(i) || left->isItemArchive(i)) continue;
             FXString extension = left->getItemText(i).section('\t', left->getHeaderIndex(FileList::ID_COL_EXT));
             assert(compare(previous, extension) <= 0);
             previous = extension;
@@ -4280,7 +4240,7 @@ int main(int argc, char** argv)
         files->killSelection();
         int index = 0;
         while (index < files->getNumItems() && files->getItemFilename(index) != name) ++index;
-        assert(index < files->getNumItems());
+        assert(index < files->getNumItems() && files->isItemArchive(index));
         files->setCurrentItem(index);
         files->selectItem(index);
         ArchiveMenu menu(&app);
@@ -4289,139 +4249,26 @@ int main(int argc, char** argv)
         event.code = KEY_Menu;
         panel->onCmdPopupMenu(NULL, 0, &event);
         assert(menu.seen);
-        ArchivePrompt prompt(&app);
-        app.addTimeout(&prompt, 1, 10);
-        panel->onCmdArchiveOpen(NULL, 0, NULL);
-        assert(prompt.seen && access(browserLog.text(), F_OK) != 0);
     }
-    ArchivePrompt accept(&app);
-    accept.accept = true;
-    app.addTimeout(&accept, 1, 10);
-    panel->onCmdArchiveOpen(NULL, 0, NULL);
-    assert(accept.seen);
-    for (int i = 0; i < 500 && access(browserLog.text(), F_OK) != 0; ++i)
     {
-        app.runOneEvent(false);
-        usleep(10000);
-    }
-    std::ifstream browser(browserLog.text());
-    std::string url;
-    std::getline(browser, url);
-    if (url.empty()) fprintf(stderr, "Browser log missing after accepting archive installation help\n");
-    assert(url == "https://github.com/cybernoid/archivemount#installation");
-    puts("PASS: ZIP/ISO archive-folder menu remains visible without archivemount; declining opens nothing, accepting opens installation help with host libraries");
-    // ISOs without Unix ownership (e.g. Windows media) show root-only entries unless mounted as the user
-    if (getuid() != 0 && access("/usr/bin/archivemount", X_OK) == 0 && access("/dev/fuse", R_OK | W_OK) == 0 &&
-        system("command -v bsdtar >/dev/null") == 0)
-    {
+        // Archives open in place with libarchive; nothing is mounted next to them
         const FXString zipDir = fixture + "/zip";
-        assert(mkdir(zipDir.text(), 0755) == 0 && mkdir((zipDir + "/src").text(), 0755) == 0);
-        { std::ofstream inner((zipDir + "/src/inside.txt").text()); inner << "inside\n"; }
-        FXString buildZip = "bsdtar --format zip -cf " + xf_quote(zipDir + "/sample.zip") +
-                            " -C " + xf_quote(zipDir + "/src") + " inside.txt";
+        assert(mkdir(zipDir.text(), 0755) == 0);
+        FXString buildZip = "python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], \"w\").writestr(\"sub/inside.txt\", \"inside\\n\")' " +
+                            xf_quote(zipDir + "/sample.zip");
         assert(system(buildZip.text()) == 0);
-        const FXString isoDir = fixture + "/iso";
-        assert(mkdir(isoDir.text(), 0755) == 0 && mkdir((isoDir + "/src").text(), 0755) == 0 &&
-               mkdir((isoDir + "/src/sub").text(), 0755) == 0);
-        { std::ofstream inner((isoDir + "/src/sub/inside.txt").text()); inner << "inside\n"; }
-        FXString build = "bsdtar --format iso9660 --options '!rockridge,joliet' -cf " +
-                         xf_quote(isoDir + "/windows.iso") + " -C " + xf_quote(isoDir + "/src") + " .";
-        assert(system(build.text()) == 0 && chmod((isoDir + "/windows.iso").text(), 0444) == 0);
-        setenv("SWORDFISH_HOST_PATH", "/usr/bin:/bin", 1);
-        // main.cpp registers this at startup; File::mount() swaps it while archivemount runs
-        app.addSignal(SIGCHLD, explorer, XFileExplorer::ID_HARVEST);
-        auto selectZip = [&]()
+        files->setDirectory(zipDir + "/sample.zip/sub");
+        int index = -1;
+        for (int tries = 0; tries < 300 && index < 0; ++tries)
         {
-            files->setDirectory(zipDir);
-            int index = -1;
-            for (int tries = 0; tries < 300 && index < 0; ++tries)
-            {
-                for (int i = 0; i < files->getNumItems(); ++i)
-                    if (files->getItemFilename(i) == "sample.zip") index = i;
-                if (index < 0) { app.runOneEvent(false); usleep(10000); }
-            }
-            assert(index >= 0);
-            files->killSelection();
-            files->setCurrentItem(index);
-            files->selectItem(index);
-        };
-        selectZip();
-        ArchiveReadOnlyNotice readOnlyNotice(&app);
-        app.addTimeout(&readOnlyNotice, 1, 10);
-        panel->onCmdArchiveOpen(NULL, 0, NULL);
-        assert(readOnlyNotice.seen);
-        const FXString zipMounted = zipDir + "/sample_archive";
-        assert(access((zipMounted + "/inside.txt").text(), R_OK) == 0);
-        std::ofstream writeAttempt((zipMounted + "/new-file.txt").text());
-        assert(!writeAttempt && !xf_existfile(zipMounted + "/new-file.txt"));
-        selectZip();
-        panel->onCmdArchiveClose(NULL, 0, NULL);
-        for (int tries = 0; tries < 300 && xf_existfile(zipMounted + "/inside.txt"); ++tries)
-        { app.runOneEvent(false); usleep(10000); }
-        assert(!xf_existfile(zipMounted + "/inside.txt"));
-        puts("PASS: ZIP archives mount read-only, explain that files can be dragged or copied out, and reject writes");
-        {
-            const FXString tarDir = fixture + "/tar";
-            assert(mkdir(tarDir.text(), 0755) == 0 && mkdir((tarDir + "/src").text(), 0755) == 0);
-            { std::ofstream inner((tarDir + "/src/inside.txt").text()); inner << "inside\n"; }
-            assert(system(("tar -czf " + xf_quote(tarDir + "/sample.tar.gz") + " -C " +
-                           xf_quote(tarDir + "/src") + " inside.txt").text()) == 0);
-            files->setDirectory(tarDir);
-            int index = -1;
-            for (int tries = 0; tries < 300 && index < 0; ++tries)
-            {
-                for (int i = 0; i < files->getNumItems(); ++i)
-                    if (files->getItemFilename(i) == "sample.tar.gz") index = i;
-                if (index < 0) { app.runOneEvent(false); usleep(10000); }
-            }
-            assert(index >= 0);
-            files->killSelection();
-            files->setCurrentItem(index);
-            files->selectItem(index);
-            panel->onCmdArchiveOpen(NULL, 0, NULL);
-            const FXString tarMounted = tarDir + "/sample_archive";
-            { std::ofstream added((tarMounted + "/added.txt").text()); assert(added); added << "added\n"; }
-            files->setDirectory(tarDir);
             for (int i = 0; i < files->getNumItems(); ++i)
-                if (files->getItemFilename(i) == "sample_archive") { files->killSelection(); files->selectItem(i); }
-            panel->onCmdArchiveClose(NULL, 0, NULL);
-            // Closing waits for archivemount to finish saving, so the archive is complete straight away
-            FXString listing;
-            assert(xf_hostcommandoutput("tar -tzf " + xf_quote(tarDir + "/sample.tar.gz"), listing));
-            assert(listing.contains("added.txt") && listing.contains("inside.txt"));
-            assert(!xf_existfile(tarDir + "/sample.tar.gz.failed"));
-            puts("PASS: tar archives stay writable; closing waits for the save and the saved archive is verified");
+                if (files->getItemFilename(i) == "inside.txt") index = i;
+            if (index < 0) { app.runOneEvent(false); usleep(10000); }
         }
-        auto selectIso = [&]()
-        {
-            files->setDirectory(isoDir);
-            int index = -1;
-            for (int tries = 0; tries < 300 && index < 0; ++tries)
-            {
-                for (int i = 0; i < files->getNumItems(); ++i)
-                    if (files->getItemFilename(i) == "windows.iso") index = i;
-                if (index < 0) { app.runOneEvent(false); usleep(10000); }
-            }
-            assert(index >= 0);
-            files->killSelection();
-            files->setCurrentItem(index);
-            files->selectItem(index);
-        };
-        selectIso();
-        panel->onCmdArchiveOpen(NULL, 0, NULL);
-        const FXString mounted = isoDir + "/windows_archive";
-        struct stat info;
-        assert(stat((mounted + "/sub").text(), &info) == 0 && info.st_uid == getuid());
-        assert(access((mounted + "/sub").text(), R_OK | X_OK) == 0);
-        assert(access((mounted + "/sub/inside.txt").text(), R_OK) == 0);
-        selectIso();
-        panel->onCmdArchiveClose(NULL, 0, NULL);
-        for (int tries = 0; tries < 300 && xf_existfile(mounted + "/sub"); ++tries)
-        { app.runOneEvent(false); usleep(10000); }
-        assert(!xf_existfile(mounted + "/sub"));
-        setenv("SWORDFISH_HOST_PATH", tools.text(), 1);
+        assert(index >= 0 && files->getItemFileSize(index) == 7);
+        assert(!xf_existfile(zipDir + "/sample_archive") && !xf_existfile(zipDir + "/sub"));
         files->setDirectory(data);
-        puts("PASS: an ISO without Unix ownership opens as a folder readable by the user");
+        puts("PASS: ZIP/ISO rows offer Open in New Tab, and a ZIP lists its contents in place without a mount");
     }
     explorer->onCmdFileSearch(NULL, 0, NULL);
     FileSearch* savedSearch = explorer->getFileSearchWindow();

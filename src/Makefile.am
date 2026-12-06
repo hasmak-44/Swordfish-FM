@@ -18,6 +18,7 @@ swordfish_preview_LDADD = $(PREVIEW_WORKER_LIBS)
 swordfish_SOURCES = ../st/x.c \
               ../st/st.c \
               AppLogger.cpp \
+              ArchiveDirectory.cpp \
               BackgroundImage.cpp \
               CustomActions.cpp \
               CustomActionsUI.cpp \
@@ -85,7 +86,7 @@ swordfish_SOURCES += ../libsn/sn-common.c  \
               ../libsn/sn-xutils.c
 endif
 
-swordfish_LDADD = @LIBINTL@ -lutil
+swordfish_LDADD = @LIBINTL@ -lutil $(ARCHIVE_LIBS)
 
 
 swfw_SOURCES = ../st/x.c \
@@ -95,6 +96,7 @@ swfw_SOURCES = ../st/x.c \
               AppLogger.cpp \
               Preview.cpp \
               RemoteDirectory.cpp \
+              ArchiveDirectory.cpp \
 			  SystemIcons.cpp \
               icons.cpp \
 			  startupnotification.cpp \
@@ -134,7 +136,7 @@ swfw_SOURCES += ../libsn/sn-common.c  \
               ../libsn/sn-xutils.c
 endif
 
-swfw_LDADD = @LIBINTL@ -lutil
+swfw_LDADD = @LIBINTL@ -lutil $(ARCHIVE_LIBS)
 
 				
 

@@ -44,7 +44,7 @@ ${CXX:-g++} -std=gnu++11 -Wall "${configured_flags[@]}" -I"$native" -I"$root/src
     "$root/tests/custom-actions-ui-regression.cpp" "$run_dir/main.o" "${objects[@]}" \
     "$native/st/x.o" "$native/st/st.o" "$native"/libsn/*.o \
     -lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype -lXft -lxcb -lxcb-util \
-    -lX11-xcb -ldl "${randr_libs[@]}" $(pkg-config --libs gio-2.0) -o "$run_dir/regression"
+    -lX11-xcb -ldl "${randr_libs[@]}" $(pkg-config --libs gio-2.0 libarchive) -pthread -o "$run_dir/regression"
 display_number=$((200 + $$ % 10000))
 touch "$run_dir/authority"
 xauth -f "$run_dir/authority" add "localhost:$display_number" . "$(mcookie)"
