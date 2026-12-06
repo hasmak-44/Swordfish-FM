@@ -5648,24 +5648,79 @@ committed first and is pushed with this work; nothing is published.
   is too old for libarchive 3.8, so zstd 1.6.0 (sha256-pinned) is built static
   and linked into libarchive, keeping `.tar.zst` and zstd `.deb` support.
 
+### 3.162. Transfer lock cleanup and archive command-line startup (6 December 2026)
+
+- Transfer lock files are now removed after use only when the lock can safely
+  be upgraded to exclusive and the filename still references the locked
+  inode. Acquisition verifies that same inode relationship after locking and
+  retries if another transfer removed/replaced the file, avoiding the
+  `flock`/unlink race. Cleanup failures are logged. Existing accumulated lock
+  files were left untouched.
+- Passing an archive path such as `swordfish file.zip` now opens it as a folder
+  when View archives as folders is enabled; with the preference disabled it
+  continues to open through the associated application.
+- `tests/run-file-copy-regression.sh` checks that the lock files for a completed
+  copy are removed.
+
+### 3.163. Password-protected archive handling (6 December 2026)
+
+- Encrypted ZIP contents now prompt for a password when copied or opened.
+  Passwords remain in process memory only; incorrect passwords can be retried,
+  and failed attempts do not place partial files. Encrypted 7z/RAR archives
+  offer to open with the configured external archiver.
+- The portable libarchive build now enables Nettle so AES-encrypted ZIP files
+  are supported, in addition to classic ZipCrypto. Portable archive behavior is
+  documented in `portable/README.md`.
+- The archive-folder regression checks successful password retry and confirms
+  that a failed attempt leaves no partial output.
+
+### 3.164. On-demand self-extracting archive access (6 December 2026)
+
+- Unknown-extension files now have **Open as Archive** and
+  **Extract as Archive...** context actions. Both use libarchive directly, so a
+  self-extractor's stub is never run; ordinary Run and default-app actions are
+  unchanged.
+- Direct extraction uses the archive folder's safe staging and no-overwrite
+  behavior. The archive-folder regression covers listing and extracting a
+  self-extracting ZIP fixture.
+
 Open questions and observations for the user:
 
-- Phase 2 (editing with Save As, never overwrite) is not started.
 - The default 100 px Size column truncates long sizes; list rows stop short of
   the right edge and add a horizontal scrollbar; at 780 px the sidebar
   free-space text loses its unit; the status bar counts `..` as a folder.
 - `.tar.xz` is labelled "XZip Archive" by the existing file associations.
 - Real-machine verification of the remote Trash work (3.159) is still pending.
-- `src/Transfer.cpp` creates one empty `flock` file per transferred path in
-  `/tmp/swordfish-transfer-<uid>` and never removes them (predates phase 1;
-  466 had accumulated here). A safe fix needs an unlink-and-recheck lock
-  protocol; awaiting a decision.
+- Previously accumulated files in `/tmp/swordfish-transfer-<uid>` remain and
+  can be removed separately if desired.
 - An unreadable archive still shows a folder expander until it is opened
   (its contents are only read on demand).
-- `swordfish file.zip` on the command line opens the archive with the default
-  application and quits (inherited behaviour for file arguments); only paths
-  inside an archive open as folders. Decide whether archive files should open
-  as folders instead.
+
+### 3.165. Archive-folder resource limits (6 December 2026)
+
+- Limit archive files to 2 GiB, individual members to 1 GiB, declared expanded
+  contents to 8 GiB, and header/index entry counts to 100,000.
+- Check destination space before extraction, including multiple output copies
+  of a hard-linked member, and preserve the user's requested 512 MiB reserve.
+- Recheck available space and actual output sizes during writing. Safety
+  failures discard staging rather than publishing a partial extraction.
+- Oversized files explain that an external archiver is required; insufficient
+  space and excessive entry counts have distinct messages.
+- **Edit a Copy...** lets users save an archive member to a regular file before
+  launching the configured editor. The first ordinary open warns that it uses
+  a temporary copy and that edits are not saved to the archive.
+- The user selected option C for split archives: offer an external archiver
+  for numbered, modern/old RAR and spanned ZIP volumes. Native folder indexing
+  refuses recognized sets rather than displaying incomplete contents.
+- Missing entry volumes are reported. Ordinary file operations continue to
+  affect only the selected physical volume. A `.rNN`/`.zNN` file without its
+  `.rar`/`.zip` entry volume is treated as an ordinary file, not a split set.
+- A clean native build and archive-folder regressions passed, including exact
+  size/count boundaries, underestimated actual output, free-space checks
+  before/during writing, and multipart handoff errors.
+- Xvfb verified an actual external-launch callback and cancellation, with
+  normal/narrow dialog screenshots checked against dark/light application
+  settings. No portable bundle, commit or publication was made in this step.
 
 ## 4. The archive-command / false idle-timeout bug
 

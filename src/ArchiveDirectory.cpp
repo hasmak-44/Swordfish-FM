@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -65,6 +66,7 @@ struct Index
     std::map<std::string, Member> members;
     std::map<std::string, std::vector<RemoteDirectory::Entry>> dirs;
     FXString diagnostic;
+    int format = 0;
 };
 
 // Background preparation of one archive: extract a nested archive to the cache, then read its headers
@@ -77,6 +79,7 @@ struct Job
     std::atomic<bool> cancel{false};
     Index index;
     FXString diagnostic;
+    FXbool unsupportedEncryption = false;
 };
 
 struct Archive
@@ -90,6 +93,7 @@ struct Archive
     std::shared_ptr<Job> job;
     Index index;
     FXString diagnostic;
+    FXbool unsupportedEncryption = false;
     struct stat stamp;
     FXlong used = 0;
 };
@@ -103,6 +107,38 @@ struct Watch
 
 const size_t KEEP_UNWATCHED = 6;
 const FXuint POLL_DELAY = 50;
+const FXulong MAX_ARCHIVE_BYTES = 2ULL * 1024 * 1024 * 1024;
+const FXulong MAX_MEMBER_BYTES = 1ULL * 1024 * 1024 * 1024;
+const FXulong MAX_EXPANDED_BYTES = 8ULL * 1024 * 1024 * 1024;
+const FXulong FREE_SPACE_RESERVE = 512ULL * 1024 * 1024;
+const size_t MAX_ARCHIVE_ENTRIES = 100000;
+
+FXString sizeLimitMessage()
+{
+    return _("File too large to open. Please use an external archiver.");
+}
+
+FXString spaceError(int file, FXulong bytes)
+{
+    struct statvfs space;
+    if (fstatvfs(file, &space) != 0)
+        return FXString(_("Can't check free space: ")) + strerror(errno);
+    const FXulong block = space.f_frsize ? space.f_frsize : space.f_bsize;
+    if (!block) return _("Can't determine the filesystem's available space.");
+    const FXulong needed = bytes + FREE_SPACE_RESERVE;
+    if (space.f_bavail < needed / block + (needed % block != 0))
+        return _("Not enough free space to keep 512 MiB available. Please use an external archiver.");
+    return FXString::null;
+}
+
+FXString spaceError(const std::string& folder, FXulong bytes)
+{
+    int file = open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (file < 0) return FXString(_("Can't check free space: ")) + strerror(errno);
+    FXString error = spaceError(file, bytes);
+    if (::close(file) != 0 && error.empty()) error = strerror(errno);
+    return error;
+}
 
 int enabledState = -1;
 std::map<std::string, Archive> archives;
@@ -116,6 +152,9 @@ struct KnownSize
     FXulong size;
 };
 std::map<std::string, KnownSize> knownSizes;
+std::map<std::string, std::string> zipPassphrases;
+std::set<std::string> forcedArchives;
+ArchiveDirectory::ExternalArchiveOpener externalArchiveOpener = NULL;
 
 FXbool sameStamp(const struct stat& a, const struct stat& b)
 {
@@ -327,8 +366,24 @@ FXbool carriesOwnership(int format)
     }
 }
 
-struct archive* openReader(const std::string& file, FXString& diagnostic)
+struct archive* openReader(const std::string& file, FXString& diagnostic, const std::string& passphrase = "")
 {
+    struct stat info;
+    if (stat(file.c_str(), &info) != 0)
+    {
+        diagnostic = strerror(errno);
+        return NULL;
+    }
+    if (info.st_size < 0 || (FXulong)info.st_size > MAX_ARCHIVE_BYTES)
+    {
+        diagnostic = sizeLimitMessage();
+        return NULL;
+    }
+    if (!ArchiveDirectory::splitArchiveTarget(file.c_str()).empty())
+    {
+        diagnostic = _("Multi-part archives must be opened with an external archiver.");
+        return NULL;
+    }
     struct archive* reader = archive_read_new();
     if (!reader)
     {
@@ -350,6 +405,13 @@ struct archive* openReader(const std::string& file, FXString& diagnostic)
     archive_read_support_format_warc(reader);
     archive_read_support_format_xar(reader);
     archive_read_support_format_zip(reader);
+    if (!passphrase.empty() && archive_read_add_passphrase(reader, passphrase.c_str()) != ARCHIVE_OK)
+    {
+        const char* message = archive_error_string(reader);
+        diagnostic = message ? message : _("The archive password could not be used.");
+        archive_read_free(reader);
+        return NULL;
+    }
     if (archive_read_open_filename(reader, file.c_str(), 65536) != ARCHIVE_OK)
     {
         const char* message = archive_error_string(reader);
@@ -358,6 +420,35 @@ struct archive* openReader(const std::string& file, FXString& diagnostic)
         return NULL;
     }
     return reader;
+}
+
+FXbool requestZipPassphrase(FXWindow* owner, const std::string& archive, std::string& passphrase,
+                            FXbool incorrect = false)
+{
+    for (;;)
+    {
+        DialogBox dialog(owner, _("Archive password"), DECOR_TITLE | DECOR_BORDER | DECOR_CLOSE);
+        FXVerticalFrame* contents = new FXVerticalFrame(&dialog, LAYOUT_FILL_X | LAYOUT_FILL_Y);
+        if (incorrect)
+            new FXLabel(contents, _("The password was incorrect. Try again."), NULL, JUSTIFY_LEFT);
+        new FXLabel(contents, FXString(_("Enter the password for ")) + FXPath::name(archive.c_str()),
+                    NULL, JUSTIFY_LEFT);
+        FXTextField* field = new FXTextField(contents, 36, NULL, 0,
+                                             TEXTFIELD_NORMAL | TEXTFIELD_PASSWD | LAYOUT_FILL_X);
+        DialogButtonBox* buttons = new DialogButtonBox(&dialog, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X);
+        new FXButton(buttons, _("&Open"), NULL, &dialog, DialogBox::ID_ACCEPT, BUTTON_NORMAL | LAYOUT_RIGHT);
+        new FXButton(buttons, _("&Cancel"), NULL, &dialog, DialogBox::ID_CANCEL, BUTTON_NORMAL | LAYOUT_RIGHT);
+        field->setFocus();
+        if (!dialog.execute(PLACEMENT_OWNER)) return false;
+        FXString entered = field->getText();
+        field->setText("");
+        if (!entered.empty())
+        {
+            passphrase.assign(entered.text(), entered.length());
+            return true;
+        }
+        MessageBox::error(owner, BOX_OK, _("Archive password"), "%s", _("Enter a password to continue."));
+    }
 }
 
 void buildIndex(Job& job)
@@ -369,11 +460,27 @@ void buildIndex(Job& job)
     struct archive_entry* entry;
     la_int64_t ordinal = 0;
     size_t refused = 0, conflicts = 0;
+    FXulong expanded = 0;
     int result;
     while ((result = archive_read_next_header(reader, &entry)) == ARCHIVE_OK || result == ARCHIVE_WARN)
     {
         if (job.cancel) break;
+        if ((size_t)ordinal >= MAX_ARCHIVE_ENTRIES)
+        {
+            job.diagnostic = _("Too many archive entries to open. Please use an external archiver.");
+            job.index = Index();
+            break;
+        }
         const la_int64_t current = ordinal++;
+        const la_int64_t declaredSize = archive_entry_size_is_set(entry) ? archive_entry_size(entry) : 0;
+        if (declaredSize < 0 || (FXulong)declaredSize > MAX_MEMBER_BYTES ||
+            (FXulong)declaredSize > MAX_EXPANDED_BYTES - expanded)
+        {
+            job.diagnostic = sizeLimitMessage();
+            job.index = Index();
+            break;
+        }
+        expanded += declaredSize;
         const char* raw = archive_entry_pathname(entry);
         if (!raw) raw = archive_entry_pathname_utf8(entry);
         std::string path;
@@ -418,11 +525,30 @@ void buildIndex(Job& job)
         }
         if (S_ISDIR(member.mode)) member.size = 0;
         addMember(job.index, path, member, folderTime, conflicts);
+        if (job.index.members.size() > MAX_ARCHIVE_ENTRIES)
+        {
+            job.diagnostic = _("Too many archive entries to open. Please use an external archiver.");
+            job.index = Index();
+            break;
+        }
     }
+    job.index.format = archive_format(reader) & ARCHIVE_FORMAT_BASE_MASK;
+    if (job.index.format != ARCHIVE_FORMAT_ZIP)
+        for (const auto& member : job.index.members)
+            if (member.second.encrypted)
+            {
+                job.unsupportedEncryption = true;
+                break;
+            }
     if (result == ARCHIVE_FATAL || result == ARCHIVE_FAILED)
     {
         const char* message = archive_error_string(reader);
         job.diagnostic = message ? message : _("The archive is damaged.");
+        if (archive_read_has_encrypted_entries(reader) > 0 && job.index.format != ARCHIVE_FORMAT_ZIP)
+        {
+            job.unsupportedEncryption = true;
+            job.diagnostic = _("This archive's encryption isn't supported by Swordfish. Open it with an external archive manager.");
+        }
     }
     archive_read_free(reader);
     if (refused)
@@ -437,17 +563,41 @@ void buildIndex(Job& job)
 
 // Copies the data of one member to an open file; returns an error message or ""
 FXString copyData(struct archive* reader, const std::vector<int>& files, std::atomic<FXulong>* counter,
-                  const std::atomic<bool>* cancel)
+                  const std::atomic<bool>* cancel, FXulong* expanded = NULL, FXbool* safetyFailed = NULL)
 {
     const void* buffer;
     size_t size;
     la_int64_t offset;
     la_int64_t end = 0;
+    FXulong localExpanded = 0;
+    if (!expanded) expanded = &localExpanded;
     int result;
     while ((result = archive_read_data_block(reader, &buffer, &size, &offset)) == ARCHIVE_OK ||
            result == ARCHIVE_WARN)
     {
         if (cancel && *cancel) return _("Cancelled");
+        if (offset < 0 || (FXulong)offset > MAX_MEMBER_BYTES || size > MAX_MEMBER_BYTES - (FXulong)offset)
+        {
+            if (safetyFailed) *safetyFailed = true;
+            return sizeLimitMessage();
+        }
+        const la_int64_t nextEnd = std::max(end, offset + (la_int64_t)size);
+        const FXulong growth = nextEnd - end;
+        if (files.size() && growth > (MAX_EXPANDED_BYTES - *expanded) / files.size())
+        {
+            if (safetyFailed) *safetyFailed = true;
+            return sizeLimitMessage();
+        }
+        const FXulong added = growth * files.size();
+        if (!files.empty())
+        {
+            FXString error = spaceError(files.front(), std::max(added, (FXulong)size * files.size()));
+            if (!error.empty())
+            {
+                if (safetyFailed) *safetyFailed = true;
+                return error;
+            }
+        }
         for (int file : files)
         {
             size_t written = 0;
@@ -460,7 +610,8 @@ FXString copyData(struct archive* reader, const std::vector<int>& files, std::at
                 written += count;
             }
         }
-        end = offset + (la_int64_t)size;
+        end = nextEnd;
+        *expanded += added;
         if (counter) *counter += size;
     }
     if (result != ARCHIVE_EOF)
@@ -678,6 +829,8 @@ FXbool startJob(Archive& archive)
         if (!data || cache.empty())
             return failJob(archive, cache.empty() ? _("No private cache folder is available.") :
                                                     _("The archive member can't be found."));
+        FXString error = spaceError(cache, data->size > 0 ? (FXulong)data->size : 0);
+        if (!error.empty()) return failJob(archive, error.text());
         if (archive.source.empty())
         {
             std::string name = cache + "/nested-XXXXXX";
@@ -716,6 +869,11 @@ FXbool findTop(const std::string& path, std::string& root)
         size_t slash = path.find('/', start);
         std::string prefix = path.substr(0, slash);
         std::string name = prefix.substr(start);
+        if (forcedArchives.count(prefix))
+        {
+            root = prefix;
+            return true;
+        }
         if (ArchiveDirectory::isArchiveName(name.c_str()))
         {
             auto known = archives.find(prefix);
@@ -845,11 +1003,13 @@ long ArchiveQueue::onPoll(FXObject*, FXSelector, void*)
         {
             archive.state = Archive::FAILED;
             archive.diagnostic = job->diagnostic;
+            archive.unsupportedEncryption = job->unsupportedEncryption;
             appLog(APP_LOG_ERRORS, "archive-index-failed", FXString(archive.root.c_str()) + ": " + job->diagnostic);
         }
         else
         {
             archive.state = Archive::READY;
+            archive.unsupportedEncryption = job->unsupportedEncryption;
             archive.index = std::move(job->index);
             if (!archive.parent.empty()) stat(archive.source.c_str(), &archive.stamp);
             std::string top;
@@ -900,6 +1060,7 @@ Archive* locateMember(const std::string& path, std::string& member, FXbool start
 struct Extraction
 {
     std::string source;
+    std::string passphrase;
     std::string staging;
     std::string destination;
     std::vector<std::pair<std::string, std::string>> tops;   // staged name, final name
@@ -912,6 +1073,7 @@ struct Extraction
     mode_t mask = 022;
     std::atomic<FXulong> done{0};
     std::atomic<bool> cancel{false};
+    std::atomic<bool> badPassphrase{false};
     std::atomic<bool> finished{false};
     std::mutex lock;
     std::string current;
@@ -943,16 +1105,34 @@ void runExtraction(std::shared_ptr<Extraction> job)
         return;
     }
     std::set<std::string> failedDirs;
+    FXulong expanded = 0;
+    FXbool safetyFailed = false;
+    FXString space = spaceError(staging, 0);
+    if (!space.empty())
+    {
+        x.fail(x.destination, space);
+        safetyFailed = true;
+    }
     for (const auto& dir : x.dirs)
+    {
+        if (safetyFailed) break;
+        space = spaceError(staging, 0);
+        if (!space.empty())
+        {
+            x.fail(x.destination, space);
+            safetyFailed = true;
+            break;
+        }
         if (mkdirat(staging, dir.first.c_str(), 0700) != 0)
         {
             x.fail(dir.first, strerror(errno));
             failedDirs.insert(dir.first);
         }
-    if (!x.files.empty() && !x.cancel)
+    }
+    if (!x.files.empty() && !x.cancel && !safetyFailed)
     {
         FXString diagnostic;
-        struct archive* reader = openReader(x.source, diagnostic);
+        struct archive* reader = openReader(x.source, diagnostic, x.passphrase);
         if (!reader) x.fail(x.source, diagnostic);
         else
         {
@@ -960,7 +1140,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
             struct archive_entry* entry;
             la_int64_t ordinal = 0;
             int result = ARCHIVE_OK;
-            while (!x.cancel && ordinal <= last &&
+            while (!x.cancel && !safetyFailed && ordinal <= last &&
                    ((result = archive_read_next_header(reader, &entry)) == ARCHIVE_OK || result == ARCHIVE_WARN))
             {
                 auto wanted = x.files.find(ordinal++);
@@ -970,7 +1150,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
                     std::lock_guard<std::mutex> guard(x.lock);
                     x.current = wanted->second.front();
                 }
-                if (archive_entry_is_data_encrypted(entry))
+                if (archive_entry_is_data_encrypted(entry) && x.passphrase.empty())
                 {
                     for (const std::string& out : wanted->second) x.fail(out, _("The file is encrypted."));
                     x.done += member.size;
@@ -989,8 +1169,13 @@ void runExtraction(std::shared_ptr<Extraction> job)
                     }
                 }
                 const FXulong before = x.done;
-                FXString error = outputs.empty() ? FXString::null : copyData(reader, outputs, &x.done, &x.cancel);
+                FXString error = outputs.empty() ? FXString::null :
+                    copyData(reader, outputs, &x.done, &x.cancel, &expanded, &safetyFailed);
                 x.done = before + member.size;
+                FXString lowerError = error;
+                lowerError.lower();
+                if (lowerError.contains("passphrase") || lowerError.contains("password"))
+                    x.badPassphrase = true;
                 for (size_t i = 0; i < outputs.size(); ++i)
                 {
                     if (error.empty())
@@ -1017,10 +1202,31 @@ void runExtraction(std::shared_ptr<Extraction> job)
             archive_read_free(reader);
         }
     }
-    if (!x.cancel)
+    if (!x.cancel && !x.badPassphrase && !safetyFailed)
     {
         for (const auto& link : x.links)
+        {
+            space = spaceError(staging, 0);
+            if (!space.empty())
+            {
+                x.fail(x.destination, space);
+                safetyFailed = true;
+                break;
+            }
             if (symlinkat(link.second.c_str(), staging, link.first.c_str()) != 0) x.fail(link.first, strerror(errno));
+        }
+    }
+    if (!x.cancel && !x.badPassphrase && !safetyFailed)
+    {
+        space = spaceError(staging, 0);
+        if (!space.empty())
+        {
+            x.fail(x.destination, space);
+            safetyFailed = true;
+        }
+    }
+    if (!x.cancel && !x.badPassphrase && !safetyFailed)
+    {
         // Deepest folders first, so their times are not changed by later work
         for (auto it = x.dirs.rbegin(); it != x.dirs.rend(); ++it)
         {
@@ -1077,14 +1283,19 @@ public:
     };
 
     std::vector<FXString> sources;
+    std::vector<FXString> extractionSources;
     FXString target;
     FXString destination;
     std::vector<FXString> names;
     std::shared_ptr<Extraction> job;
     Result result = FAILED;
     FXString message;
+    std::string passwordKey;
+    FXbool existingConfirmed = false;
+    FXbool extractAllItems = false;
 
-    ArchiveProgress(FXWindow* owner, const FXString& title, const std::vector<FXString>& from, const FXString& to);
+    ArchiveProgress(FXWindow* owner, const FXString& title, const std::vector<FXString>& from, const FXString& to,
+                    FXbool allItems = false);
     virtual ~ArchiveProgress();
     Result run();
     long onCmdCancel(FXObject*, FXSelector, void*);
@@ -1112,8 +1323,9 @@ FXDEFMAP(ArchiveProgress) ArchiveProgressMap[] =
 FXIMPLEMENT(ArchiveProgress, DialogBox, ArchiveProgressMap, ARRAYNUMBER(ArchiveProgressMap))
 
 ArchiveProgress::ArchiveProgress(FXWindow* owner, const FXString& title, const std::vector<FXString>& from,
-                                 const FXString& to) :
-    DialogBox(owner, title, DECOR_TITLE | DECOR_BORDER | DECOR_STRETCHABLE | DECOR_CLOSE), sources(from), target(to)
+                                 const FXString& to, FXbool allItems) :
+    DialogBox(owner, title, DECOR_TITLE | DECOR_BORDER | DECOR_STRETCHABLE | DECOR_CLOSE), sources(from), target(to),
+    extractAllItems(allItems)
 {
     setIcon(miniarchexticon);
     DialogButtonBox* buttons = new DialogButtonBox(this, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X, 0, 0, 0, 0, 10, 10, 5, 5);
@@ -1172,14 +1384,43 @@ long ArchiveProgress::onShow(FXObject*, FXSelector, void*)
 // Plans the extraction once the archive index is ready; returns false when the run is over
 FXbool ArchiveProgress::begin()
 {
+    extractionSources = sources;
+    if (extractAllItems)
+    {
+        std::string rel;
+        Archive* archive = resolve(archivePath(sources.front()), rel, false);
+        if (!archive || archive->state != Archive::READY || !rel.empty())
+        {
+            message = _("The selected file is not a readable archive.");
+            stop(FAILED);
+            return false;
+        }
+        extractionSources.clear();
+        for (const auto& member : archive->index.members)
+            if (member.first.find('/') == std::string::npos)
+                extractionSources.push_back((archive->root + "/" + member.first).c_str());
+        if (extractionSources.empty())
+        {
+            message = _("The archive is empty.");
+            stop(FAILED);
+            return false;
+        }
+        if (!xf_isdirectory(target))
+        {
+            message = FXString(_("Folder ")) + target + _(" doesn't exist");
+            stop(FAILED);
+            return false;
+        }
+    }
+
     // Destination folder and the final names
     destination = target;
     names.clear();
     if (xf_isdirectory(target))
     {
-        for (const FXString& source : sources) names.push_back(FXPath::name(source));
+        for (const FXString& source : extractionSources) names.push_back(FXPath::name(source));
     }
-    else if (sources.size() == 1 && xf_isdirectory(FXPath::directory(target)))
+    else if (!extractAllItems && extractionSources.size() == 1 && xf_isdirectory(FXPath::directory(target)))
     {
         destination = FXPath::directory(target);
         names.push_back(FXPath::name(target));
@@ -1210,7 +1451,15 @@ FXbool ArchiveProgress::begin()
         if (lstat((destination + "/" + names[i]).text(), &info) == 0) existing.push_back(names[i]);
         else wanted.push_back(i);
     }
-    if (!existing.empty())
+    if (existingConfirmed && !existing.empty() && wanted.empty())
+    {
+        MessageBox::information(getOwner() ? getOwner() : this, BOX_OK, _("Copy"),
+                                _("All selected items already exist in %s. Existing items are never overwritten."),
+                                destination.text());
+        stop(CANCELLED);
+        return false;
+    }
+    if (!existing.empty() && !existingConfirmed)
     {
         // Ask without an idle progress window behind the question
         getApp()->removeTimeout(this, ID_SHOW);
@@ -1235,12 +1484,13 @@ FXbool ArchiveProgress::begin()
             stop(CANCELLED);
             return false;
         }
+        existingConfirmed = true;
         getApp()->addTimeout(this, ID_SHOW, 400);
     }
 
     // The question above runs an event loop that may close archives, so look the archive up only now
     std::string member;
-    Archive* archive = locateMember(archivePath(sources.front()), member, false);
+    Archive* archive = locateMember(archivePath(extractionSources.front()), member, false);
     if (!archive || archive->state != Archive::READY)
     {
         message = _("The archive was closed. Open the folder again and retry.");
@@ -1248,7 +1498,7 @@ FXbool ArchiveProgress::begin()
         return false;
     }
     std::vector<std::string> members;
-    for (const FXString& source : sources)
+    for (const FXString& source : extractionSources)
     {
         std::string name;
         if (locateMember(archivePath(source), name, false) != archive)
@@ -1280,16 +1530,6 @@ FXbool ArchiveProgress::begin()
     x.destination = destination.text();
     x.mask = umask(0);
     umask(x.mask);
-    std::string pattern = x.destination + "/.swordfish-extract-XXXXXX";
-    std::vector<char> buffer(pattern.begin(), pattern.end());
-    buffer.push_back(0);
-    if (!mkdtemp(buffer.data()))
-    {
-        message.format(_("Can't write to %s: %s"), destination.text(), strerror(errno));
-        stop(FAILED);
-        return false;
-    }
-    x.staging = buffer.data();
     const Index& index = archive->index;
     auto classify = [&](const std::string& out, const Member& item)
     {
@@ -1326,9 +1566,66 @@ FXbool ArchiveProgress::begin()
             for (auto it = index.members.lower_bound(name + "/"); it != index.members.end() && within(it->first, name); ++it)
                 classify(top + it->first.substr(name.size()), it->second);
     }
+    FXulong required = 0;
+    for (const auto& data : x.data)
+    {
+        const FXulong bytes = data.second.size > 0 ? (FXulong)data.second.size : 0;
+        const size_t copies = x.files.at(data.first).size();
+        if (copies && bytes > (MAX_EXPANDED_BYTES - required) / copies)
+        {
+            message = sizeLimitMessage();
+            stop(FAILED);
+            return false;
+        }
+        required += bytes * copies;
+    }
+    message = spaceError(x.destination, required);
+    if (!message.empty())
+    {
+        stop(FAILED);
+        return false;
+    }
+    FXbool encrypted = false;
+    for (const auto& data : x.data)
+        if (data.second.encrypted) encrypted = true;
+    if (encrypted && archive->index.format != ARCHIVE_FORMAT_ZIP)
+    {
+        message = _("This archive's encryption isn't supported by Swordfish. Open it with an external archive manager.");
+        stop(FAILED);
+        return false;
+    }
+    if (encrypted)
+    {
+        passwordKey = archive->root;
+        auto saved = zipPassphrases.find(passwordKey);
+        if (saved == zipPassphrases.end())
+        {
+            std::string passphrase;
+            getApp()->removeTimeout(this, ID_SHOW);
+            hide();
+            if (!requestZipPassphrase(getOwner() ? getOwner() : this, passwordKey, passphrase))
+            {
+                stop(CANCELLED);
+                return false;
+            }
+            getApp()->addTimeout(this, ID_SHOW, 400);
+            saved = zipPassphrases.insert(std::make_pair(passwordKey, passphrase)).first;
+        }
+        x.passphrase = saved->second;
+    }
     std::sort(x.dirs.begin(), x.dirs.end(), [](const std::pair<std::string, Member>& a,
                                                const std::pair<std::string, Member>& b) { return a.first < b.first; });
     for (const FXString& name : existing) x.skipped.push_back(name.text());
+    std::string pattern = x.destination + "/.swordfish-extract-XXXXXX";
+    std::vector<char> buffer(pattern.begin(), pattern.end());
+    buffer.push_back(0);
+    if (!mkdtemp(buffer.data()))
+    {
+        message.format(_("Can't write to %s: %s"), destination.text(), strerror(errno));
+        stop(FAILED);
+        return false;
+    }
+    x.staging = buffer.data();
     statusLabel->setValue(_("Copying from archive..."));
     std::thread(runExtraction, job).detach();
     return true;
@@ -1339,7 +1636,16 @@ long ArchiveProgress::onPoll(FXObject*, FXSelector, void*)
     if (!job)
     {
         std::string member;
-        Archive* archive = locateMember(archivePath(sources.front()), member, true);
+        Archive* archive;
+        if (extractAllItems)
+        {
+            std::string rel;
+            archive = resolve(archivePath(sources.front()), rel, true);
+        }
+        else
+        {
+            archive = locateMember(archivePath(sources.front()), member, true);
+        }
         if (!archive)
         {
             message = _("The archive can't be found.");
@@ -1354,25 +1660,32 @@ long ArchiveProgress::onPoll(FXObject*, FXSelector, void*)
         }
         if (archive->state == Archive::READY)
         {
-            // A path that still resolves to a nested archive which is not ready keeps waiting
-            std::string rel;
-            Archive* folder = resolve(archivePath(FXPath::directory(sources.front())), rel, true);
-            if (folder != archive || (!rel.empty() && !archive->index.dirs.count(rel)))
+            if (extractAllItems)
             {
-                if (folder && folder->state == Archive::FAILED)
-                {
-                    message = folder->diagnostic;
-                    stop(FAILED);
-                    return 1;
-                }
-                if (folder && folder->state == Archive::READY)
-                {
-                    message = FXString(_("Item not found in the archive: ")) + sources.front();
-                    stop(FAILED);
-                    return 1;
-                }
+                if (!begin()) return 1;
             }
-            else if (!begin()) return 1;
+            else
+            {
+                // A path that still resolves to a nested archive which is not ready keeps waiting
+                std::string rel;
+                Archive* folder = resolve(archivePath(FXPath::directory(sources.front())), rel, true);
+                if (folder != archive || (!rel.empty() && !archive->index.dirs.count(rel)))
+                {
+                    if (folder && folder->state == Archive::FAILED)
+                    {
+                        message = folder->diagnostic;
+                        stop(FAILED);
+                        return 1;
+                    }
+                    if (folder && folder->state == Archive::READY)
+                    {
+                        message = FXString(_("Item not found in the archive: ")) + sources.front();
+                        stop(FAILED);
+                        return 1;
+                    }
+                }
+                else if (!begin()) return 1;
+            }
         }
         getApp()->addTimeout(this, ID_POLL, 100);
         return 1;
@@ -1398,6 +1711,23 @@ long ArchiveProgress::onPoll(FXObject*, FXSelector, void*)
     if (x.cancel)
     {
         stop(CANCELLED);
+        return 1;
+    }
+    if (x.badPassphrase)
+    {
+        zipPassphrases.erase(passwordKey);
+        hide();
+        getApp()->removeTimeout(this, ID_SHOW);
+        std::string passphrase;
+        if (!requestZipPassphrase(getOwner() ? getOwner() : this, passwordKey, passphrase, true))
+        {
+            stop(CANCELLED);
+            return 1;
+        }
+        zipPassphrases[passwordKey] = passphrase;
+        getApp()->addTimeout(this, ID_SHOW, 400);
+        job.reset();
+        if (begin()) getApp()->addTimeout(this, ID_POLL, 100);
         return 1;
     }
     std::lock_guard<std::mutex> guard(x.lock);
@@ -1444,6 +1774,26 @@ long ArchiveProgress::onCmdCancel(FXObject*, FXSelector, void*)
     return 1;
 }
 
+FXbool askOpenWithExternalArchiveManager(FXWindow* owner, const FXString& archive, const FXString& detail,
+                                       const FXString& title = _("Encrypted archive"))
+{
+    DialogBox dialog(owner, title, DECOR_TITLE | DECOR_BORDER | DECOR_CLOSE);
+    FXVerticalFrame* contents = new FXVerticalFrame(&dialog, LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    new FXLabel(contents, detail, NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
+    DialogButtonBox* buttons = new DialogButtonBox(&dialog, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X);
+    new FXButton(buttons, _("Open with Archiver"), NULL, &dialog, DialogBox::ID_ACCEPT, BUTTON_NORMAL | LAYOUT_RIGHT);
+    new FXButton(buttons, _("Cancel"), NULL, &dialog, DialogBox::ID_CANCEL, BUTTON_NORMAL | LAYOUT_RIGHT);
+    if (!dialog.execute(PLACEMENT_OWNER)) return false;
+
+    if (!externalArchiveOpener || !externalArchiveOpener(owner, archive))
+    {
+        MessageBox::error(owner, BOX_OK, _("Error"), "%s",
+                          _("The external archive manager can't be opened from this window."));
+        return false;
+    }
+    return true;
+}
+
 const char* const archiveSuffixes[] =
 {
     ".zip", ".7z", ".rar", ".tar", ".tgz", ".tbz", ".tbz2", ".txz", ".tzst", ".taz", ".tlz", ".tz2",
@@ -1452,6 +1802,102 @@ const char* const archiveSuffixes[] =
 };
 }
 
+FXbool ArchiveDirectory::offerExternalArchiveManager(FXWindow* owner, const FXString& archive, const FXString& detail)
+{
+    return askOpenWithExternalArchiveManager(owner, archive, detail);
+}
+
+FXString ArchiveDirectory::splitArchiveTarget(const FXString& path)
+{
+    const FXString name = FXPath::name(path);
+    FXString lowerName = name;
+    lowerName.lower();
+    const std::string lower(lowerName.text());
+    const std::string original(name.text());
+    const FXString folder = FXPath::directory(path);
+    auto sibling = [&](const std::string& filename)
+    {
+        return folder + "/" + filename.c_str();
+    };
+    auto regular = [](const FXString& file)
+    {
+        struct stat info;
+        return stat(file.text(), &info) == 0 && S_ISREG(info.st_mode);
+    };
+    auto digits = [&](size_t begin, size_t end)
+    {
+        if (begin == end) return false;
+        for (size_t i = begin; i < end; ++i)
+            if (lower[i] < '0' || lower[i] > '9') return false;
+        return true;
+    };
+    const size_t dot = lower.rfind('.');
+    if (dot == std::string::npos) return FXString::null;
+    const std::string extension = lower.substr(dot + 1);
+    if (extension == "rar")
+    {
+        const size_t part = lower.rfind(".part", dot);
+        if (part != std::string::npos && digits(part + 5, dot))
+        {
+            std::string first(dot - part - 5, '0');
+            first.back() = '1';
+            return sibling(original.substr(0, part + 5) + first + original.substr(dot));
+        }
+    }
+    if (lower.size() - dot - 1 >= 3 && lower.size() - dot - 1 <= 4 && digits(dot + 1, lower.size()) &&
+        isArchiveName(original.substr(0, dot).c_str()))
+    {
+        std::string first(lower.size() - dot - 1, '0');
+        first.back() = '1';
+        return sibling(original.substr(0, dot + 1) + first);
+    }
+    if (extension.size() >= 3 && extension.size() <= 4 &&
+        (extension[0] == 'r' || extension[0] == 'z') && digits(dot + 2, lower.size()))
+    {
+        const char* suffix = extension[0] == 'r' ? "rar" : "zip";
+        const FXString first = sibling(original.substr(0, dot + 1) + suffix);
+        if (regular(first)) return first;
+        FXString upperSuffix = FXString(suffix).upper();
+        const FXString upperFirst = sibling(original.substr(0, dot + 1) + upperSuffix.text());
+        // Without the .rar/.zip entry volume, .rNN/.zNN is an ordinary file rather than a split set
+        return regular(upperFirst) ? upperFirst : FXString::null;
+    }
+    if (extension == "rar" || extension == "zip")
+    {
+        const char* suffix = extension == "rar" ? "r00" : "z01";
+        if (regular(sibling(original.substr(0, dot + 1) + suffix)) ||
+            regular(sibling(original.substr(0, dot + 1) + FXString(suffix).upper().text())))
+            return path;
+    }
+    return FXString::null;
+}
+
+FXbool ArchiveDirectory::offerSplitArchive(FXWindow* owner, const FXString& path)
+{
+    const FXString target = splitArchiveTarget(path);
+    if (target.empty()) return false;
+    struct stat info;
+    if (stat(target.text(), &info) != 0 || !S_ISREG(info.st_mode))
+    {
+        appLog(APP_LOG_ERRORS, "archive-split-entry-missing", target);
+        MessageBox::error(owner, BOX_OK, _("Multi-part archive"), "%s\n\n%s",
+                          _("The entry volume for this archive is missing or unreadable. "
+                            "Keep all volumes together and use an external archiver."),
+                          target.text());
+        return true;
+    }
+    appLog(APP_LOG_FILE_OPERATIONS, "archive-split-external-offer", target);
+    askOpenWithExternalArchiveManager(owner, target,
+        _("Multi-part archives aren't browsed inside Swordfish.\n"
+          "Keep all volumes together and open this set with an external archiver."),
+        _("Multi-part archive"));
+    return true;
+}
+
+void ArchiveDirectory::setExternalArchiveOpener(ExternalArchiveOpener opener)
+{
+    externalArchiveOpener = opener;
+}
 
 FXbool ArchiveDirectory::enabled()
 {
@@ -1464,6 +1910,22 @@ FXbool ArchiveDirectory::enabled()
 void ArchiveDirectory::setEnabled(FXbool value)
 {
     enabledState = value ? 1 : 0;
+}
+
+FXbool ArchiveDirectory::forceArchive(const FXString& path)
+{
+    const std::string root = archivePath(path);
+    struct stat info;
+    if (root.empty() || stat(root.c_str(), &info) != 0 || !S_ISREG(info.st_mode)) return false;
+    queue.app = FXApp::instance();
+    forcedArchives.insert(root);
+    return true;
+}
+
+void ArchiveDirectory::forgetForcedArchive(const FXString& path)
+{
+    const std::string root = archivePath(path);
+    if (forcedArchives.erase(root)) drop(root);
 }
 
 FXbool ArchiveDirectory::knownSize(const FXString& path, FXulong& size)
@@ -1495,18 +1957,17 @@ FXbool ArchiveDirectory::isArchiveName(const FXString& name)
 FXbool ArchiveDirectory::handles(const FXString& path)
 {
     std::string root;
-    return enabled() && findTop(archivePath(path), root);
+    return findTop(archivePath(path), root) && (enabled() || forcedArchives.count(root));
 }
 
 FXbool ArchiveDirectory::contains(const FXString& path)
 {
     std::string root, norm = archivePath(path);
-    return enabled() && findTop(norm, root) && norm != root;
+    return findTop(norm, root) && norm != root && (enabled() || forcedArchives.count(root));
 }
 
 FXbool ArchiveDirectory::containsAny(const FXString& uris)
 {
-    if (!enabled()) return false;
     for (FXint start = 0; start < uris.length();)
     {
         FXint end = uris.find('\n', start);
@@ -1525,6 +1986,12 @@ FXString ArchiveDirectory::realFolder(const FXString& path)
     if (!findTop(archivePath(path), root)) return FXPath::directory(path);
     std::string folder = parentOf(root);
     return folder.empty() ? FXString("/") : FXString(folder.c_str());
+}
+
+FXString ArchiveDirectory::outerArchiveFile(const FXString& path)
+{
+    std::string root;
+    return findTop(archivePath(path), root) ? FXString(root.c_str()) : FXString::null;
 }
 
 const std::vector<RemoteDirectory::Entry>& ArchiveDirectory::entries(FXApp* app, const FXString& path,
@@ -1597,6 +2064,13 @@ FXString ArchiveDirectory::error(const FXString& path)
     return archive->index.diagnostic;
 }
 
+FXbool ArchiveDirectory::encryptionUnsupported(const FXString& path)
+{
+    std::string rel;
+    Archive* archive = resolve(archivePath(path), rel, false);
+    return archive && archive->unsupportedEncryption;
+}
+
 void ArchiveDirectory::refresh(const FXString& path)
 {
     std::string root;
@@ -1635,7 +2109,34 @@ FXbool ArchiveDirectory::extract(FXWindow* owner, const std::vector<FXString>& s
     ArchiveProgress progress(owner, _("Copy from Archive"), sources, target);
     ArchiveProgress::Result result = progress.run();
     if (result == ArchiveProgress::FAILED && !progress.message.empty())
-        MessageBox::error(owner, BOX_OK, _("Error"), "%s", progress.message.text());
+    {
+        if (encryptionUnsupported(sources.front()))
+            askOpenWithExternalArchiveManager(owner, outerArchiveFile(sources.front()), progress.message);
+        else
+            MessageBox::error(owner, BOX_OK, _("Error"), "%s", progress.message.text());
+    }
+    return result == ArchiveProgress::SUCCEEDED;
+}
+
+FXbool ArchiveDirectory::extractAll(FXWindow* owner, const FXString& archive, const FXString& target)
+{
+    if (offerSplitArchive(owner, archive)) return false;
+    if (!forceArchive(archive))
+    {
+        MessageBox::error(owner, BOX_OK, _("Error"), "%s", _("The selected file can't be opened as an archive."));
+        return false;
+    }
+    appLog(APP_LOG_FILE_OPERATIONS, "archive-extract-all-requested",
+           FXString("archive=\"") + archive + "\" target=\"" + target + "\"");
+    ArchiveProgress progress(owner, _("Extract Archive"), std::vector<FXString>(1, archive), target, true);
+    ArchiveProgress::Result result = progress.run();
+    if (result == ArchiveProgress::FAILED && !progress.message.empty())
+    {
+        if (encryptionUnsupported(archive))
+            askOpenWithExternalArchiveManager(owner, archive, progress.message);
+        else
+            MessageBox::error(owner, BOX_OK, _("Error"), "%s", progress.message.text());
+    }
     return result == ArchiveProgress::SUCCEEDED;
 }
 
@@ -1664,9 +2165,16 @@ FXString ArchiveDirectory::cacheCopy(FXWindow* owner, const FXString& path)
     if (result != ArchiveProgress::SUCCEEDED || lstat(copy.text(), &info) != 0 || !S_ISREG(info.st_mode))
     {
         if (result == ArchiveProgress::FAILED)
-            MessageBox::error(owner, BOX_OK, _("Error"), "%s",
-                              progress.message.empty() ? _("The file can't be opened from the archive.") :
-                                                         progress.message.text());
+        {
+            if (encryptionUnsupported(path))
+                askOpenWithExternalArchiveManager(owner, outerArchiveFile(path),
+                    progress.message.empty() ? _("This archive's encryption isn't supported by Swordfish.") :
+                                               progress.message);
+            else
+                MessageBox::error(owner, BOX_OK, _("Error"), "%s",
+                                  progress.message.empty() ? _("The file can't be opened from the archive.") :
+                                                             progress.message.text());
+        }
         removeTree(folder.text());
         return FXString::null;
     }

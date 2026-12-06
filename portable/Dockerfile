@@ -42,6 +42,7 @@ RUN apt-get update \
         libopengl0 \
         libpng-dev \
         libpolkit-agent-1-dev \
+        nettle-dev \
         libstartup-notification0-dev \
         libudisks2-dev \
         libtool \

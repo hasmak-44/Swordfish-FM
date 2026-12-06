@@ -21,6 +21,7 @@ if [[ " ${configured_flags[*]} " == *" -DHAVE_XRANDR_H=1 "* ]]; then
     randr_libs=(-lXrandr)
 fi
 ${CXX:-g++} -std=gnu++11 -Wall "${configured_flags[@]}" -I"$native" -I"$root/src" \
+    $(pkg-config --cflags gio-2.0) \
     "$root/tests/file-copy-regression.cpp" "$run_dir/main.o" "${objects[@]}" \
     "$native/st/x.o" "$native/st/st.o" "$native"/libsn/*.o \
     -lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype -lXft -lxcb -lxcb-util \

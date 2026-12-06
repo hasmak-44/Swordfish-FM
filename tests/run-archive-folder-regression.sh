@@ -20,9 +20,10 @@ randr_libs=()
 if [[ " ${configured_flags[*]} " == *" -DHAVE_XRANDR_H=1 "* ]]; then
     randr_libs=(-lXrandr)
 fi
-${CXX:-g++} -std=gnu++11 -Wall "${configured_flags[@]}" -I"$native" -I"$root/src" $(pkg-config --cflags libarchive) \
+${CXX:-g++} -std=gnu++11 -Wall "${configured_flags[@]}" -I"$native" -I"$root" -I"$root/src" $(pkg-config --cflags libarchive) \
     "$root/tests/archive-folder-regression.cpp" "$run_dir/main.o" "${objects[@]}" \
     "$native/st/x.o" "$native/st/st.o" "$native"/libsn/*.o \
     -lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype -lXft -lxcb -lxcb-util \
-    -lX11-xcb -ldl "${randr_libs[@]}" $(pkg-config --libs gio-2.0 libarchive) -pthread -o "$run_dir/archive-regression"
+    -lX11-xcb -ldl "${randr_libs[@]}" $(pkg-config --libs gio-2.0 libarchive) -pthread \
+    -Wl,--wrap=fstatvfs -Wl,--wrap=archive_read_data_block -o "$run_dir/archive-regression"
 TMPDIR="$run_dir" xvfb-run -a -s "-screen 0 1280x900x24" "$run_dir/archive-regression"

@@ -136,6 +136,7 @@ public:
     void showCorner(FXbool);
     void showActiveIcon(FXbool);
     void execFile(FXString, FXbool explicitAction = false);
+    void openArchiveExternally(const FXString&);
     void runInTerminal(FXString);
     enum ArchiveMenuKind { MENU_NOT_ARCHIVE, MENU_ARCHIVE, MENU_COMPRESSED, MENU_PACKAGE };
     static ArchiveMenuKind archiveMenuKind(const FXString& name);
@@ -254,6 +255,9 @@ public:
         ID_MEDIA_OPEN_WITH,
         ID_DROP_CREATE_ARCHIVE,
         ID_DROP_EXTRACT_ARCHIVE,
+        ID_OPEN_AS_ARCHIVE,
+        ID_EXTRACT_AS_ARCHIVE,
+        ID_EDIT_ARCHIVE_COPY,
         ID_LAST,
     };
 public:
@@ -346,6 +350,8 @@ public:
     long onCmdNewSymlink(FXObject*, FXSelector, void*);
     long onCmdAddBookmark(FXObject*, FXSelector, void*);
     long onCmdOpen(FXObject*, FXSelector, void*);
+    long onCmdOpenAsArchive(FXObject*, FXSelector, void*);
+    long onCmdEditArchiveCopy(FXObject*, FXSelector, void*);
     long onCmdOpenDefaultApp(FXObject*, FXSelector, void*);
     long onCmdOpenWith(FXObject*, FXSelector, void*);
     long onCmdExecute(FXObject*, FXSelector, void*);
@@ -353,6 +359,7 @@ public:
     long onCmdRunInTerminal(FXObject*, FXSelector, void*);
     long onCmdXTerm(FXObject*, FXSelector, void*);
     long onCmdExtract(FXObject*, FXSelector, void*);
+    long onCmdExtractAsArchive(FXObject*, FXSelector, void*);
     long onCmdExtractToFolder(FXObject*, FXSelector, void*);
     long onCmdExtractHere(FXObject*, FXSelector, void*);
     long onCmdRefresh(FXObject*, FXSelector, void*);

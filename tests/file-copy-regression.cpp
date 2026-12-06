@@ -12,7 +12,9 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <errno.h>
 #include <fstream>
+#include <glib.h>
 #include <iterator>
 #include <string>
 #include <sys/stat.h>
@@ -86,6 +88,15 @@ static std::string readFile(const FXString& path)
     std::ifstream file(path.text(), std::ios::binary);
     assert(file);
     return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+}
+
+static void assertTransferLockRemoved(const FXString& path)
+{
+    gchar* digest = g_compute_checksum_for_string(G_CHECKSUM_SHA256, path.text(), path.length());
+    FXString lock;
+    lock.format("/tmp/swordfish-transfer-%lu/%s", static_cast<unsigned long>(getuid()), digest);
+    g_free(digest);
+    assert(access(lock.text(), F_OK) != 0 && errno == ENOENT);
 }
 
 static void checkLogRotation(const FXString& root)
@@ -225,6 +236,8 @@ int main(int argc, char* argv[])
     assert(partSeen);
     assert(readFile(target) == replacement);
     assert(access(part.text(), F_OK) != 0);
+    assertTransferLockRemoved(root);
+    assertTransferLockRemoved(source);
 
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_LOCAL);
     expectedTarget.clear();

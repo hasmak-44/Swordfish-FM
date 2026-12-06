@@ -2321,7 +2321,7 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     // Get the number of files to open, if any
     for (FXuint n = 0; n < startURIs.size(); n++)
     {
-        if (xf_isdirectory(startURIs[n]) || ArchiveDirectory::contains(startURIs[n]))
+        if (xf_isdirectory(startURIs[n]) || ArchiveDirectory::handles(startURIs[n]))
         {
             if (startdir1 == "")
             {

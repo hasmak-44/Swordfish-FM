@@ -104,7 +104,7 @@ make -C "/tmp/zstd-$zstd_version/lib" -j"${JOBS:-1}" CFLAGS="-O2 -fPIC" PREFIX="
 (cd "/tmp/libarchive-$libarchive_version" \
     && ./configure --prefix="$libarchive_prefix" --disable-static --disable-bsdtar --disable-bsdcat \
         --disable-bsdcpio --disable-bsdunzip --disable-acl --disable-xattr --without-xml2 \
-        --without-openssl --without-nettle --without-libb2 --without-cng \
+        --without-openssl --with-nettle --without-libb2 --without-cng \
         CPPFLAGS="-I$libarchive_prefix/include" LDFLAGS="-L$libarchive_prefix/lib" \
     && make -j"${JOBS:-1}" \
     && make install)

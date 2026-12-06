@@ -12,9 +12,15 @@
 // Nothing is mounted, so other programs never see the archive contents.
 namespace ArchiveDirectory
 {
+typedef FXbool (*ExternalArchiveOpener)(FXWindow*, const FXString&);
+
 // "View archives as folders" preference
 FXbool enabled();
 void setEnabled(FXbool);
+void setExternalArchiveOpener(ExternalArchiveOpener);
+// Explicitly selected files may be treated as archives regardless of their extension.
+FXbool forceArchive(const FXString& path);
+void forgetForcedArchive(const FXString& path);
 // Archive names that open as folders (zip, 7z, rar, tar.*, iso, deb, rpm, ...)
 FXbool isArchiveName(const FXString& name);
 // True for an archive file shown as a folder and for every path inside it
@@ -29,18 +35,28 @@ FXbool knownSize(const FXString& path, FXulong& size);
 FXbool folderTotals(const FXString& path, FXulong& size, FXuint& dirs, FXuint& files);
 // Real folder that holds the outermost archive file of a handled path
 FXString realFolder(const FXString& path);
+// Outermost archive file that contains a handled path
+FXString outerArchiveFile(const FXString& path);
 
 // Listing interface shared with RemoteDirectory; selector is sent to object when rows change
 const std::vector<RemoteDirectory::Entry>& entries(FXApp*, const FXString&, FXObject*, FXSelector);
 FXbool loading(const FXString&);
 FXbool loading(FXObject*);
 FXString error(const FXString&);
+FXbool encryptionUnsupported(const FXString&);
+FXbool offerExternalArchiveManager(FXWindow*, const FXString&, const FXString&);
+// Returns the external archiver's entry volume, or "" when this is not a split archive.
+FXString splitArchiveTarget(const FXString&);
+// Offers external handling and returns true when the file was recognized as a split archive.
+FXbool offerSplitArchive(FXWindow*, const FXString&);
 void refresh(const FXString&);
 void release(FXObject*, const FXString& subtree = FXString::null);
 
 // Copies archive members to a real folder with a progress window. Existing items are never
 // overwritten. A target that is not an existing folder names the single copied item.
 FXbool extract(FXWindow* owner, const std::vector<FXString>& sources, const FXString& target);
+// Extracts all top-level items from an explicitly selected archive file.
+FXbool extractAll(FXWindow* owner, const FXString& archive, const FXString& target);
 // Extracts one file into a private read-only cache and returns its path ("" on failure)
 FXString cacheCopy(FXWindow* owner, const FXString& path);
 }

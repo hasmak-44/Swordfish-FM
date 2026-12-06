@@ -303,12 +303,39 @@ action shortcuts remain planned for later.
 ### Opening archives as folders
 
 Supported archives open as read-only folders inside Swordfish. The bundle
-includes its own libarchive (built with a static, current zstd), so no host
-archive tools, `archivemount` or FUSE are needed and nothing is mounted.
-Contents can be copied or dragged out but not changed. Preferences > General >
-View archives as folders turns this off. Archives mounted by older versions
-with `archivemount` are reported at startup and can be closed with **Close
-Archive Mount**.
+includes its own libarchive (built with Nettle for encrypted ZIP files and a
+static, current zstd), so no host archive tools, `archivemount` or FUSE are
+needed and nothing is mounted. Password-protected ZIP contents prompt for a
+password; it is kept only in memory for the running session. Encrypted 7z and
+RAR archives must be opened with an external archive manager. Contents can be
+copied or dragged out but not changed. Preferences > General > View archives as
+folders turns this off. Archives mounted by older versions with `archivemount`
+are reported at startup and can be closed with **Close Archive Mount**.
+
+Files with unrecognized extensions can be inspected with **Open as Archive** or
+extracted with **Extract as Archive...** from the context menu. These actions
+probe and read the file with libarchive without running a self-extractor; the
+normal **Run** and default-app actions remain available. Installer formats that
+libarchive does not support are not treated as archives.
+
+Archive folders accept archive files up to 2 GiB, individual members up to 1 GiB,
+at most 8 GiB of declared uncompressed contents, and at most 100,000 entries
+(including implicit folders). Larger archives must be opened with an external
+archiver. Copying and temporary-file extraction check destination free space
+and keep a 512 MiB reserve. Output limits and free space are checked while
+writing too; a safety-check failure discards the staged extraction.
+
+Opening or editing a file inside an archive folder uses a temporary copy and
+does not change the archive; Swordfish explains this the first time. **Edit a
+Copy...** lets you save the member as a regular file first and opens that file
+in the configured editor.
+
+Split archives (`.7z.001`, `.partN.rar`, `.r00`, `.z01` and numbered
+archive-file volumes) are handed off to an external archiver, not browsed
+as archive folders. Keep all volumes together. Swordfish opens the first
+numbered/RAR volume or the `.zip` entry file for spanned ZIP sets; missing
+entry files are reported. Copy, move, trash and delete still affect only
+the selected physical file, not the whole volume set.
 
 ### Device controls
 

@@ -8,6 +8,7 @@
 #include <limits>
 #include <map>
 #include <stdint.h>
+#include <string>
 #include <string.h>
 #include <sys/file.h>
 #include <sys/socket.h>
@@ -534,8 +535,10 @@ class DirectoryLocks
     {
         int descriptor;
         int mode;
+        std::string name;
     };
     std::vector<Lock> descriptors;
+    int directory = -1;
 
     static void addPath(std::map<FXString, FXbool>& paths, FXString path, FXbool exclusive)
     {
@@ -557,8 +560,28 @@ public:
 
     void release()
     {
-        for (const Lock& lock : descriptors) close(lock.descriptor);
+        for (const Lock& lock : descriptors)
+        {
+            if (flock(lock.descriptor, LOCK_EX | LOCK_NB) == 0)
+            {
+                struct stat opened, named;
+                if (fstat(lock.descriptor, &opened) != 0)
+                    appLog(APP_LOG_ERRORS, "transfer-lock-cleanup", strerror(errno));
+                else if (fstatat(directory, lock.name.c_str(), &named, AT_SYMLINK_NOFOLLOW) != 0)
+                {
+                    if (errno != ENOENT) appLog(APP_LOG_ERRORS, "transfer-lock-cleanup", strerror(errno));
+                }
+                else if (opened.st_dev == named.st_dev && opened.st_ino == named.st_ino &&
+                         unlinkat(directory, lock.name.c_str(), 0) != 0 && errno != ENOENT)
+                    appLog(APP_LOG_ERRORS, "transfer-lock-cleanup", strerror(errno));
+            }
+            else if (errno != EWOULDBLOCK && errno != EAGAIN && errno != EINTR)
+                appLog(APP_LOG_ERRORS, "transfer-lock-cleanup", strerror(errno));
+            close(lock.descriptor);
+        }
         descriptors.clear();
+        if (directory >= 0) close(directory);
+        directory = -1;
     }
 
     FXbool open(const Request& request, FXString& error)
@@ -570,15 +593,16 @@ public:
             error = root + ": " + strerror(errno);
             return false;
         }
-        int directory = ::open(root.text(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        int lockDirectory = ::open(root.text(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         struct stat info;
-        if (directory < 0 || fstat(directory, &info) != 0 || !S_ISDIR(info.st_mode) ||
+        if (lockDirectory < 0 || fstat(lockDirectory, &info) != 0 || !S_ISDIR(info.st_mode) ||
             info.st_uid != getuid() || (info.st_mode & 077) != 0)
         {
             error = _("Unsafe or inaccessible transfer lock folder: ") + root;
-            if (directory >= 0) close(directory);
+            if (lockDirectory >= 0) close(lockDirectory);
             return false;
         }
+        directory = lockDirectory;
 
         std::map<FXString, FXbool> paths;
         for (size_t i = 0; i < request.items.size(); ++i)
@@ -594,18 +618,17 @@ public:
         {
             const FXString& path = entry.first;
             gchar* digest = g_compute_checksum_for_string(G_CHECKSUM_SHA256, path.text(), path.length());
-            int fd = openat(directory, digest, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0600);
+            std::string name(digest);
+            int fd = openat(directory, name.c_str(), O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0600);
             g_free(digest);
             if (fd < 0 || fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != getuid())
             {
                 error = _("Unable to create transfer lock for ") + path;
                 if (fd >= 0) close(fd);
-                close(directory);
                 return false;
             }
-            descriptors.push_back({fd, entry.second ? LOCK_EX : LOCK_SH});
+            descriptors.push_back({fd, entry.second ? LOCK_EX : LOCK_SH, name});
         }
-        close(directory);
         return true;
     }
 
@@ -616,8 +639,45 @@ public:
             size_t acquired = 0;
             while (acquired < descriptors.size())
             {
-                if (flock(descriptors[acquired].descriptor, descriptors[acquired].mode | LOCK_NB) == 0)
+                Lock& lock = descriptors[acquired];
+                if (flock(lock.descriptor, lock.mode | LOCK_NB) == 0)
                 {
+                    struct stat opened, named;
+                    if (fstat(lock.descriptor, &opened) != 0)
+                    {
+                        error = strerror(errno);
+                        return false;
+                    }
+                    int namedStatus = fstatat(directory, lock.name.c_str(), &named, AT_SYMLINK_NOFOLLOW);
+                    if (namedStatus != 0 && errno != ENOENT)
+                    {
+                        error = strerror(errno);
+                        return false;
+                    }
+                    if (namedStatus != 0 || opened.st_dev != named.st_dev || opened.st_ino != named.st_ino)
+                    {
+                        flock(lock.descriptor, LOCK_UN);
+                        close(lock.descriptor);
+                        lock.descriptor = openat(directory, lock.name.c_str(),
+                                                 O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0600);
+                        if (lock.descriptor < 0)
+                        {
+                            error = _("Unable to reopen transfer lock: ") + FXString(strerror(errno));
+                            return false;
+                        }
+                        struct stat info;
+                        if (fstat(lock.descriptor, &info) != 0)
+                        {
+                            error = strerror(errno);
+                            return false;
+                        }
+                        if (!S_ISREG(info.st_mode) || info.st_uid != getuid())
+                        {
+                            error = _("Unsafe transfer lock file");
+                            return false;
+                        }
+                        continue;
+                    }
                     acquired++;
                     continue;
                 }

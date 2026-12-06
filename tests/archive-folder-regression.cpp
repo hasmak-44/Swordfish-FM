@@ -9,6 +9,7 @@
 #include <archive_entry.h>
 #undef NDEBUG
 #include <cassert>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
@@ -16,16 +17,64 @@
 #include <iterator>
 #include <string>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 #include <vector>
+
+static std::atomic<int> spaceMode{0};
+static std::atomic<int> spaceChecks{0};
+static std::atomic<int> blockMode{0};
+static FXString openedSplitArchive;
+
+static FXbool openSplitArchive(FXWindow*, const FXString& archive)
+{
+    openedSplitArchive = archive;
+    return true;
+}
+
+extern "C" int __real_fstatvfs(int, struct statvfs*);
+extern "C" int __wrap_fstatvfs(int file, struct statvfs* space)
+{
+    int result = __real_fstatvfs(file, space);
+    const int mode = spaceMode;
+    if (result == 0 && mode)
+    {
+        space->f_frsize = space->f_bsize = 1;
+        space->f_bavail = 512ULL * 1024 * 1024 + (mode == 1 ? 4 : 5);
+        if (mode == 3 && ++spaceChecks >= 3) space->f_bavail = 512ULL * 1024 * 1024 - 1;
+    }
+    return result;
+}
+
+extern "C" int __real_archive_read_data_block(struct archive*, const void**, size_t*, la_int64_t*);
+extern "C" int __wrap_archive_read_data_block(struct archive* reader, const void** buffer, size_t* size,
+                                              la_int64_t* offset)
+{
+    int result = __real_archive_read_data_block(reader, buffer, size, offset);
+    const int mode = blockMode;
+    if (result == ARCHIVE_OK && mode)
+        *offset = 1LL * 1024 * 1024 * 1024 - (mode == 2 ? *size : 0);
+    return result;
+}
 
 // Answers message boxes shown by the archive code and remembers their text
 class Answerer : public FXObject
 {
     FXApp& app;
+    static FXTextField* passwordField(FXWindow* window)
+    {
+        if (FXTextField* field = dynamic_cast<FXTextField*>(window)) return field;
+        for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+            if (FXTextField* field = passwordField(child)) return field;
+        return NULL;
+    }
 public:
     FXString seen;
     FXint answer = MessageBox::ID_CLICKED_OK;
+    std::vector<FXString> passwords;
+    size_t passwordIndex = 0;
+    FXint archiverAnswer = DialogBox::ID_ACCEPT;
+    std::string partialPath;
     explicit Answerer(FXApp& application) : app(application) {}
     long handle(FXObject*, FXSelector, void*) override
     {
@@ -33,6 +82,23 @@ public:
         {
             seen += box->getText() + "\n";
             box->handle(this, FXSEL(SEL_COMMAND, answer), NULL);
+        }
+        else if (DialogBox* box = dynamic_cast<DialogBox*>(app.getModalWindow()))
+        {
+            if (box->getTitle() == _("Multi-part archive"))
+                box->handle(this, FXSEL(SEL_COMMAND, archiverAnswer), NULL);
+            else if (box->getTitle() == _("Archive password") && passwordIndex < passwords.size())
+            {
+                FXTextField* field = passwordField(box);
+                assert(field);
+                if (passwordIndex == 1 && !partialPath.empty())
+                {
+                    struct stat info;
+                    assert(lstat(partialPath.c_str(), &info) != 0);
+                }
+                field->setText(passwords[passwordIndex++]);
+                box->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+            }
         }
         app.addTimeout(this, 1, 20);
         return 1;
@@ -69,15 +135,21 @@ static Item hardlinkItem(const std::string& name, const std::string& target)
     return Item{name, AE_IFREG, 0644, "", target, true};
 }
 
-static void writeArchive(const std::string& path, int (*format)(struct archive*), int (*filter)(struct archive*),
-                         const std::vector<Item>& items, const char* passphrase = NULL)
+static FXbool writeArchive(const std::string& path, int (*format)(struct archive*), int (*filter)(struct archive*),
+                           const std::vector<Item>& items, const char* passphrase = NULL,
+                           const char* encryption = "zipcrypt")
 {
     struct archive* writer = archive_write_new();
     assert(format(writer) == ARCHIVE_OK);
     if (filter) assert(filter(writer) == ARCHIVE_OK);
     if (passphrase)
     {
-        assert(archive_write_set_options(writer, "zip:encryption=zipcrypt") == ARCHIVE_OK);
+        std::string option = std::string("zip:encryption=") + encryption;
+        if (archive_write_set_options(writer, option.c_str()) != ARCHIVE_OK)
+        {
+            archive_write_free(writer);
+            return false;
+        }
         assert(archive_write_set_passphrase(writer, passphrase) == ARCHIVE_OK);
     }
     assert(archive_write_open_filename(writer, path.c_str()) == ARCHIVE_OK);
@@ -98,6 +170,7 @@ static void writeArchive(const std::string& path, int (*format)(struct archive*)
     }
     assert(archive_write_close(writer) == ARCHIVE_OK);
     archive_write_free(writer);
+    return true;
 }
 
 static std::string readArchiveFile(const std::string& path)
@@ -110,6 +183,23 @@ static void writeText(const std::string& path, const std::string& text)
 {
     std::ofstream out(path.c_str(), std::ios::binary | std::ios::trunc);
     out << text;
+}
+
+static void setZipSizes(const std::string& path, unsigned int bytes)
+{
+    std::string data = readArchiveFile(path);
+    size_t changed = 0;
+    for (size_t i = 0; i + 28 <= data.size(); ++i)
+    {
+        size_t offset;
+        if (data.compare(i, 4, "PK\003\004") == 0) offset = i + 22;
+        else if (data.compare(i, 4, "PK\001\002") == 0) offset = i + 24;
+        else continue;
+        for (size_t b = 0; b < 4; ++b) data[offset + b] = (char)(bytes >> (b * 8));
+        ++changed;
+    }
+    assert(changed > 0);
+    writeText(path, data);
 }
 
 static FXObject watcher;
@@ -182,6 +272,20 @@ int main(int argc, char* argv[])
     const std::string out = work + "/out";
     assert(mkdir(work.c_str(), 0755) == 0 && mkdir(out.c_str(), 0755) == 0);
 
+    const std::string sfxPayload = work + "/sfx-payload.zip";
+    const std::string sfx = work + "/setup.exe";
+    writeArchive(sfxPayload, archive_write_set_format_zip, NULL,
+                 {folderItem("payload"), fileItem("payload/readme.txt", "safe to inspect")});
+    writeText(sfx, std::string(4096, 'S') + readArchiveFile(sfxPayload));
+    assert(ArchiveDirectory::forceArchive(sfx.c_str()));
+    const std::string sfxOut = out + "/sfx";
+    assert(mkdir(sfxOut.c_str(), 0755) == 0);
+    assert(ArchiveDirectory::extractAll(&owner, sfx.c_str(), sfxOut.c_str()));
+    assert(readArchiveFile(sfxOut + "/payload/readme.txt") == "safe to inspect");
+    assert(row(list(app, sfx), "payload"));
+    assert(!leftovers(sfxOut));
+    printf("PASS: an unindexed self-extracting ZIP can be extracted and opened without running its stub\n");
+
     // Unsafe names, special modes and links
     const std::string tar = work + "/safe.tar";
     writeArchive(tar, archive_write_set_format_pax_restricted, NULL,
@@ -222,6 +326,153 @@ int main(int argc, char* argv[])
     assert(!leftovers(out) && answerer.seen.empty());
     printf("PASS: extraction applies the umask, drops set-id bits and keeps links inside the copy\n");
 
+    const std::string safetyOut = out + "/safety";
+    assert(mkdir(safetyOut.c_str(), 0755) == 0);
+    const std::vector<FXString> safetySource(1, (tar + "/docs/readme.txt").c_str());
+    spaceMode = 1;
+    assert(!ArchiveDirectory::extract(&owner, safetySource, safetyOut.c_str()));
+    assert(answerer.seen.contains("512 MiB") && !exists(safetyOut + "/readme.txt") && !leftovers(safetyOut));
+    answerer.seen = FXString::null;
+    spaceMode = 2;
+    std::vector<FXString> linkedSources = safetySource;
+    linkedSources.push_back((tar + "/docs/hard").c_str());
+    assert(!ArchiveDirectory::extract(&owner, linkedSources, safetyOut.c_str()));
+    assert(answerer.seen.contains("512 MiB") && !exists(safetyOut + "/hard") && !leftovers(safetyOut));
+    answerer.seen = FXString::null;
+    assert(ArchiveDirectory::extract(&owner, safetySource, safetyOut.c_str()));
+    assert(readArchiveFile(safetyOut + "/readme.txt") == "hello");
+    assert(unlink((safetyOut + "/readme.txt").c_str()) == 0);
+    spaceMode = 3;
+    spaceChecks = 0;
+    assert(!ArchiveDirectory::extract(&owner, safetySource, safetyOut.c_str()));
+    assert(answerer.seen.contains("512 MiB") && !exists(safetyOut + "/readme.txt") && !leftovers(safetyOut));
+    spaceMode = 0;
+    answerer.seen = FXString::null;
+    blockMode = 1;
+    assert(!ArchiveDirectory::extract(&owner, safetySource, safetyOut.c_str()));
+    blockMode = 0;
+    assert(answerer.seen.contains("File too large to open") && !exists(safetyOut + "/readme.txt"));
+    assert(!leftovers(safetyOut));
+    answerer.seen = FXString::null;
+    printf("PASS: the 512 MiB reserve is checked before and during extraction; oversized data is discarded\n");
+
+    const std::string oversized = work + "/oversized.zip";
+    writeArchive(oversized, archive_write_set_format_zip, NULL, {fileItem("x", "x")});
+    const std::string zipPayload = readArchiveFile(oversized);
+    assert(truncate(oversized.c_str(), 2LL * 1024 * 1024 * 1024) == 0);
+    {
+        std::fstream stream(oversized.c_str(), std::ios::in | std::ios::out | std::ios::binary);
+        stream.seekp(2LL * 1024 * 1024 * 1024 - zipPayload.size());
+        stream.write(zipPayload.data(), zipPayload.size());
+        assert(stream.good());
+    }
+    assert(row(list(app, oversized), "x"));
+    assert(truncate(oversized.c_str(), 2LL * 1024 * 1024 * 1024 + 1) == 0);
+    ArchiveDirectory::refresh(oversized.c_str());
+    assert(list(app, oversized).empty());
+    assert(ArchiveDirectory::error(oversized.c_str()).contains("File too large to open"));
+    const std::string hugeMember = work + "/huge-member.zip";
+    writeArchive(hugeMember, archive_write_set_format_zip, NULL, {fileItem("x", "x")});
+    setZipSizes(hugeMember, 1024U * 1024 * 1024);
+    assert(row(list(app, hugeMember), "x")->info.st_size == 1LL * 1024 * 1024 * 1024);
+    setZipSizes(hugeMember, 1024U * 1024 * 1024 + 1);
+    ArchiveDirectory::refresh(hugeMember.c_str());
+    assert(list(app, hugeMember).empty());
+    assert(ArchiveDirectory::error(hugeMember.c_str()).contains("File too large to open"));
+    std::vector<Item> largeItems;
+    for (int i = 0; i < 8; ++i) largeItems.push_back(fileItem("x" + std::to_string(i), "x"));
+    const std::string hugeTotal = work + "/huge-total.zip";
+    writeArchive(hugeTotal, archive_write_set_format_zip, NULL, largeItems);
+    setZipSizes(hugeTotal, 1024U * 1024 * 1024);
+    assert(list(app, hugeTotal).size() == 8);
+    largeItems.push_back(fileItem("x8", "x"));
+    writeArchive(hugeTotal, archive_write_set_format_zip, NULL, largeItems);
+    setZipSizes(hugeTotal, 1024U * 1024 * 1024);
+    ArchiveDirectory::refresh(hugeTotal.c_str());
+    assert(list(app, hugeTotal).empty());
+    assert(ArchiveDirectory::error(hugeTotal.c_str()).contains("File too large to open"));
+    largeItems.clear();
+    for (int i = 0; i < 100000; ++i) largeItems.push_back(folderItem("d" + std::to_string(i)));
+    const std::string hugeIndex = work + "/huge-index.zip";
+    writeArchive(hugeIndex, archive_write_set_format_zip, NULL, largeItems);
+    assert(list(app, hugeIndex).size() == 100000);
+    largeItems.push_back(folderItem("d100000"));
+    writeArchive(hugeIndex, archive_write_set_format_zip, NULL, largeItems);
+    ArchiveDirectory::refresh(hugeIndex.c_str());
+    assert(list(app, hugeIndex).empty());
+    assert(ArchiveDirectory::error(hugeIndex.c_str()).contains("Too many archive entries"));
+    printf("PASS: archive/member/total sizes and entry counts reject oversized archives without partial listings\n");
+
+    const std::string actualTotal = work + "/actual-total.zip";
+    largeItems.clear();
+    for (int i = 0; i < 8; ++i) largeItems.push_back(fileItem("sparse" + std::to_string(i), "x"));
+    writeArchive(actualTotal, archive_write_set_format_zip, NULL, largeItems);
+    assert(list(app, actualTotal).size() == 8);
+    blockMode = 2;
+    assert(ArchiveDirectory::extractAll(&owner, actualTotal.c_str(), safetyOut.c_str()));
+    blockMode = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        const std::string path = safetyOut + "/sparse" + std::to_string(i);
+        struct stat info;
+        assert(stat(path.c_str(), &info) == 0 && info.st_size == 1LL * 1024 * 1024 * 1024);
+        assert(unlink(path.c_str()) == 0);
+    }
+    largeItems.push_back(fileItem("sparse8", "x"));
+    writeArchive(actualTotal, archive_write_set_format_zip, NULL, largeItems);
+    ArchiveDirectory::refresh(actualTotal.c_str());
+    assert(list(app, actualTotal).size() == 9);
+    blockMode = 2;
+    assert(!ArchiveDirectory::extractAll(&owner, actualTotal.c_str(), safetyOut.c_str()));
+    blockMode = 0;
+    assert(answerer.seen.contains("File too large to open") && !leftovers(safetyOut));
+    for (int i = 0; i < 9; ++i) assert(!exists(safetyOut + "/sparse" + std::to_string(i)));
+    answerer.seen.clear();
+    printf("PASS: actual output accepts 8 GiB but rejects underestimated output beyond it without publishing files\n");
+
+    const std::string split = work + "/book.part01.rar";
+    writeArchive(split, archive_write_set_format_zip, NULL, {fileItem("x", "x")});
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/book.part02.rar").c_str()) == split.c_str());
+    assert(list(app, split).empty());
+    assert(ArchiveDirectory::error(split.c_str()).contains("Multi-part archives"));
+    ArchiveDirectory::setExternalArchiveOpener(openSplitArchive);
+    assert(ArchiveDirectory::offerSplitArchive(&owner, (work + "/book.part02.rar").c_str()));
+    assert(openedSplitArchive == split.c_str());
+    openedSplitArchive.clear();
+    assert(!ArchiveDirectory::extractAll(&owner, split.c_str(), safetyOut.c_str()));
+    assert(openedSplitArchive == split.c_str() && !exists(safetyOut + "/x"));
+    openedSplitArchive.clear();
+    answerer.archiverAnswer = DialogBox::ID_CANCEL;
+    assert(ArchiveDirectory::offerSplitArchive(&owner, split.c_str()));
+    assert(openedSplitArchive.empty());
+    answerer.archiverAnswer = DialogBox::ID_ACCEPT;
+    assert(ArchiveDirectory::offerSplitArchive(&owner, (work + "/missing.7z.002").c_str()));
+    assert(openedSplitArchive.empty() && answerer.seen.contains("missing or unreadable"));
+    answerer.seen.clear();
+    ArchiveDirectory::setExternalArchiveOpener(NULL);
+    assert(ArchiveDirectory::offerSplitArchive(&owner, split.c_str()));
+    assert(answerer.seen.contains("external archive manager can't be opened"));
+    answerer.seen.clear();
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/a.7z.002").c_str()) ==
+           (work + "/a.7z.001").c_str());
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/a.TAR.GZ.003").c_str()) ==
+           (work + "/a.TAR.GZ.001").c_str());
+    writeText(work + "/old.RAR", "first");
+    writeText(work + "/old.R00", "second");
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/old.R01").c_str()) == (work + "/old.RAR").c_str());
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/old.RAR").c_str()) == (work + "/old.RAR").c_str());
+    writeText(work + "/span.zip", "entry");
+    writeText(work + "/span.z01", "volume");
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/span.z02").c_str()) == (work + "/span.zip").c_str());
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/span.zip").c_str()) == (work + "/span.zip").c_str());
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/normal.zip").c_str()).empty());
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/notes.001").c_str()).empty());
+    writeText(work + "/stray.r10", "data");
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/stray.r10").c_str()).empty());
+    assert(!ArchiveDirectory::offerSplitArchive(&owner, (work + "/stray.r10").c_str()));
+    assert(ArchiveDirectory::splitArchiveTarget((work + "/normal.zip.20261206").c_str()).empty());
+    printf("PASS: split sets use external entry volumes; cancel, missing volumes and unavailable archivers are explicit\n");
+
     writeText(out + "/docs/readme.txt", "mine");
     assert(!ArchiveDirectory::extract(&owner, std::vector<FXString>(1, (tar + "/docs").c_str()), out.c_str()));
     assert(answerer.seen.contains("All items already exist") && readArchiveFile(out + "/docs/readme.txt") == "mine");
@@ -256,18 +507,40 @@ int main(int argc, char* argv[])
     assert(readArchiveFile(out + "/tool") == "#!/bin/sh\n" && (modeOf(out + "/tool") & 07777) == 0755);
     printf("PASS: 7z archives and nested .deb data are listed and copied\n");
 
-    // Encrypted members are listed but not copied
-    writeArchive(work + "/secret.zip", archive_write_set_format_zip, NULL, {fileItem("secret.txt", "hidden")}, "pw");
+    // ZIP passwords stay in memory and wrong attempts can be retried without leaving partial output
+    assert(writeArchive(work + "/secret.zip", archive_write_set_format_zip, NULL,
+                        {fileItem("secret.txt", "hidden")}, "pw"));
     assert(row(list(app, work + "/secret.zip"), "secret.txt"));
-    answerer.seen = FXString::null;
-    assert(!ArchiveDirectory::extract(&owner, std::vector<FXString>(1, (work + "/secret.zip/secret.txt").c_str()),
-                                      out.c_str()));
-    assert(answerer.seen.contains("encrypted") && !exists(out + "/secret.txt") && !leftovers(out));
-    printf("PASS: encrypted members report an error and leave nothing behind\n");
+    answerer.passwords = {"wrong", "pw"};
+    answerer.passwordIndex = 0;
+    answerer.partialPath = out + "/secret.txt";
+    assert(ArchiveDirectory::extract(&owner, std::vector<FXString>(1, (work + "/secret.zip/secret.txt").c_str()),
+                                     out.c_str()));
+    assert(answerer.passwordIndex == 2 && readArchiveFile(out + "/secret.txt") == "hidden" &&
+           !leftovers(out));
+    printf("PASS: encrypted ZIP members prompt, retry passwords and leave no partial output\n");
+    if (writeArchive(work + "/secret-aes.zip", archive_write_set_format_zip, NULL,
+                     {fileItem("aes-secret.txt", "hidden AES")}, "pw", "aes256"))
+    {
+        assert(row(list(app, work + "/secret-aes.zip"), "aes-secret.txt"));
+        answerer.passwords = {"pw"};
+        answerer.passwordIndex = 0;
+        assert(ArchiveDirectory::extract(
+            &owner, std::vector<FXString>(1, (work + "/secret-aes.zip/aes-secret.txt").c_str()), out.c_str()));
+        assert(answerer.passwordIndex == 1 && readArchiveFile(out + "/aes-secret.txt") == "hidden AES");
+        printf("PASS: AES-encrypted ZIP members can be opened when libarchive crypto is available\n");
+    }
+    else
+    {
+        printf("SKIP: AES-encrypted ZIP fixture unavailable in this libarchive build\n");
+    }
 
     ArchiveDirectory::setEnabled(false);
     assert(!ArchiveDirectory::handles(tar.c_str()) && !ArchiveDirectory::containsAny(("file://" + tar + "/docs\r\n").c_str()));
-    printf("PASS: turning the preference off treats archives as files\n");
+    assert(ArchiveDirectory::forceArchive(sfx.c_str()) && ArchiveDirectory::handles(sfx.c_str()) &&
+           ArchiveDirectory::contains((sfx + "/payload/readme.txt").c_str()) &&
+           ArchiveDirectory::containsAny(("file://" + sfx + "/payload/readme.txt\r\n").c_str()));
+    printf("PASS: preference disables implicit archives while explicit archive selection remains available\n");
 
     std::string command = "rm -rf '" + root + "'";
     assert(system(command.c_str()) == 0);

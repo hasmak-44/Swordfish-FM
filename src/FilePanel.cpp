@@ -72,6 +72,16 @@ extern FXMainWindow* mainWindow;
 extern FXString homedir;
 extern FXString xdgdatahome;
 
+static FXbool openArchiveExternallyFromOwner(FXWindow* owner, const FXString& archive)
+{
+    FilePanel* panel = dynamic_cast<FilePanel*>(owner);
+    if (!panel)
+        if (FileList* list = dynamic_cast<FileList*>(owner)) panel = dynamic_cast<FilePanel*>(list->getTarget());
+    if (!panel) return false;
+    panel->openArchiveExternally(archive);
+    return true;
+}
+
 // Clipboard
 extern FXString clipboard;
 FXuint clipboard_type = 0;
@@ -196,6 +206,9 @@ FXDEFMAP(FilePanel) FilePanelMap[] =
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_MEDIA_OPEN_WITH, FilePanel::onCmdMediaOpenWith),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_DROP_CREATE_ARCHIVE, FilePanel::onCmdCreateArchiveFromDrop),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_DROP_EXTRACT_ARCHIVE, FilePanel::onCmdExtractArchiveFromDrop),
+    FXMAPFUNC(SEL_COMMAND, FilePanel::ID_OPEN_AS_ARCHIVE, FilePanel::onCmdOpenAsArchive),
+    FXMAPFUNC(SEL_COMMAND, FilePanel::ID_EXTRACT_AS_ARCHIVE, FilePanel::onCmdExtractAsArchive),
+    FXMAPFUNC(SEL_COMMAND, FilePanel::ID_EDIT_ARCHIVE_COPY, FilePanel::onCmdEditArchiveCopy),
     FXMAPFUNC(SEL_CHORE, FilePanel::ID_FILELIST, FilePanel::onArchiveFailed),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_SHOW_BIG_ICONS, FilePanel::onCmdShow),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_SHOW_MINI_ICONS, FilePanel::onCmdShow),
@@ -1044,6 +1057,7 @@ FilePanel::FilePanel(FXWindow* owner, const char* nm, FXComposite* p, DirPanel* 
                      FXColor attentioncolor, FXbool smoothscroll, FXuint opts, int x, int y, int w, int h) :
     FXVerticalFrame(p, opts, x, y, w, h, 0, 0, 0, 0)
 {
+    ArchiveDirectory::setExternalArchiveOpener(openArchiveExternallyFromOwner);
     setFrameStyle(FRAME_LINE);
     nbCols = nc;
     name = nm;
@@ -1969,6 +1983,23 @@ void FilePanel::execFile(FXString filepath, FXbool explicitAction)
     }
 }
 
+void FilePanel::openArchiveExternally(const FXString& pathname)
+{
+    FXString archiver = getApp()->reg().readStringEntry("PROGS", "archiver", DEFAULT_ARCHIVER);
+    if (archiver.empty() || archiver == "swordfish-open") archiver = "xdg-open";
+    if (!xf_prepareAssociation(current, archiver, pathname, ID_OPEN_WITH, mainWindow, XFileExplorer::ID_PREFS))
+        return;
+    FXString directory = ArchiveDirectory::realFolder(pathname);
+    FXString command = archiver + " " + xf_quote(pathname);
+    appLog(APP_LOG_FILE_OPERATIONS, "archive-open-external",
+           FXString("file=\"") + pathname + "\" command=\"" + command + "\"");
+#ifdef STARTUP_NOTIFICATION
+    runcmd(command, archiver, directory, startlocation, true, "");
+#else
+    runcmd(command, directory, startlocation);
+#endif
+}
+
 
 // Execute command from menu/shortcut
 long FilePanel::onCmdExecute(FXObject*, FXSelector, void*)
@@ -2811,8 +2842,20 @@ long FilePanel::onUpdNewItem(FXObject* sender, FXSelector, void*)
 // Files inside an archive open from a private read-only copy; returns "" when that fails
 FXString FilePanel::openablePath(const FXString& path)
 {
-    if (!ArchiveDirectory::contains(path)) return path;
+    if (!ArchiveDirectory::contains(path))
+    {
+        if (ArchiveDirectory::offerSplitArchive(dialogOwner(), path)) return FXString::null;
+        return path;
+    }
+    static FXbool warnedArchiveCopy = false;
     getApp()->endWaitCursor();
+    if (!warnedArchiveCopy)
+    {
+        warnedArchiveCopy = true;
+        MessageBox::warning(dialogOwner(), BOX_OK, _("Archive folder"),
+                            _("Files inside archive folders open as temporary copies. Changes won't be saved to the archive. "
+                              "Use Edit a Copy... to save a writable copy before editing."));
+    }
     FXString copy = ArchiveDirectory::cacheCopy(dialogOwner(), path);
     getApp()->beginWaitCursor();
     appLog(APP_LOG_FILE_OPERATIONS, copy.empty() ? "archive-open-failed" : "archive-open-copy", path);
@@ -7336,6 +7379,12 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
                 new FXMenuCommand(menu, _("&Edit"), miniediticon, current, FilePanel::ID_EDIT);
                 new FXMenuCommand(menu, _("Edit With..."), miniediticon, current, FilePanel::ID_EDIT_WITH);
             }
+            if (!current->list->isItemLink(itm) &&
+                ArchiveDirectory::contains(current->list->getItemPathname(itm)))
+            {
+                new FXMenuCommand(menu, _("Edit a Copy..."), miniediticon, current,
+                                  FilePanel::ID_EDIT_ARCHIVE_COPY);
+            }
             FXMenuPane* runmenu = new FileContextMenuPane(this, menu);
             ownedPanes.push_back(runmenu);
             FXMenuCascade* runcascade = new FXMenuCascade(menu, _("R&un"), miniexecicon, runmenu);
@@ -7418,6 +7467,12 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
             }
         }
 #endif
+        if (num == 1 && isfile && !ar && !archiveSelection)
+        {
+            new FXMenuCommand(menu, _("Open as Archive"), miniarchexticon, current, FilePanel::ID_OPEN_AS_ARCHIVE);
+            new FXMenuCommand(menu, _("Extract as Archive..."), miniarchexticon, current,
+                              FilePanel::ID_EXTRACT_AS_ARCHIVE);
+        }
         if (!ar)
         {
             new FXMenuCommand(menu, _("&Add to Archive..."), miniarchaddicon, current, FilePanel::ID_ADD_TO_ARCH);
@@ -7626,7 +7681,9 @@ long FilePanel::onArchiveFailed(FXObject*, FXSelector, void*)
 {
     const FXString directory = list->getDirectory();
     if (!ArchiveDirectory::handles(directory) || RemoteDirectory::error(directory).empty()) return 1;
-    list->setDirectory(ArchiveDirectory::realFolder(directory));
+    const FXString parent = ArchiveDirectory::realFolder(directory);
+    ArchiveDirectory::forgetForcedArchive(ArchiveDirectory::outerArchiveFile(directory));
+    list->setDirectory(parent);
     updatePath();
     updateLocation();
     if (current == this) dirpanel->setDirectory(list->getDirectory(), true);
@@ -8024,6 +8081,70 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
     return 1;
 }
 
+long FilePanel::onCmdOpenAsArchive(FXObject*, FXSelector, void*)
+{
+    if (requiresMountedShare() || rejectInArchive()) return 1;
+    FileList* l = current->targetList();
+    int item;
+    if (l->getNumSelectedItems(&item) != 1 || !l->isItemFile(item))
+    {
+        MessageBox::error(dialogOwner(), BOX_OK, _("Open as Archive"), "%s",
+                          _("Select one regular file to open as an archive."));
+        return 1;
+    }
+    const FXString path = l->getItemPathname(item);
+    if (ArchiveDirectory::offerSplitArchive(dialogOwner(), path)) return 1;
+    if (!ArchiveDirectory::forceArchive(path))
+    {
+        MessageBox::error(dialogOwner(), BOX_OK, _("Open as Archive"), "%s",
+                          _("The selected file can't be opened as an archive."));
+        return 1;
+    }
+    current->navigatePane(path);
+    return 1;
+}
+
+long FilePanel::onCmdEditArchiveCopy(FXObject*, FXSelector, void*)
+{
+    FileList* l = current->targetList();
+    int item;
+    if (l->getNumSelectedItems(&item) != 1 || !l->isItemFile(item) || l->isItemLink(item) ||
+        !ArchiveDirectory::contains(l->getItemPathname(item)))
+    {
+        MessageBox::error(dialogOwner(), BOX_OK, _("Edit a Copy"), "%s",
+                          _("Select one regular file inside an archive folder."));
+        return 1;
+    }
+
+    const FXString source = l->getItemPathname(item);
+    const FXString folder = ArchiveDirectory::realFolder(source);
+    const FXString suggested = folder + PATHSEPSTRING + FXPath::name(source);
+    FileDialog browse(dialogOwner(), _("Save a Copy to Edit"));
+    const char* patterns[] =
+    {
+        _("All Files"), "*", NULL
+    };
+    browse.setDirectory(folder);
+    browse.setFilename(suggested);
+    browse.setPatternList(patterns);
+    browse.setSelectMode(SELECT_FILE_ANY);
+    if (!browse.execute()) return 1;
+
+    const FXString target = browse.getFilename();
+    if (!ArchiveDirectory::extract(dialogOwner(), std::vector<FXString>(1, source), target)) return 1;
+
+    vector_FXString paths;
+    paths.push_back(target);
+    if (!xf_editFiles(dialogOwner(), paths, FXPath::directory(target), startlocation,
+                      ID_EDIT_WITH, mainWindow, XFileExplorer::ID_PREFS))
+    {
+        MessageBox::warning(dialogOwner(), BOX_OK, _("Edit a Copy"),
+                            _("The copy was saved to %s, but no editor could be selected. Open it from that location."),
+                            target.text());
+    }
+    return 1;
+}
+
 
 // Extract archive to selected folder
 long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
@@ -8147,6 +8268,33 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
     // Force panel refresh
     if (!actionlist) onCmdRefresh(0, 0, 0);
 
+    return 1;
+}
+
+long FilePanel::onCmdExtractAsArchive(FXObject*, FXSelector, void*)
+{
+    if (requiresMountedShare() || rejectInArchive()) return 1;
+    FileList* l = current->targetList();
+    int item;
+    if (l->getNumSelectedItems(&item) != 1 || !l->isItemFile(item))
+    {
+        MessageBox::error(dialogOwner(), BOX_OK, _("Extract as Archive"), "%s",
+                          _("Select one regular file to extract as an archive."));
+        return 1;
+    }
+    const FXString archive = l->getItemPathname(item);
+    if (ArchiveDirectory::offerSplitArchive(dialogOwner(), archive)) return 1;
+    FileDialog browse(dialogOwner(), _("Select a Destination Folder"));
+    const char* patterns[] =
+    {
+        _("All Files"), "*", NULL
+    };
+    browse.setDirectory(current->targetDirectory());
+    browse.setPatternList(patterns);
+    browse.setSelectMode(SELECT_FILE_DIRECTORY);
+    if (!browse.execute()) return 1;
+    const FXString target = browse.getFilename();
+    if (ArchiveDirectory::extractAll(dialogOwner(), archive, target)) refreshPanelsShowing(target);
     return 1;
 }
 

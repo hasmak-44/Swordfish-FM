@@ -5797,7 +5797,10 @@ long FileList::onRemoteChanged(FXObject*, FXSelector, void*)
     sortItems();
     updateRemoteBusy();
     FXString failure = RemoteDirectory::error(directory);
+    FXString failedPath = directory;
     FXbool failedArchive = !failure.empty() && ArchiveDirectory::handles(directory);
+    FXString externalArchive = !failure.empty() && ArchiveDirectory::encryptionUnsupported(directory) ?
+                               ArchiveDirectory::outerArchiveFile(directory) : FXString::null;
     for (const std::string& path : expandedset)
     {
         FXString folder = FXPath::absolute(directory, path.c_str());
@@ -5805,7 +5808,10 @@ long FileList::onRemoteChanged(FXObject*, FXSelector, void*)
         if (!nested.empty())
         {
             failure = nested;
+            failedPath = folder;
             failedArchive = ArchiveDirectory::handles(folder);
+            if (ArchiveDirectory::encryptionUnsupported(folder))
+                externalArchive = ArchiveDirectory::outerArchiveFile(folder);
         }
     }
     if (!failure.empty() && !remoteBusy && failure != remoteError)
@@ -5820,7 +5826,15 @@ long FileList::onRemoteChanged(FXObject*, FXSelector, void*)
         remoteError = failure;
         if (failedArchive)
         {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Archive folder loading failed: %s"), failure.text());
+            if (!ArchiveDirectory::offerSplitArchive(this, ArchiveDirectory::outerArchiveFile(failedPath)))
+            {
+                if (externalArchive.empty())
+                    MessageBox::error(this, BOX_OK, _("Error"), _("Archive folder loading failed: %s"), failure.text());
+                else
+                    ArchiveDirectory::offerExternalArchiveManager(
+                        this, externalArchive,
+                        FXString(_("This archive uses encryption that Swordfish can't open.\n\n")) + failure);
+            }
             if (failure == RemoteDirectory::error(directory))
                 getApp()->addChore(this, ID_ARCHIVE_FAILED);
         }
