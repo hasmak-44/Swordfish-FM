@@ -1417,6 +1417,11 @@ long FileList::onFolderSizeTimer(FXObject*, FXSelector, void*)
         {
             sortItems();
         }
+        if ((inTrash ? trashSizingMode : columnSizingMode) == ColumnSizing::AUTO_FIT)
+        {
+            columnFitDirty = true;
+            applyColumnWidths();
+        }
         update();
     }
     if (foldersizepending > 0)
@@ -7870,8 +7875,9 @@ void FileList::listItems(FXbool force)
         }
 
         // Folders to read: the current one, then the expanded sub folders
-        FXbool detailed = !RemoteDirectory::isServer(directory) && !inTrash && !(options & FILELIST_SEARCH) &&
-                          !(options & (ICONLIST_BIG_ICONS | ICONLIST_MINI_ICONS));
+        const FXbool details = !RemoteDirectory::isServer(directory) && !(options & FILELIST_SEARCH) &&
+                               !(options & (ICONLIST_BIG_ICONS | ICONLIST_MINI_ICONS));
+        const FXbool expandFolders = details && !inTrash;
         std::vector<ExpandJob> jobs;
         ExpandJob rootjob;
         rootjob.dir = dirname;
@@ -8083,7 +8089,7 @@ fnd:
                 // Expandable folder state
                 item->treeDepth = jobdepth;
                 item->parentitem = jobparent;
-                if (detailed)
+                if (expandFolders)
                 {
                     FXbool realdir = (S_ISDIR(linfo.st_mode) || isLinkToDir) && (name != "..");
                     // Discover empty folders on expansion, never by opening every child.
@@ -8464,12 +8470,12 @@ fnd:
                         mini = accessible ? minifoldericon : minifolderlockedicon;
                     }
 
-                    // Don't display the file size for directories and links
+                    // Real folders can show a background size; links do not.
+                    const FXbool summarizeFolder = details && !remote && S_ISDIR(linfo.st_mode) && name != "..";
                     FXString hsize;
                     if (S_ISDIR(linfo.st_mode) || S_ISLNK(linfo.st_mode))
                     {
-                        hsize = "";
-                        if (detailed && !remote && S_ISDIR(linfo.st_mode) && (name != ".."))
+                        if (summarizeFolder)
                         {
                             hsize = folderSizeLabel(pathname, filemtime);
                         }
@@ -8511,7 +8517,7 @@ fnd:
                     // Set other item attributes
                     item->size = (FXulong)linfo.st_size;
                     item->foldersort = -1;
-                    if (detailed && !remote && S_ISDIR(linfo.st_mode))
+                    if (summarizeFolder)
                     {
                         std::map<std::string, FolderSizeInfo>::iterator fs = foldersizes.find(pathname.text());
                         if (fs != foldersizes.end())

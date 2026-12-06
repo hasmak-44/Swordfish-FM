@@ -102,6 +102,9 @@ In Details view, right-click a column heading to show/hide columns, or drag a
 heading onto another heading to change their order. Name remains first and
 visible. Search results retain their Folder Name column. Trash uses the fixed
 Caja-style columns Name, Size, Type, Trashed On and Original Location.
+The **Size** column in Trash follows the same **Folder Sizes** setting as
+ordinary folders. Size on disk and immediate item count are calculated in the
+background.
 Existing Preferences column controls remain available
 with a Left / Top Panel or Right / Bottom Panel selector. Visibility and order
 are shared by every tab in that panel; the other panel is independent.

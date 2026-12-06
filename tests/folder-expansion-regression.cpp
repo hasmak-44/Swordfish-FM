@@ -1545,6 +1545,7 @@ int main(int argc, char** argv)
         TabButtons* trashTabs = panel->getTabButtons();
         const TabButtons::State originalTabs = trashTabs->saveState();
         const FXuint originalTab = trashTabs->getCurrentTab();
+        app.reg().writeUnsignedEntry("TRASH COLUMNS", "column_modedefault", FileList::ColumnSizing::AUTO_FIT);
         assert(panel->onCmdGoTrash(NULL, 0, NULL));
         assert(trashTabs->getLabel(originalTab) == "Trash");
         assert(trashTabs->getPath(originalTab) == homeTrash + "/files");
@@ -1615,6 +1616,58 @@ int main(int argc, char** argv)
         files->onCmdRefresh(NULL, 0, NULL);
         assert(files->getNumItems() == 4);
         puts("PASS: combined Trash includes Home and both volume layouts, duplicate names, hidden folders, metadata and unmount refresh; symlink roots and legacy portable Trash excluded");
+
+        const FXString homeFolder = homeTrash + "/files/.hidden-folder";
+        const FXString volumeFolder = sharedTrash + "/files/.hidden-folder";
+        assert(mkdir(homeFolder.text(), 0700) == 0);
+        put(homeFolder + "/first.txt", "first");
+        put(homeFolder + "/second.txt", "second");
+        files->setViewMode(FileList::VIEW_DETAILS);
+        const FXint sizeColumn = files->getHeaderIndex(FileList::ID_COL_SIZE);
+        assert(sizeColumn >= 0);
+        auto sizeText = [&](const FXString& path)
+        {
+            int row = pathIndex(path);
+            assert(row >= 0);
+            return files->getItemText(row).section('\t', sizeColumn);
+        };
+        auto diskSize = [](const vector_FXString& paths)
+        {
+            FXulong bytes = 0;
+            for (const FXString& path : paths)
+            {
+                struct stat info;
+                assert(lstat(path.text(), &info) == 0);
+                bytes += static_cast<FXulong>(info.st_blocks) * 512;
+            }
+            return xf_humansize(FXStringVal(bytes).text());
+        };
+        const FXString homeSize = diskSize({homeFolder, homeFolder + "/first.txt", homeFolder + "/second.txt"});
+        const FXString volumeSize = diskSize({volumeFolder, volumeFolder + "/child.txt"});
+        auto bothSizesShown = [&]()
+        {
+            return sizeText(homeFolder) == homeSize + ", 2 items" && sizeText(volumeFolder) == volumeSize + ", 1 item";
+        };
+        FileList::setFolderSizeMode(&app, 3);
+        for (int i = 0; i < 30 && !bothSizesShown(); ++i) pump(app, 100);
+        assert(bothSizesShown());
+        for (const FXString& path : {homeFolder, volumeFolder})
+        {
+            const FXString label = sizeText(path);
+            assert(files->getHeaderSize(sizeColumn) >= files->getFont()->getTextWidth(label.text(), label.length()));
+        }
+        FileList::setFolderSizeMode(&app, 2);
+        assert(sizeText(homeFolder) == homeSize && sizeText(volumeFolder) == volumeSize);
+        FileList::setFolderSizeMode(&app, 1);
+        assert(sizeText(homeFolder) == "2 items" && sizeText(volumeFolder) == "1 item");
+        FileList::setFolderSizeMode(&app, 0);
+        assert(sizeText(homeFolder).empty() && sizeText(volumeFolder).empty());
+        assert(unlink((homeFolder + "/first.txt").text()) == 0 && unlink((homeFolder + "/second.txt").text()) == 0);
+        assert(rmdir(homeFolder.text()) == 0);
+        app.reg().deleteEntry("TRASH COLUMNS", "column_modedefault");
+        files->onCmdRefresh(NULL, 0, NULL);
+        puts("PASS: Trash displays the selected folder-size mode for same-named Home and volume folders");
+
         app.reg().writeUnsignedEntry("OPTIONS", "confirm_trash", false);
         for (const FXString& path : {homeTrash + "/files/" + name, volumeTrash + "/files/" + name,
                                     sharedTrash + "/files/.hidden-folder"})
@@ -2511,7 +2564,7 @@ int main(int argc, char** argv)
         waitForSearch();
         simulatedInterfaces = "wlan0 10.0.0.5\n";
         panel->noteNetworkInterfaces(simulatedInterfaces);
-        panel->onSidebarRefresh(NULL, 0, NULL);
+        // A sidebar refresh here can take the second sample on every eighth tick.
         assert(network->getFirst()->getText() == "Refresh");
         panel->noteNetworkInterfaces(simulatedInterfaces);
         panel->onSidebarRefresh(NULL, 0, NULL);

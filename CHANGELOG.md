@@ -36,6 +36,8 @@ and close older Swordfish windows before trying a different build.
   including 32-bit login and Pause/Cancel, remains outstanding.
 - Fixed a Trash crash caused by a saved Date sort, enlarged Move to Trash
   progress, and avoided probing remote/FUSE Trash mounts.
+- The Trash Size column now follows the Folder Sizes preference, calculating
+  per-folder sizes and item counts in the background.
 - Column width defaults apply only to new tabs in the selected pane; existing
   tabs retain their sizing choices. Fixed legacy Name-width resizing.
 - Unmodified drag/drop moves within one filesystem and copies between

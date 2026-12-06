@@ -5541,8 +5541,40 @@ An isolated native build and install passed, as did the file-copy,
 folder-expansion and search-window regressions. Mount regressions use simulated
 SMB and USB devices. Verify these operations on the affected machine before
 closing the user's live report.
-Trash folder sizes, icon-theme categorization and contrast, Mount/Unmount
-dimming, process isolation and the proposed archive view remain separate work.
+Icon-theme categorization and contrast, Mount/Unmount dimming, process
+isolation and the proposed archive view remain separate work.
+
+Follow-up: Trash folders now show background sizes. The Trash Size column
+follows the Folder Sizes preference (none, item count, size, size plus count)
+for Home and volume Trash without making Trash folders expandable. Auto Fit
+re-measures when results arrive, so labels are not cut to the `...`
+placeholder width. Covered by the folder-expansion regression; a 16-image
+light/dark, 780/1100 px, four-mode screenshot matrix passed independent review.
+
+### 3.160. Archive folders without mounts: agreed design (6 December 2026, decisions only)
+
+Read-only archivemount is not enough: the mount remains visible to other
+file managers. Archive folders will become a private, mount-free view inside
+Swordfish. Nothing has been implemented yet.
+
+- Backend: libarchive (7-Zip is not required). The portable bundle ships its
+  own current libarchive; Debian 10's 3.3.3 lacks RAR5. Coverage includes
+  ZIP, 7z, tar variants, RAR/RAR5 (read), ISO9660, cpio, cab, `.deb`, `.rpm`.
+  AppImage, Snap and Flatpak are not required.
+- Extraction must be as fast as an external archiver. External-tool timings
+  were exploratory only; benchmark the real Swordfish path before claiming it.
+- Phase 1 is read-only: browse and copy/drag out; no move in or out.
+- Size column: uncompressed size.
+- Sorting: archive folders sort with folders.
+- Nested archives (e.g. `data.tar.xz` inside a `.deb`): browsable as nested
+  read-only folders, avoiding temporary files where possible.
+- Legacy archivemount folders: detect the user's `fuse.archivemount` mounts at
+  startup and show a notice; provide a Close Archive Mount command that uses
+  the existing safe unmount and integrity check. Never unmount automatically.
+  This migration code is temporary and will be removed in a later release.
+- Safety requirements: exact entry identity (newline and duplicate names), no
+  path traversal or escaping symlinks, no implicit overwrite, explicit handling
+  of encrypted/unsupported entries, batched selected extraction.
 
 ## 4. The archive-command / false idle-timeout bug
 
