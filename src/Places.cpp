@@ -997,6 +997,7 @@ FXDEFMAP(MountsList) MountsListMap[] =
 {
 #if defined(linux)
     FXMAPFUNC(SEL_TIMEOUT, MountsList::ID_MOUNTS_REFRESH, MountsList::onMountsRefresh),
+    FXMAPFUNC(SEL_CHORE, MountsList::ID_MOUNTS_REFRESH, MountsList::onMountsRefresh),
     FXMAPFUNC(SEL_IO_READ, MountsList::ID_USB_READ, MountsList::onUsbRead),
     FXMAPFUNC(SEL_TIMEOUT, MountsList::ID_USB_RESTART, MountsList::onUsbRestart),
     FXMAPFUNC(SEL_TIMEOUT, MountsList::ID_USB_WATCHDOG, MountsList::onUsbWatchdog),
@@ -1021,12 +1022,7 @@ MountsList::MountsList(FXWindow* owner, FXComposite* p, FXObject* tgt, FXSelecto
     // Dictionary of mount points
     mounts = new FXStringDict();
 
-#if defined(linux)
-    hash_prev = xf_hashfile(MTAB_PATH);
-    blocks_prev = blockDevices();
-    gvfsmounts_prev = gvfsMounts();
-    scan();
-#endif
+    // Devices are first scanned once the window is idle: lsblk must not delay startup
 }
 
 
@@ -1034,7 +1030,7 @@ MountsList::MountsList(FXWindow* owner, FXComposite* p, FXObject* tgt, FXSelecto
 void MountsList::create()
 {
 #if defined(linux)
-    getApp()->addTimeout(this, ID_MOUNTS_REFRESH, MTAB_POLL_INTERVAL);
+    getApp()->addChore(this, ID_MOUNTS_REFRESH);
     startUsbMonitor();
 #endif
     FXList::create();
@@ -1045,6 +1041,7 @@ void MountsList::create()
 MountsList::~MountsList()
 {
 #if defined(linux)
+    getApp()->removeChore(this, ID_MOUNTS_REFRESH);
     getApp()->removeTimeout(this, ID_MOUNTS_REFRESH);
     getApp()->removeTimeout(this, ID_USB_RESTART);
     getApp()->removeTimeout(this, ID_USB_WATCHDOG);

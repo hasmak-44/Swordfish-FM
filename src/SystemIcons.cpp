@@ -680,14 +680,29 @@ namespace
         return true;
     }
 
-    const ThemeIndex* indexedTheme(const std::vector<FXString>& roots, const FXString& id)
+    typedef std::map<std::string, ThemeIndex> ThemeIndices;
+
+    const ThemeIndex* indexedTheme(const std::vector<FXString>& roots, const FXString& id,
+                                   ThemeIndices* snapshot)
     {
         static std::vector<IndexedTheme> cache;
         static uint64_t clock = 0;
+        if (snapshot)
+        {
+            const auto found = snapshot->find(id.text());
+            if (found != snapshot->end()) return &found->second;
+        }
         const FXString metadataDirectory = locateTheme(roots, id);
+        std::vector<ThemeDirectory> directories;
+        if (snapshot)
+        {
+            ThemeIndex& icons = (*snapshot)[id.text()];
+            if (!metadataDirectory.empty() && readThemeDirectories(metadataDirectory, directories))
+                indexThemeDirectories(directories, roots, id, icons);
+            return &icons;
+        }
         if (metadataDirectory.empty())
             return NULL;
-        std::vector<ThemeDirectory> directories;
         if (!readThemeDirectories(metadataDirectory, directories))
             return NULL;
         FXString key = id;
@@ -729,6 +744,42 @@ namespace
         }
         cache.push_back(entry);
         return &cache.back().icons;
+    }
+
+    bool hasFreedesktopTheme(const FXString& directory)
+    {
+        const FXString index = directory + "/index.theme";
+        return xf_existfile(index) && hasThemeDirectories(index);
+    }
+
+    struct ThemeLookup
+    {
+        std::vector<FXString> roots, chain;
+        ThemeIndices indices;
+        bool freedesktop = false;
+
+        void load(const FXString& directory)
+        {
+            freedesktop = hasFreedesktopTheme(directory);
+            if (!freedesktop) return;
+            const FXString real = xf_realpath(directory);
+            addRoot(roots, FXPath::directory(real));
+            const std::vector<FXString> hostRoots = themeRoots();
+            for (const FXString& root : hostRoots) addRoot(roots, root);
+            inheritanceChain(roots, FXPath::name(real), chain);
+            inheritanceChain(roots, "hicolor", chain);
+        }
+    };
+
+    // Keep filesystem lookup snapshots only for the duration of a synchronous bulk load.
+    unsigned lookupBatchDepth = 0;
+    std::map<std::string, ThemeLookup> lookupBatch;
+
+    ThemeLookup& batchedThemeLookup(const FXString& directory)
+    {
+        const auto result = lookupBatch.emplace(directory.text(), ThemeLookup());
+        if (result.second) result.first->second.load(directory);
+        return result.first->second;
     }
 
     FXString preferredActionTheme(FXApp* app)
@@ -917,10 +968,19 @@ void scanSystemThemes(std::vector<SystemTheme>& themes)
 }
 
 
+FreedesktopIconLookupBatch::FreedesktopIconLookupBatch()
+{
+    ++lookupBatchDepth;
+}
+
+FreedesktopIconLookupBatch::~FreedesktopIconLookupBatch()
+{
+    if (--lookupBatchDepth == 0) lookupBatch.clear();
+}
+
 FXbool isFreedesktopIconTheme(const FXString& directory)
 {
-    const FXString index = directory + "/index.theme";
-    return xf_existfile(index) && hasThemeDirectories(index);
+    return lookupBatchDepth ? batchedThemeLookup(directory).freedesktop : hasFreedesktopTheme(directory);
 }
 
 FXbool isHiddenFreedesktopIconTheme(const FXString& directory)
@@ -938,21 +998,15 @@ FXString freedesktopIconThemeName(const FXString& directory)
 
 FXString resolveFreedesktopIcon(const FXString& directory, const FXString& name, FXint size)
 {
-    if (name.empty() || name.contains('/') || name.contains('\\') || size < 1 ||
-        !isFreedesktopIconTheme(directory))
+    if (name.empty() || name.contains('/') || name.contains('\\') || size < 1)
         return FXString::null;
 
-    std::vector<FXString> roots;
-    addRoot(roots, FXPath::directory(xf_realpath(directory)));
-    const std::vector<FXString> hostRoots = themeRoots();
-    for (size_t i = 0; i < hostRoots.size(); ++i) addRoot(roots, hostRoots[i]);
-
-    std::vector<FXString> chain;
-    inheritanceChain(roots, FXPath::name(xf_realpath(directory)), chain);
-    inheritanceChain(roots, "hicolor", chain);
-    for (size_t i = 0; i < chain.size(); ++i)
+    ThemeLookup single;
+    if (!lookupBatchDepth) single.load(directory);
+    ThemeLookup& lookup = lookupBatchDepth ? batchedThemeLookup(directory) : single;
+    for (const FXString& id : lookup.chain)
     {
-        const ThemeIndex* index = indexedTheme(roots, chain[i]);
+        const ThemeIndex* index = indexedTheme(lookup.roots, id, lookupBatchDepth ? &lookup.indices : NULL);
         if (!index)
             continue;
         ThemeIndex::const_iterator icon = index->find(name.text());

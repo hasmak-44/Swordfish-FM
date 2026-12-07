@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iterator>
 #include <sys/stat.h>
+#include <fcntl.h>
 #include <cstdlib>
 
 static CustomAction action(const char* id, const char* parent = "")
@@ -298,6 +299,20 @@ int main(int argc, char** argv)
         CustomActions loadedPortable;
         assert(loadedPortable.loadDirectory(root, error, warnings));
         assert(CustomActions::directoryFingerprint(root, error) == before);
+        {
+            // Large bundled files are fingerprinted by metadata only; ctime still exposes same-size rewrites
+            const FXString large = root + "/Local/bundled.bin";
+            { std::ofstream blob(large.text(), std::ios::binary); blob << std::string(70000, 'a'); }
+            struct stat original;
+            assert(stat(large.text(), &original) == 0);
+            FXString largeBefore = CustomActions::directoryFingerprint(root, error);
+            usleep(50000);
+            { std::ofstream blob(large.text(), std::ios::binary); blob << std::string(70000, 'b'); }
+            struct timespec times[2] = {original.st_atim, original.st_mtim};
+            assert(utimensat(AT_FDCWD, large.text(), times, 0) == 0);
+            assert(CustomActions::directoryFingerprint(root, error) != largeBefore && error.empty());
+            assert(unlink(large.text()) == 0);
+        }
         for (const CustomAction& saved : portable.items)
         {
             CustomAction& reloaded = namedAction(loadedPortable, saved.name);

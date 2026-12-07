@@ -6,6 +6,7 @@
 #include "XFileExplorer.h"
 #include "Preview.h"
 #include "RemoteDirectory.h"
+#include "Theme.h"
 #include "DialogBox.h"
 #include "TabButtons.h"
 #include "File.h"
@@ -1357,6 +1358,24 @@ int main(int argc, char** argv)
     pump(app, 250);
     assert(!busyCursor && list->getDirectory() == fixture);
     puts("PASS: asynchronous Details expansion, symlinks, collapse cancellation, refresh, and navigation cancellation");
+
+    const FXString copyDestination = remote + "/copy-refresh";
+    const FXString copiedMarker = fixture + "/remote-copy-completed";
+    assert(setenv("SWORDFISH_TEST_REMOTE_COPY_MARKER", copiedMarker.text(), 1) == 0);
+    list->setDirectory(copyDestination);
+    FXTime copyDeadline = FXThread::time() + 2000000000LL;
+    while (find(list, "existing") < 0 && FXThread::time() < copyDeadline) pump(app, 20);
+    assert(find(list, "existing") >= 0 && RemoteDirectory::loading(copyDestination));
+    list->selectItem(find(list, "existing"));
+    { std::ofstream marker(copiedMarker.text()); assert(marker); }
+    RemoteDirectory::refresh(copyDestination);
+    copyDeadline = FXThread::time() + 4000000000LL;
+    while (RemoteDirectory::loading(copyDestination) && FXThread::time() < copyDeadline) pump(app, 20);
+    assert(!RemoteDirectory::loading(copyDestination) && RemoteDirectory::error(copyDestination).empty());
+    assert(find(list, "copied.txt") >= 0 && list->isItemSelected(find(list, "existing")));
+    list->setDirectory(fixture);
+    unsetenv("SWORDFISH_TEST_REMOTE_COPY_MARKER");
+    puts("PASS: refreshing during a stale GVFS listing shows the copied file and preserves selection");
 
     SidebarItem* remoteItem = new SidebarItem("remote", minifoldericon, SidebarItem::DEVICE, remote);
     remoteItem->setHasItems(true);
@@ -3208,6 +3227,29 @@ int main(int argc, char** argv)
     window->raise();
     window->setFocus();
     TabButtons* hoverTabs = hoverPanel->getTabButtons();
+    const Theme originalTheme = Theme::current(&app);
+    Theme shadedTheme = originalTheme;
+    const FXColor shaded = app.getBaseColor() == FXRGB(50, 50, 50) ? FXRGB(180, 180, 180) : FXRGB(50, 50, 50);
+    shadedTheme.setProperty("tabs", "background", themeColorText(shaded));
+    window->applyTheme(shadedTheme, hoverTabs);
+    assert(hoverTabs->getBackColor() != app.getBaseColor());
+    hoverTabs->addTab(fixture + "/folder");
+    pump(app, 150);
+    FXWindow* closeTab = hoverTabs->childAtIndex(1)->getLast();
+    assert(closeTab->getSelector() == TabButtons::ID_START_CLOSE + 1);
+    FXEvent closeClick = {};
+    closeClick.click_button = LEFTBUTTON;
+    closeClick.win_x = closeTab->getWidth() / 2;
+    closeClick.win_y = closeTab->getHeight() / 2;
+    closeClick.state = LEFTBUTTONMASK;
+    assert(closeTab->handle(NULL, FXSEL(SEL_LEFTBUTTONPRESS, 0), &closeClick));
+    hoverTabs->onUpdCurrentTab(NULL, 0, NULL);
+    closeClick.state = 0;
+    assert(closeTab->handle(NULL, FXSEL(SEL_LEFTBUTTONRELEASE, 0), &closeClick));
+    assert(hoverTabs->getNumActiveTabs() == 1 && hoverPanel->getDirectory() == fixture);
+    window->applyTheme(originalTheme, hoverTabs);
+    puts("PASS: the active tab closes via its X even when the themed strip updates mid-click");
+
     hoverTabs->addTab(fixture + "/folder");
     pump(app, 150);
     FXWindow* hoverButton = hoverTabs->getFirst()->getFirst();

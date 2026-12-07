@@ -672,6 +672,7 @@ FXIcon* xf_loadwindowicon(FXApp* app, const FXString& iconpath, FXbool root, FXd
 // Load all application icons as global variables
 FXbool loadAppIcons(FXApp* app, FXuint* iconpathstatus)
 {
+    FreedesktopIconLookupBatch themeLookups;
     *iconpathstatus = ICONPATH_FOUND;
     FXbool success = true;
 

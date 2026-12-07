@@ -757,6 +757,7 @@ void DirPanel::syncSidebar()
             if (group == 1)
             {
                 signature += "\t" + bookmarkslist->getItemIconPathname(name);
+                signature += ArchiveDirectory::exists(path) ? "\tavailable" : "\tmissing";
             }
         }
         if (group == 1)
@@ -891,6 +892,8 @@ void DirPanel::syncSidebar()
 #endif
             if (group == 1)
             {
+                item->muted = !ArchiveDirectory::exists(path);
+                if (item->muted) item->tip = _("Path not found: ") + path;
                 FXString iconpath = bookmarkslist->getItemIconPathname(name);
                 if (!iconpath.empty() && FXStat::isFile(iconpath))
                 {
@@ -1182,6 +1185,13 @@ long DirPanel::onSidebarActivate(FXObject*, FXSelector sel, void* ptr)
             sidebar->ungrab();
         }
         getApp()->flush();
+        if (item->kind == SidebarItem::BOOKMARK && !ArchiveDirectory::exists(item->path))
+        {
+            bookmarkslist->setCurrentItem(bookmarkslist->findItem(item->key));
+            onCmdGotoBookmark(NULL, 0, NULL);
+            syncSidebar();
+            return 1;
+        }
         static_cast<XFileExplorer*>(mainWindow)->getCurrentPanel()->navigatePane(item->path);
         if (item->kind == SidebarItem::BOOKMARK)
             bookmarkslist->restoreColumnSizing(item->key,

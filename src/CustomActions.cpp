@@ -444,6 +444,9 @@ bool digestNode(TreeDigest& digest, const FXString& path, const FXString& relati
     digest.update(&info.st_mode, sizeof(info.st_mode));
     digest.update(&info.st_size, sizeof(info.st_size));
     digest.update(&info.st_mtim, sizeof(info.st_mtim));
+    // Any write or metadata change updates ctime, so large bundled files need not be read
+    digest.update(&info.st_ino, sizeof(info.st_ino));
+    digest.update(&info.st_ctim, sizeof(info.st_ctim));
     if (S_ISDIR(info.st_mode))
     {
         std::vector<FXString> names;
@@ -455,6 +458,7 @@ bool digestNode(TreeDigest& digest, const FXString& path, const FXString& relati
         }
         return true;
     }
+    if (S_ISREG(info.st_mode) && info.st_size > 65536) return true;
     if (S_ISREG(info.st_mode))
     {
         int fd = open(path.text(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);

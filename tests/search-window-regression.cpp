@@ -35,6 +35,7 @@
 #include "MessageBox.h"
 #include "DialogBox.h"
 #include "Preferences.h"
+#include "Theme.h"
 #include "TabButtons.h"
 #include "File.h"
 #include "Transfer.h"
@@ -3362,6 +3363,23 @@ static IconList* findRenameList(FXWindow* window)
     return NULL;
 }
 
+static SidebarTree* findSidebarTree(FXWindow* window)
+{
+    if (SidebarTree* tree = dynamic_cast<SidebarTree*>(window)) return tree;
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (SidebarTree* tree = findSidebarTree(child)) return tree;
+    return NULL;
+}
+
+static FXMenuCommand* findMenuCommand(FXWindow* window, const FXString& text)
+{
+    if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(window))
+        if (command->getText() == text) return command;
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (FXMenuCommand* command = findMenuCommand(child, text)) return command;
+    return NULL;
+}
+
 static FXText* findCommandText(FXWindow* window)
 {
     if (FXText* text = dynamic_cast<FXText*>(window)) return text;
@@ -4185,26 +4203,82 @@ int main(int argc, char** argv)
     explorer->getDirPanel()->onUpdBookmarks(NULL, 0, NULL);
     int missingBookmarkIndex = sidebarBookmarks->findItem(missingBookmarkName);
     assert(missingBookmarkIndex >= 0);
+    app.forceRefresh();
+    pumpTransferEvents(app, 300000000);
+    SidebarTree* bookmarkTree = findSidebarTree(explorer->getDirPanel());
+    assert(bookmarkTree);
+    auto findMissingBookmark = [&]() -> SidebarItem*
+    {
+        for (FXTreeItem* node = bookmarkTree->getFirstItem(); node; node = node->getBelow())
+        {
+            SidebarItem* item = static_cast<SidebarItem*>(node);
+            if (item->kind == SidebarItem::BOOKMARK && item->key == missingBookmarkName)
+                return item;
+        }
+        return NULL;
+    };
+    SidebarItem* missingBookmarkItem = findMissingBookmark();
+    assert(missingBookmarkItem && missingBookmarkItem->muted && missingBookmarkItem->isEnabled() &&
+           missingBookmarkItem->tip.contains(renamedFolder));
+    explorer->onUpdBookmarksMenu(NULL, 0, NULL);
+    FXMenuCommand* missingBookmarkCommand =
+        findMenuCommand(explorer->getBookmarksMenu(), missingBookmarkName);
+    assert(missingBookmarkCommand && missingBookmarkCommand->isEnabled() &&
+           missingBookmarkCommand->getTipText().contains(renamedFolder));
+    const FXColor normalBookmarkText = Theme::current(&app).colorFor("menus", "foreground");
+    assert(missingBookmarkCommand->getTextColor() != normalBookmarkText);
+    assert(mkdir(renamedFolder.text(), 0700) == 0);
+    app.forceRefresh();
+    pumpTransferEvents(app, 500000000);
+    missingBookmarkItem = findMissingBookmark();
+    assert(missingBookmarkItem && !missingBookmarkItem->muted && missingBookmarkItem->tip.empty());
+    explorer->onUpdBookmarksMenu(NULL, 0, NULL);
+    missingBookmarkCommand = findMenuCommand(explorer->getBookmarksMenu(), missingBookmarkName);
+    assert(missingBookmarkCommand && missingBookmarkCommand->isEnabled() &&
+           missingBookmarkCommand->getTextColor() == normalBookmarkText);
+    assert(rmdir(renamedFolder.text()) == 0);
+    app.forceRefresh();
+    pumpTransferEvents(app, 500000000);
+    missingBookmarkItem = findMissingBookmark();
+    assert(missingBookmarkItem && missingBookmarkItem->muted && missingBookmarkItem->isEnabled());
+    explorer->onUpdBookmarksMenu(NULL, 0, NULL);
+    missingBookmarkCommand = findMenuCommand(explorer->getBookmarksMenu(), missingBookmarkName);
+    assert(missingBookmarkCommand && missingBookmarkCommand->isEnabled() &&
+           missingBookmarkCommand->getTextColor() != normalBookmarkText);
+    const FXString beforeMissingBookmark = explorer->getCurrentPanel()->getDirectory();
     MissingTabResponder::screenshot(app, explorer, "missing-bookmark-default");
+    {
+        MissingTabResponder cancelMissingBookmarkMenu(app, DialogBox::ID_CANCEL);
+        app.addTimeout(&cancelMissingBookmarkMenu, 1, 10);
+        explorer->onCmdGotoBookmark(missingBookmarkCommand, FXSEL(SEL_COMMAND, 0), NULL);
+        assert(cancelMissingBookmarkMenu.shown && cancelMissingBookmarkMenu.text.contains(renamedFolder) &&
+               sidebarBookmarks->getItemPathname(missingBookmarkName) == renamedFolder &&
+               explorer->getCurrentPanel()->getDirectory() == beforeMissingBookmark);
+    }
     sidebarBookmarks->setCurrentItem(missingBookmarkIndex);
     assert(sidebarBookmarks->getCurrentItem() == missingBookmarkName);
     {
         MissingTabResponder cancelMissingBookmark(app, DialogBox::ID_CANCEL);
         cancelMissingBookmark.screenshotName = "missing-bookmark-dialog";
         app.addTimeout(&cancelMissingBookmark, 1, 10);
-        explorer->getDirPanel()->onCmdGotoBookmark(NULL, 0, NULL);
+        explorer->getDirPanel()->onSidebarActivate(NULL, FXSEL(SEL_COMMAND, DirPanel::ID_SIDEBAR),
+                                                 missingBookmarkItem);
         assert(cancelMissingBookmark.shown && cancelMissingBookmark.text.contains(renamedFolder) &&
-               sidebarBookmarks->getItemPathname(missingBookmarkName) == renamedFolder);
+               sidebarBookmarks->getItemPathname(missingBookmarkName) == renamedFolder &&
+               explorer->getCurrentPanel()->getDirectory() == beforeMissingBookmark);
     }
     {
         sidebarBookmarks->setCurrentItem(missingBookmarkIndex);
         MissingTabResponder removeMissingBookmark(app, DialogBox::ID_ACCEPT);
         app.addTimeout(&removeMissingBookmark, 1, 10);
-        explorer->getDirPanel()->onCmdGotoBookmark(NULL, 0, NULL);
-        assert(removeMissingBookmark.shown && sidebarBookmarks->getItemPathname(missingBookmarkName).empty());
+        explorer->getDirPanel()->onSidebarActivate(NULL, FXSEL(SEL_COMMAND, DirPanel::ID_SIDEBAR),
+                                                 missingBookmarkItem);
+        assert(removeMissingBookmark.shown && sidebarBookmarks->getItemPathname(missingBookmarkName).empty() &&
+               explorer->getCurrentPanel()->getDirectory() == beforeMissingBookmark &&
+               !findMissingBookmark());
     }
     puts("PASS: missing saved tabs stay dimmed; selecting one reports the path, Cancel preserves it, and Remove Tab leaves the pane unchanged");
-    puts("PASS: unavailable sidebar bookmarks report the path and can be kept or removed");
+    puts("PASS: unavailable bookmarks in the menu and sidebar are dimmed, clickable, report the path, and can be kept or removed");
     puts("PASS: tab column widths survive switching, both reorder methods, closing and saved-settings restoration");
     puts("PASS: changing tabs or restoring saved tabs preserves the panel's shared column layout");
     const FXString folder = data + "/tab target";

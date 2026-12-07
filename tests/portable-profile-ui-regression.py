@@ -590,7 +590,9 @@ class PortableProfileTests(unittest.TestCase):
 
         self.assertIn("iconpath=portable:icons/Fixture FDO", config.read_text())
         self.assertIn(str(icon_directory / "folder.svg"), trace.read_text())
-        self.assertFalse((data / "cache/swordfish/action-icons").exists())
+        # Theme SVGs are rendered once into the bundle's own cache, never into the theme folder
+        self.assertTrue(any((data / "cache/swordfish/action-icons").glob("*.png")))
+        self.assertEqual(sorted(entry.name for entry in icon_directory.iterdir()), ["folder.svg"])
         self.assertEqual(
             {entry.name for entry in (data / "icons").iterdir()},
             {"Fixture FDO", "custom-actions"})

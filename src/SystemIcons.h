@@ -16,6 +16,15 @@ struct SystemTheme
 void scanSystemThemes(std::vector<SystemTheme>& themes);
 
 // Resolve an icon directly from a Freedesktop theme and its inherited themes.
+class FreedesktopIconLookupBatch
+{
+public:
+    FreedesktopIconLookupBatch();
+    ~FreedesktopIconLookupBatch();
+    FreedesktopIconLookupBatch(const FreedesktopIconLookupBatch&) = delete;
+    FreedesktopIconLookupBatch& operator=(const FreedesktopIconLookupBatch&) = delete;
+};
+
 FXbool isFreedesktopIconTheme(const FXString& directory);
 FXbool isHiddenFreedesktopIconTheme(const FXString& directory);
 FXString freedesktopIconThemeName(const FXString& directory);

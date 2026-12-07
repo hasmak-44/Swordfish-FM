@@ -3920,6 +3920,33 @@ void XFileExplorer::create()
         xf_maximizeifscreensized(this);
     }
 
+    applyTheme(Theme::current(getApp()));
+    appStartupMark("theme-applied");
+    getApp()->addChore(this, ID_STARTUP_IDLE);
+    if (xf_portablesettingswatching())
+        getApp()->addTimeout(this, ID_PORTABLE_SETTINGS_CHECK, 1000);
+
+    // Restarts and root windows do not add backups of the same profile
+    FXbool skipBackup = getenv("SWORDFISH_SKIP_BACKUP") != NULL;
+    unsetenv("SWORDFISH_SKIP_BACKUP");
+    if (!restoreSession && !skipBackup && getuid() != 0 &&
+        getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false) &&
+        ProfileBackup::startBackground(ProfileBackup::keepCount(getApp())))
+        getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
+}
+
+// Runs once pending startup events are handled, i.e. when the window can respond to input
+long XFileExplorer::onStartupIdle(FXObject*, FXSelector, void*)
+{
+    getApp()->flush(true);
+    appStartupFinish("ready-for-input");
+    startAutomounter();
+    return 1;
+}
+
+// Checks run after the window is usable: udisksctl may take seconds to answer
+void XFileExplorer::startAutomounter()
+{
 #if defined(linux) && defined(XFE_AUTOMOUNTER)
 
     // Non root user
@@ -3979,29 +4006,7 @@ void XFileExplorer::create()
         // Reset restart flag
         getApp()->reg().writeUnsignedEntry("OPTIONS", "restart_automount", false);
     }
-
 #endif
-    applyTheme(Theme::current(getApp()));
-    appStartupMark("theme-applied");
-    getApp()->addChore(this, ID_STARTUP_IDLE);
-    if (xf_portablesettingswatching())
-        getApp()->addTimeout(this, ID_PORTABLE_SETTINGS_CHECK, 1000);
-
-    // Restarts and root windows do not add backups of the same profile
-    FXbool skipBackup = getenv("SWORDFISH_SKIP_BACKUP") != NULL;
-    unsetenv("SWORDFISH_SKIP_BACKUP");
-    if (!restoreSession && !skipBackup && getuid() != 0 &&
-        getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false) &&
-        ProfileBackup::startBackground(ProfileBackup::keepCount(getApp())))
-        getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
-}
-
-// Runs once pending startup events are handled, i.e. when the window can respond to input
-long XFileExplorer::onStartupIdle(FXObject*, FXSelector, void*)
-{
-    getApp()->flush(true);
-    appStartupFinish("ready-for-input");
-    return 1;
 }
 
 long XFileExplorer::onBackupCheck(FXObject*, FXSelector, void*)
@@ -4879,13 +4884,19 @@ long XFileExplorer::onUpdBookmarksMenu(FXObject* sender, FXSelector, void* ptr)
         }
     }
 
-    // Enable / disable items
+    // Update bookmark availability and appearance
+    const Theme theme = Theme::current(getApp());
     for (int i = 0; i < dirpanel->getNumBookmarks(); i++)
     {        
         FXString path = dirpanel->getBookmarkLocation(dirpanel->getBookmarkName(i));
         if (!ArchiveDirectory::exists(path))
         {
-            bookmarkmc[i]->disable();
+            bookmarkmc[i]->enable();
+            FXColor muted = themeBlend(bookmarkmc[i]->getBackColor(),
+                                       theme.colorFor("menus", "foreground"), 0.65);
+            if (themeContrast(muted, bookmarkmc[i]->getBackColor()) < 3.0)
+                muted = theme.colorFor("menus", "foreground");
+            bookmarkmc[i]->setTextColor(muted);
             FXString tip = _("Path not found: ") + path;
             bookmarkmc[i]->setTipText(tip);
             bookmarkmc[i]->setHelpText(tip);
@@ -4893,6 +4904,7 @@ long XFileExplorer::onUpdBookmarksMenu(FXObject* sender, FXSelector, void* ptr)
         else
         {
             bookmarkmc[i]->enable();
+            bookmarkmc[i]->setTextColor(theme.colorFor("menus", "foreground"));
             bookmarkmc[i]->setTipText("");
             bookmarkmc[i]->setHelpText("");
         }
@@ -4925,8 +4937,19 @@ long XFileExplorer::onCmdRebuildBookmarksMenu(FXObject*, FXSelector, void*)
 // Goto bookmark location
 long XFileExplorer::onCmdGotoBookmark(FXObject* sender, FXSelector, void*)
 {
-    // Bookmark name
-    FXString key = dynamic_cast<FXMenuCommand*>(sender)->getText();
+    FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(sender);
+    if (!command) return 0;
+
+    FXString key;
+    for (size_t i = 0; i < bookmarkmc.size(); ++i)
+    {
+        if (bookmarkmc[i] == command)
+        {
+            key = dirpanel->getBookmarkName(i);
+            break;
+        }
+    }
+    if (key.empty()) return 0;
 
     // Bookmark location
     FXString pathname = dirpanel->getBookmarkLocation(key);
@@ -4934,8 +4957,8 @@ long XFileExplorer::onCmdGotoBookmark(FXObject* sender, FXSelector, void*)
     // Permission problem or does not exist
     if (!ArchiveDirectory::exists(pathname))
     {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Folder %s doesn't exist"), pathname.text());
-        return 0;
+        dirpanel->getBookmarksList()->setBookmark(key);
+        return dirpanel->onCmdGotoBookmark(command, 0, NULL);
     }
     else if (!ArchiveDirectory::handles(pathname) && !xf_isreadexecutable(pathname))
     {

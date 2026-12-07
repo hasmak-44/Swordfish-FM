@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 6 December 2026, through unavailable bookmark and tab recovery
-(section 3.167).
+Last updated: 7 December 2026, through the startup, tab close and remote-copy
+refresh fixes (section 3.170).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -46,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.143-3.167. Older beta and RC notes are
+9. For the latest state, read sections 3.143-3.170. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -5750,6 +5750,209 @@ Open questions and observations for the user:
   closed. A clean native build and archive-folder regression suite passed,
   including checks for existing archive paths, missing members and a moved
   outer archive. GUI screenshot review remains outstanding.
+
+#### Test build handoff (6 December 2026)
+
+- Built `Swordfish-Portable-0.0.4+test.20261206-2031-amd64.tar.gz` from
+  `42863a2b` on `portable-layout`, targeting Debian 10/glibc 2.28. Only the
+  portable tarball was built; no release was published.
+- SHA-256: `979a873d00c4e1bdb04433d5926cac96eb9d99c578931ef4e709ad9fa4299777`.
+  Archive integrity passed and the extracted launcher reported `0.0.4-beta2`.
+- The user confirmed the download. Private Codespaces port 8765 was closed.
+  The server copy, temporary build files, and this build's Docker image and
+  cache were removed. User-supplied diagnostic archives and screenshots were
+  retained.
+- Next validation: check the missing-tab and missing-bookmark dialogs in the
+  downloaded build at default and narrow sizes, with long paths, in light
+  and dark themes.
+
+#### To discuss next session: low-priority archive-folder items
+
+- Legacy filename encodings in older archives.
+- Filename search inside archives.
+- Showing compressed and uncompressed sizes in Properties.
+- Indexing performance on slow or remote storage.
+
+These are deferred for discussion, not approved for implementation.
+
+### 3.168. Desktop bookmark recovery feedback (7 December 2026, local fix)
+
+- The user confirmed that missing saved tabs are dimmed and show the
+  **Path not found** / **Remove Tab** / **Cancel** prompt. The neighbouring
+  valid tab remains active; its contents are not assigned to the missing tab.
+- The grey, non-clickable bookmark-menu entry and the visible sidebar bookmark
+  did not match: the sidebar entry was neither dimmed nor offering removal.
+  The earlier regression called the hidden bookmark-list handler, not the
+  visible sidebar handler, so it missed this defect.
+- Missing sidebar bookmarks now use the existing muted-but-clickable rendering
+  and a missing-path tooltip. Sidebar synchronization tracks availability
+  changes so a restored or removed folder updates its bookmark's appearance.
+  Activating a missing bookmark routes through the existing removal prompt;
+  Cancel and Remove leave the active file panel unchanged.
+- The Bookmarks menu now matches: unavailable entries remain enabled but are
+  dimmed, show the missing path in their tooltip/help text, and offer the same
+  Remove Bookmark / Cancel prompt. Their normal theme color returns when the
+  folder becomes available again.
+- Regression coverage now uses the visible sidebar activation handler and
+  checks both menu and sidebar dimming, folder reappearance, Cancel, and
+  bookmark removal. The clean native build and full search-window regression
+  passed. Desktop visual confirmation of the corrected menu and sidebar
+  remains pending.
+  This is local source work, not a replacement test build or publication.
+
+### 3.169. Desktop feedback triage (7 December 2026, discussion backlog)
+
+Feedback concerns the downloaded `20261206-2031` test build. The user chose
+**group and document only; discuss the proposed order** for this short session.
+No fixes, builds, commits, pushes, or publication are authorized by that choice.
+The reports below are not yet reproduced or diagnosed unless explicitly noted.
+
+#### 1. First implementation batch: responsiveness and basic correctness
+
+1. **Slow startup and restart.** Diagnostic archive:
+   `build/startup-delay-log.tar.gz`. The sampled startup records reach
+   `ready-for-input` after approximately 4.3-7.6 seconds. Icon loading accounts
+   for approximately 1.7-4.6 seconds; custom-action construction accounts for
+   approximately 0.85 seconds. Investigate these stages first and measure cold
+   and repeated starts before selecting a fix. The user's proposal is to cache
+   the current icon theme and custom actions, updating the caches on changes;
+   this is a candidate, not an established root cause or approved design.
+   Slow/remote archive indexing remains an investigation item in this group.
+2. **Tab close buttons.** Tabs opened from sidebar Places, Bookmarks, and
+   Devices, including remote shares, do not close using their X button.
+   Context-menu and File-menu closure still work. Reproduce all opening paths
+   together and fix the shared event/state problem if one is found.
+3. **Remote destination refresh.** Copying between remote shares on the same
+   server does not refresh the destination tab. Preserve the correct active
+   or inactive tab and reuse the existing transfer refresh mechanism.
+
+#### 2. Second implementation batch: archive operations and safety
+
+1. **Extraction conflicts.** Dragging members out of an archive into a folder
+   with matching items does not offer Replace, Rename, Skip, and the existing
+   related conflict choices. Reuse Swordfish's working transfer/conflict flow,
+   rather than introduce another conflict implementation.
+2. **Add to Archive progress.** The operation reportedly has no progress
+   dialog and does not self-close. The user refers to a screenshot; no new
+   screenshot was attached to this feedback. Confirm which window remains
+   open and reuse the existing archive/transfer progress lifecycle.
+3. **Archive-folder limits.** The user requests removal of archive item-count
+   and size limits, while retaining a target free-space check against unpacked
+   size with a safety buffer for underreported sizes. Establish which listing,
+   extraction, nested-archive, and temporary-cache limits this affects before
+   changing them. The buffer policy and handling of unknown/incorrect sizes
+   need discussion; a metadata estimate alone cannot guarantee sufficient
+   space. Preserve explicit out-of-space reporting and safe cleanup.
+4. **Properties sizes, only if small.** Show both stored archive size and
+   unpacked content size when readily available. Properties currently has no
+   archive-specific size display; `ArchiveDirectory::knownSize()` exposes a
+   cached unpacked total. Establish root-archive versus member/folder semantics
+   and display unknown values honestly. Do not add blocking archive scans or
+   invent per-member compressed sizes. Defer if it is not a small change.
+5. **Archive-folder preference information.** Explain supported types,
+   limitations, ordering/display, and interaction; unsupported formats remain
+   files. Discuss a separate preferences tab and per-format checkboxes rather
+   than assuming either design is approved.
+
+#### 3. Third implementation batch: appearance and existing controls
+
+- **Theme adaptation:** all toolbar icons, including the six layout icons,
+  must remain visible in light and dark themes. Column sort arrows are
+  reportedly always black. Tree/Places expansion icons and indentation lines
+  also fail to adapt. Check these together, without assuming every icon should
+  be recolored identically.
+- **Mount/unmount action state:** icons are not dimmed without an appropriate
+  selection; this is a repeated unresolved report.
+- **Icon-theme source filter:** the reported dropdown offers only All; the
+  requested choices are All, Built-in, System, and User. This is a source
+  filter, distinct from icon-name categories in Choose an Icon.
+- **Undo/Redo toolbar buttons:** place both immediately to the left of Copy.
+  Connect them to the existing actions and enabled-state handling.
+- **Equal-size panes:** add a View-menu action and a button with the layout
+  controls. Enable it only in two-pane and tree-plus-two-pane layouts.
+
+#### 4. Separate packaging discussion: Debian/MX source builds
+
+- MX maintainers report that `debuild` cannot build the source because there
+  is no `debian/` packaging directory. They suggest adapting XFE's Debian
+  packaging. Add a normal source-build workflow only after examining the
+  relevant XFE packaging and Swordfish's dependencies/install metadata.
+- The user wants to retain the portable payload and requests a fixed
+  `~/applications/swordfish` installation without a location prompt, to allow
+  automatic updates.
+- Standard Debian source packaging is feasible, but a `debian/` directory
+  alone does not establish MX acceptance. Bundled libraries and build-time
+  downloads must be reviewed against the target repository's requirements.
+  A normal system package should not install into a guessed user's home.
+  Discuss either a conventional native package or a system-managed portable
+  payload with a separate per-user deployment/update mechanism.
+- Clarify ownership, multiple users, handling existing portable settings,
+  removal, and package-versus-application update authority before implementing
+  the home-directory deployment. Do not silently enable system-wide automatic
+  APT updates.
+
+#### Ignored by user request
+
+- Legacy filename encodings in archives.
+- Filename search inside archives through the Ctrl+F search module.
+
+These replace the pending discussion status of those two items in section
+3.167. The other issues remain recorded for subsequent focused work, not
+implemented or verified by this triage session.
+
+### 3.170. Startup, tab close and remote-copy refresh (7 December 2026)
+
+- Startup repeatedly read Freedesktop icon metadata and rechecked theme
+  directories for each icon and fallback name. Application icon loading now
+  shares an in-memory theme lookup for that bulk load only. It still reads
+  installed icons in place and does not persist converted theme files.
+  Across three paired native Xvfb launches with GNOME Human, median icon load
+  fell from 751 ms to 238 ms and time to input readiness from 1.17 s to 0.60 s.
+  Custom Actions took about 1.5 ms in the isolated profile; the delay reported
+  with the user's portable profile remains to be measured there. No portable
+  launcher changes or new disk cache were made.
+- The tab strip no longer changes the X button's pressed state when applying
+  active-tab styling. A shaded tab could otherwise reset a mouse press before
+  release, preventing the close command from running. The same X11 pointer
+  click left the tab open on the baseline and closed it on the fixed build.
+- Copy and move completion re-enumerate watched GVFS destination folders (and
+  source folders for moves), not unrelated remote tabs. If a listing is
+  already running, it queues one follow-up to pick up changes the first
+  listing may have missed. The simulated GVFS regression checks that this
+  follow-up shows the copied file without losing the existing selection.
+- This batch is local source work. Real SMB and startup with the user's
+  portable profile still need confirmation. The archive, appearance and
+  Debian/MX backlog items in section 3.169 are unchanged.
+
+### 3.171. Startup speed second batch (7 December 2026)
+
+The user's startup log showed about 4.3 s to input: icons 1.71 s, Custom
+Actions 0.86 s, tabs 0.48 s, Places 0.30 s. The user approved all five
+proposals below. Option 2 for icons supersedes the "no persistent converted
+cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
+
+- Theme SVG icons use the existing rendered-PNG cache
+  (`$XDG_CACHE_HOME/swordfish/action-icons`, keyed by path, mtime, size and
+  pixel side; the portable bundle keeps it under its own `cache/`). Only the
+  sizes actually used are stored; themes are still read in place.
+- The Custom Actions folder fingerprint no longer reads files over 64 KiB. For
+  them it uses size, mtime, ctime and inode, so in-place and rename-based
+  rewrites are still detected. It was hashing bundled extension binaries
+  twice at startup and every 1.5 s.
+- Restored tabs are lazy: only each pane's active tab is listed at startup,
+  others load when first opened. Tab switches no longer reapply an unchanged
+  view mode, which rescanned the folder a second time.
+- The Places device list (`lsblk`, GVFS) is scanned in an idle chore after
+  the window is created. The automounter check (`udisksctl status`, up to
+  10 s) runs after the app is ready for input.
+- Isolated Xvfb profile, GNOME Human, 11 tabs, `/usr/bin` visible, warm icon
+  cache: icons 303 → 112 ms, tabs 1.36 s → 0.43 s, ready for input
+  1.91 s → 0.78 s. The first launch after a theme change renders the icons
+  once. Confirmation with the user's portable profile is still needed.
+- Passing: Custom Actions (new large-file fingerprint test) and its UI
+  regression, folder expansion, search window (includes startup tab restore),
+  theme workflow, and portable profile (now asserts the PNG cache is created
+  and the theme folder stays untouched). Still local: not committed or built.
 
 ## 4. The archive-command / false idle-timeout bug
 

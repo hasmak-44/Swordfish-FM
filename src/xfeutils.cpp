@@ -3157,7 +3157,8 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
         FXString themedfile = resolveMappedFreedesktopIcon(iconpath, iconname, targetSize, mapfile);
         if (!themedfile.empty())
         {
-            FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize, false, upscale);
+            // Rendered SVGs are cached by path, size and modification time to avoid rsvg-convert at every launch
+            FXIcon* themed = loadCustomActionIcon(app, themedfile, targetSize, true, upscale);
             if (themed)
             {
                 if (blend)

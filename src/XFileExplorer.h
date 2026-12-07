@@ -289,6 +289,7 @@ public:
     long handlePortableSettingsConflict(const FXString&);
     long onBackupCheck(FXObject*, FXSelector, void*);
     long onStartupIdle(FXObject*, FXSelector, void*);
+    void startAutomounter();
     FXbool restartWithoutSaving(FXString&);
     long onKeyPress(FXObject*, FXSelector, void*);
     long onKeyRelease(FXObject*, FXSelector, void*);
@@ -443,6 +444,11 @@ public:
     DirPanel* getDirPanel(void)
     {
         return dirpanel;
+    }
+
+    FXMenuPane* getBookmarksMenu(void) const
+    {
+        return bookmarksmenu;
     }
 
     void showImagePreview(const FXString& pathname)

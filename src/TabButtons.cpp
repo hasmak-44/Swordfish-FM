@@ -641,11 +641,10 @@ void TabButtons::setTabColor(int index, FXColor color)
                                     color == activecolor ? activeTextColor : textcolor);
     closeButtons[index]->setTextColor(color == activecolor ? activeTextColor : textcolor);
 
-    // With shaded bars, the current tab is drawn flat in the lighter base color instead of pressed
+    // Shade only the label's pressed state; changing the X button's state here cancels a click in progress.
     if ((basecolor != getApp()->getBaseColor()) && (color == activecolor))
     {
         tabButtons[index]->setState(STATE_UP);
-        closeButtons[index]->setState(STATE_UP);
     }
 }
 
@@ -782,6 +781,13 @@ FileList::ColumnSizing TabButtons::getColumnSizing(FXuint index)
     return sizing;
 }
 
+// Changing the view rescans the folder, so tab switches leave an unchanged view alone
+static void applyViewMode(FileList* list, FXuint mode)
+{
+    if (list->getViewMode() != (FileList::ViewMode)mode) list->setViewMode((FileList::ViewMode)mode);
+}
+
+
 void TabButtons::addTab(FXString pathname, FXbool activate, FXbool navigate)
 {
     if (nbActiveTabs < NMAX_TABS)
@@ -826,10 +832,8 @@ void TabButtons::addTab(FXString pathname, FXbool activate, FXbool navigate)
         // Change font and state
         tabButtons[prevTab]->setFont(normalFont);
         tabButtons[prevTab]->setState(STATE_UP);
-        closeButtons[prevTab]->setState(STATE_UP);
         tabButtons[currentTab]->setFont(highlightFont);
         tabButtons[currentTab]->setState(STATE_DOWN);
-        closeButtons[currentTab]->setState(STATE_DOWN);
 
         // Change frame background color
         setTabColor(prevTab, basecolor);
@@ -866,7 +870,7 @@ long TabButtons::onCmdPathButton(FXObject* sender, FXSelector sel, void* ptr)
            " path=\"" + filePath + "\"");
 
     filepanel->setDirectory(filePath);
-    filepanel->getList()->setViewMode((FileList::ViewMode)tabViews[index]);
+    applyViewMode(filepanel->getList(), tabViews[index]);
     applyColumns(index);
     filepanel->updatePath(true);
     dirpanel->setDirectory(filePath, true);
@@ -874,10 +878,8 @@ long TabButtons::onCmdPathButton(FXObject* sender, FXSelector sel, void* ptr)
     // Change fonts and states
     tabButtons[prevTab]->setFont(normalFont);
     tabButtons[prevTab]->setState(STATE_UP);
-    closeButtons[prevTab]->setState(STATE_UP);
     tabButtons[currentTab]->setFont(highlightFont);
     tabButtons[currentTab]->setState(STATE_DOWN);
-    closeButtons[currentTab]->setState(STATE_DOWN);
 
     // Change frame background color
     setTabColor(prevTab, basecolor);
@@ -903,7 +905,6 @@ long TabButtons::onCmdCloseButton(FXObject* sender, FXSelector sel, void* ptr)
     // Change fonts and states
     tabButtons[index]->setFont(normalFont);
     tabButtons[index]->setState(STATE_UP);
-    closeButtons[index]->setState(STATE_UP);
    
     // Shift labels and paths
     for (FXuint i = index; i < nbActiveTabs - 1; i++)
@@ -934,7 +935,7 @@ long TabButtons::onCmdCloseButton(FXObject* sender, FXSelector sel, void* ptr)
         if (nbActiveTabs)
         {
             filepanel->setDirectory(tabPaths[currentTab]);
-            filepanel->getList()->setViewMode((FileList::ViewMode)tabViews[currentTab]);
+            applyViewMode(filepanel->getList(), tabViews[currentTab]);
             applyColumns(currentTab);
             filepanel->updatePath(true);
             dirpanel->setDirectory(filepanel->getDirectory(), true);
@@ -951,10 +952,8 @@ long TabButtons::onCmdCloseButton(FXObject* sender, FXSelector sel, void* ptr)
     // Change fonts and states
     tabButtons[prevTab]->setFont(normalFont);
     tabButtons[prevTab]->setState(STATE_UP);
-    closeButtons[prevTab]->setState(STATE_UP);
     tabButtons[currentTab]->setFont(highlightFont);
     tabButtons[currentTab]->setState(STATE_DOWN);
-    closeButtons[currentTab]->setState(STATE_DOWN);
 
     // Change frame background color
     setTabColor(prevTab, basecolor);
@@ -1027,7 +1026,6 @@ void TabButtons::clearTabs(void)
         closeButtons[i]->hide();
         tabButtons[i]->setFont(normalFont);
         tabButtons[i]->setState(STATE_UP);
-        closeButtons[i]->setState(STATE_UP);
         setTabColor(i, basecolor);
     }
 
@@ -1073,7 +1071,6 @@ void TabButtons::restoreState(const State& saved)
             const FXbool active = i == currentTab;
             tabButtons[i]->setFont(active ? highlightFont : normalFont);
             tabButtons[i]->setState(active ? STATE_DOWN : STATE_UP);
-            closeButtons[i]->setState(STATE_UP);
             setTabColor(i, active ? activecolor : basecolor);
         }
         else
@@ -1086,7 +1083,7 @@ void TabButtons::restoreState(const State& saved)
     }
     filepanel->getList()->setColumnLayout(saved.columnOrder);
     filepanel->setDirectory(tabPaths[currentTab]);
-    filepanel->getList()->setViewMode((FileList::ViewMode)tabViews[currentTab]);
+    applyViewMode(filepanel->getList(), tabViews[currentTab]);
     applyColumns(currentTab);
     filepanel->updatePath(true);
     if (filepanel->isActive()) dirpanel->setDirectory(filepanel->getDirectory(), true);
@@ -1173,7 +1170,6 @@ void TabButtons::closeMount(const FXString& mountpoint)
         const FXbool active = i == currentTab;
         tabButtons[i]->setFont(active ? highlightFont : normalFont);
         tabButtons[i]->setState(active ? STATE_DOWN : STATE_UP);
-        closeButtons[i]->setState(STATE_UP);
         setTabColor(i, active ? activecolor : basecolor);
         if (i >= nbActiveTabs)
         {
@@ -1187,7 +1183,7 @@ void TabButtons::closeMount(const FXString& mountpoint)
     if (activeRemoved)
     {
         filepanel->setDirectory(tabPaths[currentTab]);
-        filepanel->getList()->setViewMode((FileList::ViewMode)tabViews[currentTab]);
+        applyViewMode(filepanel->getList(), tabViews[currentTab]);
         applyColumns(currentTab);
         filepanel->updatePath(true);
         if (filepanel->isActive()) dirpanel->setDirectory(filepanel->getDirectory(), true);
@@ -1205,7 +1201,7 @@ long TabButtons::onUpdCurrentTab(FXObject* senderbj, FXSelector sel, void* ptr)
     }
     // Current path
     FXString pathname = filepanel->getDirectory();
-    if (restoringTabs && !tabPathAvailable(tabPaths[currentTab]))
+    if (restoringTabs)
     {
         for (FXuint i = 0; i < nbActiveTabs; ++i)
             setTabColor(i, i == currentTab ? activecolor : basecolor);
@@ -1348,10 +1344,8 @@ long TabButtons::onCmdMoveLeft(FXObject* sender, FXSelector sel, void* ptr)
         // Change fonts and states
         tabButtons[prevTab]->setFont(normalFont);
         tabButtons[prevTab]->setState(STATE_UP);
-        closeButtons[prevTab]->setState(STATE_UP);
         tabButtons[currentTab]->setFont(highlightFont);
         tabButtons[currentTab]->setState(STATE_DOWN);
-        closeButtons[currentTab]->setState(STATE_DOWN);
         setTabColor(prevTab, basecolor);
         setTabColor(currentTab, activecolor);
     }
@@ -1400,10 +1394,8 @@ long TabButtons::onCmdMoveRight(FXObject* sender, FXSelector sel, void* ptr)
         // Change fonts and states
         tabButtons[prevTab]->setFont(normalFont);
         tabButtons[prevTab]->setState(STATE_UP);
-        closeButtons[prevTab]->setState(STATE_UP);
         tabButtons[currentTab]->setFont(highlightFont);
         tabButtons[currentTab]->setState(STATE_DOWN);
-        closeButtons[currentTab]->setState(STATE_DOWN);
         setTabColor(prevTab, basecolor);
         setTabColor(currentTab, activecolor);
     }
@@ -1442,7 +1434,6 @@ void TabButtons::showTabStates(void)
         const FXbool active = (i == currentTab);
         tabButtons[i]->setFont(active ? highlightFont : normalFont);
         tabButtons[i]->setState(active ? STATE_DOWN : STATE_UP);
-        closeButtons[i]->setState(active ? STATE_DOWN : STATE_UP);
         setTabColor(i, active ? activecolor : basecolor);
     }
 }
@@ -1602,7 +1593,7 @@ void TabButtons::setCurrentTab(FXuint index)
     // Set directory
     FXString pathname = tabPaths[index];
     filepanel->setDirectory(pathname);
-    filepanel->getList()->setViewMode((FileList::ViewMode)tabViews[index]);
+    applyViewMode(filepanel->getList(), tabViews[index]);
     applyColumns(index);
     filepanel->updatePath(true);
     if (filepanel->isActive())
@@ -1613,10 +1604,8 @@ void TabButtons::setCurrentTab(FXuint index)
     // Change font and state
     tabButtons[prevTab]->setFont(normalFont);
     tabButtons[prevTab]->setState(STATE_UP);
-    closeButtons[prevTab]->setState(STATE_UP);
     tabButtons[currentTab]->setFont(highlightFont);
     tabButtons[currentTab]->setState(STATE_DOWN);
-    closeButtons[currentTab]->setState(STATE_DOWN);
     setTabColor(prevTab, basecolor);
     setTabColor(currentTab, activecolor);
 }
@@ -1643,6 +1632,8 @@ void TabButtons::saveTabs(const char* section)
 
 FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
 {
+    // Restored tabs are only listed when selected, so the panel must not overwrite their saved state meanwhile
+    onUpdCurrentTab(this, 0, NULL);
     restoringTabs = true;
     for (FXuint i = 0; i < NMAX_TABS; i++)
     {
@@ -1663,12 +1654,11 @@ FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
             FXString reference = xf_portablepathreference(path);
             if (reference != saved) getApp()->reg().writeStringEntry(section, key.text(), reference.text());
         }
-        addTab(path, false, available);
+        addTab(path, false, false);
         key = "view" + FXStringVal(i);
         FXuint mode = getApp()->reg().readUnsignedEntry(section, key.text(), filepanel->getList()->getViewMode());
         if (mode > FileList::VIEW_THUMBNAILS) mode = FileList::VIEW_DETAILS;
         tabViews[currentTab] = mode;
-        filepanel->getList()->setViewMode((FileList::ViewMode)mode);
         FileList::ColumnSizing fallback;
         fallback.mode = tabColumnModes[currentTab];
         fallback.widths = tabColumns[currentTab];
@@ -1682,7 +1672,6 @@ FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
             sizing = defaults;
         tabColumnModes[currentTab] = sizing.mode;
         tabColumns[currentTab] = sizing.widths;
-        applyColumns(currentTab);
     }
     if (!nbActiveTabs)
     {

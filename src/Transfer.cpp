@@ -7,6 +7,7 @@
 #include <limits.h>
 #include <limits>
 #include <map>
+#include <set>
 #include <stdint.h>
 #include <string>
 #include <string.h>
@@ -15,6 +16,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <time.h>
+#include <utility>
 #include <unistd.h>
 #if defined(linux)
 #include <sys/syscall.h>
@@ -26,6 +28,7 @@
 #include "xfedefs.h"
 #include "File.h"
 #include "FilePanel.h"
+#include "RemoteDirectory.h"
 #include "Transfer.h"
 #include "XFileExplorer.h"
 #include "icons.h"
@@ -344,7 +347,7 @@ public:
 };
 
 FXbool writeRequest(int fd, FXApp* app, FXuint operation, const std::vector<TransferItem>& items,
-                    DirectoryPins& pins)
+                    DirectoryPins& pins, std::set<std::string>& remoteParents)
 {
     if ((operation != COPY && operation != MOVE) || items.empty() || items.size() > 1000000)
     {
@@ -364,9 +367,16 @@ FXbool writeRequest(int fd, FXApp* app, FXuint operation, const std::vector<Tran
         PathIdentity source, target, parent;
         if (!pathIdentity(item.source, false, source) || !pathIdentity(item.target, true, target)) return false;
         uint32_t directory = target.exists && target.type == S_IFDIR;
+        const FXString destination = targetParent(item.target, directory != 0);
         if (directory) parent = target;
-        else if (!pathIdentity(targetParent(item.target, false), true, parent)) return false;
-        if (!pins.add(targetParent(item.target, directory != 0), parent)) return false;
+        else if (!pathIdentity(destination, true, parent)) return false;
+        if (!pins.add(destination, parent)) return false;
+        if (RemoteDirectory::handles(destination)) remoteParents.insert(destination.text());
+        if (operation == MOVE)
+        {
+            const FXString sourceParent = targetParent(item.source, false);
+            if (RemoteDirectory::handles(sourceParent)) remoteParents.insert(sourceParent.text());
+        }
         if (!writeString(fd, item.source) || !writeString(fd, item.target) ||
             !writeBytes(fd, &restore, sizeof(restore)) ||
             !writeBytes(fd, &directory, sizeof(directory)) ||
@@ -1016,13 +1026,16 @@ private:
     FXbool error = false;
     FXbool blocked = false;
     std::vector<FileMoveRecord> moveRecords;
+    std::set<std::string> remoteParents;
 public:
     enum { ID_READ = 1, ID_LAST };
-    TransferWatch(TransferManager* parent, int fd) : manager(parent), channel(fd) {}
+    TransferWatch(TransferManager* parent, int fd, std::set<std::string>&& paths) :
+        manager(parent), channel(fd), remoteParents(std::move(paths)) {}
     ~TransferWatch();
     FXbool start();
     const std::vector<FileMoveRecord>& getMoveRecords() const { return moveRecords; }
     FXbool hasBlockedMove() const { return blocked; }
+    void refreshRemoteParents() const;
     long onRead(FXObject*, FXSelector, void*);
 };
 
@@ -1162,6 +1175,7 @@ long TransferManager::onRefresh(FXObject*, FXSelector, void*)
 void TransferManager::ended(TransferWatch* watch, FXbool error)
 {
     owner->recordFileMoves(watch->getMoveRecords(), watch->hasBlockedMove());
+    watch->refreshRemoteParents();
     watches.erase(std::remove(watches.begin(), watches.end(), watch), watches.end());
     delete watch;
     changed();
@@ -1171,7 +1185,13 @@ void TransferManager::ended(TransferWatch* watch, FXbool error)
         MessageBox::error(owner, BOX_OK, _("Transfer stopped"),
                           _("The transfer process stopped unexpectedly. Check the source and destination."));
     }
+}
 
+void TransferWatch::refreshRemoteParents() const
+{
+    if (!ready) return;
+    for (const std::string& path : remoteParents)
+        RemoteDirectory::refresh(path.c_str());
 }
 
 void TransferManager::recordRename(const FXString& source, const FXString& target, FXbool overwritten)
@@ -1201,7 +1221,8 @@ FXbool TransferManager::start(FXWindow* initiator, FXuint operation, const std::
         MessageBox::error(initiator, BOX_OK, _("Transfer could not start"), "%s", strerror(failure));
         return false;
     }
-    if (!writeRequest(temporary, owner->getApp(), operation, items, pins))
+    std::set<std::string> remoteParents;
+    if (!writeRequest(temporary, owner->getApp(), operation, items, pins, remoteParents))
     {
         int failure = errno;
         close(temporary);
@@ -1245,7 +1266,7 @@ FXbool TransferManager::start(FXWindow* initiator, FXuint operation, const std::
         MessageBox::error(initiator, BOX_OK, _("Transfer could not start"), "%s", strerror(failure));
         return false;
     }
-    TransferWatch* watch = new TransferWatch(this, sockets[0]);
+    TransferWatch* watch = new TransferWatch(this, sockets[0], std::move(remoteParents));
     if (!watch->start())
     {
         delete watch;

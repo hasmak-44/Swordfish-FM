@@ -37,6 +37,7 @@ struct Listing
     FXbool authenticate = false;
     FXbool prompting = false;
     FXbool done = false, exited = false, dirty = false;
+    FXbool refreshPending = false;
     FXlong started = 0, completed = 0;
 };
 
@@ -417,6 +418,11 @@ long RemoteQueue::tick(FXObject*, FXSelector, void*)
                    FXString("path=\"") + pair.first.c_str() + "\" entries=" + FXStringVal(listing.rows.size()) +
                    " elapsed_ms=" + FXStringVal((FXlong)((listing.completed - listing.started) / 1000000)));
         }
+        if (listing.completed && listing.refreshPending)
+        {
+            listing.refreshPending = false;
+            start(pair.first.c_str(), listing);
+        }
         if (listing.dirty)
         {
             notify.insert(notify.end(), listing.watchers.begin(), listing.watchers.end());
@@ -723,11 +729,9 @@ void RemoteDirectory::refresh(const FXString& path)
 {
     if (ArchiveDirectory::handles(path)) return ArchiveDirectory::refresh(path);
     auto it = queue.listings.find(key(path));
-    if (it != queue.listings.end() && it->second.completed)
-    {
-        it->second.completed = 0;
-        queue.start(path, it->second);
-    }
+    if (it == queue.listings.end()) return;
+    if (it->second.completed) queue.start(path, it->second);
+    else it->second.refreshPending = true;
 }
 
 void RemoteDirectory::release(FXObject* object, const FXString& subtree)

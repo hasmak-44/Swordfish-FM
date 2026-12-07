@@ -322,6 +322,20 @@ if path.endswith("/failure"):
 if path.endswith("/invalid"):
     print("not a directory entry", flush=True)
     sys.exit(0)
+if path.endswith("/copy-refresh"):
+    marker = os.environ["SWORDFISH_TEST_REMOTE_COPY_MARKER"]
+    copied = os.path.isfile(marker)
+    entry("existing")
+    if copied:
+        entry("copied.txt", mode=stat.S_IFREG | 0o644)
+    else:
+        sys.stdout.flush()
+        deadline = time.monotonic() + 3
+        while not os.path.isfile(marker) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        time.sleep(0.2)
+    print("DONE", flush=True)
+    sys.exit(0)
 time.sleep(0.15)
 if path.endswith("/large"):
     for start in range(0, 793, 100):
