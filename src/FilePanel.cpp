@@ -7765,7 +7765,7 @@ void FilePanel::createArchiveFromDrop(const FXString& targetdir, const std::vect
     }
     else if (ext1 == "7z")
     {
-        command = "7z a ";
+        command = "7z a -bb1 ";
     }
     else if (ext1 == "rar")
     {
@@ -7803,7 +7803,7 @@ void FilePanel::createArchiveFromDrop(const FXString& targetdir, const std::vect
 
     File* file = new File(this, _("Create archive"), ARCHIVE);
     file->create();
-    file->archive(xf_quote(archive), command);
+    file->archive(xf_quote(archive), command, sources);
     delete file;
     if (current->list->getDirectory() == targetdir) onCmdRefresh(0, 0, 0);
 }
@@ -7904,6 +7904,7 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
     const FXString workdir = (actionlist && ptr) ? *static_cast<const FXString*>(ptr) : current->targetDirectory();
     int ret;
     FXString name, ext1, ext2, cmd, archive = "";
+    std::vector<FXString> items;
     File* f;
 
     // Possibly deselect the '..' directory
@@ -8005,7 +8006,7 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
         }
         else if (ext1 == "7z")
         {
-            cmd = "7z a " + archive + " ";
+            cmd = "7z a -bb1 " + archive + " ";
         }
         else if (ext1 == "rar")
         {
@@ -8029,6 +8030,7 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
                     if (actionlist) name = FXPath::relative(workdir, l->getItemPathname(u));
                     else if (l->isInTrash()) name = l->getItemPathname(u);
                     if (!name.empty() && name[0] == '-') name.prepend("./");
+                    items.push_back(name);
                     cmd += " ";
                     cmd = cmd + xf_quote(name);
                     cmd += " ";
@@ -8044,15 +8046,12 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
             return 0;
         }
 
-        // Wait cursor
-        getApp()->beginWaitCursor();
-
         // File object
         f = new File(dialogOwner(), _("Create archive"), ARCHIVE);
         f->create();
 
         // Create archive
-        f->archive(archive, cmd);
+        f->archive(archive, cmd, items);
         ret = chdir(startlocation.text());
         if (ret < 0)
         {
@@ -8068,12 +8067,10 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
             }
 
             delete f;
-            getApp()->endWaitCursor();
             return 0;
         }
 
         delete f;
-        getApp()->endWaitCursor();
 
         // Force panel refresh
         if (!actionlist) onCmdRefresh(0, 0, 0);

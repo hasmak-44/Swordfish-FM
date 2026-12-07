@@ -47,11 +47,19 @@ and close older Swordfish windows before trying a different build.
   then the uncompressed size. Folders inside an opened archive show their
   total size. Items can be copied or dragged out, never moved, linked, renamed
   or deleted inside; commands that need real files (Edit, Run, Scripts, Custom
-  Actions, Extract Here) are dimmed. Existing files are never overwritten,
-  unsafe names (`..`) are skipped and encrypted items are reported. An archive
-  that can't be read reports an error and returns to its folder. Opening a
-  file from an archive uses a read-only temporary copy.
-  Preferences > General > View archives as folders turns this off. Existing
+  Actions, Extract Here) are dimmed. Name conflicts when copying out ask
+  Replace, Rename, Skip or Merge like any other copy. There are no archive
+  size or item limits; the target must have room for the unpacked size plus
+  10% while keeping 512 MiB free. Unsafe names (`..`) are skipped and
+  encrypted items are reported. An archive that can't be read reports an
+  error and returns to its folder. Opening a file from an archive uses a
+  read-only temporary copy. Add to Archive shows a progress window that
+  closes itself on success and removes an unfinished new archive on Cancel;
+  overwriting an existing archive now replaces it (zip, 7z and rar used to add
+  to it), and the old archive is kept if creation fails. Properties shows the
+  unpacked size of an opened archive. Preferences > File Operations > Archives
+  turns archive folders off, chooses which formats open as folders and explains
+  how they work. Existing
   archivemount folders are reported at startup and can be closed with Close
   Archive Mount; they are never unmounted automatically.
 - Program launch error logs are no longer left in `/tmp`, and `&` in error

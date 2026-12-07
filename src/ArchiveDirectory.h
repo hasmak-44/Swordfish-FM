@@ -17,11 +17,26 @@ typedef FXbool (*ExternalArchiveOpener)(FXWindow*, const FXString&);
 // "View archives as folders" preference
 FXbool enabled();
 void setEnabled(FXbool);
+// Format groups that open as folders, as a mask of FORMAT_* bits ("archive_folder_formats" preference)
+enum
+{
+    FORMAT_ZIP = 1 << 0,
+    FORMAT_7Z = 1 << 1,
+    FORMAT_RAR = 1 << 2,
+    FORMAT_TAR = 1 << 3,
+    FORMAT_ISO = 1 << 4,
+    FORMAT_PACKAGE = 1 << 5,
+    FORMAT_OTHER = 1 << 6,
+    FORMAT_COMPRESSED = 1 << 7,
+    FORMAT_ALL = (1 << 8) - 1
+};
+FXuint formats();
+void setFormats(FXuint);
 void setExternalArchiveOpener(ExternalArchiveOpener);
 // Explicitly selected files may be treated as archives regardless of their extension.
 FXbool forceArchive(const FXString& path);
 void forgetForcedArchive(const FXString& path);
-// Archive names that open as folders (zip, 7z, rar, tar.*, iso, deb, rpm, ...)
+// Archive names that open as folders (zip, 7z, rar, tar.*, iso, deb, rpm, ...) in an enabled format group
 FXbool isArchiveName(const FXString& name);
 // True for an archive file shown as a folder and for every path inside it
 FXbool handles(const FXString& path);
@@ -57,8 +72,8 @@ FXbool offerSplitArchive(FXWindow*, const FXString&);
 void refresh(const FXString&);
 void release(FXObject*, const FXString& subtree = FXString::null);
 
-// Copies archive members to a real folder with a progress window. Existing items are never
-// overwritten. A target that is not an existing folder names the single copied item.
+// Copies archive members to a real folder with a progress window. Names that already exist get the
+// regular Replace/Rename/Skip/Merge question. A target that is not an existing folder names the single copied item.
 FXbool extract(FXWindow* owner, const std::vector<FXString>& sources, const FXString& target);
 // Extracts all top-level items from an explicitly selected archive file.
 FXbool extractAll(FXWindow* owner, const FXString& archive, const FXString& target);

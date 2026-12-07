@@ -4,6 +4,9 @@
 #include "i18n.h"
 #include "ArchiveDirectory.h"
 #include "MessageBox.h"
+#include "OverwriteBox.h"
+#include "xfedefs.h"
+#include "File.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -75,10 +78,27 @@ public:
     size_t passwordIndex = 0;
     FXint archiverAnswer = DialogBox::ID_ACCEPT;
     std::string partialPath;
+    std::vector<FXint> conflictAnswers;
+    FXint conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
+    size_t conflictIndex = 0;
+    FXString conflictText;
     explicit Answerer(FXApp& application) : app(application) {}
+    static void labels(FXWindow* window, FXString& text)
+    {
+        if (FXLabel* label = dynamic_cast<FXLabel*>(window)) text += label->getText() + "\n";
+        if (FXTextField* field = dynamic_cast<FXTextField*>(window)) text += field->getText() + "\n";
+        for (FXWindow* child = window->getFirst(); child; child = child->getNext()) labels(child, text);
+    }
     long handle(FXObject*, FXSelector, void*) override
     {
-        if (MessageBox* box = dynamic_cast<MessageBox*>(app.getModalWindow()))
+        if (OverwriteBox* box = dynamic_cast<OverwriteBox*>(app.getModalWindow()))
+        {
+            labels(box, conflictText);
+            const FXint answer = conflictIndex < conflictAnswers.size() ? conflictAnswers[conflictIndex] : conflictDefault;
+            ++conflictIndex;
+            box->handle(this, FXSEL(SEL_COMMAND, answer), NULL);
+        }
+        else if (MessageBox* box = dynamic_cast<MessageBox*>(app.getModalWindow()))
         {
             seen += box->getText() + "\n";
             box->handle(this, FXSEL(SEL_COMMAND, answer), NULL);
@@ -395,12 +415,12 @@ int main(int argc, char* argv[])
     spaceMode = 0;
     answerer.seen = FXString::null;
     blockMode = 1;
-    assert(!ArchiveDirectory::extract(&owner, safetySource, safetyOut.c_str()));
+    assert(ArchiveDirectory::extract(&owner, safetySource, safetyOut.c_str()));
     blockMode = 0;
-    assert(answerer.seen.contains("File too large to open") && !exists(safetyOut + "/readme.txt"));
-    assert(!leftovers(safetyOut));
-    answerer.seen = FXString::null;
-    printf("PASS: the 512 MiB reserve is checked before and during extraction; oversized data is discarded\n");
+    struct stat beyond;
+    assert(stat((safetyOut + "/readme.txt").c_str(), &beyond) == 0 && beyond.st_size > 1LL * 1024 * 1024 * 1024);
+    assert(unlink((safetyOut + "/readme.txt").c_str()) == 0 && !leftovers(safetyOut) && answerer.seen.empty());
+    printf("PASS: the 512 MiB reserve and 10%% margin are checked before and during extraction; members over 1 GiB copy\n");
 
     const std::string oversized = work + "/oversized.zip";
     writeArchive(oversized, archive_write_set_format_zip, NULL, {fileItem("x", "x")});
@@ -412,42 +432,26 @@ int main(int argc, char* argv[])
         stream.write(zipPayload.data(), zipPayload.size());
         assert(stream.good());
     }
-    assert(row(list(app, oversized), "x"));
     assert(truncate(oversized.c_str(), 2LL * 1024 * 1024 * 1024 + 1) == 0);
-    ArchiveDirectory::refresh(oversized.c_str());
-    assert(list(app, oversized).empty());
-    assert(ArchiveDirectory::error(oversized.c_str()).contains("File too large to open"));
+    assert(row(list(app, oversized), "x") && ArchiveDirectory::error(oversized.c_str()).empty());
     const std::string hugeMember = work + "/huge-member.zip";
     writeArchive(hugeMember, archive_write_set_format_zip, NULL, {fileItem("x", "x")});
-    setZipSizes(hugeMember, 1024U * 1024 * 1024);
-    assert(row(list(app, hugeMember), "x")->info.st_size == 1LL * 1024 * 1024 * 1024);
     setZipSizes(hugeMember, 1024U * 1024 * 1024 + 1);
-    ArchiveDirectory::refresh(hugeMember.c_str());
-    assert(list(app, hugeMember).empty());
-    assert(ArchiveDirectory::error(hugeMember.c_str()).contains("File too large to open"));
+    assert(row(list(app, hugeMember), "x")->info.st_size == 1LL * 1024 * 1024 * 1024 + 1);
     std::vector<Item> largeItems;
-    for (int i = 0; i < 8; ++i) largeItems.push_back(fileItem("x" + std::to_string(i), "x"));
+    for (int i = 0; i < 9; ++i) largeItems.push_back(fileItem("x" + std::to_string(i), "x"));
     const std::string hugeTotal = work + "/huge-total.zip";
     writeArchive(hugeTotal, archive_write_set_format_zip, NULL, largeItems);
     setZipSizes(hugeTotal, 1024U * 1024 * 1024);
-    assert(list(app, hugeTotal).size() == 8);
-    largeItems.push_back(fileItem("x8", "x"));
-    writeArchive(hugeTotal, archive_write_set_format_zip, NULL, largeItems);
-    setZipSizes(hugeTotal, 1024U * 1024 * 1024);
-    ArchiveDirectory::refresh(hugeTotal.c_str());
-    assert(list(app, hugeTotal).empty());
-    assert(ArchiveDirectory::error(hugeTotal.c_str()).contains("File too large to open"));
+    assert(list(app, hugeTotal).size() == 9);
+    FXulong hugeSize = 0;
+    assert(ArchiveDirectory::knownSize(hugeTotal.c_str(), hugeSize) && hugeSize == 9ULL * 1024 * 1024 * 1024);
     largeItems.clear();
-    for (int i = 0; i < 100000; ++i) largeItems.push_back(folderItem("d" + std::to_string(i)));
+    for (int i = 0; i < 100001; ++i) largeItems.push_back(folderItem("d" + std::to_string(i)));
     const std::string hugeIndex = work + "/huge-index.zip";
     writeArchive(hugeIndex, archive_write_set_format_zip, NULL, largeItems);
-    assert(list(app, hugeIndex).size() == 100000);
-    largeItems.push_back(folderItem("d100000"));
-    writeArchive(hugeIndex, archive_write_set_format_zip, NULL, largeItems);
-    ArchiveDirectory::refresh(hugeIndex.c_str());
-    assert(list(app, hugeIndex).empty());
-    assert(ArchiveDirectory::error(hugeIndex.c_str()).contains("Too many archive entries"));
-    printf("PASS: archive/member/total sizes and entry counts reject oversized archives without partial listings\n");
+    assert(list(app, hugeIndex).size() == 100001 && ArchiveDirectory::error(hugeIndex.c_str()).empty());
+    printf("PASS: archives over the former size and entry limits list normally\n");
 
     const std::string actualTotal = work + "/actual-total.zip";
     largeItems.clear();
@@ -469,12 +473,11 @@ int main(int argc, char* argv[])
     ArchiveDirectory::refresh(actualTotal.c_str());
     assert(list(app, actualTotal).size() == 9);
     blockMode = 2;
-    assert(!ArchiveDirectory::extractAll(&owner, actualTotal.c_str(), safetyOut.c_str()));
+    assert(ArchiveDirectory::extractAll(&owner, actualTotal.c_str(), safetyOut.c_str()));
     blockMode = 0;
-    assert(answerer.seen.contains("File too large to open") && !leftovers(safetyOut));
-    for (int i = 0; i < 9; ++i) assert(!exists(safetyOut + "/sparse" + std::to_string(i)));
-    answerer.seen.clear();
-    printf("PASS: actual output accepts 8 GiB but rejects underestimated output beyond it without publishing files\n");
+    assert(answerer.seen.empty() && !leftovers(safetyOut));
+    for (int i = 0; i < 9; ++i) assert(unlink((safetyOut + "/sparse" + std::to_string(i)).c_str()) == 0);
+    printf("PASS: underestimated output beyond the former 8 GiB total is written while free space lasts\n");
 
     const std::string split = work + "/book.part01.rar";
     writeArchive(split, archive_write_set_format_zip, NULL, {fileItem("x", "x")});
@@ -519,14 +522,39 @@ int main(int argc, char* argv[])
     assert(ArchiveDirectory::splitArchiveTarget((work + "/normal.zip.20261206").c_str()).empty());
     printf("PASS: split sets use external entry volumes; cancel, missing volumes and unavailable archivers are explicit\n");
 
+    const std::vector<FXString> docsSource(1, (tar + "/docs").c_str());
     writeText(out + "/docs/readme.txt", "mine");
-    assert(!ArchiveDirectory::extract(&owner, std::vector<FXString>(1, (tar + "/docs").c_str()), out.c_str()));
-    assert(answerer.seen.contains("All items already exist") && readArchiveFile(out + "/docs/readme.txt") == "mine");
-    answerer.seen = FXString::null;
+    answerer.conflictAnswers = {OverwriteBox::ID_CLICKED_CANCEL};
+    ArchiveDirectory::extract(&owner, docsSource, out.c_str());
+    assert(answerer.conflictIndex == 1 && readArchiveFile(out + "/docs/readme.txt") == "mine" && !leftovers(out));
+    assert(answerer.conflictText.contains(("\n" + tar + "\n").c_str()) && !answerer.conflictText.contains(".swordfish-extract"));
+    answerer.conflictIndex = 0;
+    answerer.conflictText.clear();
+    answerer.conflictAnswers = {OverwriteBox::ID_CLICKED_OVERWRITE};
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
+    assert(ArchiveDirectory::extract(&owner, docsSource, out.c_str()));
+    assert(answerer.conflictIndex > 1 && readArchiveFile(out + "/docs/readme.txt") == "mine" && !leftovers(out));
+    assert(answerer.conflictText.contains(("\n" + tar + "/docs\n").c_str()));
+    assert(!answerer.conflictText.contains(".swordfish-extract"));
+    answerer.conflictIndex = 0;
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_OVERWRITE;
+    assert(ArchiveDirectory::extract(&owner, docsSource, out.c_str()));
+    assert(readArchiveFile(out + "/docs/readme.txt") == "hello" && readArchiveFile(out + "/docs/hard") == "hello");
+    assert(!leftovers(out));
+    answerer.conflictIndex = 0;
+    answerer.conflictAnswers.clear();
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_RENAME;
+    const std::vector<FXString> absSource(1, (tar + "/abs.txt").c_str());
+    assert(ArchiveDirectory::extract(&owner, absSource, out.c_str()) && answerer.conflictIndex == 0);
+    assert(ArchiveDirectory::extract(&owner, absSource, out.c_str()) && answerer.conflictIndex == 1);
+    assert(readArchiveFile(out + "/abs (1).txt") == "a" && readArchiveFile(out + "/abs.txt") == "a" && !leftovers(out));
+    answerer.conflictIndex = 0;
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
+    assert(answerer.seen.empty());
     assert(ArchiveDirectory::extract(&owner, std::vector<FXString>(1, (tar + "/abs.txt").c_str()),
                                      (out + "/renamed.txt").c_str()));
     assert(readArchiveFile(out + "/renamed.txt") == "a" && !leftovers(out));
-    printf("PASS: existing items are never overwritten and a new target name is honoured\n");
+    printf("PASS: name conflicts ask Cancel, Merge, Skip, Replace or Rename with the archive path; a new target name is honoured\n");
 
     // Plain text, including an mtree-like list, is not an archive
     writeText(work + "/notes.zip", "garbage\n");
@@ -579,6 +607,38 @@ int main(int argc, char* argv[])
     else
     {
         printf("SKIP: AES-encrypted ZIP fixture unavailable in this libarchive build\n");
+    }
+
+    ArchiveDirectory::setFormats(ArchiveDirectory::FORMAT_ALL & ~ArchiveDirectory::FORMAT_TAR);
+    assert(!ArchiveDirectory::handles(tar.c_str()) && !ArchiveDirectory::isArchiveName("a.tar.gz"));
+    assert(ArchiveDirectory::isArchiveName("a.zip") && ArchiveDirectory::isArchiveName("a.gz"));
+    ArchiveDirectory::setFormats(ArchiveDirectory::FORMAT_ALL);
+    assert(ArchiveDirectory::handles(tar.c_str()));
+    printf("PASS: unticked format groups show as files; .tar.gz follows the tar group\n");
+
+    {
+        const std::string created = work + "/created.zip";
+        assert(chdir(work.c_str()) == 0);
+        writeText(work + "/first.txt", "1");
+        writeText(work + "/second.txt", "2");
+        File maker(&owner, "Create archive", ARCHIVE);
+        maker.create();
+        assert(maker.archive("'created.zip'", "zip -r 'created.zip' 'first.txt' ", {"first.txt"}));
+        answerer.conflictIndex = 0;
+        answerer.conflictDefault = OverwriteBox::ID_CLICKED_OVERWRITE;
+        assert(maker.archive("'created.zip'", "zip -r 'created.zip' 'second.txt' ", {"second.txt"}));
+        assert(answerer.conflictIndex == 1);
+        auto createdRows = list(app, created);
+        assert(createdRows.size() == 1 && row(createdRows, "second.txt"));
+        answerer.conflictIndex = 0;
+        assert(!maker.archive("'created.zip'", "zip -r 'created.zip' 'missing.txt' ", {"missing.txt"}));
+        assert(answerer.conflictIndex == 1 && row(list(app, created), "second.txt"));
+        answerer.conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
+        answerer.seen.clear();
+        DIR* dir = opendir(work.c_str());
+        while (struct dirent* entry = readdir(dir)) assert(!strstr(entry->d_name, ".swordfish-new-"));
+        closedir(dir);
+        printf("PASS: Add to Archive overwrite replaces the archive only when the new one is complete\n");
     }
 
     ArchiveDirectory::setEnabled(false);

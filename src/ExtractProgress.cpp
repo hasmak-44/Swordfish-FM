@@ -57,7 +57,8 @@ FXString itemName(FXString line)
     line.trim();
     static const char* const prefixes[] =
     {
-        "inflating:", "extracting:", "creating:", "linking:", "Extracting from", "Extracting", "- "
+        "inflating:", "extracting:", "creating:", "linking:", "Extracting from", "Extracting", "- ",
+        "adding:", "updating:", "Adding", "Updating", "+ "
     };
     for (const char* prefix : prefixes)
     {
@@ -95,7 +96,23 @@ ExtractProgress::ExtractProgress(FXWindow* owner, const FXString& name, const FX
     DialogBox(owner, _("Extract Archive"), DECOR_TITLE | DECOR_BORDER | DECOR_STRETCHABLE | DECOR_CLOSE),
     archive(name), directory(dir), command(cmd)
 {
-    setIcon(miniarchexticon);
+    build();
+}
+
+
+ExtractProgress::ExtractProgress(FXWindow* owner, const FXString& name, const FXString& dir, const FXString& cmd,
+                                 FXuint items, const FXString& output) :
+    DialogBox(owner, _("Add to Archive"), DECOR_TITLE | DECOR_BORDER | DECOR_STRETCHABLE | DECOR_CLOSE),
+    archive(name), directory(dir), command(cmd), created(output.empty() ? name : output), creating(true),
+    expectedItems(items)
+{
+    build();
+}
+
+
+void ExtractProgress::build()
+{
+    setIcon(creating ? miniarchaddicon : miniarchexticon);
     DialogButtonBox* buttons = new DialogButtonBox(this, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X, 0, 0, 0, 0, 10, 10, 5, 5);
     cancelButton = new FXButton(buttons, _("&Cancel"), NULL, this, ID_CANCEL_BUTTON,
                                 FRAME_GROOVE | LAYOUT_RIGHT, 0, 0, 0, 0, 20, 20);
@@ -103,9 +120,9 @@ ExtractProgress::ExtractProgress(FXWindow* owner, const FXString& name, const FX
     cancelButton->addHotKey(KEY_Escape);
 
     FXVerticalFrame* contents = new FXVerticalFrame(this, LAYOUT_SIDE_TOP | FRAME_NONE | LAYOUT_FILL_X | LAYOUT_FILL_Y);
-    statusLabel = new TransferPathLabel(contents, _("Extracting..."));
+    statusLabel = new TransferPathLabel(contents, creating ? _("Adding to archive...") : _("Extracting..."));
     (new TransferPathLabel(contents, ""))->setValue(_("Archive: ") + archive);
-    (new TransferPathLabel(contents, ""))->setValue(_("Target: ") + directory);
+    (new TransferPathLabel(contents, ""))->setValue((creating ? _("Folder: ") : _("Target: ")) + directory);
     progressbar = new FXProgressBar(contents, NULL, 0, LAYOUT_FILL_X | TEXTFIELD_NORMAL | PROGRESSBAR_PERCENTAGE,
                                     0, 0, 0, 0, 0, 0, 0, 0);
     FXColor bar = getApp()->reg().readColorEntry("SETTINGS", "pbarcolor", FXRGB(10, 36, 106));
@@ -149,7 +166,8 @@ FXbool ExtractProgress::harvest(int pid, int status)
 ExtractProgress::Result ExtractProgress::run()
 {
     struct stat info;
-    if (stat(archive.text(), &info) == 0)
+    if (creating) createdExisted = lstat(created.text(), &info) == 0;
+    else if (stat(archive.text(), &info) == 0)
     {
         archiveSize = info.st_size;
         archiveDevice = info.st_dev;
@@ -233,19 +251,28 @@ void ExtractProgress::readOutput()
         while ((end = pending.find('\n')) >= 0)
         {
             FXString name = itemName(pending.left(end));
-            if (!name.empty()) last = name;
+            if (!name.empty())
+            {
+                last = name;
+                seenItems++;
+            }
             pending.erase(0, end + 1);
         }
         if (pending.length() > MAX_OUTPUT) pending.clear();
     }
     if (!last.empty() && !finished) fileLabel->setValue(last);
+    if (creating && expectedItems && !finished)
+    {
+        FXint percent = (FXint)FXMIN((FXulong)99, (FXulong)seenItems * 100 / expectedItems);
+        if (percent > (FXint)progressbar->getProgress()) progressbar->setProgress(percent);
+    }
 }
 
 
 // Extractors read the archive mostly front to back, so its file offset tracks progress
 void ExtractProgress::updateProgress()
 {
-    if (archiveSize == 0 || child <= 0) return;
+    if (creating || archiveSize == 0 || child <= 0) return;
     FXulong position = 0;
     DIR* processes = opendir("/proc");
     if (!processes) return;
@@ -289,6 +316,8 @@ void ExtractProgress::finish()
     readOutput();
     closeChannel();
     running.erase(child);
+    const FXbool succeeded = !cancelled && WIFEXITED(exitStatus) && WEXITSTATUS(exitStatus) == 0;
+    if (creating && !succeeded && !createdExisted) ::unlink(created.text());
     if (cancelled)
     {
         result = EXTRACT_CANCELLED;
@@ -298,11 +327,11 @@ void ExtractProgress::finish()
     }
     cancelButton->setText(_("&Close"));
     cancelButton->enable();
-    if (WIFEXITED(exitStatus) && WEXITSTATUS(exitStatus) == 0)
+    if (succeeded)
     {
         result = EXTRACT_SUCCEEDED;
         progressbar->setProgress(100);
-        statusLabel->setValue(_("Extraction complete"));
+        statusLabel->setValue(creating ? _("Archive created") : _("Extraction complete"));
         getApp()->addTimeout(this, ID_COMPLETE, COMPLETE_DELAY);
     }
     else

@@ -5828,6 +5828,8 @@ The reports below are not yet reproduced or diagnosed unless explicitly noted.
 
 #### 2. Second implementation batch: archive operations and safety
 
+Done in section 3.172.
+
 1. **Extraction conflicts.** Dragging members out of an archive into a folder
    with matching items does not offer Replace, Rename, Skip, and the existing
    related conflict choices. Reuse Swordfish's working transfer/conflict flow,
@@ -5952,7 +5954,45 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
 - Passing: Custom Actions (new large-file fingerprint test) and its UI
   regression, folder expansion, search window (includes startup tab restore),
   theme workflow, and portable profile (now asserts the PNG cache is created
-  and the theme folder stays untouched). Still local: not committed or built.
+  and the theme folder stays untouched). Committed and pushed as `c0270c84`
+  and `b01a040d` (the latter restores the accidentally committed generated
+  `src/Makefile.in`).
+
+### 3.172. Archive batch (7 December 2026)
+
+- **Conflicts reuse the normal copy question.** Extraction still stages into
+  `.swordfish-extract-*` and publishes with `RENAME_NOREPLACE`. Items whose
+  names already exist are no longer skipped: after the run, `moveConflicts`
+  moves each into the target with `File::fmove`, so the usual OverwriteBox
+  (Cancel, Skip, Rename, Replace/Merge, apply to all) decides.
+  `File::setSourceDisplay` makes the box show the archive path instead of the
+  staging folder. The up-front "already exist" questions were removed.
+- **Add to Archive progress.** `ExtractProgress` also creates archives: item
+  count progress (`7z a -bb1` prints items), self-closing on success, Cancel
+  removes a new archive. `File::archive` uses it instead of `CommandWindow`.
+- **Overwrite really replaces.** With the user's approval, an overwritten
+  archive is built under `.swordfish-new-<pid>-<n>-<name>` (same suffix, so
+  the format is unchanged) and renamed over the old one only on success. zip,
+  7z and rar previously added into the old archive. Note: `File` has its own
+  `rename` member, so the system call must be `::rename`.
+- **No limits.** The archive, member, total and entry-count limits are gone.
+  Before extracting, the target needs unpacked size + 10% while keeping the
+  512 MiB reserve; every written block is rechecked, so understated sizes
+  still can't fill the drive.
+- **Properties** shows "Unpacked: X" under Size for an archive opened in this
+  session, otherwise "shown after the archive is opened". No blocking scans.
+- **Preferences > File Operations > Archives** (approved design): the "View
+  archives as folders" switch moved here from General, eight format-group
+  checkboxes (`OPTIONS/archive_folder_formats` bit mask, default all; greyed
+  when the switch is off) and an explanation of display, sorting, use, limits
+  and unticked formats. `isArchiveName` uses the first (longest) matching
+  suffix, so `.tar.gz` follows the Tar group, not single compressed files.
+  Panels inside an archive whose format is turned off return to its folder.
+- `tests/run-archive-folder-regression.sh` passes, with new cases for former
+  limits, conflict Cancel/Merge+Skip/Replace/Rename, format groups, and
+  overwrite success/failure. The Archives page was checked on Xvfb (dark
+  theme, switch on and off). CHANGELOG, `portable/README.md` and manual
+  section 20 updated. Not yet committed or built for testing.
 
 ## 4. The archive-command / false idle-timeout bug
 

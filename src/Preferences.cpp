@@ -990,6 +990,7 @@ FXDEFMAP(PreferencesBox) PreferencesMap[] =
     FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_EXEC_TEXT_FILES, PreferencesBox::onUpdExecTextFiles),
     FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_CONFIRM_TRASH, PreferencesBox::onUpdTrash),
     FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_TRASH_BYPASS, PreferencesBox::onUpdTrash),
+    FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_ARCHIVE_FORMAT, PreferencesBox::onUpdArchiveFormat),
     FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_CONFIRM_DEL_EMPTYDIR, PreferencesBox::onUpdConfirmDelEmptyDir),
     FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_PKEXEC_CMD, PreferencesBox::onUpdSuMode),
     FXMAPFUNC(SEL_UPDATE, PreferencesBox::ID_SU_CMD, PreferencesBox::onUpdSuMode),
@@ -1235,6 +1236,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     FXVerticalFrame* folderPanel = addPage(PANELS, _("Folder panel view"));
     FXVerticalFrame* startupList = addPage(PANELS, _("Startup list"));
     FXVerticalFrame* copyOptions = addPage(FILE_OPERATIONS, _("Copy and move"));
+    FXVerticalFrame* archivesPage = addPage(FILE_OPERATIONS, _("Archives"));
 
     FXGroupBox* group = new FXGroupBox(general, _("Starting"), GROUPBOX_TITLE_LEFT | FRAME_GROOVE |
                                        LAYOUT_FILL_X | LAYOUT_FILL_Y);
@@ -1258,7 +1260,6 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
                                      ID_FILE_TOOLTIPS);
     relativeresize = new FXCheckButton(group, _("Relative resizing of file lists") + FXString(" "), this,
                                        ID_RELATIVE_RESIZE);
-    archivefolders = new FXCheckButton(group, _("View archives as folders (read-only)") + FXString(" "));
     FXGroupBox* addressModeGroup = new FXGroupBox(addressAndScripts, _("Default address bar mode"),
                                                    GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
     FXHorizontalFrame* addressModeRow = new FXHorizontalFrame(addressModeGroup, LAYOUT_FILL_X | FRAME_NONE,
@@ -1591,7 +1592,39 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     backuplist->setNumVisible(6);
     fillBackupList();
 
+    FXGroupBox* archiveGroup = new FXGroupBox(archivesPage, _("Archive folders"),
+                                              GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    archivefolders = new FXCheckButton(archiveGroup, _("View archives as folders (read-only)") + FXString(" "));
     archivefolders->setCheck(ArchiveDirectory::enabled());
+    FXGroupBox* formatGroup = new FXGroupBox(archivesPage, _("Formats shown as folders"),
+                                             GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    FXMatrix* formatMatrix = new FXMatrix(formatGroup, 2, MATRIX_BY_COLUMNS | LAYOUT_FILL_X);
+    const char* formatNames[] =
+    {
+        N_("ZIP (.zip)"), N_("7-Zip (.7z)"), N_("RAR (.rar)"),
+        N_("Tar (.tar, .tar.gz, .tgz, .tar.xz, .tar.zst, ...)"), N_("Disc images (.iso)"),
+        N_("Packages (.deb, .rpm)"), N_("Other (.cpio, .cab, .lzh, .lha, .xar, .ar)"),
+        N_("Single compressed files (.gz, .bz2, .xz, .zst, .z)")
+    };
+    for (FXuint i = 0; i < ARRAYNUMBER(archiveformats); ++i)
+    {
+        archiveformats[i] = new FXCheckButton(formatMatrix, _(formatNames[i]) + FXString(" "), this,
+                                              ID_ARCHIVE_FORMAT, CHECKBUTTON_NORMAL | LAYOUT_FILL_COLUMN);
+        archiveformats[i]->setCheck((ArchiveDirectory::formats() & (1U << i)) != 0);
+    }
+    FXGroupBox* aboutGroup = new FXGroupBox(archivesPage, _("How archive folders work"),
+                                            GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    new FXLabel(aboutGroup,
+                _("Archives open like folders, but read-only: nothing is mounted, unpacked or changed.\n\n"
+                  "Sorting: archive folders are listed with the folders. Size shows the archive file size\n"
+                  "until it has been opened, then the unpacked size. Properties shows both.\n\n"
+                  "Use: double click to open, then copy items out by drag and drop, Copy and Paste,\n"
+                  "or Extract. Names that already exist ask to Replace, Rename, Skip or Merge.\n"
+                  "Password-protected and split archives ask for the password or missing parts.\n\n"
+                  "Limits: none on size or item count. Free space for the unpacked size plus 10% is\n"
+                  "checked first and again while copying, always keeping 512 MiB free.\n\n"
+                  "Unticked and unsupported formats show as ordinary files and open with their\n"
+                  "associated program."), NULL, JUSTIFY_LEFT | LAYOUT_FILL_X);
 
     FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
     trashcan->setCheck(use_trash_can);
@@ -4588,21 +4621,30 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     getApp()->reg().writeUnsignedEntry("SETTINGS", "save_win_pos", savewinpos->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "use_trash_can", trashcan->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "view_archives_as_folders", archivefolders->getCheck());
-    if (!archivefolders->getCheck() && ArchiveDirectory::enabled())
+    FXuint archiveMask = 0;
+    for (FXuint i = 0; i < ARRAYNUMBER(archiveformats); ++i)
+        if (archiveformats[i]->getCheck()) archiveMask |= 1U << i;
+    getApp()->reg().writeUnsignedEntry("OPTIONS", "archive_folder_formats", archiveMask);
     {
-        // Panels showing an archive's contents go back to the folder that holds the archive
+        // Panels showing contents of an archive that no longer opens as a folder go back to the folder that
+        // holds the archive
         XFileExplorer* explorer = static_cast<XFileExplorer*>(mainWindow);
         FilePanel* panels[] = {explorer->getLeftPanel(), explorer->getRightPanel()};
-        for (FilePanel* panel : panels)
+        FXString realFolders[2];
+        for (FXuint i = 0; i < 2; ++i)
+            if (panels[i] && ArchiveDirectory::handles(panels[i]->getDirectory()))
+                realFolders[i] = ArchiveDirectory::realFolder(panels[i]->getDirectory());
+        ArchiveDirectory::setEnabled(archivefolders->getCheck());
+        ArchiveDirectory::setFormats(archiveMask);
+        for (FXuint i = 0; i < 2; ++i)
         {
-            if (panel && ArchiveDirectory::handles(panel->getDirectory()))
+            if (!realFolders[i].empty() && !ArchiveDirectory::handles(panels[i]->getDirectory()))
             {
-                panel->setDirectory(ArchiveDirectory::realFolder(panel->getDirectory()));
-                panel->updatePath();
+                panels[i]->setDirectory(realFolders[i]);
+                panels[i]->updatePath();
             }
         }
     }
-    ArchiveDirectory::setEnabled(archivefolders->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "use_trash_bypass", trashbypass->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "ask_before_copy", ask->getCheck());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "verify_copy", verify_copy->getCheck());
@@ -4879,6 +4921,8 @@ long PreferencesBox::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
     // First tab - General options
     trashcan->setCheck(trashcan_prev);
     archivefolders->setCheck(archivefolders_prev);
+    for (FXuint i = 0; i < ARRAYNUMBER(archiveformats); ++i)
+        archiveformats[i]->setCheck((archiveformats_prev & (1U << i)) != 0);
     trashbypass->setCheck(trashbypass_prev);
     autosave->setCheck(autosave_prev);
     savewinpos->setCheck(savewinpos_prev);
@@ -5110,6 +5154,9 @@ void PreferencesBox::rememberPreferences()
     // First tab - Options
     trashcan_prev = trashcan->getCheck();
     archivefolders_prev = archivefolders->getCheck();
+    archiveformats_prev = 0;
+    for (FXuint i = 0; i < ARRAYNUMBER(archiveformats); ++i)
+        if (archiveformats[i]->getCheck()) archiveformats_prev |= 1U << i;
     trashbypass_prev = trashbypass->getCheck();
     autosave_prev = autosave->getCheck();
     savewinpos_prev = savewinpos->getCheck();
@@ -5312,6 +5359,14 @@ void PreferencesBox::selectIntegrationPage()
 
 
 // Update buttons related to the trash can option item
+long PreferencesBox::onUpdArchiveFormat(FXObject* sender, FXSelector, void*)
+{
+    sender->handle(this, FXSEL(SEL_COMMAND, archivefolders->getCheck() ? FXWindow::ID_ENABLE : FXWindow::ID_DISABLE),
+                   NULL);
+    return 1;
+}
+
+
 long PreferencesBox::onUpdTrash(FXObject* sender, FXSelector, void*)
 {
     if (trashcan->getCheck())

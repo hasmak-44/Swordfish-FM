@@ -32,6 +32,7 @@
 #include "XFileExplorer.h"
 #include "MessageBox.h"
 #include "Properties.h"
+#include "ArchiveDirectory.h"
 
 
 // Global variables
@@ -841,6 +842,20 @@ PropertiesBox::PropertiesBox(FXWindow* win, FXString file, FXString path, FXbool
 #endif
         sizelabel->setText(_("Size:"));
         fileSize->setText(size);
+        const FXString archivePath = FXPath::absolute(parentdir, file);
+        if (S_ISREG(linfo.st_mode) && ArchiveDirectory::enabled() && ArchiveDirectory::isArchiveName(file))
+        {
+            FXulong unpacked = 0;
+            if (ArchiveDirectory::knownSize(archivePath, unpacked))
+            {
+                fileSizeDetails->setText(FXString(_("Unpacked: ")) +
+                                         xf_humansize(FXStringVal(unpacked).text()));
+            }
+            else
+            {
+                fileSizeDetails->setText(_("Unpacked: shown after the archive is opened"));
+            }
+        }
         fileModified->setText(mod);
         fileChanged->setText(changed);
         fileAccessed->setText(accessed);

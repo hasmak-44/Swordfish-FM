@@ -3517,7 +3517,7 @@ long DirPanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
         }
         else if (ext1 == "7z")
         {
-            cmd = "7z a " + archive + " ";
+            cmd = "7z a -bb1 " + archive + " ";
         }
         else if (ext1 == "rar")
         {
@@ -3533,15 +3533,12 @@ long DirPanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
         // Archive command name
         cmd = cmd + xf_quote(name);
 
-        // Wait cursor
-        getApp()->beginWaitCursor();
-
         // File object
         f = new File(this, _("Create Archive"), ARCHIVE);
         f->create();
 
         // Create archive
-        f->archive(archive, cmd);
+        f->archive(archive, cmd, std::vector<FXString>(1, name));
         ret = chdir(startlocation.text());
         if (ret < 0)
         {
@@ -3560,7 +3557,6 @@ long DirPanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
             return 0;
         }
 
-        getApp()->endWaitCursor();
         delete f;
 
         // Display parent directory in DirList and FileList

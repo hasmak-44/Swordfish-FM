@@ -6,7 +6,7 @@
 
 class TransferPathLabel;
 
-// Progress window for one archive extraction run by an external tool
+// Progress window for one archive extraction or creation run by an external tool
 class ExtractProgress : public DialogBox
 {
     FXDECLARE(ExtractProgress)
@@ -28,6 +28,11 @@ private:
     TransferPathLabel* fileLabel = NULL;
     FXProgressBar* progressbar = NULL;
     FXButton* cancelButton = NULL;
+    FXString created;
+    FXbool creating = false;
+    FXbool createdExisted = false;
+    FXuint expectedItems = 0;
+    FXuint seenItems = 0;
     FXulong archiveSize = 0;
     dev_t archiveDevice = 0;
     ino_t archiveInode = 0;
@@ -45,6 +50,7 @@ private:
     void closeChannel();
     void updateProgress();
     void finish();
+    void build();
 
 public:
     enum
@@ -57,6 +63,11 @@ public:
     };
 
     ExtractProgress(FXWindow* owner, const FXString& archive, const FXString& directory, const FXString& command);
+    // Creates archive with command; items is the number of entries the archiver reports, for the progress bar.
+    // output is the file the command writes, if not archive. A new output left by a cancelled or failed
+    // command is removed.
+    ExtractProgress(FXWindow* owner, const FXString& archive, const FXString& directory, const FXString& command,
+                    FXuint items, const FXString& output = FXString::null);
     virtual ~ExtractProgress();
 
     // Run the command in directory and keep the window open until it has finished

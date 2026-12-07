@@ -4,6 +4,7 @@
 #include "AppLogger.h"
 #include "i18n.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -945,7 +946,11 @@ int File::resolveConflict(const FXString& source, FXString& destination, FXbool 
     {
         renamed = numberedTarget(destination, S_ISDIR(srcinfo.st_mode));
         forceTimeout();
-        OverwriteBox* dialog = new OverwriteBox(ownerwin, source, destination, srcinfo, dstinfo, renamed,
+        FXString shown = source;
+        if (!displayPrefix.empty() && (source == displayPrefix || source.left(displayPrefix.length() + 1) ==
+                                       displayPrefix + PATHSEPSTRING))
+            shown = displayShown + source.mid(displayPrefix.length(), source.length());
+        OverwriteBox* dialog = new OverwriteBox(ownerwin, shown, destination, srcinfo, dstinfo, renamed,
                                                 merge && S_ISDIR(srcinfo.st_mode) && S_ISDIR(dstinfo.st_mode));
         answer = dialog->execute(PLACEMENT_OWNER);
         delete dialog;
@@ -3017,11 +3022,36 @@ int File::extract(const FXString archive, const FXString dir, const FXString cmd
 }
 
 
-// Create an archive
-int File::archive(const FXString name, const FXString cmd)
+// Entries below path (itself included) that an archiver lists while adding it; symlinks are not followed
+static FXuint archiveEntries(const FXString& path)
 {
+    struct stat info;
+    if (lstat(path.text(), &info) != 0) return 0;
+    FXuint count = 1;
+    if (!S_ISDIR(info.st_mode)) return count;
+    DIR* folder = opendir(path.text());
+    if (!folder) return count;
+    while (struct dirent* entry = readdir(folder))
+    {
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+        count += archiveEntries(path + PATHSEPSTRING + entry->d_name);
+    }
+    closedir(folder);
+    return count;
+}
+
+
+// Create an archive in the current folder with a progress window that closes itself when done.
+// items lists the added paths, relative to the current folder or absolute.
+int File::archive(const FXString name, const FXString cmd, const std::vector<FXString>& items)
+{
+    FXWindow* parent = getOwner() ? getOwner() : this;
+    const FXString path = FXPath::absolute(FXPath::dequote(name));
+    FXString command = cmd;
+    FXString output;
+
     // Target file already exists
-    if (xf_existfile(FXPath::dequote(name)))
+    if (xf_existfile(path))
     {
         FXString msg;
         msg.format(_("File %s already exists.\nOverwrite?"), name.text());
@@ -3032,16 +3062,46 @@ int File::archive(const FXString name, const FXString cmd)
         {
             return false;
         }
+
+        // zip, 7z and rar add to an existing archive, so build a new one beside it and swap it in on success.
+        // The temporary name keeps the suffix, which picks the format.
+        const FXint at = command.find(name);
+        if (at >= 0)
+        {
+            for (FXuint n = 0; output.empty() || xf_existfile(output); ++n)
+            {
+                output.format("%s%s.swordfish-new-%d-%u-%s", FXPath::directory(path).text(), PATHSEPSTRING,
+                              (int)getpid(), n, FXPath::name(path).text());
+            }
+            command.replace(at, name.length(), xf_quote(output));
+        }
     }
 
-    // Make and show command window
-    CommandWindow* cmdwin = new CommandWindow(getApp(), _("Add to Archive "), cmd, 30, 80);
-    cmdwin->create();
-    cmdwin->setIcon(miniarchaddicon);
-
-    // The command window object deletes itself after closing the window!
-
-    return 1;
+    FXuint entries = 0;
+    for (const FXString& item : items) entries += archiveEntries(item);
+    ExtractProgress::Result result;
+    FXString log;
+    {
+        ExtractProgress progress(parent, path, FXSystem::getCurrentDirectory(), command, entries, output);
+        result = progress.run();
+        log = progress.getOutput();
+    }
+    if (result == ExtractProgress::EXTRACT_SUCCEEDED && !output.empty() &&
+        ::rename(output.text(), path.text()) != 0)
+    {
+        log = strerror(errno);
+        unlink(output.text());
+        result = ExtractProgress::EXTRACT_FAILED;
+    }
+    if (result == ExtractProgress::EXTRACT_FAILED)
+    {
+        log.trim();
+        if (log.length() > 2000) log = "..." + log.right(2000);
+        MessageBox::error(parent, BOX_OK, _("Error"), _("Unable to create %s\n\n%s"),
+                          FXPath::name(path).text(), log.text());
+        return false;
+    }
+    return result == ExtractProgress::EXTRACT_SUCCEEDED;
 }
 
 

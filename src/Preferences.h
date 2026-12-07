@@ -175,6 +175,7 @@ private:
     FXCheckButton* filetooltips = NULL;
     FXCheckButton* relativeresize = NULL;
     FXCheckButton* archivefolders = NULL;
+    FXCheckButton* archiveformats[8] = {};
     FXCheckButton* alwaysshowtabbar = NULL;
     FXCheckButton* restoretabs = NULL;
     FXRadioButton* addressbuttonmode = NULL;
@@ -291,6 +292,7 @@ private:
     FXbool filetooltips_prev = false;
     FXbool relativeresize_prev = false;
     FXbool archivefolders_prev = false;
+    FXuint archiveformats_prev = 0;
     FXbool alwaysshowtabbar_prev = false;
     FXbool restoretabs_prev = false;
     FXbool show_pathlink_prev = false;
@@ -397,6 +399,7 @@ public:
         ID_EXEC_TEXT_FILES,
         ID_FILE_TOOLTIPS,
         ID_RELATIVE_RESIZE,
+        ID_ARCHIVE_FORMAT,
         ID_SHOW_PATHLINK,
         ID_CHANGE_KEYBINDINGS,
         ID_RESTORE_KEYBINDINGS,
@@ -486,6 +489,7 @@ public:
     long onCmdNormalFont(FXObject*, FXSelector, void*);
     long onCmdTextFont(FXObject*, FXSelector, void*);
     long onUpdTrash(FXObject*, FXSelector, void*);
+    long onUpdArchiveFormat(FXObject*, FXSelector, void*);
     long onUpdConfirmDelEmptyDir(FXObject*, FXSelector, void*);
     long onCmdSuMode(FXObject*, FXSelector, void*);
     long onUpdSuMode(FXObject*, FXSelector, void*);

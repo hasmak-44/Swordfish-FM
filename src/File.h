@@ -181,6 +181,8 @@ protected:
     FXButton* cancelButton = NULL;
     FXbool confirmOverwrite = true;
     FXuint conflictAnswers[16] = {};
+    FXString displayPrefix;
+    FXString displayShown;
     FXbool cancelled = false;
     MessageBox* mbox = NULL;
 
@@ -218,6 +220,12 @@ public:
         changeData = data;
     }
     FXbool hasSkipped() const { return skipped; }
+    // Conflict questions show sources below prefix under shown instead, e.g. staged archive items
+    void setSourceDisplay(const FXString& prefix, const FXString& shown)
+    {
+        displayPrefix = prefix;
+        displayShown = shown;
+    }
     FXbool hasWarnings() const { return warned; }
     void rememberSourceSize(const FXString& path, FXulong size)
     {
@@ -265,7 +273,7 @@ public:
     int chmod(char*, char*, mode_t, const FXbool, const FXbool dironly = false, const FXbool fileonly = false);
     int chown(char*, char*, uid_t, gid_t, const FXbool, const FXbool dironly = false, const FXbool fileonly = false);
     int extract(const FXString, const FXString, const FXString);
-    int archive(const FXString, const FXString);
+    int archive(const FXString, const FXString, const std::vector<FXString>& items = std::vector<FXString>());
 
 #if defined(linux)
     int mount(const FXString, const FXString, const FXString, FXString* output = NULL, int* status = NULL);

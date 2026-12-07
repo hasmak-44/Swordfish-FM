@@ -322,12 +322,15 @@ Standalone compressed files (`.gz`, `.bz2`, `.xz`, `.zst`, and `.Z`) appear
 as folders containing one file named without the compression suffix. A
 compressed tar archive still shows its actual contents.
 
-Archive folders accept archive files up to 2 GiB, individual members up to 1 GiB,
-at most 8 GiB of declared uncompressed contents, and at most 100,000 entries
-(including implicit folders). Larger archives must be opened with an external
-archiver. Copying and temporary-file extraction check destination free space
-and keep a 512 MiB reserve. Output limits and free space are checked while
-writing too; a safety-check failure discards the staged extraction.
+Archive folders have no limit on archive size, member size or number of
+entries. Before copying out, Swordfish checks that the target drive can hold
+the unpacked size plus a 10% margin (archives can understate it) while keeping
+512 MiB free. Free space is checked again while writing; if it runs short the
+staged extraction is discarded and nothing partial is left behind.
+
+Copying items out of an archive to a folder that already contains items with
+the same names asks the same Replace, Rename, Skip or Merge question as any
+other copy, including the option to apply the answer to all similar conflicts.
 
 Opening or editing a file inside an archive folder uses a temporary copy and
 does not change the archive; Swordfish explains this the first time. **Edit a
