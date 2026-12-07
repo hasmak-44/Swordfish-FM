@@ -2015,7 +2015,7 @@ msgid "New Symlink"
 msgstr "Ny symlänk"
 
 #: src/FilePanel.cpp:4223
-msgid "Select the symlink refered file or folder"
+msgid "Select the symlink referred file or folder"
 msgstr "Välj en symlänkangiven fil eller katalog"
 
 #: src/FilePanel.cpp:4233

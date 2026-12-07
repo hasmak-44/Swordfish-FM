@@ -6020,7 +6020,51 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   the size percentages update from the widths as usual. Enabled only when the
   right panel is shown. No default key binding.
 - Theme workflow regression passes, with new re-blend checks. Light/dark
-  screenshots checked on Xvfb. Not yet committed.
+  screenshots checked on Xvfb. Committed as `9d5890b8`.
+
+### 3.174. Debian source packaging for MX Linux (7 December 2026)
+
+- **Why.** MX maintainers build from a standard `debian/` source package with
+  `debuild`; the old `packaging/deb-portable` wrapper (copies the portable
+  bundle into the user's home) cannot be built that way and breaks Debian
+  policy. Agreed compromise ("option 1"): ship both formats. The portable
+  `.tar.gz` stays fully self-contained and unchanged; the MX package is a
+  normal system install that apt updates.
+- **MX package layout.** Programs in `/usr/bin`, the command-link helper in
+  `/usr/libexec`, read-only assets in `/usr/share/swordfish`. Per-user data
+  uses XDG folders: settings `~/.config/swordfish` (FOX key `xfe`, so the
+  file is `xferc`), colour themes `~/.local/share/swordfish/themes/colors`,
+  custom actions `~/.local/share/swordfish/custom-actions`, logs
+  `~/.local/state/swordfish/logs`, previews `~/.cache/swordfish/previews`.
+  Same code as the portable build; portable mode is only switched on by
+  `AppRun`'s environment.
+- **`debian/`.** Source `swordfish-fm`, debhelper 13, `3.0 (quilt)`,
+  `--enable-minimalflags` so Debian's hardening flags apply. Two binary
+  packages: `swordfish-fm` (programs) and `swordfish-fm-data`
+  (`Architecture: all`, 33 MB of themes, icons, translations, manual).
+  Depends add `ffmpegthumbnailer` (configure requires it), `procps` and
+  `psmisc` (`pgrep`/`killall` for the automounter at startup). DEP-5
+  `copyright` lists the Expat `libsn/` and `automount/xfe-automount.cpp`, the
+  GPL icon themes and the CC0 textures. Lintian overrides cover the in-app
+  manual, theme licence files kept inside their theme folders, the internal
+  libexec helper, and MX's lack of ITP bugs. No `debian/watch`: release tags
+  are not consistent yet.
+- **Upstream `make dist` fixes found by the source build.** Missing
+  `ArchiveDirectory.h`, `ExtractProgress.h`, `ProfileBackup.h`,
+  `swordfish-open`, `README.md`, `CHANGELOG.md`; `tar-pax` instead of v7 tar
+  (long icon paths were silently dropped); `am__tar` overridden in
+  `Makefile.am` without `-h` so the 14,000 icon-theme alias symlinks stay
+  symlinks instead of hardlinked copies. LibRaw 0.20 (bookworm) fallback in
+  `PreviewWorker.cpp`. New man pages for `swordfish-open`,
+  `swordfish-network`, `swordfish-preview` and `swf-automount`;
+  `po/Makevars` gets the issues URL as `MSGID_BUGS_ADDRESS`; "refered"
+  spelling fixed in `FilePanel.cpp` and every `.po`.
+- **Verified.** `dpkg-buildpackage` in a clean bookworm container from the
+  `make dist` tarball; lintian clean except the watch-file note; packages
+  install in a fresh bookworm container and the app runs under Xvfb.
+  Test set `20261207-1844`: portable `.tar.gz`, both `.deb`s and the source
+  package (`.dsc`, `.orig.tar.gz`, `.debian.tar.xz`). The portable bundle was
+  built before the spelling fix.
 
 ## 4. The archive-command / false idle-timeout bug
 
@@ -6211,6 +6255,19 @@ Coverage includes:
 Additional view/zoom/sidebar/tooltip/association/terminal harnesses were run
 from session artifacts during development. They are evidence of those tests,
 but are not all checked in or guaranteed available in a new checkout.
+
+### Debian source package (MX)
+
+```sh
+./autogen.sh && ./configure && make dist      # swordfish-<version>.tar.gz
+mv swordfish-*.tar.gz swordfish-fm_<debian-upstream-version>.orig.tar.gz
+tar -xzf swordfish-fm_*.orig.tar.gz && cp -a debian swordfish-<version>/
+cd swordfish-<version> && dpkg-buildpackage -us -uc && lintian ../*.changes
+```
+
+The upstream version in `debian/changelog` must match the `.orig` name. Build
+in a clean bookworm container with `mk-build-deps -i debian/control`; MX
+rebuilds from the `.dsc` with `dpkg-source -x` and `debuild`.
 
 ### Important build/test lessons
 

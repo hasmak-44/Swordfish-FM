@@ -59,6 +59,7 @@ static GdkPixbuf* rawPreview(const char* path, int size)
     if (!raw) return NULL;
     GdkPixbuf* image = NULL;
     int status = libraw_open_file(raw, path);
+#if LIBRAW_COMPILE_CHECK_VERSION_NOTLESS(0, 21)
     if (status == LIBRAW_SUCCESS)
     {
         // Prefer the smallest JPEG preview that still fills the requested size, other formats decode slowly
@@ -77,6 +78,10 @@ static GdkPixbuf* rawPreview(const char* path, int size)
         if (chosen < 0) chosen = largest;
         status = chosen >= 0 ? libraw_unpack_thumb_ex(raw, chosen) : libraw_unpack_thumb(raw);
     }
+#else
+    // LibRaw before 0.21 (e.g. Debian 12) only exposes the default embedded preview
+    if (status == LIBRAW_SUCCESS) status = libraw_unpack_thumb(raw);
+#endif
     if (status == LIBRAW_SUCCESS && raw->thumbnail.thumb && raw->thumbnail.tlength > 0)
     {
         const libraw_thumbnail_t& thumb = raw->thumbnail;

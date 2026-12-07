@@ -5,7 +5,7 @@
 # Initialize
 AC_INIT([swordfish],[0.0.4-beta2])
 AC_CONFIG_SRCDIR([src/XFileExplorer.cpp])
-AM_INIT_AUTOMAKE([subdir-objects -Wall])
+AM_INIT_AUTOMAKE([subdir-objects -Wall tar-pax])
 AC_CONFIG_HEADERS([config.h])
 
 # Test if compilation variables are already set and if not, reset them

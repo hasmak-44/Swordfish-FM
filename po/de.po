@@ -1951,7 +1951,7 @@ msgid "New Symlink"
 msgstr "Neue Verknüpfung"
 
 #: src/FilePanel.cpp:4223
-msgid "Select the symlink refered file or folder"
+msgid "Select the symlink referred file or folder"
 msgstr "Mit dem Symlink verbundene Datei / Ordner auswählen"
 
 #: src/FilePanel.cpp:4233

@@ -2028,7 +2028,7 @@ msgid "New Symlink"
 msgstr "新的符號連結"
 
 #: src/FilePanel.cpp:4223
-msgid "Select the symlink refered file or folder"
+msgid "Select the symlink referred file or folder"
 msgstr "選取符號連結所參考的檔案或資料夾"
 
 #: src/FilePanel.cpp:4233

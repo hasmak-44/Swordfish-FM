@@ -1,4 +1,4 @@
-man_MANS=swordfish.1 swfw.1
+dist_man_MANS = swordfish.1 swfw.1 swordfish-open.1 swordfish-network.1 swordfish-preview.1
 
 if XFEAUTOMOUNTER
 SUBDIRS = po m4 src automount icons
@@ -85,7 +85,11 @@ dist_preferencesicon_DATA = icons/preferences/pref-general.svg icons/preferences
     icons/preferences/pref-system.png icons/preferences/pref-system-selected.png
 pkdir = $(prefix)/share/polkit-1/actions
 
-EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in swordfish.1 swfw.1 \
+# Automake's dist tar uses -h, which turns the icon themes' alias symlinks
+# into thousands of hardlinked copies; keep them as symlinks.
+am__tar = $${TAR-tar} --format=posix -cf - "$$tardir"
+
+EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in \
              portable/AppRun portable/Dockerfile portable/build-portable-in-container portable/build-portable.sh portable/README.md \
              tests/preview-regression.cpp tests/run-preview-regression.sh \
              tests/network-discovery-regression.cpp tests/run-network-discovery-regression.sh \

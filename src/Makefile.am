@@ -166,6 +166,9 @@ EXTRA_DIST =  ../libsn/sn-common.h	\
 			  ../st/x.h \
 			  xfedefs.h \
               AppLogger.h \
+              ArchiveDirectory.h \
+              ExtractProgress.h \
+              ProfileBackup.h \
               CustomActions.h \
               CustomActionsUI.h \
               BackgroundEffect.h \

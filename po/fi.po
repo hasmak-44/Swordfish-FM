@@ -2013,7 +2013,7 @@ msgid "New Symlink"
 msgstr "Uusi symbolinen linkki"
 
 #: src/FilePanel.cpp:4223
-msgid "Select the symlink refered file or folder"
+msgid "Select the symlink referred file or folder"
 msgstr "Valitse tiedosto tai kansio johon symbolinen linkki viittaa"
 
 #: src/FilePanel.cpp:4233

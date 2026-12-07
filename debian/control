@@ -1,0 +1,79 @@
+Source: swordfish-fm
+Section: utils
+Priority: optional
+Maintainer: hasmak-44 <336807243+hasmak-44@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               autopoint,
+               ffmpegthumbnailer,
+               gettext,
+               pkgconf,
+               libarchive-dev,
+               libcairo2-dev,
+               libfontconfig-dev,
+               libfox-1.6-dev,
+               libfreetype-dev,
+               libgdk-pixbuf-2.0-dev,
+               libglib2.0-dev,
+               libnotify-dev,
+               libpng-dev,
+               libpolkit-gobject-1-dev,
+               libpoppler-glib-dev,
+               libraw-dev,
+               librsvg2-dev,
+               libudisks2-dev,
+               libwebp-dev,
+               libx11-dev,
+               libx11-xcb-dev,
+               libxcb-util-dev,
+               libxcb1-dev,
+               libxft-dev,
+               libxrandr-dev,
+               libxrender-dev,
+               pkexec
+Standards-Version: 4.6.2
+Homepage: https://github.com/hasmak-44/Swordfish-FM
+Vcs-Browser: https://github.com/hasmak-44/Swordfish-FM
+Vcs-Git: https://github.com/hasmak-44/Swordfish-FM.git
+Rules-Requires-Root: no
+
+Package: swordfish-fm
+Architecture: any
+Depends: ffmpegthumbnailer,
+         procps,
+         psmisc,
+         swordfish-fm-data (= ${source:Version}),
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: 7zip | p7zip-full,
+            bzip2,
+            pkexec,
+            udisks2,
+            unzip,
+            x-terminal-emulator,
+            xdg-utils,
+            xz-utils,
+            zip,
+            zstd
+Suggests: lzip, unrar
+Description: lightweight X11 file manager based on Xfe
+ Swordfish FM is a fast, two-panel file manager for X11 desktops, built
+ with the FOX toolkit. It is a fork of Xfe (X File Explorer).
+ .
+ Features include tabs, a folder tree and Places sidebar, one or two file
+ panels, archives browsed as folders, filename search, previews, colour and
+ icon themes, custom actions, network shares, removable-drive mounting,
+ session-only undo/redo of renames and moves, and a root mode.
+ .
+ This package installs Swordfish FM system-wide. A self-contained portable
+ build is available separately from the project's GitHub releases.
+
+Package: swordfish-fm-data
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Description: lightweight X11 file manager based on Xfe - data files
+ Swordfish FM is a fast, two-panel file manager for X11 desktops, built
+ with the FOX toolkit. It is a fork of Xfe (X File Explorer).
+ .
+ This package contains the architecture-independent files: icon themes,
+ colour themes, textures, translations and the user manual.

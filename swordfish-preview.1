@@ -1,0 +1,15 @@
+.TH "SWORDFISH-PREVIEW" "1" "7 December 2026" "Swordfish FM" ""
+.SH "NAME"
+swordfish-preview \- preview image helper for Swordfish FM
+.SH "SYNOPSIS"
+\fBswordfish-preview\fP \fIINPUT\fP \fIOUTPUT\fP \fISIZE\fP
+.SH "DESCRIPTION"
+\fBswordfish-preview\fP is an internal helper started by Swordfish FM.
+It reads the file \fIINPUT\fP and writes a preview image of at most
+\fISIZE\fP pixels (32 to 512) to \fIOUTPUT\fP.
+It runs as a separate process so a damaged file cannot crash the file
+manager. It is not meant to be run by hand.
+.SH "EXIT STATUS"
+Returns 2 when the arguments are invalid or the input is not a regular file.
+.SH "SEE ALSO"
+\fBswordfish\fP(1)

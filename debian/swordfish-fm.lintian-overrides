@@ -1,0 +1,4 @@
+# Swordfish FM is packaged for MX Linux, which does not use Debian ITP bugs.
+initial-upload-closes-no-bugs
+# Internal helper started by the file manager; it is not on PATH.
+no-manual-page [usr/libexec/swordfish-command-link]

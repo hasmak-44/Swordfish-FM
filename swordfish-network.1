@@ -1,0 +1,25 @@
+.TH "SWORDFISH-NETWORK" "1" "7 December 2026" "Swordfish FM" ""
+.SH "NAME"
+swordfish-network \- network, phone and USB helper for Swordfish FM
+.SH "SYNOPSIS"
+\fBswordfish-network\fP \fB\-\-discover\fP [\fIMEDIA-DESCRIPTION-URL\fP...]
+.br
+\fBswordfish-network\fP \fB\-\-shares\fP smb://\fIHOST\fP/
+.br
+\fBswordfish-network\fP \fB\-\-list\fP \fIPATH\fP
+.br
+\fBswordfish-network\fP \fB\-\-usb-monitor\fP
+.br
+\fBswordfish-network\fP \fB\-\-phone-mount\fP mtp://\fIDEVICE\fP/ | afc://\fIDEVICE\fP/
+.br
+\fBswordfish-network\fP \fB\-\-media\fP \fIDESCRIPTION-URL\fP dlna://\fIHOST\fP:\fIPORT\fP/\fIPATH\fP
+.br
+\fBswordfish-network\fP \fB\-\-download\fP \fIURL\fP \fIFILE\fP
+.SH "DESCRIPTION"
+\fBswordfish-network\fP is an internal helper started by Swordfish FM.
+It finds network servers and media servers, lists network shares and
+folders, watches for USB drives, mounts phones and downloads media files.
+It runs as a separate process so a slow or unresponsive network cannot
+freeze the file manager. It is not meant to be run by hand.
+.SH "SEE ALSO"
+\fBswordfish\fP(1)

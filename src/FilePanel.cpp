@@ -6447,7 +6447,7 @@ long FilePanel::onCmdNewSymlink(FXObject*, FXSelector, void*)
             }
 
             // Select target
-            FileDialog browse(this, _("Select the symlink refered file or folder"));
+            FileDialog browse(this, _("Select the symlink referred file or folder"));
             browse.setDirectory(linkpath);
             browse.setSelectMode(SELECT_FILE_MIXED);
             if (browse.execute())

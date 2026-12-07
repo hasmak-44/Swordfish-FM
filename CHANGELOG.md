@@ -24,6 +24,11 @@ and close older Swordfish windows before trying a different build.
 - Added Undo and Redo buttons to the General Toolbar, left of Copy, and
   View > Equal Size Panels with a Panel Toolbar button. It is available when
   two file panels are shown and keeps the folder panel's width.
+- Added Debian source packaging (`debian/`) so MX Linux can build Swordfish FM
+  from source as `swordfish-fm` and `swordfish-fm-data`. This is a normal
+  system install updated by apt; the portable build is unchanged. The source
+  tarball now contains every file needed to build, keeps icon-theme links as
+  links, and builds with LibRaw 0.20. Added man pages for the helper programs.
 - Added session-only Undo/Redo for file renames and moves, including grouped
   bulk renames. Undo/Redo checks item identity and refuses occupied destinations;
   operations that overwrite an item cannot be undone. Trash operations,

@@ -2012,7 +2012,7 @@ msgid "New Symlink"
 msgstr "Nieuwe symlink"
 
 #: src/FilePanel.cpp:4223
-msgid "Select the symlink refered file or folder"
+msgid "Select the symlink referred file or folder"
 msgstr "Kies de symlink van betreffend bestand of map"
 
 #: src/FilePanel.cpp:4233

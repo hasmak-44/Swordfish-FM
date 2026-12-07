@@ -1941,7 +1941,7 @@ msgid "New Symlink"
 msgstr "ახალი სიმბმული"
 
 #: src/FilePanel.cpp:4223
-msgid "Select the symlink refered file or folder"
+msgid "Select the symlink referred file or folder"
 msgstr "ფაილის, ან საქაღალდის მიერ მიმართული სიბმბულის მონიშვნა"
 
 #: src/FilePanel.cpp:4233

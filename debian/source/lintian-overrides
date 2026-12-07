@@ -1,0 +1,3 @@
+# The manual is hand-written HTML; its long lines are paragraphs, not
+# minified or generated code.
+source-is-missing [docs/manual/index.html]

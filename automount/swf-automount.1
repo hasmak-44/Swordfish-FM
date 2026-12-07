@@ -1,0 +1,17 @@
+.TH "SWF-AUTOMOUNT" "1" "7 December 2026" "Swordfish FM" ""
+.SH "NAME"
+swf-automount \- mount removable drives for Swordfish FM
+.SH "SYNOPSIS"
+\fBswf-automount\fP
+.SH "DESCRIPTION"
+\fBswf-automount\fP is started by Swordfish FM when automatic mounting is
+turned on in Preferences. It uses UDisks2 to mount removable drives and
+media when they are inserted and shows a desktop notification.
+When "open on mount" is also turned on, it opens the new drive in
+Swordfish FM.
+.SH "FILES"
+.TP
+\fI$XDG_CONFIG_HOME/swordfish/xferc\fP
+Read for the \fBautomount_open\fP setting.
+.SH "SEE ALSO"
+\fBswordfish\fP(1), \fBudisks\fP(8)

@@ -1,0 +1,15 @@
+.TH "SWORDFISH-OPEN" "1" "7 December 2026" "Swordfish FM" ""
+.SH "NAME"
+swordfish-open \- open files with the desktop's default applications
+.SH "SYNOPSIS"
+\fBswordfish-open\fP \fIFILE\fP...
+.SH "DESCRIPTION"
+\fBswordfish-open\fP is a helper used by Swordfish FM to open files with the
+applications chosen by the desktop, through \fBxdg-open\fP(1).
+When it is started from the portable build, it first restores the host
+system's environment so the opened applications do not inherit the
+bundle's libraries and folders.
+.SH "EXIT STATUS"
+Returns 2 when no file is given.
+.SH "SEE ALSO"
+\fBswordfish\fP(1), \fBxdg-open\fP(1)

@@ -1,0 +1,10 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+# Use the Debian compiler flags instead of the project's own optimisation flags.
+override_dh_auto_configure:
+	dh_auto_configure -- --enable-minimalflags

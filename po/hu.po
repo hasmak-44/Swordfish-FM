@@ -2017,7 +2017,7 @@ msgid "New Symlink"
 msgstr "Új szimbolikus hivatkozás"
 
 #: src/FilePanel.cpp:4223
-msgid "Select the symlink refered file or folder"
+msgid "Select the symlink referred file or folder"
 msgstr "Válassza ki a hivatkozott fájlt, vagy könyvtárat"
 
 #: src/FilePanel.cpp:4233
