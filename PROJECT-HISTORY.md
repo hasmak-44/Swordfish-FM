@@ -6066,6 +6066,8 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   Test set `20261207-1844`: portable `.tar.gz`, the `.deb` and the source
   package (`.dsc`, `.orig.tar.gz`, `.debian.tar.xz`). The portable bundle was
   built before the spelling fix.
+- Committed as `48e1de6b` and `eddbcc0e` (single package); not published.
+  Test set downloaded by the user. `packaging/deb-portable` kept as is.
 
 ## 4. The archive-command / false idle-timeout bug
 
