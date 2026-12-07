@@ -88,8 +88,9 @@ PRE_UNINSTALL = :
 POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
-bin_PROGRAMS = swordfish$(EXEEXT) swfw$(EXEEXT) \
-	swordfish-preview$(EXEEXT) swordfish-network$(EXEEXT)
+bin_PROGRAMS = swordfish$(EXEEXT) swfa$(EXEEXT) swfi$(EXEEXT) \
+	swfp$(EXEEXT) swfw$(EXEEXT) swordfish-preview$(EXEEXT) \
+	swordfish-network$(EXEEXT)
 libexec_PROGRAMS = swordfish-command-link$(EXEEXT)
 @STARTUPNOTIFY_TRUE@am__append_1 = ../libsn/sn-common.c  \
 @STARTUPNOTIFY_TRUE@              ../libsn/sn-launchee.c \
@@ -109,14 +110,36 @@ libexec_PROGRAMS = swordfish-command-link$(EXEEXT)
 @STARTUPNOTIFY_TRUE@              ../libsn/sn-xmessages.c \
 @STARTUPNOTIFY_TRUE@              ../libsn/sn-xutils.c
 
+@STARTUPNOTIFY_TRUE@am__append_3 = ../libsn/sn-common.c  \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-launchee.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-launcher.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-list.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-monitor.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-util.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-xmessages.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-xutils.c
+
+@STARTUPNOTIFY_TRUE@am__append_4 = ../libsn/sn-common.c  \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-launchee.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-launcher.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-list.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-monitor.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-util.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-xmessages.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-xutils.c
+
+@STARTUPNOTIFY_TRUE@am__append_5 = ../libsn/sn-common.c  \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-launchee.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-launcher.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-list.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-monitor.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-util.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-xmessages.c \
+@STARTUPNOTIFY_TRUE@              ../libsn/sn-xutils.c
+
 subdir = src
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
-am__aclocal_m4_deps = $(top_srcdir)/m4/gettext.m4 \
-	$(top_srcdir)/m4/host-cpu-c-abi.m4 $(top_srcdir)/m4/iconv.m4 \
-	$(top_srcdir)/m4/intlmacosx.m4 $(top_srcdir)/m4/lib-ld.m4 \
-	$(top_srcdir)/m4/lib-link.m4 $(top_srcdir)/m4/lib-prefix.m4 \
-	$(top_srcdir)/m4/nls.m4 $(top_srcdir)/m4/po.m4 \
-	$(top_srcdir)/m4/progtest.m4 $(top_srcdir)/configure.ac
+am__aclocal_m4_deps = $(top_srcdir)/configure.ac
 am__configure_deps = $(am__aclocal_m4_deps) $(CONFIGURE_DEPENDENCIES) \
 	$(ACLOCAL_M4)
 DIST_COMMON = $(srcdir)/Makefile.am $(am__DIST_COMMON)
@@ -126,16 +149,14 @@ CONFIG_CLEAN_FILES =
 CONFIG_CLEAN_VPATH_FILES =
 am__installdirs = "$(DESTDIR)$(bindir)" "$(DESTDIR)$(libexecdir)"
 PROGRAMS = $(bin_PROGRAMS) $(libexec_PROGRAMS)
-am__swfw_SOURCES_DIST = ../st/x.c BackgroundImage.cpp Theme.cpp \
+am__swfa_SOURCES_DIST = ../st/x.c BackgroundImage.cpp Theme.cpp \
 	../st/st.c AppLogger.cpp Preview.cpp RemoteDirectory.cpp \
-	ArchiveDirectory.cpp SystemIcons.cpp icons.cpp \
-	startupnotification.cpp xfeutils.cpp ComboBox.cpp \
-	ColorSelector.cpp ColorTools.cpp CommandWindow.cpp \
-	DialogBox.cpp DirHistBox.cpp DirList.cpp ExtractProgress.cpp \
-	File.cpp FileDialog.cpp FileDict.cpp FileList.cpp \
-	FontDialog.cpp HistInputDialog.cpp IconList.cpp \
+	SystemIcons.cpp icons.cpp startupnotification.cpp xfeutils.cpp \
+	ComboBox.cpp CommandWindow.cpp DialogBox.cpp DirHistBox.cpp \
+	DirList.cpp ExtractProgress.cpp File.cpp FileDialog.cpp \
+	FileDict.cpp FileList.cpp HistInputDialog.cpp IconList.cpp \
 	InputDialog.cpp MessageBox.cpp OverwriteBox.cpp PathLinker.cpp \
-	StringList.cpp TextLabel.cpp WriteWindow.cpp XFileWrite.cpp \
+	StringList.cpp TextLabel.cpp XFileArchive.cpp \
 	../libsn/sn-common.c ../libsn/sn-launchee.c \
 	../libsn/sn-launcher.c ../libsn/sn-list.c \
 	../libsn/sn-monitor.c ../libsn/sn-util.c \
@@ -149,12 +170,97 @@ am__dirstamp = $(am__leading_dot)dirstamp
 @STARTUPNOTIFY_TRUE@	../libsn/sn-util.$(OBJEXT) \
 @STARTUPNOTIFY_TRUE@	../libsn/sn-xmessages.$(OBJEXT) \
 @STARTUPNOTIFY_TRUE@	../libsn/sn-xutils.$(OBJEXT)
+am_swfa_OBJECTS = ../st/x.$(OBJEXT) BackgroundImage.$(OBJEXT) \
+	Theme.$(OBJEXT) ../st/st.$(OBJEXT) AppLogger.$(OBJEXT) \
+	Preview.$(OBJEXT) RemoteDirectory.$(OBJEXT) \
+	SystemIcons.$(OBJEXT) icons.$(OBJEXT) \
+	startupnotification.$(OBJEXT) xfeutils.$(OBJEXT) \
+	ComboBox.$(OBJEXT) CommandWindow.$(OBJEXT) DialogBox.$(OBJEXT) \
+	DirHistBox.$(OBJEXT) DirList.$(OBJEXT) \
+	ExtractProgress.$(OBJEXT) File.$(OBJEXT) FileDialog.$(OBJEXT) \
+	FileDict.$(OBJEXT) FileList.$(OBJEXT) \
+	HistInputDialog.$(OBJEXT) IconList.$(OBJEXT) \
+	InputDialog.$(OBJEXT) MessageBox.$(OBJEXT) \
+	OverwriteBox.$(OBJEXT) PathLinker.$(OBJEXT) \
+	StringList.$(OBJEXT) TextLabel.$(OBJEXT) \
+	XFileArchive.$(OBJEXT) $(am__objects_1)
+swfa_OBJECTS = $(am_swfa_OBJECTS)
+swfa_DEPENDENCIES =
+am__swfi_SOURCES_DIST = ../st/x.c BackgroundImage.cpp Theme.cpp \
+	../st/st.c AppLogger.cpp Preview.cpp RemoteDirectory.cpp \
+	SystemIcons.cpp icons.cpp startupnotification.cpp xfeutils.cpp \
+	ComboBox.cpp CommandWindow.cpp DialogBox.cpp DirList.cpp \
+	DirHistBox.cpp ExtractProgress.cpp File.cpp FileDialog.cpp \
+	FileDict.cpp FileList.cpp HistInputDialog.cpp IconList.cpp \
+	InputDialog.cpp MessageBox.cpp OverwriteBox.cpp PathLinker.cpp \
+	StringList.cpp TextLabel.cpp XFileImage.cpp \
+	../libsn/sn-common.c ../libsn/sn-launchee.c \
+	../libsn/sn-launcher.c ../libsn/sn-list.c \
+	../libsn/sn-monitor.c ../libsn/sn-util.c \
+	../libsn/sn-xmessages.c ../libsn/sn-xutils.c
+am_swfi_OBJECTS = ../st/x.$(OBJEXT) BackgroundImage.$(OBJEXT) \
+	Theme.$(OBJEXT) ../st/st.$(OBJEXT) AppLogger.$(OBJEXT) \
+	Preview.$(OBJEXT) RemoteDirectory.$(OBJEXT) \
+	SystemIcons.$(OBJEXT) icons.$(OBJEXT) \
+	startupnotification.$(OBJEXT) xfeutils.$(OBJEXT) \
+	ComboBox.$(OBJEXT) CommandWindow.$(OBJEXT) DialogBox.$(OBJEXT) \
+	DirList.$(OBJEXT) DirHistBox.$(OBJEXT) \
+	ExtractProgress.$(OBJEXT) File.$(OBJEXT) FileDialog.$(OBJEXT) \
+	FileDict.$(OBJEXT) FileList.$(OBJEXT) \
+	HistInputDialog.$(OBJEXT) IconList.$(OBJEXT) \
+	InputDialog.$(OBJEXT) MessageBox.$(OBJEXT) \
+	OverwriteBox.$(OBJEXT) PathLinker.$(OBJEXT) \
+	StringList.$(OBJEXT) TextLabel.$(OBJEXT) XFileImage.$(OBJEXT) \
+	$(am__objects_1)
+swfi_OBJECTS = $(am_swfi_OBJECTS)
+swfi_DEPENDENCIES =
+am__swfp_SOURCES_DIST = ../st/x.c BackgroundImage.cpp Theme.cpp \
+	../st/st.c AppLogger.cpp Preview.cpp RemoteDirectory.cpp \
+	SystemIcons.cpp icons.cpp startupnotification.cpp xfeutils.cpp \
+	ComboBox.cpp CommandWindow.cpp DialogBox.cpp DirHistBox.cpp \
+	DirList.cpp ExtractProgress.cpp File.cpp FileDialog.cpp \
+	FileDict.cpp FileList.cpp HistInputDialog.cpp IconList.cpp \
+	InputDialog.cpp MessageBox.cpp OverwriteBox.cpp PathLinker.cpp \
+	StringList.cpp TextLabel.cpp XFilePackage.cpp \
+	../libsn/sn-common.c ../libsn/sn-launchee.c \
+	../libsn/sn-launcher.c ../libsn/sn-list.c \
+	../libsn/sn-monitor.c ../libsn/sn-util.c \
+	../libsn/sn-xmessages.c ../libsn/sn-xutils.c
+am_swfp_OBJECTS = ../st/x.$(OBJEXT) BackgroundImage.$(OBJEXT) \
+	Theme.$(OBJEXT) ../st/st.$(OBJEXT) AppLogger.$(OBJEXT) \
+	Preview.$(OBJEXT) RemoteDirectory.$(OBJEXT) \
+	SystemIcons.$(OBJEXT) icons.$(OBJEXT) \
+	startupnotification.$(OBJEXT) xfeutils.$(OBJEXT) \
+	ComboBox.$(OBJEXT) CommandWindow.$(OBJEXT) DialogBox.$(OBJEXT) \
+	DirHistBox.$(OBJEXT) DirList.$(OBJEXT) \
+	ExtractProgress.$(OBJEXT) File.$(OBJEXT) FileDialog.$(OBJEXT) \
+	FileDict.$(OBJEXT) FileList.$(OBJEXT) \
+	HistInputDialog.$(OBJEXT) IconList.$(OBJEXT) \
+	InputDialog.$(OBJEXT) MessageBox.$(OBJEXT) \
+	OverwriteBox.$(OBJEXT) PathLinker.$(OBJEXT) \
+	StringList.$(OBJEXT) TextLabel.$(OBJEXT) \
+	XFilePackage.$(OBJEXT) $(am__objects_1)
+swfp_OBJECTS = $(am_swfp_OBJECTS)
+swfp_DEPENDENCIES =
+am__swfw_SOURCES_DIST = ../st/x.c BackgroundImage.cpp Theme.cpp \
+	../st/st.c AppLogger.cpp Preview.cpp RemoteDirectory.cpp \
+	SystemIcons.cpp icons.cpp startupnotification.cpp xfeutils.cpp \
+	ComboBox.cpp ColorSelector.cpp ColorTools.cpp \
+	CommandWindow.cpp DialogBox.cpp DirHistBox.cpp DirList.cpp \
+	ExtractProgress.cpp File.cpp FileDialog.cpp FileDict.cpp \
+	FileList.cpp FontDialog.cpp HistInputDialog.cpp IconList.cpp \
+	InputDialog.cpp MessageBox.cpp OverwriteBox.cpp PathLinker.cpp \
+	StringList.cpp TextLabel.cpp WriteWindow.cpp XFileWrite.cpp \
+	../libsn/sn-common.c ../libsn/sn-launchee.c \
+	../libsn/sn-launcher.c ../libsn/sn-list.c \
+	../libsn/sn-monitor.c ../libsn/sn-util.c \
+	../libsn/sn-xmessages.c ../libsn/sn-xutils.c
 am_swfw_OBJECTS = ../st/x.$(OBJEXT) BackgroundImage.$(OBJEXT) \
 	Theme.$(OBJEXT) ../st/st.$(OBJEXT) AppLogger.$(OBJEXT) \
 	Preview.$(OBJEXT) RemoteDirectory.$(OBJEXT) \
-	ArchiveDirectory.$(OBJEXT) SystemIcons.$(OBJEXT) \
-	icons.$(OBJEXT) startupnotification.$(OBJEXT) \
-	xfeutils.$(OBJEXT) ComboBox.$(OBJEXT) ColorSelector.$(OBJEXT) \
+	SystemIcons.$(OBJEXT) icons.$(OBJEXT) \
+	startupnotification.$(OBJEXT) xfeutils.$(OBJEXT) \
+	ComboBox.$(OBJEXT) ColorSelector.$(OBJEXT) \
 	ColorTools.$(OBJEXT) CommandWindow.$(OBJEXT) \
 	DialogBox.$(OBJEXT) DirHistBox.$(OBJEXT) DirList.$(OBJEXT) \
 	ExtractProgress.$(OBJEXT) File.$(OBJEXT) FileDialog.$(OBJEXT) \
@@ -165,11 +271,10 @@ am_swfw_OBJECTS = ../st/x.$(OBJEXT) BackgroundImage.$(OBJEXT) \
 	StringList.$(OBJEXT) TextLabel.$(OBJEXT) WriteWindow.$(OBJEXT) \
 	XFileWrite.$(OBJEXT) $(am__objects_1)
 swfw_OBJECTS = $(am_swfw_OBJECTS)
-am__DEPENDENCIES_1 =
-swfw_DEPENDENCIES = $(am__DEPENDENCIES_1)
+swfw_DEPENDENCIES =
 am__swordfish_SOURCES_DIST = ../st/x.c ../st/st.c AppLogger.cpp \
-	ArchiveDirectory.cpp BackgroundImage.cpp CustomActions.cpp \
-	CustomActionsUI.cpp Preview.cpp RemoteDirectory.cpp icons.cpp \
+	BackgroundImage.cpp CustomActions.cpp CustomActionsUI.cpp \
+	Preview.cpp RemoteDirectory.cpp icons.cpp \
 	startupnotification.cpp xfeutils.cpp ArchInputDialog.cpp \
 	BookmarkDialog.cpp BrowseInputDialog.cpp ColorSelector.cpp \
 	ColorTools.cpp ComboBox.cpp CommandWindow.cpp \
@@ -188,10 +293,9 @@ am__swordfish_SOURCES_DIST = ../st/x.c ../st/st.c AppLogger.cpp \
 	../libsn/sn-list.c ../libsn/sn-monitor.c ../libsn/sn-util.c \
 	../libsn/sn-xmessages.c ../libsn/sn-xutils.c
 am_swordfish_OBJECTS = ../st/x.$(OBJEXT) ../st/st.$(OBJEXT) \
-	AppLogger.$(OBJEXT) ArchiveDirectory.$(OBJEXT) \
-	BackgroundImage.$(OBJEXT) CustomActions.$(OBJEXT) \
-	CustomActionsUI.$(OBJEXT) Preview.$(OBJEXT) \
-	RemoteDirectory.$(OBJEXT) icons.$(OBJEXT) \
+	AppLogger.$(OBJEXT) BackgroundImage.$(OBJEXT) \
+	CustomActions.$(OBJEXT) CustomActionsUI.$(OBJEXT) \
+	Preview.$(OBJEXT) RemoteDirectory.$(OBJEXT) icons.$(OBJEXT) \
 	startupnotification.$(OBJEXT) xfeutils.$(OBJEXT) \
 	ArchInputDialog.$(OBJEXT) BookmarkDialog.$(OBJEXT) \
 	BrowseInputDialog.$(OBJEXT) ColorSelector.$(OBJEXT) \
@@ -213,7 +317,7 @@ am_swordfish_OBJECTS = ../st/x.$(OBJEXT) ../st/st.$(OBJEXT) \
 	TabButtons.$(OBJEXT) TextLabel.$(OBJEXT) TextWindow.$(OBJEXT) \
 	XFileExplorer.$(OBJEXT) main.$(OBJEXT) $(am__objects_1)
 swordfish_OBJECTS = $(am_swordfish_OBJECTS)
-swordfish_DEPENDENCIES = $(am__DEPENDENCIES_1)
+swordfish_DEPENDENCIES =
 am_swordfish_command_link_OBJECTS = swordfish-command-link.$(OBJEXT)
 swordfish_command_link_OBJECTS = $(am_swordfish_command_link_OBJECTS)
 swordfish_command_link_DEPENDENCIES =
@@ -221,6 +325,7 @@ swordfish_command_link_LINK = $(CXXLD) $(AM_CXXFLAGS) $(CXXFLAGS) \
 	$(swordfish_command_link_LDFLAGS) $(LDFLAGS) -o $@
 am_swordfish_network_OBJECTS = NetworkDiscovery.$(OBJEXT)
 swordfish_network_OBJECTS = $(am_swordfish_network_OBJECTS)
+am__DEPENDENCIES_1 =
 swordfish_network_DEPENDENCIES = $(am__DEPENDENCIES_1)
 swordfish_network_LINK = $(CXXLD) $(AM_CXXFLAGS) $(CXXFLAGS) \
 	$(swordfish_network_LDFLAGS) $(LDFLAGS) -o $@
@@ -251,33 +356,34 @@ am__depfiles_remade = ../libsn/$(DEPDIR)/sn-common.Po \
 	../libsn/$(DEPDIR)/sn-xmessages.Po \
 	../libsn/$(DEPDIR)/sn-xutils.Po ../st/$(DEPDIR)/st.Po \
 	../st/$(DEPDIR)/x.Po ./$(DEPDIR)/AppLogger.Po \
-	./$(DEPDIR)/ArchInputDialog.Po ./$(DEPDIR)/ArchiveDirectory.Po \
-	./$(DEPDIR)/BackgroundImage.Po ./$(DEPDIR)/BookmarkDialog.Po \
-	./$(DEPDIR)/BrowseInputDialog.Po ./$(DEPDIR)/ColorSelector.Po \
-	./$(DEPDIR)/ColorTools.Po ./$(DEPDIR)/ComboBox.Po \
-	./$(DEPDIR)/CommandWindow.Po ./$(DEPDIR)/ConnectDialog.Po \
-	./$(DEPDIR)/CustomActions.Po ./$(DEPDIR)/CustomActionsUI.Po \
-	./$(DEPDIR)/DialogBox.Po ./$(DEPDIR)/DirHistBox.Po \
-	./$(DEPDIR)/DirList.Po ./$(DEPDIR)/DirPanel.Po \
-	./$(DEPDIR)/ExecuteBox.Po ./$(DEPDIR)/Execution.Po \
-	./$(DEPDIR)/ExtractProgress.Po ./$(DEPDIR)/File.Po \
-	./$(DEPDIR)/FileDialog.Po ./$(DEPDIR)/FileDict.Po \
-	./$(DEPDIR)/FileList.Po ./$(DEPDIR)/FilePanel.Po \
-	./$(DEPDIR)/FileSearch.Po ./$(DEPDIR)/FontDialog.Po \
-	./$(DEPDIR)/HistInputDialog.Po ./$(DEPDIR)/IconList.Po \
-	./$(DEPDIR)/InputDialog.Po ./$(DEPDIR)/KeyBindings.Po \
-	./$(DEPDIR)/KeyBindingsDialog.Po ./$(DEPDIR)/MessageBox.Po \
-	./$(DEPDIR)/NetworkDiscovery.Po ./$(DEPDIR)/OverwriteBox.Po \
-	./$(DEPDIR)/PathLinker.Po ./$(DEPDIR)/Places.Po \
-	./$(DEPDIR)/Preferences.Po ./$(DEPDIR)/Preview.Po \
-	./$(DEPDIR)/ProfileBackup.Po ./$(DEPDIR)/Properties.Po \
-	./$(DEPDIR)/RemoteDirectory.Po ./$(DEPDIR)/RenameDialog.Po \
-	./$(DEPDIR)/SearchEngine.Po ./$(DEPDIR)/StringList.Po \
-	./$(DEPDIR)/SystemIcons.Po ./$(DEPDIR)/SystemIntegration.Po \
-	./$(DEPDIR)/TabButtons.Po ./$(DEPDIR)/TextLabel.Po \
-	./$(DEPDIR)/TextWindow.Po ./$(DEPDIR)/Theme.Po \
-	./$(DEPDIR)/ThemeEditor.Po ./$(DEPDIR)/Transfer.Po \
-	./$(DEPDIR)/WriteWindow.Po ./$(DEPDIR)/XFileExplorer.Po \
+	./$(DEPDIR)/ArchInputDialog.Po ./$(DEPDIR)/BackgroundImage.Po \
+	./$(DEPDIR)/BookmarkDialog.Po ./$(DEPDIR)/BrowseInputDialog.Po \
+	./$(DEPDIR)/ColorSelector.Po ./$(DEPDIR)/ColorTools.Po \
+	./$(DEPDIR)/ComboBox.Po ./$(DEPDIR)/CommandWindow.Po \
+	./$(DEPDIR)/ConnectDialog.Po ./$(DEPDIR)/CustomActions.Po \
+	./$(DEPDIR)/CustomActionsUI.Po ./$(DEPDIR)/DialogBox.Po \
+	./$(DEPDIR)/DirHistBox.Po ./$(DEPDIR)/DirList.Po \
+	./$(DEPDIR)/DirPanel.Po ./$(DEPDIR)/ExecuteBox.Po \
+	./$(DEPDIR)/Execution.Po ./$(DEPDIR)/ExtractProgress.Po \
+	./$(DEPDIR)/File.Po ./$(DEPDIR)/FileDialog.Po \
+	./$(DEPDIR)/FileDict.Po ./$(DEPDIR)/FileList.Po \
+	./$(DEPDIR)/FilePanel.Po ./$(DEPDIR)/FileSearch.Po \
+	./$(DEPDIR)/FontDialog.Po ./$(DEPDIR)/HistInputDialog.Po \
+	./$(DEPDIR)/IconList.Po ./$(DEPDIR)/InputDialog.Po \
+	./$(DEPDIR)/KeyBindings.Po ./$(DEPDIR)/KeyBindingsDialog.Po \
+	./$(DEPDIR)/MessageBox.Po ./$(DEPDIR)/NetworkDiscovery.Po \
+	./$(DEPDIR)/OverwriteBox.Po ./$(DEPDIR)/PathLinker.Po \
+	./$(DEPDIR)/Places.Po ./$(DEPDIR)/Preferences.Po \
+	./$(DEPDIR)/Preview.Po ./$(DEPDIR)/ProfileBackup.Po \
+	./$(DEPDIR)/Properties.Po ./$(DEPDIR)/RemoteDirectory.Po \
+	./$(DEPDIR)/RenameDialog.Po ./$(DEPDIR)/SearchEngine.Po \
+	./$(DEPDIR)/StringList.Po ./$(DEPDIR)/SystemIcons.Po \
+	./$(DEPDIR)/SystemIntegration.Po ./$(DEPDIR)/TabButtons.Po \
+	./$(DEPDIR)/TextLabel.Po ./$(DEPDIR)/TextWindow.Po \
+	./$(DEPDIR)/Theme.Po ./$(DEPDIR)/ThemeEditor.Po \
+	./$(DEPDIR)/Transfer.Po ./$(DEPDIR)/WriteWindow.Po \
+	./$(DEPDIR)/XFileArchive.Po ./$(DEPDIR)/XFileExplorer.Po \
+	./$(DEPDIR)/XFileImage.Po ./$(DEPDIR)/XFilePackage.Po \
 	./$(DEPDIR)/XFileWrite.Po ./$(DEPDIR)/icons.Po \
 	./$(DEPDIR)/main.Po ./$(DEPDIR)/startupnotification.Po \
 	./$(DEPDIR)/swordfish-command-link.Po \
@@ -313,10 +419,13 @@ AM_V_CXXLD = $(am__v_CXXLD_@AM_V@)
 am__v_CXXLD_ = $(am__v_CXXLD_@AM_DEFAULT_V@)
 am__v_CXXLD_0 = @echo "  CXXLD   " $@;
 am__v_CXXLD_1 = 
-SOURCES = $(swfw_SOURCES) $(swordfish_SOURCES) \
+SOURCES = $(swfa_SOURCES) $(swfi_SOURCES) $(swfp_SOURCES) \
+	$(swfw_SOURCES) $(swordfish_SOURCES) \
 	$(swordfish_command_link_SOURCES) $(swordfish_network_SOURCES) \
 	$(swordfish_preview_SOURCES)
-DIST_SOURCES = $(am__swfw_SOURCES_DIST) $(am__swordfish_SOURCES_DIST) \
+DIST_SOURCES = $(am__swfa_SOURCES_DIST) $(am__swfi_SOURCES_DIST) \
+	$(am__swfp_SOURCES_DIST) $(am__swfw_SOURCES_DIST) \
+	$(am__swordfish_SOURCES_DIST) \
 	$(swordfish_command_link_SOURCES) $(swordfish_network_SOURCES) \
 	$(swordfish_preview_SOURCES)
 am__can_run_installinfo = \
@@ -347,8 +456,6 @@ ACLOCAL = @ACLOCAL@
 ALLOCA = @ALLOCA@
 AMTAR = @AMTAR@
 AM_DEFAULT_VERBOSITY = @AM_DEFAULT_VERBOSITY@
-ARCHIVE_CFLAGS = @ARCHIVE_CFLAGS@
-ARCHIVE_LIBS = @ARCHIVE_LIBS@
 AUTOCONF = @AUTOCONF@
 AUTOHEADER = @AUTOHEADER@
 AUTOMAKE = @AUTOMAKE@
@@ -510,8 +617,8 @@ swordfish_preview_SOURCES = PreviewWorker.cpp
 swordfish_preview_CPPFLAGS = $(AM_CPPFLAGS) $(PREVIEW_WORKER_CFLAGS)
 swordfish_preview_LDADD = $(PREVIEW_WORKER_LIBS)
 swordfish_SOURCES = ../st/x.c ../st/st.c AppLogger.cpp \
-	ArchiveDirectory.cpp BackgroundImage.cpp CustomActions.cpp \
-	CustomActionsUI.cpp Preview.cpp RemoteDirectory.cpp icons.cpp \
+	BackgroundImage.cpp CustomActions.cpp CustomActionsUI.cpp \
+	Preview.cpp RemoteDirectory.cpp icons.cpp \
 	startupnotification.cpp xfeutils.cpp ArchInputDialog.cpp \
 	BookmarkDialog.cpp BrowseInputDialog.cpp ColorSelector.cpp \
 	ColorTools.cpp ComboBox.cpp CommandWindow.cpp \
@@ -526,19 +633,45 @@ swordfish_SOURCES = ../st/x.c ../st/st.c AppLogger.cpp \
 	Properties.cpp RenameDialog.cpp FileSearch.cpp \
 	SearchEngine.cpp StringList.cpp TabButtons.cpp TextLabel.cpp \
 	TextWindow.cpp XFileExplorer.cpp main.cpp $(am__append_1)
-swordfish_LDADD = @LIBINTL@ -lutil $(ARCHIVE_LIBS)
+swordfish_LDADD = @LIBINTL@ -lutil
+swfa_SOURCES = ../st/x.c BackgroundImage.cpp Theme.cpp ../st/st.c \
+	AppLogger.cpp Preview.cpp RemoteDirectory.cpp SystemIcons.cpp \
+	icons.cpp startupnotification.cpp xfeutils.cpp ComboBox.cpp \
+	CommandWindow.cpp DialogBox.cpp DirHistBox.cpp DirList.cpp \
+	ExtractProgress.cpp File.cpp FileDialog.cpp FileDict.cpp \
+	FileList.cpp HistInputDialog.cpp IconList.cpp InputDialog.cpp \
+	MessageBox.cpp OverwriteBox.cpp PathLinker.cpp StringList.cpp \
+	TextLabel.cpp XFileArchive.cpp $(am__append_2)
+swfa_LDADD = @LIBINTL@ -lutil
+swfi_SOURCES = ../st/x.c BackgroundImage.cpp Theme.cpp ../st/st.c \
+	AppLogger.cpp Preview.cpp RemoteDirectory.cpp SystemIcons.cpp \
+	icons.cpp startupnotification.cpp xfeutils.cpp ComboBox.cpp \
+	CommandWindow.cpp DialogBox.cpp DirList.cpp DirHistBox.cpp \
+	ExtractProgress.cpp File.cpp FileDialog.cpp FileDict.cpp \
+	FileList.cpp HistInputDialog.cpp IconList.cpp InputDialog.cpp \
+	MessageBox.cpp OverwriteBox.cpp PathLinker.cpp StringList.cpp \
+	TextLabel.cpp XFileImage.cpp $(am__append_3)
+swfi_LDADD = @LIBINTL@ -lutil
+swfp_SOURCES = ../st/x.c BackgroundImage.cpp Theme.cpp ../st/st.c \
+	AppLogger.cpp Preview.cpp RemoteDirectory.cpp SystemIcons.cpp \
+	icons.cpp startupnotification.cpp xfeutils.cpp ComboBox.cpp \
+	CommandWindow.cpp DialogBox.cpp DirHistBox.cpp DirList.cpp \
+	ExtractProgress.cpp File.cpp FileDialog.cpp FileDict.cpp \
+	FileList.cpp HistInputDialog.cpp IconList.cpp InputDialog.cpp \
+	MessageBox.cpp OverwriteBox.cpp PathLinker.cpp StringList.cpp \
+	TextLabel.cpp XFilePackage.cpp $(am__append_4)
+swfp_LDADD = @LIBINTL@ -lutil
 swfw_SOURCES = ../st/x.c BackgroundImage.cpp Theme.cpp ../st/st.c \
-	AppLogger.cpp Preview.cpp RemoteDirectory.cpp \
-	ArchiveDirectory.cpp SystemIcons.cpp icons.cpp \
-	startupnotification.cpp xfeutils.cpp ComboBox.cpp \
+	AppLogger.cpp Preview.cpp RemoteDirectory.cpp SystemIcons.cpp \
+	icons.cpp startupnotification.cpp xfeutils.cpp ComboBox.cpp \
 	ColorSelector.cpp ColorTools.cpp CommandWindow.cpp \
 	DialogBox.cpp DirHistBox.cpp DirList.cpp ExtractProgress.cpp \
 	File.cpp FileDialog.cpp FileDict.cpp FileList.cpp \
 	FontDialog.cpp HistInputDialog.cpp IconList.cpp \
 	InputDialog.cpp MessageBox.cpp OverwriteBox.cpp PathLinker.cpp \
 	StringList.cpp TextLabel.cpp WriteWindow.cpp XFileWrite.cpp \
-	$(am__append_2)
-swfw_LDADD = @LIBINTL@ -lutil $(ARCHIVE_LIBS)
+	$(am__append_5)
+swfw_LDADD = @LIBINTL@ -lutil
 AM_CPPFLAGS = -I. -I$(top_srcdir) -I$(top_srcdir)/intl \
              -DSWORDFISH_COMMAND_LINK_HELPER=\"$(libexecdir)/swordfish-command-link\"
 
@@ -619,6 +752,9 @@ EXTRA_DIST = ../libsn/sn-common.h	\
               Transfer.h \
 			  WriteWindow.h \
 			  XFileExplorer.h \
+			  XFileArchive.h \
+			  XFileImage.h \
+			  XFilePackage.h \
 			  XFileWrite.h
 
 all: all-am
@@ -771,6 +907,18 @@ clean-libexecPROGRAMS:
 ../libsn/sn-xutils.$(OBJEXT): ../libsn/$(am__dirstamp) \
 	../libsn/$(DEPDIR)/$(am__dirstamp)
 
+swfa$(EXEEXT): $(swfa_OBJECTS) $(swfa_DEPENDENCIES) $(EXTRA_swfa_DEPENDENCIES) 
+	@rm -f swfa$(EXEEXT)
+	$(AM_V_CXXLD)$(CXXLINK) $(swfa_OBJECTS) $(swfa_LDADD) $(LIBS)
+
+swfi$(EXEEXT): $(swfi_OBJECTS) $(swfi_DEPENDENCIES) $(EXTRA_swfi_DEPENDENCIES) 
+	@rm -f swfi$(EXEEXT)
+	$(AM_V_CXXLD)$(CXXLINK) $(swfi_OBJECTS) $(swfi_LDADD) $(LIBS)
+
+swfp$(EXEEXT): $(swfp_OBJECTS) $(swfp_DEPENDENCIES) $(EXTRA_swfp_DEPENDENCIES) 
+	@rm -f swfp$(EXEEXT)
+	$(AM_V_CXXLD)$(CXXLINK) $(swfp_OBJECTS) $(swfp_LDADD) $(LIBS)
+
 swfw$(EXEEXT): $(swfw_OBJECTS) $(swfw_DEPENDENCIES) $(EXTRA_swfw_DEPENDENCIES) 
 	@rm -f swfw$(EXEEXT)
 	$(AM_V_CXXLD)$(CXXLINK) $(swfw_OBJECTS) $(swfw_LDADD) $(LIBS)
@@ -811,7 +959,6 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@../st/$(DEPDIR)/x.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/AppLogger.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/ArchInputDialog.Po@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/ArchiveDirectory.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/BackgroundImage.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/BookmarkDialog.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/BrowseInputDialog.Po@am__quote@ # am--include-marker
@@ -863,7 +1010,10 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/ThemeEditor.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/Transfer.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/WriteWindow.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/XFileArchive.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/XFileExplorer.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/XFileImage.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/XFilePackage.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/XFileWrite.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/icons.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/main.Po@am__quote@ # am--include-marker
@@ -1067,7 +1217,6 @@ distclean: distclean-am
 	-rm -f ../st/$(DEPDIR)/x.Po
 	-rm -f ./$(DEPDIR)/AppLogger.Po
 	-rm -f ./$(DEPDIR)/ArchInputDialog.Po
-	-rm -f ./$(DEPDIR)/ArchiveDirectory.Po
 	-rm -f ./$(DEPDIR)/BackgroundImage.Po
 	-rm -f ./$(DEPDIR)/BookmarkDialog.Po
 	-rm -f ./$(DEPDIR)/BrowseInputDialog.Po
@@ -1119,7 +1268,10 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/ThemeEditor.Po
 	-rm -f ./$(DEPDIR)/Transfer.Po
 	-rm -f ./$(DEPDIR)/WriteWindow.Po
+	-rm -f ./$(DEPDIR)/XFileArchive.Po
 	-rm -f ./$(DEPDIR)/XFileExplorer.Po
+	-rm -f ./$(DEPDIR)/XFileImage.Po
+	-rm -f ./$(DEPDIR)/XFilePackage.Po
 	-rm -f ./$(DEPDIR)/XFileWrite.Po
 	-rm -f ./$(DEPDIR)/icons.Po
 	-rm -f ./$(DEPDIR)/main.Po
@@ -1184,7 +1336,6 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ../st/$(DEPDIR)/x.Po
 	-rm -f ./$(DEPDIR)/AppLogger.Po
 	-rm -f ./$(DEPDIR)/ArchInputDialog.Po
-	-rm -f ./$(DEPDIR)/ArchiveDirectory.Po
 	-rm -f ./$(DEPDIR)/BackgroundImage.Po
 	-rm -f ./$(DEPDIR)/BookmarkDialog.Po
 	-rm -f ./$(DEPDIR)/BrowseInputDialog.Po
@@ -1236,7 +1387,10 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/ThemeEditor.Po
 	-rm -f ./$(DEPDIR)/Transfer.Po
 	-rm -f ./$(DEPDIR)/WriteWindow.Po
+	-rm -f ./$(DEPDIR)/XFileArchive.Po
 	-rm -f ./$(DEPDIR)/XFileExplorer.Po
+	-rm -f ./$(DEPDIR)/XFileImage.Po
+	-rm -f ./$(DEPDIR)/XFilePackage.Po
 	-rm -f ./$(DEPDIR)/XFileWrite.Po
 	-rm -f ./$(DEPDIR)/icons.Po
 	-rm -f ./$(DEPDIR)/main.Po
