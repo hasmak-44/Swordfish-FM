@@ -41,7 +41,6 @@ Architecture: any
 Depends: ffmpegthumbnailer,
          procps,
          psmisc,
-         swordfish-fm-data (= ${source:Version}),
          ${misc:Depends},
          ${shlibs:Depends}
 Recommends: 7zip | p7zip-full,
@@ -66,14 +65,3 @@ Description: lightweight X11 file manager based on Xfe
  .
  This package installs Swordfish FM system-wide. A self-contained portable
  build is available separately from the project's GitHub releases.
-
-Package: swordfish-fm-data
-Architecture: all
-Multi-Arch: foreign
-Depends: ${misc:Depends}
-Description: lightweight X11 file manager based on Xfe - data files
- Swordfish FM is a fast, two-panel file manager for X11 desktops, built
- with the FOX toolkit. It is a fork of Xfe (X File Explorer).
- .
- This package contains the architecture-independent files: icon themes,
- colour themes, textures, translations and the user manual.

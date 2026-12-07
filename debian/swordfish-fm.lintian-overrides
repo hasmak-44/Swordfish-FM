@@ -2,3 +2,16 @@
 initial-upload-closes-no-bugs
 # Internal helper started by the file manager; it is not on PATH.
 no-manual-page [usr/libexec/swordfish-command-link]
+
+# The Help menu opens this manual from the application's data folder.
+package-contains-documentation-outside-usr-share-doc [usr/share/swordfish/manual/index.html]
+# Data files read by the application, not documentation.
+package-contains-documentation-outside-usr-share-doc [usr/share/swordfish/icons/system-icon-map.txt]
+package-contains-documentation-outside-usr-share-doc [usr/share/swordfish/cc0-theme-assets.md]
+# Each bundled icon theme keeps its credits and licence inside its own folder
+# so that it stays a complete, self-contained theme.
+package-contains-documentation-outside-usr-share-doc [usr/share/swordfish/icons/*/README*]
+package-contains-documentation-outside-usr-share-doc [usr/share/swordfish/icons/*/COPYRIGHT]
+extra-license-file [usr/share/swordfish/icons/*/COPYING]
+# Themes, icons and translations ship in the same package for simplicity.
+arch-dep-package-has-big-usr-share

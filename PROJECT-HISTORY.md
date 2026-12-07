@@ -6039,9 +6039,10 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   Same code as the portable build; portable mode is only switched on by
   `AppRun`'s environment.
 - **`debian/`.** Source `swordfish-fm`, debhelper 13, `3.0 (quilt)`,
-  `--enable-minimalflags` so Debian's hardening flags apply. Two binary
-  packages: `swordfish-fm` (programs) and `swordfish-fm-data`
-  (`Architecture: all`, 33 MB of themes, icons, translations, manual).
+  `--enable-minimalflags` so Debian's hardening flags apply. One binary
+  package, `swordfish-fm`, holds programs and data; a separate
+  `swordfish-fm-data` was tried but merged back at the user's request for
+  simplicity (lintian `arch-dep-package-has-big-usr-share` overridden).
   Depends add `ffmpegthumbnailer` (configure requires it), `procps` and
   `psmisc` (`pgrep`/`killall` for the automounter at startup). DEP-5
   `copyright` lists the Expat `libsn/` and `automount/xfe-automount.cpp`, the
@@ -6062,7 +6063,7 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
 - **Verified.** `dpkg-buildpackage` in a clean bookworm container from the
   `make dist` tarball; lintian clean except the watch-file note; packages
   install in a fresh bookworm container and the app runs under Xvfb.
-  Test set `20261207-1844`: portable `.tar.gz`, both `.deb`s and the source
+  Test set `20261207-1844`: portable `.tar.gz`, the `.deb` and the source
   package (`.dsc`, `.orig.tar.gz`, `.debian.tar.xz`). The portable bundle was
   built before the spelling fix.
 
