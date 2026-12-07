@@ -3163,6 +3163,7 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
             {
                 if (blend)
                 {
+                    xf_rememberblend(themed, blendcolor);
                     themed->blend(blendcolor);
                     themed->render();
                 }
@@ -3200,6 +3201,7 @@ FXIcon* xf_loadiconfile(FXApp* app, const FXString iconpath, const FXString icon
                 if (blend)
                 {
                     // Blend it
+                    xf_rememberblend(icon, blendcolor);
                     icon->blend(blendcolor);
                 }
 

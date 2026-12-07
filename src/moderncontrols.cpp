@@ -89,6 +89,15 @@ static FXIcon* disabledIcon(FXApp* app, const FXIcon* icon, FXColor base)
     const FXColor* black = onBlack->getData();
     const FXColor* white = onWhite->getData();
     const FXint baseR = FXREDVAL(base), baseG = FXGREENVAL(base), baseB = FXBLUEVAL(base);
+    // Greying out does not change a single-colour symbol, so those keep less of their contrast
+    FXbool colored = false;
+    for (FXint i = 0; i < w * h && !colored; i++)
+    {
+        if (black[i] != white[i]) continue;
+        const FXint r = FXREDVAL(black[i]), g = FXGREENVAL(black[i]), b = FXBLUEVAL(black[i]);
+        colored = FXMAX(r, FXMAX(g, b)) - FXMIN(r, FXMIN(g, b)) > 40;
+    }
+    const FXint keep = colored ? 3 : 2, scale = 4;
     for (FXint i = 0; i < w * h; i++)
     {
         // A pixel that follows the background is outside the icon's shape
@@ -98,9 +107,9 @@ static FXIcon* disabledIcon(FXApp* app, const FXIcon* icon, FXColor base)
             continue;
         }
         const FXint grey = (77 * FXREDVAL(black[i]) + 151 * FXGREENVAL(black[i]) + 28 * FXBLUEVAL(black[i])) >> 8;
-        // Keep three quarters of the contrast so disabled icons stay legible but muted
-        pixels[i] = FXRGBA(baseR + (grey - baseR) * 3 / 4, baseG + (grey - baseG) * 3 / 4,
-                           baseB + (grey - baseB) * 3 / 4, 255);
+        // Keep part of the contrast so disabled icons stay legible but muted
+        pixels[i] = FXRGBA(baseR + (grey - baseR) * keep / scale, baseG + (grey - baseG) * keep / scale,
+                           baseB + (grey - baseB) * keep / scale, 255);
     }
     delete onBlack;
     delete onWhite;

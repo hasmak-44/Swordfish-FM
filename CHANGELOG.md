@@ -15,6 +15,15 @@ and close older Swordfish windows before trying a different build.
   Normal logging or higher. Each launch records the time taken by the portable
   launcher, settings, icons, window construction, folders, restored tabs, theme
   and the first idle point, plus the first Ctrl+F search window.
+- Appearance fixes: toolbar, layout and device icons are re-blended when the
+  theme changes, so they no longer keep the previous theme's background; column
+  sort arrows use the header text colour; tree lines stay visible on
+  low-contrast themes; disabled single-colour icons such as Mount/Unmount are
+  dimmed more clearly; the icon-theme source filter shows All, Built in, System
+  and User.
+- Added Undo and Redo buttons to the General Toolbar, left of Copy, and
+  View > Equal Size Panels with a Panel Toolbar button. It is available when
+  two file panels are shown and keeps the folder panel's width.
 - Added session-only Undo/Redo for file renames and moves, including grouped
   bulk renames. Undo/Redo checks item identity and refuses occupied destinations;
   operations that overwrite an item cannot be undone. Trash operations,

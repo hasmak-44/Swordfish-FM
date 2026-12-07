@@ -650,6 +650,7 @@ FXDEFMAP(XFileExplorer) XFileExplorerMap[] =
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_INTEGRATION, XFileExplorer::onCmdIntegration),
     FXMAPFUNC(SEL_TIMEOUT, XFileExplorer::ID_WELCOME, XFileExplorer::onWelcome),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_HORZ_PANELS, XFileExplorer::onCmdHorzVertPanels),
+    FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_EQUAL_PANELS, XFileExplorer::onCmdEqualPanels),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_VERT_PANELS, XFileExplorer::onCmdHorzVertPanels),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_SHOW_ONE_PANEL, XFileExplorer::onCmdShowPanels),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_SHOW_TWO_PANELS, XFileExplorer::onCmdShowPanels),
@@ -692,6 +693,7 @@ FXDEFMAP(XFileExplorer) XFileExplorerMap[] =
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_DIR_FORWARD, XFileExplorer::onUpdDirForward),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_TOGGLE_STATUS, XFileExplorer::onUpdToggleStatus),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_HORZ_PANELS, XFileExplorer::onUpdHorzVertPanels),
+    FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_EQUAL_PANELS, XFileExplorer::onUpdEqualPanels),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_VERT_PANELS, XFileExplorer::onUpdHorzVertPanels),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_SHOW_ONE_PANEL, XFileExplorer::onUpdShowPanels),
     FXMAPFUNC(SEL_UPDATE, XFileExplorer::ID_SHOW_TWO_PANELS, XFileExplorer::onUpdShowPanels),
@@ -1621,6 +1623,16 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
 
     toolbarSeparator(generaltoolbar);
 
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "undo", "Ctrl-Z");
+    new FXButton(generaltoolbar, TAB + _("Undo") + PARS(key), miniundoicon, this, XFileExplorer::ID_FILE_UNDO,
+                 BUTTON_TOOLBAR | FRAME_NONE | LAYOUT_CENTER_Y | LAYOUT_LEFT);
+
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "redo", "Ctrl-Y");
+    new FXButton(generaltoolbar, TAB + _("Redo") + PARS(key), miniredoicon, this, XFileExplorer::ID_FILE_REDO,
+                 BUTTON_TOOLBAR | FRAME_NONE | LAYOUT_CENTER_Y | LAYOUT_LEFT);
+
+    toolbarSeparator(generaltoolbar);
+
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "copy", "Ctrl-C");
     new FXButton(generaltoolbar, TAB + _("Copy Selected Files to Clipboard") + PARS(key), minicopyicon, this,
                  XFileExplorer::ID_FILE_COPY,
@@ -1772,6 +1784,10 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
                        BUTTON_TOOLBAR | FRAME_NONE | LAYOUT_CENTER_Y | LAYOUT_LEFT | ICON_BEFORE_TEXT);
     hotkey = xf_parseaccel(key);
     btn->addHotKey(hotkey);
+
+    new FXButton(paneltoolbar, TAB + FXString(_("Equal Size Panels")), miniequalpanelsicon, this,
+                 XFileExplorer::ID_EQUAL_PANELS,
+                 BUTTON_TOOLBAR | FRAME_NONE | LAYOUT_CENTER_Y | LAYOUT_LEFT | ICON_BEFORE_TEXT);
 
     toolbarSeparator(paneltoolbar);
 
@@ -2045,6 +2061,8 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     mc = new FXMenuRadio(viewmenu, _("&Horizontal Panels"), this, XFileExplorer::ID_HORZ_PANELS);
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "horz_panels", "Ctrl-Shift-F2");
     mc->setAccelText(key);
+
+    new FXMenuCommand(viewmenu, _("&Equal Size Panels"), miniequalpanelsicon, this, XFileExplorer::ID_EQUAL_PANELS);
 
     new FXMenuSeparator(viewmenu);
     new FXMenuRadio(viewmenu, _("&Details"), lpanel, FilePanel::ID_SHOW_DETAILS);
@@ -4049,6 +4067,7 @@ void XFileExplorer::applyTheme(const Theme& theme, FXWindow* subtree)
         getApp()->setSelforeColor(theme.colorFor("main", "selection_foreground"));
         getApp()->setHiliteColor(makeHiliteColor(getApp()->getBaseColor()));
         getApp()->setShadowColor(makeShadowColor(getApp()->getBaseColor()));
+        xf_reblendicons(getApp()->getBaseColor(), getApp()->getBackColor());
         listbackcolor = theme.colorFor("list", "background");
         listforecolor = theme.colorFor("list", "foreground");
         highlightcolor = theme.colorFor("list", "alternate");
@@ -5815,13 +5834,34 @@ long XFileExplorer::onUpdUndoRedoFileOperation(FXObject* sender, FXSelector sel,
         redoCommand->setText(_("Redo"));
         redoCommand->disable();
     }
-    (void)sender;
-    (void)sel;
+    // Toolbar buttons mirror the matching menu command
+    if (sender && sender != undoCommand && sender != redoCommand)
+    {
+        FXMenuCommand* command = FXSELID(sel) == ID_FILE_UNDO ? undoCommand : redoCommand;
+        sender->handle(this, FXSEL(SEL_COMMAND, command->isEnabled() ? ID_ENABLE : ID_DISABLE), NULL);
+    }
     return 1;
 }
 
 
 // Update the panels
+// Give the two file panels the same size; the folder panel keeps its width
+long XFileExplorer::onCmdEqualPanels(FXObject*, FXSelector, void*)
+{
+    if (!rpanel->shown()) return 1;
+    if (vertpanels) lpanel->setWidth((lpanel->getWidth() + rpanel->getWidth()) / 2);
+    else lpanel->setHeight((lpanel->getHeight() + rpanel->getHeight()) / 2);
+    return 1;
+}
+
+
+long XFileExplorer::onUpdEqualPanels(FXObject* sender, FXSelector, void*)
+{
+    sender->handle(this, FXSEL(SEL_COMMAND, rpanel->shown() ? ID_ENABLE : ID_DISABLE), NULL);
+    return 1;
+}
+
+
 long XFileExplorer::onUpdShowPanels(FXObject* sender, FXSelector sel, void* ptr)
 {
     // Keep the panel sizes relative to the window width or height (if option enabled)

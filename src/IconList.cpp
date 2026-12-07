@@ -190,6 +190,45 @@ public:
 
     long onPaint(FXObject* sender, FXSelector sel, void* ptr)
     {
+        long result = paintHeader(sender, sel, ptr);
+        if (isDraggingColumn()) return result;
+        // FOX outlines the sort arrow in the bevel colours, which stay dark on every theme;
+        // repaint it as a solid arrow in the header text colour.
+        FXEvent* event = static_cast<FXEvent*>(ptr);
+        FXDCWindow dc(this, event);
+        dc.setForeground(textColor);
+        const FXint margin = border + padleft, size = (font->getFontHeight() - 5) | 1;
+        const FXint inner = height - padtop - padbottom - 2 * border;
+        for (FXint index = 0; index < getNumItems(); ++index)
+        {
+            FXbool up = getArrowDir(index) == TRUE, down = getArrowDir(index) == FALSE;
+            if (!up && !down) continue;
+            FXint width = getItemSize(index) - margin - border - padright;
+            if (width < size + 4) continue;
+            FXint ax = left(index) + margin + width - size - 2, ay = border + padtop + (inner - size) / 2;
+            FXPoint points[3];
+            if (up)
+            {
+                points[0] = FXPoint(ax + size / 2, ay);
+                points[1] = FXPoint(ax, ay + size);
+                points[2] = FXPoint(ax + size, ay + size);
+            }
+            else
+            {
+                points[0] = FXPoint(ax + size / 2, ay + size);
+                points[1] = FXPoint(ax, ay);
+                points[2] = FXPoint(ax + size, ay);
+            }
+            dc.fillPolygon(points, 3);
+            dc.drawLine(points[0].x, points[0].y, points[1].x, points[1].y);
+            dc.drawLine(points[1].x, points[1].y, points[2].x, points[2].y);
+            dc.drawLine(points[2].x, points[2].y, points[0].x, points[0].y);
+        }
+        return result;
+    }
+
+    long paintHeader(FXObject* sender, FXSelector sel, void* ptr)
+    {
         if (!isDraggingColumn()) return FXHeader::onPaint(sender, sel, ptr);
         FXEvent* event = static_cast<FXEvent*>(ptr);
         FXDCWindow dc(this, event);

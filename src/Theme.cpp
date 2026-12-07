@@ -92,6 +92,9 @@ void apply(FXWindow* window, const Theme& theme, const FXString& parentArea,
     FXColor field = area == "address" && !theme.overrides(area, "background") ?
                         theme.colorFor("main", "field") : background;
     xf_widgetcolors(window, background, field, foreground, border, selected, selectedText);
+    // Tree lines and expander boxes use the border colour; keep them visible when it matches the background
+    if (FXTreeList* tree = dynamic_cast<FXTreeList*>(window))
+        if (themeContrast(border, field) < 2.5) tree->setLineColor(themeBlend(field, foreground, 0.55));
     if (DialogTabItem* item = dynamic_cast<DialogTabItem*>(window)) item->setHighlightColor(selected);
     if (IconList* list = dynamic_cast<IconList*>(window))
     {

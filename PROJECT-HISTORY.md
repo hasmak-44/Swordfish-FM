@@ -5856,7 +5856,7 @@ Done in section 3.172.
    files. Discuss a separate preferences tab and per-format checkboxes rather
    than assuming either design is approved.
 
-#### 3. Third implementation batch: appearance and existing controls
+#### 3. Third implementation batch: appearance and existing controls (done, §3.173)
 
 - **Theme adaptation:** all toolbar icons, including the six layout icons,
   must remain visible in light and dark themes. Column sort arrows are
@@ -5993,6 +5993,34 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   overwrite success/failure. The Archives page was checked on Xvfb (dark
   theme, switch on and off). CHANGELOG, `portable/README.md` and manual
   section 20 updated. Not yet committed or built for testing.
+
+### 3.173. Appearance batch (7 December 2026)
+
+- **Icons follow live theme changes.** Global icons are blended once against
+  the base/back colour at load. `icons.cpp` now records, only while
+  `loadAppIcons` runs, each icon's unblended pixels (or a painter for the
+  generated layout/device symbols, whose ink depends on the background);
+  `xf_reblendicons` re-blends them from `XFileExplorer::applyTheme`.
+  `xf_loadiconfile` registers through `xf_rememberblend`. Icons made outside
+  `loadAppIcons` (custom-toolbar copies, device symbol cache) are not recorded.
+- **Sort arrow.** FOX draws it in the header hilite/shadow colours, which are
+  also the FRAME_THICK bevels, so `ColumnHeader::onPaint` repaints the triangle
+  in the text colour with FOX's own geometry (skipped while dragging).
+- **Tree lines** fall back to a field/foreground blend when the border colour
+  has under 2.5:1 contrast with the field.
+- **Mount/Unmount** update handlers were already correct; `disabledIcon()` kept
+  75% contrast, so single-colour symbols looked enabled. Unsaturated icons now
+  keep 50%.
+- **Icon-theme filter** had all four items, but FXListBox shows one row unless
+  `setNumVisible` is set. Fixed with 4.
+- **Undo/Redo buttons** left of Copy use `ID_FILE_UNDO/REDO`;
+  `onUpdUndoRedoFileOperation` mirrors the menu command state to the button.
+- **Equal Size Panels** (`ID_EQUAL_PANELS`, View menu and Panel Toolbar,
+  `LAYOUT_EQUAL` icon) sets the left panel to half of both file panels' size;
+  the size percentages update from the widths as usual. Enabled only when the
+  right panel is shown. No default key binding.
+- Theme workflow regression passes, with new re-blend checks. Light/dark
+  screenshots checked on Xvfb. Not yet committed.
 
 ## 4. The archive-command / false idle-timeout bug
 

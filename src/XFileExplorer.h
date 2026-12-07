@@ -252,6 +252,7 @@ public:
         ID_FILE_ADDCUT,
         ID_HORZ_PANELS,
         ID_VERT_PANELS,
+        ID_EQUAL_PANELS,
         ID_MENU_OPEN,
         ID_MENU_CLOSE,
         ID_THEME_REQUEST,
@@ -312,6 +313,7 @@ public:
     long onCmdEmptyTrash(FXObject*, FXSelector, void*);
     long onCmdTrashSize(FXObject*, FXSelector, void*);
     long onCmdHorzVertPanels(FXObject*, FXSelector, void*);
+    long onCmdEqualPanels(FXObject*, FXSelector, void*);
     long onCmdShowPanels(FXObject*, FXSelector, void*);
     long onCmdRestart(FXObject*, FXSelector, void*);
     long onCmdNewWindow(FXObject*, FXSelector, void*);
@@ -335,6 +337,7 @@ public:
     long onCmdEditAddress(FXObject*, FXSelector, void*);
     long onUpdToggleStatus(FXObject*, FXSelector, void*);
     long onUpdHorzVertPanels(FXObject*, FXSelector, void*);
+    long onUpdEqualPanels(FXObject*, FXSelector, void*);
     long onUpdShowPanels(FXObject*, FXSelector, void*);
     long onUpdEmptyTrash(FXObject*, FXSelector, void*);
     long onUpdTrashSize(FXObject*, FXSelector, void*);

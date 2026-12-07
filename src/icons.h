@@ -1,6 +1,7 @@
 #ifndef ICONS_H
 #define ICONS_H
 
+#include <functional>
 
 // Icon path found status
 enum
@@ -205,6 +206,7 @@ extern FXIcon* minikeybindingsicon;
 extern FXIcon* minirestoreicon;
 extern FXIcon* minihorzpanelsicon;
 extern FXIcon* minivertpanelsicon;
+extern FXIcon* miniequalpanelsicon;
 extern FXIcon* minitreeicon;
 extern FXIcon* miniplacesicon;
 extern FXIcon* miniupicon;
@@ -240,8 +242,12 @@ extern FXIcon* dockfreeicon;
 enum DeviceSymbol { DEVICE_SYMBOL_MOUNT, DEVICE_SYMBOL_UNMOUNT, DEVICE_SYMBOL_EJECT };
 void drawDeviceSymbol(FXDC& dc, FXApp* app, DeviceSymbol symbol, FXint x, FXint y, FXint size, FXColor background);
 
-enum LayoutSymbol { LAYOUT_ONE, LAYOUT_TREE_ONE, LAYOUT_TWO, LAYOUT_TREE_TWO, LAYOUT_VERTICAL, LAYOUT_HORIZONTAL };
+enum LayoutSymbol { LAYOUT_ONE, LAYOUT_TREE_ONE, LAYOUT_TWO, LAYOUT_TREE_TWO, LAYOUT_VERTICAL, LAYOUT_HORIZONTAL, LAYOUT_EQUAL };
 FXIcon* xf_layouticon(FXApp* app, LayoutSymbol symbol, FXint size, FXColor background);
+// Record an icon's unblended pixels while loadAppIcons() runs; paint regenerates symbols whose ink follows the background
+void xf_rememberblend(FXIcon* icon, FXColor color, std::function<void(FXColor*, FXColor)> paint = nullptr);
+// Blend the recorded application icons again over new base and back colours
+void xf_reblendicons(FXColor base, FXColor back);
 FXIcon* xf_loadwindowicon(FXApp* app, const FXString& iconpath, FXbool root, FXdouble scale, FXColor background);
 
 // Toolbar icon sizes, chosen in Preferences: 16 = theme size, 24 = smoothed 1.5x, 32 = exact 2x

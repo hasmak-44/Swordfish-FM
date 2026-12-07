@@ -2071,8 +2071,23 @@ public:
         };
         window.applyTheme(red);
         assert(liveBackground() == FXRGB(255, 0, 0));
+        auto blendedOver = [&](FXIcon* icon)
+        {
+            // The transparent corner of a generated layout icon shows the colour it was blended over
+            const FXColor corner = icon->getData()[0], base = app.getBaseColor();
+            return FXREDVAL(corner) == FXREDVAL(base) && FXGREENVAL(corner) == FXGREENVAL(base) &&
+                   FXBLUEVAL(corner) == FXBLUEVAL(base);
+        };
+        assert(blendedOver(minionepanelicon));
         window.applyTheme(blue);
         assert(liveBackground() == FXRGB(0, 0, 255));
+        assert(blendedOver(minionepanelicon));
+        Theme pale = blue;
+        pale.color[0] = FXRGB(240, 240, 240);
+        window.applyTheme(pale);
+        assert(app.getBaseColor() == FXRGB(240, 240, 240) && blendedOver(minionepanelicon));
+        window.applyTheme(blue);
+        assert(blendedOver(minionepanelicon));
 
         FXString copied = data + "/themes/colors/Copied folder";
         assert(xf_mkpath((copied + "/textures").text(), 0755) == 0);

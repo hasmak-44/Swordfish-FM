@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -208,6 +209,7 @@ FXIcon* minikeybindingsicon;
 FXIcon* minirestoreicon;
 FXIcon* minihorzpanelsicon;
 FXIcon* minivertpanelsicon;
+FXIcon* miniequalpanelsicon;
 FXIcon* minitreeicon;
 FXIcon* miniplacesicon;
 FXIcon* miniupicon;
@@ -475,17 +477,58 @@ static FXColor deviceSymbolColor(FXColor background)
     return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? FXRGB(0, 0, 0) : FXRGB(255, 255, 255);
 }
 
-FXIcon* xf_layouticon(FXApp* app, LayoutSymbol symbol, FXint size, FXColor background)
+namespace
 {
-    if (size < 16) return NULL;
+// Global icons are blended over the theme colours when loaded. Each one keeps its unblended
+// pixels (or a painter for generated symbols) so a live theme change can blend it again.
+struct IconBlend
+{
+    FXIcon* icon;
+    FXbool back;
+    std::vector<FXColor> pixels;
+    std::function<void(FXColor*, FXColor)> paint;
+};
+std::vector<IconBlend> iconBlends;
+FXbool recordBlends = false;
+FXColor recordBase = 0, recordBack = 0;
+}
+
+void xf_rememberblend(FXIcon* icon, FXColor color, std::function<void(FXColor*, FXColor)> paint)
+{
+    if (!recordBlends || !icon || !icon->getData()) return;
+    if (color != recordBase && color != recordBack) return;
+    IconBlend entry{icon, color != recordBase, {}, paint};
+    if (!paint) entry.pixels.assign(icon->getData(), icon->getData() + icon->getWidth() * icon->getHeight());
+    iconBlends.push_back(entry);
+}
+
+void xf_reblendicons(FXColor base, FXColor back)
+{
+    if (base == recordBase && back == recordBack) return;
+    recordBase = base;
+    recordBack = back;
+    for (IconBlend& entry : iconBlends)
+    {
+        FXIcon* icon = entry.icon;
+        const FXint count = icon->getWidth() * icon->getHeight();
+        if (!icon->getData() || (!entry.paint && (FXint)entry.pixels.size() != count)) continue;
+        const FXColor color = entry.back ? back : base;
+        if (entry.paint) entry.paint(icon->getData(), color);
+        else memcpy(icon->getData(), entry.pixels.data(), sizeof(FXColor) * count);
+        icon->blend(color);
+        if (icon->id()) icon->render();
+    }
+}
+
+static void paintLayoutSymbol(FXColor* pixels, LayoutSymbol symbol, FXint size, FXColor background)
+{
+    memset(pixels, 0, sizeof(FXColor) * size * size);
     const FXdouble backgroundLuminance = symbolLuminance(background);
     FXColor ink = backgroundLuminance > 0.25 ? FXRGB(23, 92, 153) : FXRGB(134, 200, 244);
     const FXdouble inkLuminance = symbolLuminance(ink);
     const FXdouble contrast = (FXMAX(backgroundLuminance, inkLuminance) + 0.05) /
                               (FXMIN(backgroundLuminance, inkLuminance) + 0.05);
     if (contrast < 3.0) ink = deviceSymbolColor(background);
-    FXColor* pixels = NULL;
-    if (!FXCALLOC(&pixels, FXColor, size * size)) return NULL;
     auto at = [size](FXint n) { return (n * size + 16) / 32; };
     auto rectangle = [pixels, size, ink](FXint x0, FXint y0, FXint x1, FXint y1)
     {
@@ -517,19 +560,41 @@ FXIcon* xf_layouticon(FXApp* app, LayoutSymbol symbol, FXint size, FXColor backg
     }
     if (symbol == LAYOUT_TREE_ONE)
         rectangle(at(12) - thickness / 2, at(9), at(12) - thickness / 2 + thickness, bottom);
-    if (symbol == LAYOUT_TWO)
+    if (symbol == LAYOUT_TWO || symbol == LAYOUT_EQUAL)
         rectangle(at(16) - thickness / 2, at(9), at(16) - thickness / 2 + thickness, bottom);
     if (symbol == LAYOUT_TREE_TWO)
     {
         rectangle(at(10) - thickness / 2, at(9), at(10) - thickness / 2 + thickness, bottom);
         rectangle(at(19) - thickness / 2, at(9), at(19) - thickness / 2 + thickness, bottom);
     }
+    if (symbol == LAYOUT_EQUAL)
+    {
+        // Matching width markers in both panes
+        for (const std::pair<FXint, FXint>& pane : {std::make_pair(at(6), at(14)), std::make_pair(at(18), at(26))})
+        {
+            rectangle(pane.first, at(18) - thickness / 2, pane.second, at(18) - thickness / 2 + thickness);
+            rectangle(pane.first, at(14), pane.first + thickness, at(23));
+            rectangle(pane.second - thickness, at(14), pane.second, at(23));
+        }
+    }
     if (symbol == LAYOUT_HORIZONTAL)
     {
         rectangle(at(4), at(16), at(28), at(16) + thickness);
         rectangle(at(4), at(17), at(28), at(21));
     }
+}
+
+FXIcon* xf_layouticon(FXApp* app, LayoutSymbol symbol, FXint size, FXColor background)
+{
+    if (size < 16) return NULL;
+    FXColor* pixels = NULL;
+    if (!FXMALLOC(&pixels, FXColor, size * size)) return NULL;
+    paintLayoutSymbol(pixels, symbol, size, background);
     FXIcon* icon = new FXIcon(app, pixels, 0, IMAGE_OWNED | IMAGE_KEEP, size, size);
+    xf_rememberblend(icon, background, [symbol, size](FXColor* data, FXColor color)
+    {
+        paintLayoutSymbol(data, symbol, size, color);
+    });
     icon->blend(background);
     icon->create();
     return icon;
@@ -548,12 +613,10 @@ static FXbool insidePolygon(FXdouble x, FXdouble y, const std::vector<FXPoint>& 
 
 // Menu/toolbar icon blended over the theme color like loaded PNG icons. Straight
 // edges are pixel-exact; only the diagonal edges are smoothed.
-static FXIcon* makeDeviceIcon(FXApp* app, DeviceSymbol symbol, FXint size, FXColor background)
+static void paintDeviceSymbol(FXColor* pixels, DeviceSymbol symbol, FXint size, FXColor background)
 {
     const FXColor ink = deviceSymbolColor(background);
     const DeviceShapes shapes = deviceSymbolShapes(symbol, size);
-    FXColor* pixels = NULL;
-    if (!FXMALLOC(&pixels, FXColor, size * size)) return NULL;
     for (FXint py = 0; py < size; ++py)
         for (FXint px = 0; px < size; ++px)
         {
@@ -570,7 +633,18 @@ static FXIcon* makeDeviceIcon(FXApp* app, DeviceSymbol symbol, FXint size, FXCol
             }
             pixels[py * size + px] = FXRGBA(FXREDVAL(ink), FXGREENVAL(ink), FXBLUEVAL(ink), covered * 255 / 16);
         }
+}
+
+static FXIcon* makeDeviceIcon(FXApp* app, DeviceSymbol symbol, FXint size, FXColor background)
+{
+    FXColor* pixels = NULL;
+    if (!FXMALLOC(&pixels, FXColor, size * size)) return NULL;
+    paintDeviceSymbol(pixels, symbol, size, background);
     FXIcon* icon = new FXIcon(app, pixels, 0, IMAGE_OWNED | IMAGE_KEEP, size, size);
+    xf_rememberblend(icon, background, [symbol, size](FXColor* data, FXColor color)
+    {
+        paintDeviceSymbol(data, symbol, size, color);
+    });
     icon->blend(background);
     icon->create();
     return icon;
@@ -643,6 +717,7 @@ static FXIcon* loadRedIcon(FXApp* app, const FXString& iconpath, const FXString&
         }
     }
     icon->scale(scale * icon->getWidth(), scale * icon->getHeight());
+    xf_rememberblend(icon, blendcolor);
     icon->blend(blendcolor);
     icon->create();
     return icon;
@@ -726,6 +801,9 @@ FXbool loadAppIcons(FXApp* app, FXuint* iconpathstatus)
     // Colors for blending
     FXColor baseColor = app->getBaseColor();
     FXColor backColor = app->getBackColor();
+    recordBlends = true;
+    recordBase = baseColor;
+    recordBack = backColor;
 
     // Load icons and set the success flag
     FXbool firstpass = true;
@@ -889,6 +967,7 @@ load:
     success = ((minirestoreicon = xf_loadiconfile(app, iconpath, "minirestore.png", scalefrac, baseColor)) != NULL) & success;
     success = ((minihorzpanelsicon = xf_layouticon(app, LAYOUT_HORIZONTAL, 16 * scalefrac, baseColor)) != NULL) & success;
     success = ((minivertpanelsicon = xf_layouticon(app, LAYOUT_VERTICAL, 16 * scalefrac, baseColor)) != NULL) & success;
+    success = ((miniequalpanelsicon = xf_layouticon(app, LAYOUT_EQUAL, 16 * scalefrac, baseColor)) != NULL) & success;
     success = ((minitreeicon = xf_loadiconfile(app, iconpath, "minitree.png", scalefrac, baseColor)) != NULL) & success;
     success = ((miniplacesicon = xf_loadiconfile(app, iconpath, "miniplaces.png", scalefrac, baseColor)) != NULL) & success;
     success = ((miniupicon = xf_loadiconfile(app, iconpath, "miniup.png", scalefrac, baseColor)) != NULL) & success;
@@ -980,6 +1059,7 @@ load:
     minideviceunmounticon = makeDeviceIcon(app, DEVICE_SYMBOL_UNMOUNT, symbolSize, baseColor);
     minideviceejecticon = makeDeviceIcon(app, DEVICE_SYMBOL_EJECT, symbolSize, baseColor);
     success = minidevicemounticon && minideviceunmounticon && minideviceejecticon && success;
+    recordBlends = false;
 
     return success;
 }

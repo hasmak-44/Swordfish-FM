@@ -2082,6 +2082,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     iconthemecategory->appendItem(_("Built in"));
     iconthemecategory->appendItem(_("System"));
     iconthemecategory->appendItem(_("User"));
+    iconthemecategory->setNumVisible(4);
     iconthemecategory->setCurrentItem(0);
     new FXLabel(iconfilters, _("Search:"), NULL, JUSTIFY_LEFT);
     iconthemesearch = new FXTextField(iconfilters, 12, this, ID_ICON_THEME_FILTER, TEXTFIELD_NORMAL | LAYOUT_FILL_X);
