@@ -1,6 +1,6 @@
 # Portable Linux build
 
-Current latest release: **0.0.3** (`swordfish-0.0.3`), a stable release.
+Current latest release: **0.0.4** (`swordfish-0.0.4`), a stable release.
 Extract into a new folder and back up existing `portable-data` before
 migrating it. Release archives do not include a settings profile or test data.
 
@@ -56,19 +56,18 @@ optional customization. Existing settings are not treated as a first run.
 The Preferences button at the right of the menu bar opens the same settings
 dialog as **Edit > Preferences**.
 
-In unreleased post-0.0.4-beta2 test builds, **Edit > Undo/Redo** covers
-recorded renames and moves while the window remains open. Ctrl-Z and Ctrl-Y
-are the default shortcuts; Deselect All and Synchronize Panels use
-Ctrl-Shift-A and Ctrl-Shift-Y. Overwritten items cannot be recovered this way.
-See the manual for conflict handling and other limitations.
+In **Edit > Undo/Redo**, the 0.0.4 release covers recorded renames and moves
+while the window remains open. Ctrl-Z and Ctrl-Y are the default shortcuts;
+Deselect All and Synchronize Panels use Ctrl-Shift-A and Ctrl-Shift-Y.
+Overwritten items cannot be recovered this way. See the manual for conflict
+handling and other limitations.
 
-Other unpublished post-beta2 changes add independent 16/24/32 px icon sizes
+The 0.0.4 release also adds independent 16/24/32 px icon sizes
 for Main Toolbars, File Panels, and Tree/Places. File and Tree/Places context
 menus also offer those choices. File-pane zoom remains relative to its selected
 baseline, and the Custom Toolbar keeps its own size setting. A new profile uses
 24 px; an existing profile keeps its previous displayed size. Inline rename
-fields offer Cut, Copy, Paste, Cancel and Rename on right-click. These are test
-build changes, not a new release.
+fields offer Cut, Copy, Paste, Cancel and Rename on right-click.
 
 ## Theme Editor and Preferences
 
@@ -662,7 +661,7 @@ Run as Administrator is restricted to one program or script at a time and uses
 the system authentication service. Swordfish never collects or stores passwords
 and does not elevate the entire file-manager session.
 
-Pushing a release tag such as `swordfish-0.0.3` (or an older-style
+Pushing a release tag such as `swordfish-0.0.4` (or an older-style
 `swordfish-portable-*` / `SwordFish-Portable-*` tag) starts the
 `portable-release.yml` workflow. It builds the portable folder in the Debian
 10 container for amd64, i386, armhf and arm64 (armhf under QEMU emulation)
@@ -672,7 +671,8 @@ and, for each architecture `<arch>`, packages
 `swordfish-portable_<version>-1_<arch>.deb`, without `portable-data`. It also
 adds `Swordfish-FM-<version>-source.tar.gz` and
 `Swordfish-<version>-SHA256SUMS`. Releases up to 0.0.3 were amd64 only and
-had no architecture in their portable file names. A
+had no architecture in their portable file names; 0.0.4 adds armhf, arm64 and
+i386 builds with architecture suffixes. A
 `swordfish-<version>` tag must match the version in `configure.ac`.
 
 If the GitHub release does not exist yet, the workflow creates it, using the

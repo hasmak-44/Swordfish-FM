@@ -1,9 +1,38 @@
+Swordfish Portable 0.0.4 — 8 December 2026
+==========================================
+Latest stable release; replaces 0.0.3 as the recommended version. Portable ZIP,
+tar.gz and portable `.deb` packages are provided for amd64, i386, armhf and
+arm64. Extract the ZIP into a new folder and launch AppRun. Back up existing
+portable-data before transferring settings. Release archives contain no test
+settings.
+
+- Appearance > Icon Sizes offers separate 16/24/32 px settings for Main
+  Toolbars, File Panels, and Tree/Places. File Panels uses one baseline for
+  Details and Icons views; a new profile defaults to 24 px. Zoom remains
+  relative to that baseline.
+- Toolbar buttons now remain adjacent when their size is reduced after an
+  increase. Non-square toolbar and Tree/Places icons fit the selected footprint
+  without distortion.
+- Portable-data directories are private to the user (mode 0700), including on
+  existing portable profiles. Existing files are preserved.
+- Saved GVFS tabs no longer block window display with repeated synchronous
+  availability probes. Mount/Unmount retains an explicitly selected target
+  when focus moves to a file pane.
+- Inline rename fields offer Cut, Copy, Paste, Cancel and Rename on right-click.
+  Ctrl+wheel again adjusts file-pane zoom.
+- The portable `.deb` installs a user-owned portable copy. Apt package upgrades
+  replace the app files, while package removal deletes the copy and
+  `portable-data`; back up that folder before uninstalling. This release does
+  not provide an independent in-app self-updater.
+
+Validated with local GUI and model regressions, Debian 10/glibc 2.28 portable
+builds, and portable profile/startup checks. See CHANGELOG.md,
+PROJECT-HISTORY.md and Help > User Manual for details.
+
 Swordfish Portable 0.0.3 — 20 November 2026
 ==========================================
-Latest stable release; replaces 0.0.2 as the recommended version and includes
-0.0.3 beta 1 and beta 2. Extract into a new folder and launch AppRun. Back up
-existing portable-data before transferring settings. Release archives contain
-no test settings.
+Previous stable release; superseded by 0.0.4. Its contents and validation are
+preserved below for historical reference.
 
 - USB phones: Android (MTP) and iPhone/iPad (AFC) devices under Devices; the
   mount waits for the phone to be unlocked and access allowed, recovers when

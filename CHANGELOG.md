@@ -1,9 +1,10 @@
 # Swordfish FM portable changelog
 
-## Unreleased — post-0.0.4-beta2 test changes
+## swordfish-0.0.4 — 8 December 2026
 
-These are local test changes, not a published release. Back up `portable-data`
-and close older Swordfish windows before trying a different build.
+Stable release. Portable ZIP, tar.gz and portable `.deb` packages are provided
+for amd64, i386, armhf and arm64. Back up `portable-data` before transferring
+settings. Release archives do not include test profiles.
 
 - Replaced the old search window with an index-free, progressive filename
   search. It includes filters, excluded folders, saved searches and file actions
@@ -155,12 +156,25 @@ and close older Swordfish windows before trying a different build.
   no longer logs expected permission denials on inaccessible mounts.
 - Move to Trash on network shares and removable drives offers Cancel or
   Permanently Delete. Dragging between different GVFS shares defaults to Copy.
+- Main Toolbar size changes now relayout the dock immediately, keeping buttons
+  adjacent when shrinking after an increase. Appearance > Icon Sizes offers
+  independent 16/24/32 px choices for Main Toolbars, File Panels, and
+  Tree/Places; a new profile defaults to 24 px. Details and Icons views share
+  the File Panels baseline and zoom, and non-square icons preserve their
+  proportions within the selected footprint.
+- Portable-data directories are owner-only (`0700`) in newly built bundles.
+  AppRun also tightens existing managed directories without changing their
+  contents or chmodding through symlinked paths.
+- The portable `.deb` remains an installer for a user-owned copy, not an
+  independent in-app updater. Apt upgrades the package by replacing the copied
+  app files; removing the package deletes that copy and `portable-data`. Back
+  up the data folder before removing the package.
 
 ## swordfish-0.0.4-beta2 — 24 November 2026
 
 Second beta for testing. Portable ZIP, tar.gz and portable `.deb` packages
 are supplied for amd64, i386, armhf and arm64. Back up `portable-data` before
-trying the beta; 0.0.3 remains the latest stable release.
+trying the beta; at that time 0.0.3 was the latest stable release.
 
 ### Changes since 0.0.4 beta 1
 - Windows fit small screens such as 1024x600 netbooks, and the main toolbar
@@ -190,7 +204,7 @@ trying the beta; 0.0.3 remains the latest stable release.
 
 Beta release for testing. Portable ZIP, tar.gz and portable `.deb` packages
 are supplied for amd64, i386, armhf and arm64. Back up `portable-data` before
-trying the beta; 0.0.3 remains the latest stable release.
+trying the beta; at that time 0.0.3 was the latest stable release.
 
 ### Changes since 0.0.3
 - Copy and move operations have independent progress windows and continue
