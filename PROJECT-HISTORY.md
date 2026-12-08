@@ -6096,7 +6096,17 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
 - Startup timing with the user's portable profile still needs confirmation.
   The process-origin icon delay is open, as is a true empty-profile UI test of
   the 24 px startup defaults; the current portable first-launch test pre-seeds
-  settings to bypass the welcome flow. No release or tag is part of this work.
+  settings to bypass the welcome flow.
+- Feature changes were committed and pushed to `origin/portable-layout` as
+  `b95a1e2a652bf5595744d0dab6cbdf9310e31e95`. The amd64 portable test bundle
+  built successfully from that commit as
+  `build/Swordfish-Portable-test.20261208-b95a1e2a-amd64.tar.gz` (88,297,441
+  bytes; SHA-256
+  `f50a9cae58868c848c72e7f5ebbb1537fb12ac19d74cae0259691328ce38a56d`). The
+  archive and checksum are staged in `build/download/` and were served on
+  private Codespaces port 8765. The build artifacts and forwarded port are
+  workspace-local and are not part of the repository commit. No tag or release
+  was created.
 
 ## 4. The archive-command / false idle-timeout bug
 
