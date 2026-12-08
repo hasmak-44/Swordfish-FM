@@ -6125,7 +6125,13 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   chore, matching the neighboring Custom Actions regression and avoiding an
   intermittent placeholder-only assertion.
 - This follow-up is local work on `portable-layout` after `b95a1e2a`/`28773a3f`.
-  No new tag or release was created; a replacement test build is being prepared.
+  The correction is committed and pushed as `7d00bec3b86c3309ec8583b565af7e1c82171e81`.
+  Its amd64 portable test bundle is
+  `build/Swordfish-Portable-test.20261208-7d00bec3-amd64.tar.gz` (88,296,903
+  bytes; SHA-256
+  `53df77038d73e288a60d1574ec7c4d1a9ab3ef2ef316cda9c8567d7e37538397`). The
+  archive and checksum are served from `build/download/icon-fix-7d00bec3/` on
+  private Codespaces port 8765. No new tag or release was created.
 
 ## 4. The archive-command / false idle-timeout bug
 
