@@ -1,5 +1,12 @@
 # AGENTS.md
 
+## Session-start handover
+
+At the start of each Codespace session, read [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md)
+and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md). The handover
+file explains how to recover current branch state, build and test safely, preserve
+worktree changes, and leave the next session a useful update.
+
 ## Zero error tolerance policy
 
 Any error, bug, conflict, warning, failing or stale test, or other defect discovered during a session, no matter how small or harmless it seems, and whether or not it predates the session, must be addressed in that session unless the user says otherwise. Do not just note it as "pre-existing" or "unrelated" and move on: fix it, or, if a fix needs a decision from the user, raise it with them.

@@ -280,6 +280,7 @@ public:
     ~XFileExplorer();
     void saveConfig(FXbool restarting = false);
     void applyTheme(const Theme&, FXWindow* = NULL);
+    void setMainToolbarIconSize(FXint size);
 
     void openFiles(vector_FXString);
     long onSigHarvest(FXObject*, FXSelector, void*);

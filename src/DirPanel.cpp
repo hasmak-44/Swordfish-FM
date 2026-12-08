@@ -580,6 +580,10 @@ FXDEFMAP(DirPanel) DirPanelMap[] =
     FXMAPFUNC(SEL_COMMAND, DirPanel::ID_BOOKMARK_PROPERTIES, DirPanel::onCmdBookmarkProperties),
     FXMAPFUNC(SEL_COMMAND, DirPanel::ID_MODIFY_BOOKMARK, DirPanel::onCmdModifyBookmark),
     FXMAPFUNC(SEL_COMMAND, DirPanel::ID_REMOVE_BOOKMARK, DirPanel::onCmdRemoveBookmark),
+    FXMAPFUNCS(SEL_COMMAND, DirPanel::ID_TREE_ICON_SIZE_16, DirPanel::ID_TREE_ICON_SIZE_32,
+               DirPanel::onCmdTreeIconSize),
+    FXMAPFUNCS(SEL_UPDATE, DirPanel::ID_TREE_ICON_SIZE_16, DirPanel::ID_TREE_ICON_SIZE_32,
+               DirPanel::onUpdTreeIconSize),
     FXMAPFUNC(SEL_COMMAND, DirPanel::ID_MOVEUP_BOOKMARK, DirPanel::onCmdMoveUpBookmark),
     FXMAPFUNC(SEL_COMMAND, DirPanel::ID_MOVEDOWN_BOOKMARK, DirPanel::onCmdMoveDownBookmark),
     FXMAPFUNC(SEL_UPDATE, DirPanel::ID_MOVEUP_BOOKMARK, DirPanel::onUpdMoveUpBookmark),
@@ -1285,6 +1289,7 @@ long DirPanel::onSidebarPopup(FXObject*, FXSelector, void* ptr)
     {
         new FXMenuCommand(&menu, networkRefresh->getText(), minireloadicon, this, ID_REFRESH_NETWORK);
     }
+    appendTreeIconSizeMenu(&menu);
     xf_windowcolors(&menu);
     menu.create();
     sidebarPopupOpen = true;
@@ -3008,6 +3013,7 @@ long DirPanel::onCmdPopupMenuDirList(FXObject* sender, FXSelector sel, void* ptr
         new FXMenuCheck(menu, _("&Reverse Order"), dirlist, DirList::ID_SORT_REVERSE);
         new FXMenuCommand(menu, _("E&xpand Tree"), miniexptreeicon, this, DirPanel::ID_EXPANDTREE);
         new FXMenuCommand(menu, _("Collap&se Tree"), minicolltreeicon, this, DirPanel::ID_COLLAPSETREE);
+        appendTreeIconSizeMenu(menu);
     }
     else
     {
@@ -3023,6 +3029,7 @@ long DirPanel::onCmdPopupMenuDirList(FXObject* sender, FXSelector sel, void* ptr
         new FXMenuCheck(submenu, _("&Reverse Order"), dirlist, DirList::ID_SORT_REVERSE);
         new FXMenuCommand(submenu, _("E&xpand Tree"), miniexptreeicon, this, DirPanel::ID_EXPANDTREE);
         new FXMenuCommand(submenu, _("Collap&se Tree"), minicolltreeicon, this, DirPanel::ID_COLLAPSETREE);
+        appendTreeIconSizeMenu(submenu);
 
         new FXMenuCascade(menu, _("Pane&l"), NULL, submenu);
         new FXMenuSeparator(menu);
@@ -5657,12 +5664,54 @@ long DirPanel::onUpdUnmount(FXObject* sender, FXSelector sel, void*)
 FXString DirPanel::focusedDevice() const
 {
     SidebarItem* item = static_cast<SidebarItem*>(sidebar->getCurrentItem());
-    return sidebar->hasFocus() && item && item->kind == SidebarItem::DEVICE ? item->path : FXString::null;
+    return item && item->isSelected() && item->kind == SidebarItem::DEVICE ? item->path : FXString::null;
 }
 
 FXbool DirPanel::disconnectedDevice(const FXString& path) const
 {
     return mountslist && mountslist->disconnected(path);
+}
+
+
+void DirPanel::appendTreeIconSizeMenu(FXMenuPane* parent)
+{
+    FXMenuPane* sizes = new FXMenuPane(this);
+    new FXMenuRadio(sizes, _("16 px"), this, ID_TREE_ICON_SIZE_16);
+    new FXMenuRadio(sizes, _("24 px"), this, ID_TREE_ICON_SIZE_24);
+    new FXMenuRadio(sizes, _("32 px"), this, ID_TREE_ICON_SIZE_32);
+    new FXMenuCascade(parent, _("Tree and Places Icon Size"), minitreeicon, sizes);
+}
+
+
+long DirPanel::onCmdTreeIconSize(FXObject*, FXSelector sel, void*)
+{
+    const FXint size = 16 + (FXSELID(sel) - ID_TREE_ICON_SIZE_16) * 8;
+    getApp()->reg().writeIntEntry("SETTINGS", "treepaniconsize", size);
+    setIconSize(size);
+    return 1;
+}
+
+
+long DirPanel::onUpdTreeIconSize(FXObject* sender, FXSelector sel, void*)
+{
+    const FXint size = 16 + (FXSELID(sel) - ID_TREE_ICON_SIZE_16) * 8;
+    const FXbool checked = xf_toolbariconsize(getApp(), "treepaniconsize") == size;
+    sender->handle(this, FXSEL(SEL_COMMAND, checked ? ID_CHECK : ID_UNCHECK), NULL);
+    return 1;
+}
+
+
+void DirPanel::setIconSize(FXint size)
+{
+    size = size == 24 || size == 32 ? size : 16;
+    if (dirlist) dirlist->setIconSize(size);
+    SidebarTree::clearIconCache();
+    if (sidebar)
+    {
+        sidebar->recalc();
+        sidebar->update();
+    }
+    if (placesViewFrame) placesViewFrame->recalc();
 }
 
 void DirPanel::unmountedDevices(std::vector<FXString>& labels, std::vector<FXString>& devices)

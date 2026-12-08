@@ -15,6 +15,16 @@ and close older Swordfish windows before trying a different build.
   Normal logging or higher. Each launch records the time taken by the portable
   launcher, settings, icons, window construction, folders, restored tabs, theme
   and the first idle point, plus the first Ctrl+F search window.
+- Restored GVFS tabs defer synchronous path-availability checks during startup
+  restoration, avoiding repeated remote probes before the window is shown.
+  Device Mount/Unmount actions retain an explicitly selected target when focus
+  moves to a file pane. Inline rename fields now offer Cut, Copy, Paste, Cancel
+  and Rename on right-click, and Ctrl+wheel again adjusts file-pane zoom.
+- Added independent 16/24/32 px choices for Main Toolbars, File Panels, and
+  Tree/Places in Preferences, plus size choices in file and Tree/Places context
+  menus. File zoom remains relative to its selected baseline; Custom Toolbar
+  sizing remains separate. New profiles use a 24 px baseline while legacy
+  profiles preserve their prior visual size.
 - Appearance fixes: toolbar, layout and device icons are re-blended when the
   theme changes, so they no longer keep the previous theme's background; column
   sort arrows use the header text colour; tree lines stay visible on

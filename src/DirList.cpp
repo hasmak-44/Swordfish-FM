@@ -110,6 +110,13 @@ FXDEFMAP(DirList) DirListMap[] =
 FXIMPLEMENT(DirList, FXTreeList, DirListMap, ARRAYNUMBER(DirListMap))
 
 
+DirItem::~DirItem()
+{
+    delete scaledOpenIcon;
+    if (scaledClosedIcon != scaledOpenIcon) delete scaledClosedIcon;
+}
+
+
 // Construct
 DirList::DirList(FXWindow* focuswin, FXComposite* p, FXObject* tgt, FXSelector sel,
                  FXuint opts, int x, int y, int w, int h) :
@@ -128,6 +135,7 @@ DirList::DirList(FXWindow* focuswin, FXComposite* p, FXObject* tgt, FXSelector s
     counter = 0;
     prevSelItem = NULL;
     focuswindow = focuswin;
+    treeIconSize = xf_toolbariconsize(getApp(), "treepaniconsize");
 
 #if defined(linux)
 
@@ -1878,8 +1886,7 @@ void DirList::listRootItems()
     }
 
     // Update item information
-    item->openIcon = openicon;
-    item->closedIcon = closedicon;
+    setItemIcons(item, openicon, closedicon);
     item->size = 0L;
     item->assoc = fileassoc;
     item->date = 0;
@@ -1892,6 +1899,38 @@ void DirList::listRootItems()
 
     // Need to layout
     recalc();
+}
+
+
+void DirList::setItemIcons(DirItem* item, FXIcon* open, FXIcon* closed)
+{
+    delete item->scaledOpenIcon;
+    if (item->scaledClosedIcon != item->scaledOpenIcon) delete item->scaledClosedIcon;
+    item->baseOpenIcon = open;
+    item->baseClosedIcon = closed;
+    item->scaledOpenIcon = xf_toolbaricon(getApp(), open, treeIconSize);
+    item->scaledClosedIcon = xf_toolbaricon(getApp(), closed, treeIconSize);
+    item->openIcon = item->scaledOpenIcon ? item->scaledOpenIcon : open;
+    item->closedIcon = item->scaledClosedIcon ? item->scaledClosedIcon : closed;
+}
+
+
+void DirList::rescaleItems(DirItem* item)
+{
+    for (; item; item = item->link)
+    {
+        setItemIcons(item, item->baseOpenIcon, item->baseClosedIcon);
+        if (item->list) rescaleItems(item->list);
+    }
+}
+
+
+void DirList::setIconSize(FXint size)
+{
+    treeIconSize = size == 24 || size == 32 ? size : 16;
+    rescaleItems(list);
+    recalc();
+    update();
 }
 
 
@@ -2233,6 +2272,8 @@ fnd:
                 item->closedIcon = minifolderlinkicon;
                 item->openIcon = minifolderlinkicon;
             }
+
+            setItemIcons(item, item->openIcon, item->closedIcon);
 
             // Data used to update the tooltip
             item->tdata = item->label + "\t" + type + "\t" + mod + "\t" + usrid + "\t" + grpid + "\t" + perms + "\t" +

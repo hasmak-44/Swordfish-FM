@@ -91,24 +91,56 @@ static FXColor mutedDeviceText(FXColor foreground, FXColor background)
     return foreground;
 }
 
-static FXint sidebarIconWidth(const SidebarItem& item)
+namespace
+{
+std::map<std::pair<FXIcon*, FXint>, FXIcon*> sidebarScaledIcons;
+
+FXIcon* sidebarIcon(const SidebarItem& item, const FXTreeList* list, FXbool open)
+{
+    FXIcon* source = open ? item.getOpenIcon() : item.getClosedIcon();
+    if (!source) return NULL;
+    const FXint size = xf_toolbariconsize(list->getApp(), "treepaniconsize");
+    if (size <= 16) return source;
+    const std::pair<FXIcon*, FXint> key(source, size);
+    FXIcon*& scaled = sidebarScaledIcons[key];
+    if (!scaled) scaled = xf_toolbaricon(list->getApp(), source, size);
+    return scaled ? scaled : source;
+}
+}
+
+
+void SidebarTree::clearIconCache()
+{
+    for (const auto& entry : sidebarScaledIcons) delete entry.second;
+    sidebarScaledIcons.clear();
+}
+
+
+static FXint sidebarIconWidth(const SidebarItem& item, const FXTreeList* list)
+{
+    const FXIcon* open = sidebarIcon(item, list, true);
+    const FXIcon* closed = sidebarIcon(item, list, false);
+    return FXMAX(open ? open->getWidth() : 0, closed ? closed->getWidth() : 0);
+}
+
+static FXint sidebarIconHeight(const SidebarItem& item, const FXTreeList* list)
+{
+    const FXIcon* open = sidebarIcon(item, list, true);
+    const FXIcon* closed = sidebarIcon(item, list, false);
+    return FXMAX(open ? open->getHeight() : 0, closed ? closed->getHeight() : 0);
+}
+
+static FXint sidebarBaseIconWidth(const SidebarItem& item)
 {
     const FXIcon* open = item.getOpenIcon();
     const FXIcon* closed = item.getClosedIcon();
     return FXMAX(open ? open->getWidth() : 0, closed ? closed->getWidth() : 0);
 }
 
-static FXint sidebarIconHeight(const SidebarItem& item)
-{
-    const FXIcon* open = item.getOpenIcon();
-    const FXIcon* closed = item.getClosedIcon();
-    return FXMAX(open ? open->getHeight() : 0, closed ? closed->getHeight() : 0);
-}
-
 static FXbool sidebarStackIcon(const SidebarItem& item, const FXTreeList* list)
 {
     const FXint width = static_cast<const SidebarTree*>(list)->getWrapWidth();
-    return width >= 64 && width < 120 && sidebarIconWidth(item) > 0;
+    return width >= 64 && width < 120 && sidebarIconWidth(item, list) > 0;
 }
 
 static const FXint SIDEBAR_DEVICE_BUTTON_HEIGHT = 24;
@@ -172,7 +204,7 @@ FXint SidebarItem::textWidth(const FXTreeList* list) const
         if (deviceAction != NO_ACTION) right = viewport - 54;
         else if (canEject) right = viewport - 30;
     }
-    const FXint icon = sidebarIconWidth(*this);
+    const FXint icon = sidebarIconWidth(*this, list);
     return FXMAX(1, right - x - 4 - (icon && !sidebarStackIcon(*this, list) ? icon + 4 : 0));
 }
 
@@ -180,7 +212,7 @@ FXbool SidebarItem::separateDeviceButtons(const FXTreeList* list) const
 {
     const FXint viewport = static_cast<const SidebarTree*>(list)->getWrapWidth();
     if (viewport < 64 || (deviceAction == NO_ACTION && !canEject)) return false;
-    const FXint icon = sidebarIconWidth(*this);
+    const FXint icon = sidebarIconWidth(*this, list);
     const FXint reserved = deviceAction != NO_ACTION ? 50 : 26;
     return viewport - 8 - x - (icon ? icon + 4 : 0) - reserved < SIDEBAR_MIN_DEVICE_LABEL_WIDTH;
 }
@@ -218,11 +250,11 @@ FXint SidebarItem::getWidth(const FXTreeList* list) const
 {
     const std::vector<FXString>& lines = wrappedLines(list);
     if (lines.size() <= 1 && cachedText == label && !sidebarStackIcon(*this, list))
-        return FXTreeItem::getWidth(list);
+        return FXTreeItem::getWidth(list) + sidebarIconWidth(*this, list) - sidebarBaseIconWidth(*this);
     FXint width = 0;
     for (const FXString& line : lines)
         width = FXMAX(width, list->getFont()->getTextWidth(line.text(), line.length()));
-    const FXint icon = sidebarIconWidth(*this);
+    const FXint icon = sidebarIconWidth(*this, list);
     if (sidebarStackIcon(*this, list)) return 8 + FXMAX(width, icon);
     return 8 + width + (icon ? icon + 4 : 0);
 }
@@ -231,8 +263,9 @@ FXint SidebarItem::getHeight(const FXTreeList* list) const
 {
     const std::vector<FXString>& lines = wrappedLines(list);
     FXint height = FXTreeItem::getHeight(list);
+    height = FXMAX(height, sidebarIconHeight(*this, list) + 4);
     if (sidebarStackIcon(*this, list))
-        height = FXMAX(height, sidebarIconHeight(*this) + 6 +
+        height = FXMAX(height, sidebarIconHeight(*this, list) + 6 +
                               static_cast<FXint>(lines.size()) * list->getFont()->getFontHeight());
     else if (lines.size() > 1)
         height = FXMAX(height, 4 + static_cast<FXint>(lines.size()) * list->getFont()->getFontHeight());
@@ -265,7 +298,7 @@ static void drawUnmountedDevice(const SidebarItem& item, const FXTreeList* list,
 {
     // Match FOX tree-item spacing while keeping the item enabled and clickable.
     FXint labelX = x + 2;
-    FXIcon* image = item.isOpened() ? item.getOpenIcon() : item.getClosedIcon();
+    FXIcon* image = sidebarIcon(item, list, item.isOpened());
     if (image)
     {
         dc.drawIcon(image, labelX, y + (h - image->getHeight()) / 2);
@@ -310,12 +343,21 @@ void SidebarItem::draw(const FXTreeList* list, FXDC& dc, FXint x, FXint y, FXint
         if (((kind == DEVICE && deviceAction == MOUNT_DEVICE) || muted) && isEnabled())
             drawUnmountedDevice(*this, list, dc, x, y, contentHeight);
         else
+        {
+            SidebarItem* item = const_cast<SidebarItem*>(this);
+            FXIcon* originalOpen = item->openIcon;
+            FXIcon* originalClosed = item->closedIcon;
+            item->openIcon = sidebarIcon(*this, list, true);
+            item->closedIcon = sidebarIcon(*this, list, false);
             FXTreeItem::draw(list, dc, x, y, w, contentHeight);
+            item->openIcon = originalOpen;
+            item->closedIcon = originalClosed;
+        }
     }
     else
     {
         FXint labelX = x + 2;
-        FXIcon* icon = isOpened() ? getOpenIcon() : getClosedIcon();
+        FXIcon* icon = sidebarIcon(*this, list, isOpened());
         if (icon)
         {
             dc.drawIcon(icon, labelX, stacked ? y + 2 : y + (contentHeight - icon->getHeight()) / 2);
@@ -326,7 +368,7 @@ void SidebarItem::draw(const FXTreeList* list, FXDC& dc, FXint x, FXint y, FXint
         for (const FXString& line : lines)
             widest = FXMAX(widest, font->getTextWidth(line.text(), line.length()));
         const FXint textHeight = 4 + static_cast<FXint>(lines.size()) * font->getFontHeight();
-        const FXint labelY = stacked ? y + sidebarIconHeight(*this) + 2 : y + (contentHeight - textHeight) / 2;
+        const FXint labelY = stacked ? y + sidebarIconHeight(*this, list) + 2 : y + (contentHeight - textHeight) / 2;
         if (isSelected())
         {
             dc.setForeground(list->getSelBackColor());
@@ -371,8 +413,8 @@ FXint SidebarItem::hitItem(const FXTreeList* list, FXint px, FXint py) const
     const FXbool stacked = sidebarStackIcon(*this, list);
     if (!stacked && !separateDeviceButtons(list) && lines.size() <= 1 && height == FXTreeItem::getHeight(list))
         return FXTreeItem::hitItem(list, px, py);
-    const FXint iconWidth = sidebarIconWidth(*this);
-    const FXint iconHeight = sidebarIconHeight(*this);
+    const FXint iconWidth = sidebarIconWidth(*this, list);
+    const FXint iconHeight = sidebarIconHeight(*this, list);
     const FXint iconTop = stacked ? 2 : (height - iconHeight) / 2;
     if (px >= 2 && px < 2 + iconWidth && py >= iconTop && py < iconTop + iconHeight) return 1;
     FXint widest = 0;

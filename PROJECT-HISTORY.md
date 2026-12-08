@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 7 December 2026, through the startup, tab close and remote-copy
-refresh fixes (section 3.170).
+Last updated: 8 December 2026, through the Codespace handover and user-reported
+startup, mount, rename and icon-size fixes (section 3.175).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -6068,6 +6068,35 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   built before the spelling fix.
 - Committed as `48e1de6b` and `eddbcc0e` (single package); not published.
   Test set downloaded by the user. `packaging/deb-portable` kept as is.
+
+### 3.175. Startup, mount actions, inline rename and icon sizes (8 December 2026)
+
+- The user's `build/startup.log` entries at 11:43:06 show two launcher starts
+  stalled in `tabs-restored` for 25.7 s and 40.9 s. Icon loading took 148 ms
+  and 192 ms, respectively; Custom Actions took 0.96 s and 1.09 s. Restored
+  GVFS tabs now defer synchronous path-availability probes during restore. The
+  focused tab-restore regression passes. Later process-origin starts in the
+  same log still spend 1.98-3.18 s loading icons and about 0.94 s building
+  Custom Actions; this separate restart cost remains unresolved.
+- Mount/Unmount target selection now follows an explicitly selected device row
+  when focus moves to a file pane, while no-selection and protected-root cases
+  remain disabled. Inline rename now offers Cut, Copy, Paste, Cancel and Rename
+  on right-click; Ctrl+wheel again adjusts file-pane zoom.
+- Appearance preferences now set Main Toolbars, File Panels, and Tree/Places
+  independently to 16, 24 or 32 px. Custom Toolbar sizing remains separate.
+  File-pane zoom is relative to its selected baseline and Reset returns to that
+  baseline. New profiles use 24 px; legacy profiles retain their prior visual
+  size through a 32 px baseline. File-pane and Tree/Places context menus expose
+  the same size choices and update their checked states.
+- Passing: full search-window regression (exit 0), focused icon-size and
+  context-menu checks, Main Toolbar UI regression, Theme Workflow (29 checks),
+  and folder/device regression (66 checks). Native `swordfish` target reports
+  no warnings/errors. A combined folder/device and toolbar wrapper exceeded its
+  time limit; both suites passed when run separately.
+- Startup timing with the user's portable profile still needs confirmation.
+  The process-origin icon delay is open, as is a true empty-profile UI test of
+  the 24 px startup defaults; the current portable first-launch test pre-seeds
+  settings to bypass the welcome flow. No release or tag is part of this work.
 
 ## 4. The archive-command / false idle-timeout bug
 

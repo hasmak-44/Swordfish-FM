@@ -260,6 +260,7 @@ public:
     long onCmdView(FXObject*, FXSelector, void*);
     long onUpdView(FXObject*, FXSelector, void*);
     long onCmdZoom(FXObject*, FXSelector, void*);
+    long onMouseWheel(FXObject*, FXSelector, void*);
     long onUpdZoom(FXObject*, FXSelector, void*);
     StringList* backhist = NULL;                        // Back history
     StringList* forwardhist = NULL;                     // Forward history
@@ -402,6 +403,7 @@ public:
     static FXuint getFolderSizeMode(FXApp* app);
     static void setFolderSizeMode(FXApp* app, FXuint mode);
     static void setIconThumbnails(FXApp* app, FXbool show);
+    static void refreshIconSizes(FXApp* app);
 
 public:
     static FXbool compareParents(const IconItem*&, const IconItem*&, int&);

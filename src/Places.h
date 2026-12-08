@@ -81,6 +81,7 @@ public:
     SidebarItem* deviceButtonAt(FXint x, FXint y) const;
     SidebarItem::DeviceAction deviceActionAt(FXint x, FXint y) const;
     FXSelector deviceActionSelector = 0;
+    static void clearIconCache();
     enum { ID_REMOTE_CHANGED = FXTreeList::ID_LAST };
     ~SidebarTree();
     long onDNDEnter(FXObject*, FXSelector, void*);

@@ -216,6 +216,10 @@ FXDEFMAP(FilePanel) FilePanelMap[] =
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_SHOW_THUMBNAILS, FilePanel::onCmdShow),
     FXMAPFUNCS(SEL_COMMAND, FilePanel::ID_ZOOM_OUT, FilePanel::ID_ZOOM_RESET, FilePanel::onCmdZoom),
     FXMAPFUNCS(SEL_UPDATE, FilePanel::ID_ZOOM_OUT, FilePanel::ID_ZOOM_RESET, FilePanel::onUpdZoom),
+    FXMAPFUNCS(SEL_COMMAND, FilePanel::ID_FILE_ICON_SIZE_16, FilePanel::ID_FILE_ICON_SIZE_32,
+               FilePanel::onCmdFileIconSize),
+    FXMAPFUNCS(SEL_UPDATE, FilePanel::ID_FILE_ICON_SIZE_16, FilePanel::ID_FILE_ICON_SIZE_32,
+               FilePanel::onUpdFileIconSize),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_TOGGLE_HIDDEN, FilePanel::onCmdToggleHidden),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_TOGGLE_THUMBNAILS, FilePanel::onCmdToggleThumbnails),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_SELECT_ALL, FilePanel::onCmdSelect),
@@ -7243,6 +7247,16 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         new FXMenuCommand(scriptsmenu, _("&Go to Script Folder"), minigotodiricon, this, FilePanel::ID_GO_SCRIPTDIR);
     };
 
+    auto appendFileIconSizeMenu = [&](FXMenuPane* parent)
+    {
+        FXMenuPane* sizes = new FXMenuPane(this);
+        ownedPanes.push_back(sizes);
+        new FXMenuRadio(sizes, _("16 px"), current, ID_FILE_ICON_SIZE_16);
+        new FXMenuRadio(sizes, _("24 px"), current, ID_FILE_ICON_SIZE_24);
+        new FXMenuRadio(sizes, _("32 px"), current, ID_FILE_ICON_SIZE_32);
+        new FXMenuCascade(parent, _("File Pane Icon Size"), minibigiconsicon, sizes);
+    };
+
     // Find if both selected items have the same file type
     // This is used to enable / disable compare menu item
     if (num == 2)
@@ -7291,6 +7305,7 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         new FXMenuCommand(menu, _("Zoom &Out"), minizoomouticon, current->list, FileList::ID_ZOOM_OUT);
         new FXMenuCommand(menu, _("Zoom &In"), minizoominicon, current->list, FileList::ID_ZOOM_IN);
         new FXMenuCommand(menu, _("&Reset Zoom"), minizoom100icon, current->list, FileList::ID_ZOOM_RESET);
+        appendFileIconSizeMenu(menu);
         new FXMenuSeparator(menu);
         ownedPanes.push_back(appendFileSortMenu(this, menu, current->list));
         FileList::appendFolderSizeMenu(this, menu, current->list);
@@ -7328,6 +7343,7 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         new FXMenuCommand(submenu, _("Zoom &Out"), minizoomouticon, current->list, FileList::ID_ZOOM_OUT);
         new FXMenuCommand(submenu, _("Zoom &In"), minizoominicon, current->list, FileList::ID_ZOOM_IN);
         new FXMenuCommand(submenu, _("&Reset Zoom"), minizoom100icon, current->list, FileList::ID_ZOOM_RESET);
+        appendFileIconSizeMenu(submenu);
         new FXMenuSeparator(submenu);
         ownedPanes.push_back(appendFileSortMenu(this, submenu, current->list));
         FileList::appendFolderSizeMenu(this, submenu, current->list);
@@ -8761,6 +8777,22 @@ long FilePanel::onUpdZoom(FXObject* sender, FXSelector sel, void* ptr)
 {
     FXuint command = FileList::ID_ZOOM_OUT + FXSELID(sel) - ID_ZOOM_OUT;
     return current->list->handle(sender, FXSEL(SEL_UPDATE, command), ptr);
+}
+
+long FilePanel::onCmdFileIconSize(FXObject*, FXSelector sel, void*)
+{
+    const FXint size = 16 + (FXSELID(sel) - ID_FILE_ICON_SIZE_16) * 8;
+    getApp()->reg().writeIntEntry("SETTINGS", "filepaneliconsize", size);
+    FileList::refreshIconSizes(getApp());
+    return 1;
+}
+
+long FilePanel::onUpdFileIconSize(FXObject* sender, FXSelector sel, void*)
+{
+    const FXint size = 16 + (FXSELID(sel) - ID_FILE_ICON_SIZE_16) * 8;
+    const FXbool checked = xf_toolbariconsize(getApp(), "filepaneliconsize") == size;
+    sender->handle(this, FXSEL(SEL_COMMAND, checked ? ID_CHECK : ID_UNCHECK), NULL);
+    return 1;
 }
 
 // Handle toggle hidden command

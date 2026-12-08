@@ -248,6 +248,9 @@ public:
         ID_ZOOM_OUT,
         ID_ZOOM_IN,
         ID_ZOOM_RESET,
+        ID_FILE_ICON_SIZE_16,
+        ID_FILE_ICON_SIZE_24,
+        ID_FILE_ICON_SIZE_32,
         ID_MEDIA_DOWNLOAD,
         ID_MEDIA_PLAY,
         ID_MEDIA_PLAY_WITH,
@@ -263,6 +266,8 @@ public:
 public:
     long onCmdZoom(FXObject*, FXSelector, void*);
     long onUpdZoom(FXObject*, FXSelector, void*);
+    long onCmdFileIconSize(FXObject*, FXSelector, void*);
+    long onUpdFileIconSize(FXObject*, FXSelector, void*);
     long onCmdCreateArchiveFromDrop(FXObject*, FXSelector, void*);
     long onCmdExtractArchiveFromDrop(FXObject*, FXSelector, void*);
     long onArchiveFailed(FXObject*, FXSelector, void*);

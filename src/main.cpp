@@ -564,6 +564,12 @@ int main(int argc, char* argv[])
     }
     // Read registry thru foxhacks
     application->reg().read();
+    if (firstRun)
+    {
+        application->reg().writeIntEntry("SETTINGS", "maintoolbariconsize", 24);
+        application->reg().writeIntEntry("SETTINGS", "filepaneliconsize", 24);
+        application->reg().writeIntEntry("SETTINGS", "treepaniconsize", 24);
+    }
     appLogSetLevel(application->reg().readUnsignedEntry("OPTIONS", "log_level", APP_LOG_LEVEL_NORMAL));
     appStartupMark("settings-read");
 

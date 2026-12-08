@@ -2675,6 +2675,7 @@ int main(int argc, char** argv)
     assert(xf_gvfsmounturi(gvfsBase + "afc:host=00008020-001C2D1234567890,port=3") ==
            "afc://00008020-001C2D1234567890:3/");
     assert(xf_gvfsmounturi(gvfsBase + "smb-share:share=data").empty());
+        navigation->killSelection();
     const FXString beforeDeviceControls = sharePanel->getDirectory();
     sharePanel->setDirectory(simulatedMount);
     sharePanel->getList()->setFocus();
@@ -2702,8 +2703,11 @@ int main(int argc, char** argv)
                                                SidebarItem::DEVICE, "/dev/test-usb1");
     navigation->appendItem(navigation->getFirstItem(), unmountedUsb);
     navigation->setCurrentItem(unmountedUsb);
+    navigation->selectItem(unmountedUsb);
     navigation->setFocus();
     assert(panel->focusedDevice() == "/dev/test-usb1");
+    navigation->killFocus();
+    assert(!navigation->hasFocus() && panel->focusedDevice() == "/dev/test-usb1");
     sharePanel->onUpdMount(&mountControl, FXSEL(SEL_UPDATE, FilePanel::ID_MOUNT), NULL);
     sharePanel->onUpdUnmount(&unmountControl, FXSEL(SEL_UPDATE, FilePanel::ID_UMOUNT), NULL);
     assert(mountControl.isEnabled() && !unmountControl.isEnabled());
@@ -2714,6 +2718,7 @@ int main(int argc, char** argv)
     panel->handle(&ejectControl, FXSEL(SEL_UPDATE, DirPanel::ID_EJECT), NULL);
     assert(!ejectControl.isEnabled());
     navigation->removeItem(unmountedUsb);
+    navigation->killSelection();
     sharePanel->getList()->setFocus();
     sharePanel->setDirectory(beforeDeviceControls);
     puts("PASS: no selection disables Mount/Unmount, including Home and GVFS; explicit device selection works; root and Home are protected");

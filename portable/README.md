@@ -62,6 +62,14 @@ are the default shortcuts; Deselect All and Synchronize Panels use
 Ctrl-Shift-A and Ctrl-Shift-Y. Overwritten items cannot be recovered this way.
 See the manual for conflict handling and other limitations.
 
+Other unpublished post-beta2 changes add independent 16/24/32 px icon sizes
+for Main Toolbars, File Panels, and Tree/Places. File and Tree/Places context
+menus also offer those choices. File-pane zoom remains relative to its selected
+baseline, and the Custom Toolbar keeps its own size setting. A new profile uses
+24 px; an existing profile keeps its previous displayed size. Inline rename
+fields offer Cut, Copy, Paste, Cancel and Rename on right-click. These are test
+build changes, not a new release.
+
 ## Theme Editor and Preferences
 
 Preferences shows scrolling categories on the left and the selected category's

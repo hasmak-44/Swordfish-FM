@@ -1166,6 +1166,8 @@ FXDEFMAP(IconList) IconListMap[] =
     FXMAPFUNC(SEL_UPDATE, IconList::ID_AUTOSIZE, IconList::onUpdToggleAutosize),
     FXMAPFUNC(SEL_COMMAND, IconList::ID_HEADER_CHANGE, IconList::onCmdHeaderClicked),
     FXMAPFUNC(SEL_COMMAND, IconList::ID_INLINE_EDITOR, IconList::onInlineEditorCommand),
+    FXMAPFUNC(SEL_RIGHTBUTTONRELEASE, IconList::ID_INLINE_EDITOR, IconList::onInlineEditorPopupMenu),
+    FXMAPFUNC(SEL_COMMAND, IconList::ID_INLINE_CANCEL, IconList::onInlineEditorCancelCommand),
     FXMAPFUNC(SEL_KEYPRESS, IconList::ID_INLINE_EDITOR, IconList::onInlineEditorKeyPress),
     FXMAPFUNC(SEL_FOCUSOUT, IconList::ID_INLINE_EDITOR, IconList::onInlineEditorFocusOut),
     FXMAPFUNC(SEL_CHORE, IconList::ID_INLINE_COMMIT, IconList::onInlineEditorChore),
@@ -5473,6 +5475,44 @@ long IconList::onInlineEditorCommand(FXObject*, FXSelector, void*)
 }
 
 
+long IconList::onInlineEditorPopupMenu(FXObject*, FXSelector, void* ptr)
+{
+    if (!isInlineEditing() || !inlineEditor)
+    {
+        return 0;
+    }
+
+    FXEvent* event = (FXEvent*)ptr;
+    getApp()->removeChore(this, ID_INLINE_COMMIT);
+    inlinePopupActive = true;
+
+    FXMenuPane menu(this);
+    new FXMenuCommand(&menu, _("C&ut"), minicuticon, inlineEditor, FXTextField::ID_CUT_SEL);
+    new FXMenuCommand(&menu, _("&Copy"), minicopyicon, inlineEditor, FXTextField::ID_COPY_SEL);
+    new FXMenuCommand(&menu, _("&Paste"), minipasteicon, inlineEditor, FXTextField::ID_PASTE_SEL);
+    new FXMenuSeparator(&menu);
+    new FXMenuCommand(&menu, _("Cancel"), NULL, this, ID_INLINE_CANCEL);
+    new FXMenuCommand(&menu, _("Rename"), minirenameicon, this, ID_INLINE_EDITOR);
+    menu.create();
+    menu.popup(NULL, event->root_x, event->root_y);
+    getApp()->runModalWhileShown(&menu);
+
+    inlinePopupActive = false;
+    if (isInlineEditing())
+    {
+        inlineEditor->setFocus();
+    }
+    return 1;
+}
+
+
+long IconList::onInlineEditorCancelCommand(FXObject*, FXSelector, void*)
+{
+    endInlineEdit(false);
+    return 1;
+}
+
+
 // Escape cancels inline editing
 long IconList::onInlineEditorKeyPress(FXObject*, FXSelector, void* ptr)
 {
@@ -5489,7 +5529,7 @@ long IconList::onInlineEditorKeyPress(FXObject*, FXSelector, void* ptr)
 // The editor lost the focus: commit once the focus has settled elsewhere
 long IconList::onInlineEditorFocusOut(FXObject*, FXSelector, void*)
 {
-    if (isInlineEditing() && !inlineClosing)
+    if (isInlineEditing() && !inlineClosing && !inlinePopupActive)
     {
         getApp()->addChore(this, ID_INLINE_COMMIT);
     }
@@ -5499,6 +5539,10 @@ long IconList::onInlineEditorFocusOut(FXObject*, FXSelector, void*)
 
 long IconList::onInlineEditorChore(FXObject*, FXSelector sel, void*)
 {
+    if (inlinePopupActive)
+    {
+        return 1;
+    }
     if (FXSELID(sel) == ID_INLINE_CANCEL)
     {
         endInlineEdit(false);

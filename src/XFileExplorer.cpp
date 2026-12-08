@@ -119,6 +119,8 @@ class MainToolBar : public ThemeToolBar
     {
         FXWindow* button;
         FXWindow* item;
+        FXIcon* originalIcon;
+        FXIcon* scaledIcon;
         bool separator;
     };
     std::vector<Entry> entries;
@@ -169,6 +171,14 @@ public:
 
     ~MainToolBar()
     {
+        for (Entry& entry : entries)
+        {
+            if (!entry.scaledIcon) continue;
+            if (FXButton* button = dynamic_cast<FXButton*>(entry.button)) button->setIcon(entry.originalIcon);
+            if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(entry.item))
+                command->setIcon(entry.originalIcon);
+            delete entry.scaledIcon;
+        }
         delete overflow;
         delete menu;
     }
@@ -203,11 +213,28 @@ public:
             }
             else if (dynamic_cast<FXVerticalSeparator*>(child))
                 item = new FXMenuSeparator(menu);
-            entries.push_back({child, item, !button && !arrow});
+            const bool hasOverflowIcon = button && !dynamic_cast<FXMenuRadio*>(item);
+            entries.push_back({child, item, hasOverflowIcon ? button->getIcon() : NULL, NULL, !button && !arrow});
         }
         overflow = new FXMenuButton(this, ">>\t" + FXString(_("More toolbar commands")), NULL, menu,
                                    MENUBUTTON_DOWN | BUTTON_TOOLBAR | FRAME_NONE | LAYOUT_CENTER_Y);
         overflow->hide();
+    }
+
+    void setIconSize(FXint size)
+    {
+        size = size == 24 || size == 32 ? size : 16;
+        for (Entry& entry : entries)
+        {
+            if (!entry.originalIcon) continue;
+            delete entry.scaledIcon;
+            entry.scaledIcon = xf_toolbaricon(getApp(), entry.originalIcon, size);
+            FXIcon* icon = entry.scaledIcon ? entry.scaledIcon : entry.originalIcon;
+            if (FXButton* button = dynamic_cast<FXButton*>(entry.button)) button->setIcon(icon);
+            if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(entry.item)) command->setIcon(icon);
+        }
+        recalc();
+        if (getParent()) getParent()->recalc();
     }
 
     FXint getDefaultWidth() override
@@ -360,6 +387,15 @@ FXDEFMAP(MainToolBar) MainToolBarMap[] =
     FXMAPFUNCS(SEL_UPDATE, MainToolBar::ID_COMMAND, MainToolBar::ID_LAST - 1, MainToolBar::onUpdate)
 };
 FXIMPLEMENT(MainToolBar, ThemeToolBar, MainToolBarMap, ARRAYNUMBER(MainToolBarMap))
+
+
+void XFileExplorer::setMainToolbarIconSize(FXint size)
+{
+    if (generaltoolbar) static_cast<MainToolBar*>(generaltoolbar)->setIconSize(size);
+    if (toolstoolbar) static_cast<MainToolBar*>(toolstoolbar)->setIconSize(size);
+    if (paneltoolbar) static_cast<MainToolBar*>(paneltoolbar)->setIconSize(size);
+    recalc();
+}
 
 // Helper function to draw a toolbar separator
 static void toolbarSeparator(FXToolBar* tb)
@@ -1824,6 +1860,7 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     static_cast<MainToolBar*>(generaltoolbar)->initialize();
     static_cast<MainToolBar*>(toolstoolbar)->initialize();
     static_cast<MainToolBar*>(paneltoolbar)->initialize(true);
+    setMainToolbarIconSize(xf_toolbariconsize(getApp(), "maintoolbariconsize"));
 
     // Edit the current panel's path
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "clear_address", "Ctrl-L");
@@ -4068,6 +4105,8 @@ void XFileExplorer::applyTheme(const Theme& theme, FXWindow* subtree)
         getApp()->setHiliteColor(makeHiliteColor(getApp()->getBaseColor()));
         getApp()->setShadowColor(makeShadowColor(getApp()->getBaseColor()));
         xf_reblendicons(getApp()->getBaseColor(), getApp()->getBackColor());
+        setMainToolbarIconSize(xf_toolbariconsize(getApp(), "maintoolbariconsize"));
+        if (dirpanel) dirpanel->setIconSize(xf_toolbariconsize(getApp(), "treepaniconsize"));
         listbackcolor = theme.colorFor("list", "background");
         listforecolor = theme.colorFor("list", "foreground");
         highlightcolor = theme.colorFor("list", "alternate");

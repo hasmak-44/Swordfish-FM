@@ -223,6 +223,9 @@ public:
         ID_SIDEBAR_PRINTER_SETTINGS,
         ID_SIDEBAR_RENAME_GROUP,
         ID_SIDEBAR_REMOVE_GROUP,
+        ID_TREE_ICON_SIZE_16,
+        ID_TREE_ICON_SIZE_24,
+        ID_TREE_ICON_SIZE_32,
         ID_LAST,
     };
     long exploreUp(DirItem* item, const DirItem* rootitem, const int task);
@@ -249,6 +252,9 @@ public:
     long onSidebarTabGroup(FXObject*, FXSelector, void*);
     long onUpdToggleHidden(FXObject*, FXSelector, void*);
     long onCmdPopupMenuDirList(FXObject*, FXSelector, void*);
+    void appendTreeIconSizeMenu(FXMenuPane*);
+    long onCmdTreeIconSize(FXObject*, FXSelector, void*);
+    long onUpdTreeIconSize(FXObject*, FXSelector, void*);
     long onExpandTree(FXObject*, FXSelector, void*);
     long onCollapseTree(FXObject*, FXSelector, void*);
     long onCmdProperties(FXObject*, FXSelector, void*);
@@ -429,6 +435,8 @@ public:
     {
         return dirlist;
     }
+
+    void setIconSize(FXint size);
 
 #if defined(linux)
     // Force devices refresh

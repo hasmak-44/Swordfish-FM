@@ -283,6 +283,7 @@ protected:
     int inlineIndex = -1;
     int inlineCommitIndex = -1;                     // Item whose new name is being committed
     FXbool inlineClosing = false;
+    FXbool inlinePopupActive = false;
 
     // Optional theme background effect (gradient, pattern and/or texture), cached per window size.
     // Layers: 0 plain, 1 alternate row, 2 sorted column, 3 sorted column on an alternate row.
@@ -385,6 +386,8 @@ public:
     long onCmdHeaderClicked(FXObject*, FXSelector, void*);
     long onCmdReturnKeyPressed(FXObject*, FXSelector, void*);
     long onInlineEditorCommand(FXObject*, FXSelector, void*);
+    long onInlineEditorPopupMenu(FXObject*, FXSelector, void*);
+    long onInlineEditorCancelCommand(FXObject*, FXSelector, void*);
     long onInlineEditorKeyPress(FXObject*, FXSelector, void*);
     long onInlineEditorFocusOut(FXObject*, FXSelector, void*);
     long onInlineEditorChore(FXObject*, FXSelector, void*);

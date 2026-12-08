@@ -2024,6 +2024,62 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
 
     // Icon size and labels of the custom actions toolbar; the built-in toolbars keep the theme look
     FXVerticalFrame* toolbarPage = addPage(APPEARANCE, _("Toolbar"));
+    const char* toolbariconlabels[] = { _("16 px"), _("24 px"), _("32 px") };
+    FXGroupBox* maintoolbaricons = new FXGroupBox(toolbarPage, _("Main Toolbars"),
+                                                  GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    FXMatrix* maintoolbarmatrix = new FXMatrix(maintoolbaricons, 2, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP);
+    new FXLabel(maintoolbarmatrix, _("Icon size:") + FXString(" "), NULL,
+                JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
+    FXHorizontalFrame* maintoolbariconrow = new FXHorizontalFrame(maintoolbarmatrix, FRAME_NONE | LAYOUT_FILL_ROW,
+                                                                   0, 0, 0, 0, 0, 0, 0, 0);
+    maintoolbariconsize = xf_toolbariconsize(getApp(), "maintoolbariconsize");
+    maintoolbariconsizetarget.connect(maintoolbariconsize);
+    for (FXint i = 0; i < 3; ++i)
+    {
+        maintoolbariconsizebuttons[i] = new FXRadioButton(maintoolbariconrow, toolbariconlabels[i],
+                                                          &maintoolbariconsizetarget,
+                                                          FXDataTarget::ID_OPTION + 16 + i * 8);
+        maintoolbariconsizebuttons[i]->setCheck(maintoolbariconsize == 16 + i * 8);
+    }
+    new FXLabel(maintoolbarmatrix, _("Applies to General, Tools and Panel toolbars.") , NULL,
+                JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
+
+    FXGroupBox* filepanelicons = new FXGroupBox(toolbarPage, _("File Panels"),
+                                                GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    FXMatrix* filepanelmatrix = new FXMatrix(filepanelicons, 2, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP);
+    new FXLabel(filepanelmatrix, _("Base icon size:") + FXString(" "), NULL,
+                JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
+    FXHorizontalFrame* filepaneliconrow = new FXHorizontalFrame(filepanelmatrix, FRAME_NONE | LAYOUT_FILL_ROW,
+                                                                 0, 0, 0, 0, 0, 0, 0, 0);
+    filepaneliconsize = xf_toolbariconsize(getApp(), "filepaneliconsize");
+    filepaneliconsizetarget.connect(filepaneliconsize);
+    for (FXint i = 0; i < 3; ++i)
+    {
+        filepaneliconsizebuttons[i] = new FXRadioButton(filepaneliconrow, toolbariconlabels[i],
+                                                        &filepaneliconsizetarget,
+                                                        FXDataTarget::ID_OPTION + 16 + i * 8);
+        filepaneliconsizebuttons[i]->setCheck(filepaneliconsize == 16 + i * 8);
+    }
+    new FXLabel(filepanelmatrix, _("Both panes; zoom remains relative to this size.") , NULL,
+                JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
+
+    FXGroupBox* treeicons = new FXGroupBox(toolbarPage, _("Tree and Places"),
+                                           GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    FXMatrix* treematrix = new FXMatrix(treeicons, 2, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP);
+    new FXLabel(treematrix, _("Icon size:") + FXString(" "), NULL,
+                JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
+    FXHorizontalFrame* treeiconrow = new FXHorizontalFrame(treematrix, FRAME_NONE | LAYOUT_FILL_ROW,
+                                                            0, 0, 0, 0, 0, 0, 0, 0);
+    treepaniconsize = xf_toolbariconsize(getApp(), "treepaniconsize");
+    treepaniconsizetarget.connect(treepaniconsize);
+    for (FXint i = 0; i < 3; ++i)
+    {
+        treepaniconsizebuttons[i] = new FXRadioButton(treeiconrow, toolbariconlabels[i],
+                                                     &treepaniconsizetarget,
+                                                     FXDataTarget::ID_OPTION + 16 + i * 8);
+        treepaniconsizebuttons[i]->setCheck(treepaniconsize == 16 + i * 8);
+    }
+
     FXGroupBox* toolbaricons = new FXGroupBox(toolbarPage, _("Custom Tool Bar"),
                                               GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
     FXMatrix* toolbarmatrix = new FXMatrix(toolbaricons, 2, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP);
@@ -2033,7 +2089,6 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
                                                                0, 0, 0, 0, 0, 0, 0, 0);
     customtoolbariconsize = xf_toolbariconsize(getApp(), "customtoolbariconsize");
     customtoolbariconsizetarget.connect(customtoolbariconsize);
-    const char* toolbariconlabels[] = { _("16 px"), _("24 px"), _("32 px") };
     for (FXint i = 0; i < 3; ++i)
     {
         customtoolbariconsizebuttons[i] = new FXRadioButton(toolbariconrow, toolbariconlabels[i],
@@ -4827,6 +4882,22 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
         }
     }
 
+    if (maintoolbariconsize != xf_toolbariconsize(getApp(), "maintoolbariconsize"))
+    {
+        getApp()->reg().writeIntEntry("SETTINGS", "maintoolbariconsize", maintoolbariconsize);
+        static_cast<XFileExplorer*>(mainWindow)->setMainToolbarIconSize(maintoolbariconsize);
+    }
+    if (filepaneliconsize != xf_toolbariconsize(getApp(), "filepaneliconsize"))
+    {
+        getApp()->reg().writeIntEntry("SETTINGS", "filepaneliconsize", filepaneliconsize);
+        FileList::refreshIconSizes(getApp());
+    }
+    if (treepaniconsize != xf_toolbariconsize(getApp(), "treepaniconsize"))
+    {
+        getApp()->reg().writeIntEntry("SETTINGS", "treepaniconsize", treepaniconsize);
+        static_cast<XFileExplorer*>(mainWindow)->getDirPanel()->setIconSize(treepaniconsize);
+    }
+
     if (dirpanel_mode != dirpanel_mode_prev)
     {
         restart_dirpanel_mode = true;
@@ -5054,6 +5125,15 @@ long PreferencesBox::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
 // Execute dialog box modally
 FXuint PreferencesBox::execute(FXuint placement)
 {
+    maintoolbariconsize = xf_toolbariconsize(getApp(), "maintoolbariconsize");
+    filepaneliconsize = xf_toolbariconsize(getApp(), "filepaneliconsize");
+    treepaniconsize = xf_toolbariconsize(getApp(), "treepaniconsize");
+    for (FXint i = 0; i < 3; ++i)
+    {
+        maintoolbariconsizebuttons[i]->setCheck(maintoolbariconsize == 16 + i * 8);
+        filepaneliconsizebuttons[i]->setCheck(filepaneliconsize == 16 + i * 8);
+        treepaniconsizebuttons[i]->setCheck(treepaniconsize == 16 + i * 8);
+    }
     // Show the saved toolbar icon size (also discards a choice from a cancelled session)
     customtoolbariconsize = xf_toolbariconsize(getApp(), "customtoolbariconsize");
     for (FXint i = 0; i < 3; ++i)

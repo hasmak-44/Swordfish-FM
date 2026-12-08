@@ -1,7 +1,6 @@
 #include "config.h"
 #include "Theme.h"
 #include "i18n.h"
-
 #include "AppLogger.h"
 #include "DragPreview.h"
 #include "TabButtons.h"
@@ -15,9 +14,11 @@
 
 extern FXString homedir;
 
-static FXbool tabPathAvailable(const FXString& path)
+static FXbool tabPathAvailable(const FXString& path, FXbool deferRemoteProbe = false)
 {
     if (RemoteDirectory::isServer(path)) return true;
+    const FXString gvfsPrefix = "/run/user/" + FXStringVal(FXSystem::user()) + "/gvfs/";
+    if (deferRemoteProbe && path.left(gvfsPrefix.length()) == gvfsPrefix) return true;
     if (ArchiveDirectory::handles(path)) return ArchiveDirectory::exists(path);
     return xf_isdirectory(path) && xf_isreadexecutable(path);
 }
@@ -637,7 +638,7 @@ void TabButtons::setTabColor(int index, FXColor color)
     tabButtons[index]->getParent()->setBackColor(color);
     tabButtons[index]->setBackColor(color);
     closeButtons[index]->setBackColor(color);
-    tabButtons[index]->setTextColor(!tabPathAvailable(tabPaths[index]) ? getApp()->getShadowColor() :
+    tabButtons[index]->setTextColor(!tabPathAvailable(tabPaths[index], restoringTabs) ? getApp()->getShadowColor() :
                                     color == activecolor ? activeTextColor : textcolor);
     closeButtons[index]->setTextColor(color == activecolor ? activeTextColor : textcolor);
 
@@ -1576,7 +1577,7 @@ long TabButtons::onUpdMoveRight(FXObject* sender, FXSelector sel, void* ptr)
 // Set current tab from index
 void TabButtons::setCurrentTab(FXuint index)
 {
-    if (index >= nbActiveTabs || !tabPathAvailable(tabPaths[index]))
+    if (index >= nbActiveTabs || !tabPathAvailable(tabPaths[index], restoringTabs))
     {
         return;
     }
@@ -1644,7 +1645,7 @@ FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
         {
             break;
         }
-        const FXbool available = tabPathAvailable(path);
+        const FXbool available = tabPathAvailable(path, true);
         if (!available)
         {
             appLog(APP_LOG_ERRORS, "tab-restore-unavailable", FXString("pane=") + section + " path=\"" + path + "\"");
@@ -1680,12 +1681,12 @@ FXbool TabButtons::restoreTabs(const char* section, FXuint selected)
     }
 
     FXuint restoredSelection = FXMIN(selected, nbActiveTabs - 1);
-    if (!tabPathAvailable(tabPaths[restoredSelection]))
+    if (!tabPathAvailable(tabPaths[restoredSelection], true))
     {
         FXuint nearest = NMAX_TABS;
         for (FXuint i = 0; i < nbActiveTabs; ++i)
         {
-            if (!tabPathAvailable(tabPaths[i])) continue;
+            if (!tabPathAvailable(tabPaths[i], true)) continue;
             if (nearest == NMAX_TABS ||
                 FXABS((FXint)i - (FXint)selected) < FXABS((FXint)nearest - (FXint)selected))
                 nearest = i;

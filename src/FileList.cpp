@@ -285,6 +285,12 @@ const int zoomRowSizeTable[] = { 10, 12, 14, 16, 20, 24, 32, 40 };
 const int* const zoomSizes = zoomSizeTable - minZoomStep;
 const int* const zoomRowSizes = zoomRowSizeTable - minZoomStep;
 
+FXint filePanelIconSize(FXApp* app)
+{
+    const FXint size = app->reg().readIntEntry("SETTINGS", "filepaneliconsize", 24);
+    return size == 16 || size == 24 || size == 32 ? size : 24;
+}
+
 FXString diagnosticPath(const FXString& path)
 {
     FXString result;
@@ -401,6 +407,7 @@ FXDEFMAP(FileList) FileListMap[] =
     FXMAPFUNCS(SEL_UPDATE, FileList::ID_SHOW_DETAILS, FileList::ID_SHOW_BIG_ICONS, FileList::onUpdView),
     FXMAPFUNCS(SEL_COMMAND, FileList::ID_ZOOM_OUT, FileList::ID_ZOOM_RESET, FileList::onCmdZoom),
     FXMAPFUNCS(SEL_UPDATE, FileList::ID_ZOOM_OUT, FileList::ID_ZOOM_RESET, FileList::onUpdZoom),
+    FXMAPFUNC(SEL_MOUSEWHEEL, 0, FileList::onMouseWheel),
     FXMAPFUNC(SEL_DRAGGED, 0, FileList::onDragged),
     FXMAPFUNC(SEL_LEFTBUTTONPRESS, 0, FileList::onLeftBtnPress),
     FXMAPFUNC(SEL_LEFTBUTTONRELEASE, 0, FileList::onLeftBtnRelease),
@@ -568,18 +575,32 @@ FileList::FileList(FXWindow* focuswin, FXComposite* p, FXuint* ic, FXuint nc,
         options = (options & ~ICONLIST_MINI_ICONS) | ICONLIST_BIG_ICONS;
     }
     options |= ICONLIST_COLUMNS;
+    FXRegistry& registry = getApp()->reg();
+    if (!registry.existingEntry("SETTINGS", "filepaneliconsize"))
+    {
+        const FXbool hasLegacyZoom = registry.existingEntry("SETTINGS", "file_zoom_step") ||
+                                     registry.existingEntry("SETTINGS", "bigthumb_size");
+        registry.writeIntEntry("SETTINGS", "filepaneliconsize", hasLegacyZoom ? 32 : 24);
+    }
     if (!getApp()->reg().existingEntry("SETTINGS", "file_zoom_step"))
     {
-        int oldSize = getApp()->reg().readUnsignedEntry("SETTINGS", "bigthumb_size", 96);
-        int nearest = 0;
-        for (int step = 1; step < 5; ++step)
+        if (!getApp()->reg().existingEntry("SETTINGS", "bigthumb_size"))
         {
-            if (abs(zoomSizes[step] * 2 - oldSize) < abs(zoomSizes[nearest] * 2 - oldSize))
-            {
-                nearest = step;
-            }
+            getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
         }
-        getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", nearest);
+        else
+        {
+            int oldSize = getApp()->reg().readUnsignedEntry("SETTINGS", "bigthumb_size", 96);
+            int nearest = 0;
+            for (int step = 1; step < 5; ++step)
+            {
+                if (abs(zoomSizes[step] * 2 - oldSize) < abs(zoomSizes[nearest] * 2 - oldSize))
+                {
+                    nearest = step;
+                }
+            }
+            getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", nearest);
+        }
     }
     zoomLists.push_back(this);
     applyZoom();
@@ -6346,10 +6367,27 @@ int FileList::getZoomStep() const
 void FileList::applyZoom()
 {
     int step = getZoomStep();
-    int bigSize = (int)(zoomSizes[step] * scalefrac * (displaythumbnails ? 2 : 1));
-    getApp()->reg().writeUnsignedEntry("SETTINGS", "bigthumb_size", zoomSizes[step] * 2);
-    getApp()->reg().writeUnsignedEntry("SETTINGS", "minithumb_size", zoomRowSizes[step]);
-    setViewMetrics(bigSize, (int)(zoomRowSizes[step] * scalefrac), displaythumbnails);
+    const double baseScale = filePanelIconSize(getApp()) / 32.0;
+    const double bigIconSize = zoomSizes[step] * baseScale;
+    const double detailIconSize = zoomRowSizes[step] * baseScale;
+    int bigSize = (int)(bigIconSize * scalefrac * (displaythumbnails ? 2 : 1) + 0.5);
+    getApp()->reg().writeUnsignedEntry("SETTINGS", "bigthumb_size", (FXuint)(bigIconSize * 2 + 0.5));
+    getApp()->reg().writeUnsignedEntry("SETTINGS", "minithumb_size",
+                                      (FXuint)(detailIconSize + 0.5));
+    setViewMetrics(bigSize, (int)(detailIconSize * scalefrac + 0.5), displaythumbnails);
+}
+
+
+void FileList::refreshIconSizes(FXApp* app)
+{
+    for (FileList* list : zoomLists)
+    {
+        if (list->getApp() == app && !(list->getListType() & FILELIST_SEARCH))
+        {
+            list->applyZoom();
+            list->scan(true);
+        }
+    }
 }
 
 void FileList::scaleItemIcons(FileItem* item)
@@ -6368,7 +6406,7 @@ void FileList::scaleItemIcons(FileItem* item)
 
 long FileList::onCmdZoom(FXObject*, FXSelector sel, void*)
 {
-    int step = FXSELID(sel) == ID_ZOOM_RESET ? 1 :
+    int step = FXSELID(sel) == ID_ZOOM_RESET ? 0 :
                FXCLAMP(minZoomStep, getZoomStep() + (FXSELID(sel) == ID_ZOOM_IN ? 1 : -1), maxZoomStep);
     getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", step);
     for (size_t i = 0; i < zoomLists.size(); ++i)
@@ -6379,6 +6417,14 @@ long FileList::onCmdZoom(FXObject*, FXSelector sel, void*)
             zoomLists[i]->scan(true);
         }
     }
+    return 1;
+}
+
+long FileList::onMouseWheel(FXObject*, FXSelector, void* ptr)
+{
+    FXEvent* event = (FXEvent*)ptr;
+    if (!(event->state & CONTROLMASK) || (getListType() & FILELIST_SEARCH)) return 0;
+    onCmdZoom(this, FXSEL(SEL_COMMAND, event->code > 0 ? ID_ZOOM_IN : ID_ZOOM_OUT), NULL);
     return 1;
 }
 

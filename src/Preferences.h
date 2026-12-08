@@ -212,6 +212,15 @@ private:
     FXRadioButton* dirpanel_placesstartup = NULL;
     FXRadioButton* dirpanel_treestartup = NULL;
     FXSpinner* spindpi = NULL;
+    FXRadioButton* maintoolbariconsizebuttons[3] = { NULL, NULL, NULL };
+    FXDataTarget maintoolbariconsizetarget;
+    FXint maintoolbariconsize = 16;
+    FXRadioButton* filepaneliconsizebuttons[3] = { NULL, NULL, NULL };
+    FXDataTarget filepaneliconsizetarget;
+    FXint filepaneliconsize = 24;
+    FXRadioButton* treepaniconsizebuttons[3] = { NULL, NULL, NULL };
+    FXDataTarget treepaniconsizetarget;
+    FXint treepaniconsize = 16;
     FXRadioButton* customtoolbariconsizebuttons[3] = { NULL, NULL, NULL };
     FXDataTarget customtoolbariconsizetarget;
     FXint customtoolbariconsize = 16;

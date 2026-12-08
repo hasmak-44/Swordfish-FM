@@ -36,6 +36,10 @@ protected:
     FXulong size = 0;                               // File size (if a file)
     FXTime date = 0;                                // Time of item
     FXString tdata;                                 // Tooltip data
+    FXIcon* baseOpenIcon = NULL;
+    FXIcon* baseClosedIcon = NULL;
+    FXIcon* scaledOpenIcon = NULL;
+    FXIcon* scaledClosedIcon = NULL;
 protected:
     DirItem()
     {
@@ -54,11 +58,14 @@ protected:
 public:
     // Constructor
     DirItem(const FXString& text, FXIcon* oi = NULL, FXIcon* ci = NULL, void* ptr = NULL) :
-        FXTreeItem(text, oi, ci, ptr), assoc(NULL), link(NULL), list(NULL), size(0), date(0)
+        FXTreeItem(text, oi, ci, ptr), assoc(NULL), link(NULL), list(NULL), size(0), date(0),
+        baseOpenIcon(oi), baseClosedIcon(ci)
     {
         state = HASITEMS;
         tdata = "";
     }
+
+    ~DirItem() override;
 
     FXbool isDirectory() const
     {
@@ -144,6 +151,7 @@ protected:
     FXString pattern;                                           // Pattern of file names
     FXuint matchmode = 0;                                       // File wildcard match mode
     FXuint counter = 0;                                         // Refresh counter
+    FXint treeIconSize = 16;
     FXString trashfileslocation;                                // Location of the trash files directory
     FXString trashinfolocation;                                 // Location of the trash info directory
     FXWindow* focuswindow = NULL;                               // Window used to test focus
@@ -158,12 +166,15 @@ protected:
     TreeItem* getitem(char* pathname);
     void listRootItems();
     void listChildItems(DirItem* par);
+    void setItemIcons(DirItem*, FXIcon*, FXIcon*);
+    void rescaleItems(DirItem*);
 
 private:
     DirList(const DirList&);
     DirList& operator=(const DirList&);
 
 public:
+    void setIconSize(FXint size);
     long onCmdRefresh(FXObject*, FXSelector, void*);
     long onRemoteChanged(FXObject*, FXSelector, void*);
     long onCmdRefreshTimer(FXObject*, FXSelector, void*);

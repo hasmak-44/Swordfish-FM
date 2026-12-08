@@ -3380,6 +3380,131 @@ static FXMenuCommand* findMenuCommand(FXWindow* window, const FXString& text)
     return NULL;
 }
 
+static FXGroupBox* findGroupBox(FXWindow* window, const FXString& text)
+{
+    if (FXGroupBox* group = dynamic_cast<FXGroupBox*>(window))
+        if (group->getText() == text) return group;
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (FXGroupBox* group = findGroupBox(child, text)) return group;
+    return NULL;
+}
+
+static FXRadioButton* findRadioButton(FXWindow* window, const FXString& text)
+{
+    if (FXRadioButton* radio = dynamic_cast<FXRadioButton*>(window))
+        if (radio->getText() == text) return radio;
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (FXRadioButton* radio = findRadioButton(child, text)) return radio;
+    return NULL;
+}
+
+static void selectIconSize(FXWindow* group, FXint size)
+{
+    FXRadioButton* radio = findRadioButton(group, FXStringVal(size) + " px");
+    assert(radio && radio->getTarget());
+    radio->getTarget()->handle(radio, FXSEL(SEL_COMMAND, radio->getSelector()), NULL);
+}
+
+class IconSizePreferencesAutomation : public FXObject
+{
+    FXApp& app;
+    PreferencesBox* preferences;
+    FXint mainSize;
+    FXint fileSize;
+    FXint treeSize;
+    FXbool cancel;
+    FXbool applying = false;
+public:
+    FXbool handled = false;
+    IconSizePreferencesAutomation(FXApp& application, PreferencesBox* box, FXint main, FXint file, FXint tree,
+                                  FXbool cancelEdit) :
+        app(application), preferences(box), mainSize(main), fileSize(file), treeSize(tree), cancel(cancelEdit) {}
+    ~IconSizePreferencesAutomation() { app.removeTimeout(this, 1); }
+    void start() { app.addTimeout(this, 1, 10); }
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        if (MessageBox* message = dynamic_cast<MessageBox*>(app.getModalWindow()))
+        {
+            assert(message->getTitle() == "Restart");
+            message->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_CANCEL), NULL);
+            app.addTimeout(this, 1, 10);
+            return 1;
+        }
+        if (applying)
+        {
+            app.addTimeout(this, 1, 10);
+            return 1;
+        }
+        FXGroupBox* mainGroup = findGroupBox(preferences, "Main Toolbars");
+        FXGroupBox* fileGroup = findGroupBox(preferences, "File Panels");
+        FXGroupBox* treeGroup = findGroupBox(preferences, "Tree and Places");
+        assert(mainGroup && fileGroup && treeGroup);
+        selectIconSize(mainGroup, mainSize);
+        selectIconSize(fileGroup, fileSize);
+        selectIconSize(treeGroup, treeSize);
+        applying = true;
+        if (cancel) preferences->onCmdCancel(NULL, 0, NULL);
+        else preferences->onCmdAccept(NULL, 0, NULL);
+        handled = true;
+        return 1;
+    }
+};
+
+class InlineRenameMenuAutomation : public FXObject
+{
+    FXApp& app;
+    FXTextField* editor;
+    IconList* list;
+    FXbool cancel;
+public:
+    FXbool handled = false;
+    InlineRenameMenuAutomation(FXApp& application, FXTextField* field, IconList* owner, FXbool cancelEdit) :
+        app(application), editor(field), list(owner), cancel(cancelEdit) {}
+    ~InlineRenameMenuAutomation() { app.removeTimeout(this, 1); }
+    void start() { app.addTimeout(this, 1, 10); }
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXMenuPane* menu = dynamic_cast<FXMenuPane*>(app.getModalWindow());
+        if (!menu)
+        {
+            app.addTimeout(this, 1, 10);
+            return 1;
+        }
+        FXMenuCommand* cut = NULL;
+        FXMenuCommand* copy = NULL;
+        FXMenuCommand* paste = NULL;
+        FXMenuCommand* cancelCommand = NULL;
+        FXMenuCommand* rename = NULL;
+        for (FXWindow* child = menu->getFirst(); child; child = child->getNext())
+        {
+            FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(child);
+            if (!command) continue;
+            if (command->getTarget() == editor)
+            {
+                switch (FXSELID(command->getSelector()))
+                {
+                    case FXTextField::ID_CUT_SEL: cut = command; break;
+                    case FXTextField::ID_COPY_SEL: copy = command; break;
+                    case FXTextField::ID_PASTE_SEL: paste = command; break;
+                }
+            }
+            else if (command->getTarget() == list)
+            {
+                if (FXSELID(command->getSelector()) == IconList::ID_INLINE_CANCEL) cancelCommand = command;
+                if (FXSELID(command->getSelector()) == IconList::ID_INLINE_EDITOR) rename = command;
+            }
+        }
+        assert(cut && copy && paste && cancelCommand && rename);
+        assert(cut->getTarget() == editor && copy->getTarget() == editor && paste->getTarget() == editor);
+        assert(cancelCommand->getTarget() == list && rename->getTarget() == list);
+        FXMenuCommand* selected = cancel ? cancelCommand : rename;
+        selected->getTarget()->handle(selected, FXSEL(SEL_COMMAND, selected->getSelector()), NULL);
+        menu->popdown();
+        handled = true;
+        return 1;
+    }
+};
+
 static FXText* findCommandText(FXWindow* window)
 {
     if (FXText* text = dynamic_cast<FXText*>(window)) return text;
@@ -4050,6 +4175,7 @@ int main(int argc, char** argv)
     const FXString data = fixture + "/data";
     { std::ofstream zip((data + "/sample.zip").text()); }
     { std::ofstream iso((data + "/sample.iso").text()); }
+    { std::ofstream inlineRename((data + "/inline-context-original.txt").text()); inlineRename << "rename"; }
     vector_FXString paths;
     paths.push_back(data);
     mainWindow = NULL;
@@ -4060,6 +4186,151 @@ int main(int argc, char** argv)
     explorer->show();
     FilePanel* panel = explorer->getCurrentPanel();
     FileList* files = panel->getList();
+    const FXint savedFileIconSize = xf_toolbariconsize(&app, "filepaneliconsize");
+    const FXint savedTreeIconSize = xf_toolbariconsize(&app, "treepaniconsize");
+    const FXint savedZoomStep = files->getZoomStep();
+    for (FXint size : {16, 24, 32})
+    {
+        app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", size);
+        app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+        FileList::refreshIconSizes(&app);
+        assert(files->getViewIconSize() == size);
+        assert(explorer->getRightPanel()->getList()->getViewIconSize() == size);
+    }
+    app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", 24);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+    FileList::refreshIconSizes(&app);
+    assert(files->onCmdZoom(NULL, FXSEL(SEL_COMMAND, FileList::ID_ZOOM_IN), NULL) == 1);
+    assert(files->getZoomStep() == 1 && files->getViewIconSize() == 36);
+    assert(files->onCmdZoom(NULL, FXSEL(SEL_COMMAND, FileList::ID_ZOOM_RESET), NULL) == 1);
+    assert(files->getZoomStep() == 0 && files->getViewIconSize() == 24);
+    app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", savedFileIconSize);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", savedZoomStep);
+    FileList::refreshIconSizes(&app);
+    DirPanel* sizePanel = explorer->getDirPanel();
+    DirItem* treeRoot = static_cast<DirItem*>(sizePanel->getList()->getFirstItem());
+    SidebarTree* sidebar = findSidebarTree(sizePanel);
+    SidebarItem* sidebarRoot = sidebar ? static_cast<SidebarItem*>(sidebar->getFirstItem()) : NULL;
+    assert(treeRoot && treeRoot->getOpenIcon());
+    assert(sidebarRoot && sidebarRoot->getOpenIcon());
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+    FXMenuPane fileSizeMenu(panel);
+    FXMenuRadio fileSize24(&fileSizeMenu, "24 px", panel, FilePanel::ID_FILE_ICON_SIZE_24);
+    assert(panel->onCmdFileIconSize(NULL, FXSEL(SEL_COMMAND, FilePanel::ID_FILE_ICON_SIZE_24), NULL) == 1);
+    assert(xf_toolbariconsize(&app, "filepaneliconsize") == 24);
+    assert(files->getViewIconSize() == 24 && explorer->getRightPanel()->getList()->getViewIconSize() == 24);
+    assert(panel->onUpdFileIconSize(&fileSize24, FXSEL(SEL_UPDATE, FilePanel::ID_FILE_ICON_SIZE_24), NULL) == 1);
+    assert(fileSize24.getCheck());
+    FXMenuPane treeSizeMenu(sizePanel);
+    FXMenuRadio treeSize32(&treeSizeMenu, "32 px", sizePanel, DirPanel::ID_TREE_ICON_SIZE_32);
+    assert(sizePanel->onCmdTreeIconSize(NULL, FXSEL(SEL_COMMAND, DirPanel::ID_TREE_ICON_SIZE_32), NULL) == 1);
+    assert(xf_toolbariconsize(&app, "treepaniconsize") == 32);
+    assert(treeRoot->getOpenIcon()->getHeight() == 32);
+    assert(sizePanel->onUpdTreeIconSize(&treeSize32, FXSEL(SEL_UPDATE, DirPanel::ID_TREE_ICON_SIZE_32), NULL) == 1);
+    assert(treeSize32.getCheck());
+    sizePanel->setIconSize(24);
+    assert(treeRoot->getOpenIcon()->getHeight() == 24);
+    app.reg().writeIntEntry("SETTINGS", "treepaniconsize", 24);
+    sizePanel->setIconSize(24);
+    const FXint sidebarHeight24 = sidebarRoot->getHeight(sidebar);
+    sizePanel->setIconSize(16);
+    assert(treeRoot->getOpenIcon()->getHeight() == 16);
+    app.reg().writeIntEntry("SETTINGS", "treepaniconsize", 16);
+    sizePanel->setIconSize(16);
+    const FXint sidebarHeight16 = sidebarRoot->getHeight(sidebar);
+    assert(sidebarHeight24 > sidebarHeight16);
+    app.reg().writeIntEntry("SETTINGS", "treepaniconsize", 32);
+    sizePanel->setIconSize(32);
+    const FXint sidebarHeight32 = sidebarRoot->getHeight(sidebar);
+    assert(sidebarHeight32 > sidebarHeight24);
+    sizePanel->setIconSize(xf_toolbariconsize(&app, "treepaniconsize"));
+
+    const FXint savedMainToolbarSize = xf_toolbariconsize(&app, "maintoolbariconsize");
+    const FXint savedCustomToolbarSize = xf_toolbariconsize(&app, "customtoolbariconsize");
+    {
+        PreferencesBox sizePreferences(explorer);
+        sizePreferences.create();
+        IconSizePreferencesAutomation applySizes(app, &sizePreferences, 32, 16, 32, false);
+        applySizes.start();
+        sizePreferences.execute(PLACEMENT_OWNER);
+        assert(applySizes.handled);
+        assert(xf_toolbariconsize(&app, "maintoolbariconsize") == 32);
+        assert(xf_toolbariconsize(&app, "filepaneliconsize") == 16);
+        assert(xf_toolbariconsize(&app, "treepaniconsize") == 32);
+        assert(xf_toolbariconsize(&app, "customtoolbariconsize") == savedCustomToolbarSize);
+        assert(files->getViewIconSize() == 16);
+        assert(explorer->getRightPanel()->getList()->getViewIconSize() == 16);
+        assert(treeRoot->getOpenIcon()->getHeight() == 32);
+    }
+    {
+        PreferencesBox cancelledSizePreferences(explorer);
+        cancelledSizePreferences.create();
+        FXGroupBox* mainGroup = findGroupBox(&cancelledSizePreferences, "Main Toolbars");
+        FXGroupBox* fileGroup = findGroupBox(&cancelledSizePreferences, "File Panels");
+        FXGroupBox* treeGroup = findGroupBox(&cancelledSizePreferences, "Tree and Places");
+        assert(mainGroup && fileGroup && treeGroup);
+        assert(findRadioButton(mainGroup, "32 px")->getCheck());
+        assert(findRadioButton(fileGroup, "16 px")->getCheck());
+        assert(findRadioButton(treeGroup, "32 px")->getCheck());
+        IconSizePreferencesAutomation cancelSizes(app, &cancelledSizePreferences, 16, 24, 16, true);
+        cancelSizes.start();
+        cancelledSizePreferences.execute(PLACEMENT_OWNER);
+        assert(cancelSizes.handled);
+        assert(xf_toolbariconsize(&app, "maintoolbariconsize") == 32);
+        assert(xf_toolbariconsize(&app, "filepaneliconsize") == 16);
+        assert(xf_toolbariconsize(&app, "treepaniconsize") == 32);
+        assert(xf_toolbariconsize(&app, "customtoolbariconsize") == savedCustomToolbarSize);
+        assert(files->getViewIconSize() == 16 && treeRoot->getOpenIcon()->getHeight() == 32);
+    }
+    app.reg().writeIntEntry("SETTINGS", "maintoolbariconsize", savedMainToolbarSize);
+    static_cast<XFileExplorer*>(mainWindow)->setMainToolbarIconSize(savedMainToolbarSize);
+    app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", savedFileIconSize);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", savedZoomStep);
+    FileList::refreshIconSizes(&app);
+    app.reg().writeIntEntry("SETTINGS", "treepaniconsize", savedTreeIconSize);
+    sizePanel->setIconSize(savedTreeIconSize);
+    puts("PASS: Preferences applies independent toolbar, file-pane and Tree sizes; values persist, reopen and Cancel safely");
+    puts("PASS: file icon baselines are independent of relative zoom; both panes and Tree icons resize");
+    if (getenv("SWORDFISH_TEST_ICON_SIZES_ONLY")) std::_Exit(0);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+    FXEvent zoomWheel = {};
+    zoomWheel.state = CONTROLMASK;
+    zoomWheel.code = 120;
+    files->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &zoomWheel);
+    assert(files->getZoomStep() == 1);
+    zoomWheel.state = 0;
+    zoomWheel.code = -120;
+    files->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &zoomWheel);
+    assert(files->getZoomStep() == 1);
+    puts("PASS: Ctrl+wheel changes file zoom; plain wheel remains list scrolling");
+    if (getenv("SWORDFISH_TEST_CTRL_WHEEL_ONLY")) std::_Exit(0);
+    int inlineRenameIndex = -1;
+    for (int i = 0; i < files->getNumItems(); ++i)
+        if (files->getItemFilename(i) == "inline-context-original.txt") inlineRenameIndex = i;
+    assert(inlineRenameIndex >= 0 && files->beginInlineRename(inlineRenameIndex));
+    FXTextField* inlineEditor = findField(files, IconList::ID_INLINE_EDITOR);
+    assert(inlineEditor);
+    FXEvent inlineRenameEvent = {};
+    inlineRenameEvent.root_x = 20;
+    inlineRenameEvent.root_y = 20;
+    InlineRenameMenuAutomation cancelInlineRename(app, inlineEditor, files, true);
+    cancelInlineRename.start();
+    assert(files->onInlineEditorPopupMenu(NULL, FXSEL(SEL_RIGHTBUTTONRELEASE, IconList::ID_INLINE_EDITOR),
+                                          &inlineRenameEvent));
+    assert(cancelInlineRename.handled && !files->isInlineEditing());
+    assert(xf_existfile(data + "/inline-context-original.txt"));
+    assert(!xf_existfile(data + "/inline-context-cancelled.txt"));
+    assert(files->beginInlineRename(inlineRenameIndex));
+    inlineEditor->setText("inline-context-renamed.txt");
+    InlineRenameMenuAutomation commitInlineRename(app, inlineEditor, files, false);
+    commitInlineRename.start();
+    assert(files->onInlineEditorPopupMenu(NULL, FXSEL(SEL_RIGHTBUTTONRELEASE, IconList::ID_INLINE_EDITOR),
+                                          &inlineRenameEvent));
+    assert(commitInlineRename.handled && !files->isInlineEditing());
+    assert(!xf_existfile(data + "/inline-context-original.txt"));
+    assert(xf_existfile(data + "/inline-context-renamed.txt"));
+    puts("PASS: inline rename context menu exposes text editing, Cancel preserves the name, and Rename commits it");
+    if (getenv("SWORDFISH_TEST_INLINE_RENAME_ONLY")) std::_Exit(0);
     checkSearchFileActions(app, explorer, fixture);
     if (getenv("SWORDFISH_TEST_SEARCH_ACTIONS_ONLY")) std::_Exit(0);
     checkDeleteRefresh(explorer, fixture);
@@ -4193,7 +4464,19 @@ int main(int argc, char** argv)
                columnTabs->getPath(0) == data && files->getDirectory() == data);
     }
     columnTabs->restoreState(savedTabs);
+    const FXString unavailableGvfsTab = "/run/user/" + FXStringVal(getuid()) +
+        "/gvfs/smb-share:server=restore.test,share=Missing";
+    app.reg().deleteSection("REMOTE TAB TEST");
+    app.reg().writeStringEntry("REMOTE TAB TEST", "tab0", unavailableGvfsTab.text());
+    app.reg().writeStringEntry("REMOTE TAB TEST", "tab1", data.text());
+    app.reg().writeUnsignedEntry("REMOTE TAB TEST", "current_tab", 0);
+    columnTabs->clearTabs();
+    assert(columnTabs->restoreTabs("REMOTE TAB TEST", 0));
+    assert(columnTabs->getCurrentTab() == 0 && columnTabs->getPath(0) == unavailableGvfsTab &&
+           files->getDirectory() == unavailableGvfsTab);
+    columnTabs->restoreState(savedTabs);
     app.reg().deleteSection("MISSING TAB TEST");
+        if (getenv("SWORDFISH_TEST_TAB_RESTORE_ONLY")) std::_Exit(0);
     BookmarksList* sidebarBookmarks = explorer->getDirPanel()->getBookmarksList();
     FXString missingBookmarkName = "Unavailable bookmark regression";
     FXString missingBookmarkPath = renamedFolder;
