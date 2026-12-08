@@ -6148,9 +6148,13 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   six UI screenshots; inspected captures show the expected 16/24/32 px growth
   in both Details and Icons views. Copies are in
   `build/icon-size-validation-7d00bec3/`. The focused test passes.
-- These Details-baseline and screenshot-test changes remain local work after
-  `7d00bec3`; they still need a commit and an updated test build before the user
-  can try them. No tag or release is requested.
+- The Details-baseline and screenshot-test changes were committed and pushed as
+  `bbe9bbf47bb24b91ccabbec4907d7a3f54b3e02e`. The updated amd64 portable test
+  bundle is `build/Swordfish-Portable-test.20261208-bbe9bbf-amd64.tar.gz`
+  (88,290,921 bytes; SHA-256
+  `e1c1471670a44e6d11452b4d0c1759b75f0fb45297516b9529eb24e11a0e2e77`). It is
+  served with its checksum from `build/download/details-24-bbe9bbf/` on private
+  Codespaces port 8765. No tag or release was created.
 
 ## 4. The archive-command / false idle-timeout bug
 
