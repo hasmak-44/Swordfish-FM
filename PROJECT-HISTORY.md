@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
 Last updated: 8 December 2026, through the Codespace handover and user-reported
-startup, mount, rename and icon-size fixes (section 3.178).
+startup, mount, rename and icon-size fixes (section 3.179).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -6149,6 +6149,16 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   in both Details and Icons views. Copies are in
   `build/icon-size-validation-7d00bec3/`. The focused test passes.
 - The Details-baseline and screenshot-test changes were committed and pushed as
+  `bbe9bbf47bb24b91ccabbec4907d7a3f54b3e02e`. The updated amd64 portable test
+  bundle is `build/Swordfish-Portable-test.20261208-bbe9bbf-amd64.tar.gz`
+  (88,290,921 bytes; SHA-256
+  `e1c1471670a44e6d11452b4d0c1759b75f0fb45297516b9529eb24e11a0e2e77`). It is
+  served with its checksum from `build/download/details-24-bbe9bbf/` on private
+  Codespaces port 8765. No tag or release was created.
+- Renamed the Appearance tab from **Toolbar** to **Icon Sizes** and updated the
+  manual, portable notes, design map and changelog navigation paths; the Custom
+  Tool Bar group remains a separate setting within that tab.
+
 ### 3.178. Portable data permissions and self-update ownership review (8 December 2026)
 
 - The generated portable AppDir had `portable-data` directories at mode 0777:
@@ -6171,15 +6181,24 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   upgrade and must not remove it/data on package removal. Full proposal and
   limitations were provided in the conversation; no updater or packaging
   redesign is implemented here.
-  `bbe9bbf47bb24b91ccabbec4907d7a3f54b3e02e`. The updated amd64 portable test
-  bundle is `build/Swordfish-Portable-test.20261208-bbe9bbf-amd64.tar.gz`
-  (88,290,921 bytes; SHA-256
-  `e1c1471670a44e6d11452b4d0c1759b75f0fb45297516b9529eb24e11a0e2e77`). It is
-  served with its checksum from `build/download/details-24-bbe9bbf/` on private
-  Codespaces port 8765. No tag or release was created.
-- Renamed the Appearance tab from **Toolbar** to **Icon Sizes** and updated the
-  manual, portable notes, design map and changelog navigation paths; the Custom
-  Tool Bar group remains a separate setting within that tab.
+- The permission fix was committed and pushed as `b501a8f5`; no replacement
+  bundle has been built yet, in keeping with the user's request to wait for the
+  remaining feedback before building.
+
+### 3.179. Main toolbar icon-size reflow (8 December 2026, local work)
+
+- The user reports that increasing then reducing the Main Toolbars icon size
+  leaves gaps between controls instead of returning them to adjacent positions.
+  `XFileExplorer::setMainToolbarIconSize` now recalculates and lays out the top
+  dock and main window after applying the three toolbar sizes.
+- The Main Toolbar UI regression now changes 32, 16, 24, 16 and the saved size
+  through Preferences, accepting each change and checking control adjacency.
+  The built-in toolbar context menu remains docking-only; sizing stays in
+  Preferences > Appearance > Icon Sizes.
+- Source-level diagnostics and whitespace checks passed. The UI test and build
+  were deliberately not run because the user asked to wait for all feedback
+  before building. These changes remain local and uncommitted; no package build
+  or tag was created.
 
 ## 4. The archive-command / false idle-timeout bug
 

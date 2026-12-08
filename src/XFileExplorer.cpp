@@ -394,7 +394,13 @@ void XFileExplorer::setMainToolbarIconSize(FXint size)
     if (generaltoolbar) static_cast<MainToolBar*>(generaltoolbar)->setIconSize(size);
     if (toolstoolbar) static_cast<MainToolBar*>(toolstoolbar)->setIconSize(size);
     if (paneltoolbar) static_cast<MainToolBar*>(paneltoolbar)->setIconSize(size);
+    if (topdock)
+    {
+        topdock->recalc();
+        topdock->layout();
+    }
     recalc();
+    if (id()) layout();
 }
 
 // Helper function to draw a toolbar separator

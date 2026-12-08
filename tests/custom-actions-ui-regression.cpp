@@ -834,6 +834,33 @@ public:
     }
 };
 
+class MainToolbarSizePreferenceAutomation : public FXObject
+{
+    FXApp& app;
+    PreferencesBox& preferences;
+    FXint size;
+public:
+    bool handled = false;
+    MainToolbarSizePreferenceAutomation(FXApp& application, PreferencesBox& dialog, FXint iconSize) :
+        app(application), preferences(dialog), size(iconSize) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXGroupBox* mainToolbars = NULL;
+        for (FXGroupBox* group : widgets<FXGroupBox>(&preferences))
+            if (group->getText() == "Main Toolbars") mainToolbars = group;
+        assert(mainToolbars);
+        FXRadioButton* selected = NULL;
+        for (FXRadioButton* radio : widgets<FXRadioButton>(mainToolbars))
+            if (radio->getText() == FXStringVal(size) + " px") selected = radio;
+        assert(selected && selected->getTarget());
+        selected->getTarget()->handle(selected, FXSEL(SEL_COMMAND, selected->getSelector()), NULL);
+        preferences.onCmdAccept(NULL, 0, NULL);
+        handled = true;
+        app.removeTimeout(this, 1);
+        return 1;
+    }
+};
+
 class ToolbarSizePreferenceAutomation : public FXObject
 {
     PreferencesBox& preferences;
@@ -872,7 +899,7 @@ public:
             {
                 FXString label = tab->getText();
                 label.substitute("&", "");
-                if (label == "Toolbar")
+                if (label == "Icon Sizes")
                 {
                     book->setCurrent(page);
                     appearanceSelected = true;
@@ -1295,6 +1322,30 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
         unsigned hidden = check();
         if (width >= exact) assert(hidden == 0);
         else assert(hidden > 0);
+    }
+    const FXint originalIconSize = xf_toolbariconsize(&app, "maintoolbariconsize");
+    for (FXint iconSize : {32, 16, 24, 16, originalIconSize})
+    {
+        PreferencesBox preferences(window);
+        preferences.create();
+        MainToolbarSizePreferenceAutomation changeSize(app, preferences, iconSize);
+        app.addTimeout(&changeSize, 1, 10);
+        preferences.execute(PLACEMENT_OWNER);
+        assert(changeSize.handled);
+        settle();
+        check();
+        for (unsigned n = 0; n < bars.size(); ++n)
+        {
+            FXToolBar* bar = bars[n];
+            if (!bar->shown()) continue;
+            FXint expectedX = bar->getPadLeft() + bar->getBorderWidth();
+            for (FXWindow* child = bar->getFirst(); child; child = child->getNext())
+            {
+                if (child == overflows[n] || !child->shown()) continue;
+                assert(child->getX() == expectedX);
+                expectedX += child->getWidth() + bar->getHSpacing();
+            }
+        }
     }
     puts("PASS: main toolbar stays on one row; exact fit, one-pixel overflow, narrow resize and widening preserve command order");
     window->resize(800, 600);
