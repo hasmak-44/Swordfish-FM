@@ -8783,6 +8783,7 @@ long FilePanel::onCmdFileIconSize(FXObject*, FXSelector sel, void*)
 {
     const FXint size = 16 + (FXSELID(sel) - ID_FILE_ICON_SIZE_16) * 8;
     getApp()->reg().writeIntEntry("SETTINGS", "filepaneliconsize", size);
+    getApp()->reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", size);
     FileList::refreshIconSizes(getApp());
     return 1;
 }

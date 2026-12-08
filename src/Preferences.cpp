@@ -4890,6 +4890,7 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     if (filepaneliconsize != xf_toolbariconsize(getApp(), "filepaneliconsize"))
     {
         getApp()->reg().writeIntEntry("SETTINGS", "filepaneliconsize", filepaneliconsize);
+        getApp()->reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", filepaneliconsize);
         FileList::refreshIconSizes(getApp());
     }
     if (treepaniconsize != xf_toolbariconsize(getApp(), "treepaniconsize"))

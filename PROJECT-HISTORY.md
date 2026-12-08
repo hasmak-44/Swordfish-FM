@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
 Last updated: 8 December 2026, through the Codespace handover and user-reported
-startup, mount, rename and icon-size fixes (section 3.176).
+startup, mount, rename and icon-size fixes (section 3.177).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -6132,6 +6132,25 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   `53df77038d73e288a60d1574ec7c4d1a9ab3ef2ef316cda9c8567d7e37538397`). The
   archive and checksum are served from `build/download/icon-fix-7d00bec3/` on
   private Codespaces port 8765. No new tag or release was created.
+
+### 3.177. File-panel Details icons follow the shared baseline (8 December 2026, local work)
+
+- The user's screenshot showed that the File Panels preference affected Icons
+  view but left Details icons at the compact 16 px baseline. Details now uses an
+  internal baseline coupled to the same File Panels preference; it is not a
+  second user-facing setting. A new profile defaults both views to 24 px, and
+  relative zoom applies to both. Legacy profiles derive their initial Details
+  baseline from the saved mini-icon size and zoom step.
+- The focused icon-size regression checks the 24 px default, the shared 16/24/32
+  setting in both panes and view modes, Preferences and context-menu updates,
+  and relative zoom. With
+  `SWORDFISH_TEST_ICON_SIZE_SCREENSHOTS=/tmp/swordfish-file-icons`, it captures
+  six UI screenshots; inspected captures show the expected 16/24/32 px growth
+  in both Details and Icons views. Copies are in
+  `build/icon-size-validation-7d00bec3/`. The focused test passes.
+- These Details-baseline and screenshot-test changes remain local work after
+  `7d00bec3`; they still need a commit and an updated test build before the user
+  can try them. No tag or release is requested.
 
 ## 4. The archive-command / false idle-timeout bug
 

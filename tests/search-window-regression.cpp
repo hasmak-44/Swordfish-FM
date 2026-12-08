@@ -1492,9 +1492,9 @@ static void clickTransferWindow(FXApp& app, Window window, FXint x, FXint y)
     XSync(display, False);
 }
 
-static void captureTransferWindow(Window window, const char* name)
+static void captureTransferWindow(Window window, const char* name, const char* outputDirectory = NULL)
 {
-    const char* directory = getenv("SWORDFISH_TEST_TRANSFER_SCREENSHOTS");
+    const char* directory = outputDirectory ? outputDirectory : getenv("SWORDFISH_TEST_TRANSFER_SCREENSHOTS");
     if (!directory) return;
     Display* display = XOpenDisplay(NULL);
     assert(display);
@@ -4192,24 +4192,53 @@ int main(int argc, char** argv)
     FilePanel* panel = explorer->getCurrentPanel();
     FileList* files = panel->getList();
     const FXint savedFileIconSize = xf_toolbariconsize(&app, "filepaneliconsize");
+    const FXint savedDetailIconSize = app.reg().readIntEntry("SETTINGS", "filepaneldetailiconsize", 24);
     const FXint savedTreeIconSize = xf_toolbariconsize(&app, "treepaniconsize");
     const FXint savedZoomStep = files->getZoomStep();
+    assert(savedFileIconSize == 24 && savedDetailIconSize == 24);
     for (FXint size : {16, 24, 32})
     {
         app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", size);
+        app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", size);
         app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
         FileList::refreshIconSizes(&app);
         assert(files->getViewIconSize() == size);
         assert(explorer->getRightPanel()->getList()->getViewIconSize() == size);
+        assert(files->getDetailIconSize() == size);
+        assert(explorer->getRightPanel()->getList()->getDetailIconSize() == size);
+        const char* screenshotDirectory = getenv("SWORDFISH_TEST_ICON_SIZE_SCREENSHOTS");
+        if (screenshotDirectory && *screenshotDirectory)
+        {
+            const FileList::ViewMode originalMode = files->getViewMode();
+            for (FileList::ViewMode mode : {FileList::VIEW_DETAILS, FileList::VIEW_ICONS})
+            {
+                files->setViewMode(mode);
+                explorer->raise();
+                pumpTransferEvents(app, 300000000LL);
+                app.forceRefresh();
+                explorer->layout();
+                app.repaint();
+                app.flush();
+                app.flush(true);
+                XSync(static_cast<Display*>(app.getDisplay()), False);
+                const FXString modeName = mode == FileList::VIEW_DETAILS ? "details" : "icons";
+                const FXString name = "file-icons-" + FXStringVal(size) + "-" + modeName;
+                captureTransferWindow(explorer->id(), name.text(), screenshotDirectory);
+            }
+            files->setViewMode(originalMode);
+        }
     }
     app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", 24);
+    app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", 24);
     app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
     FileList::refreshIconSizes(&app);
     assert(files->onCmdZoom(NULL, FXSEL(SEL_COMMAND, FileList::ID_ZOOM_IN), NULL) == 1);
     assert(files->getZoomStep() == 1 && files->getViewIconSize() == 36);
+    assert(files->getZoomStep() == 1 && files->getViewIconSize() == 36 && files->getDetailIconSize() == 30);
     assert(files->onCmdZoom(NULL, FXSEL(SEL_COMMAND, FileList::ID_ZOOM_RESET), NULL) == 1);
-    assert(files->getZoomStep() == 0 && files->getViewIconSize() == 24);
+    assert(files->getZoomStep() == 0 && files->getViewIconSize() == 24 && files->getDetailIconSize() == 24);
     app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", savedFileIconSize);
+    app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", savedDetailIconSize);
     app.reg().writeIntEntry("SETTINGS", "file_zoom_step", savedZoomStep);
     FileList::refreshIconSizes(&app);
     DirPanel* sizePanel = explorer->getDirPanel();
@@ -4245,7 +4274,9 @@ int main(int argc, char** argv)
     FXMenuRadio fileSize24(&fileSizeMenu, "24 px", panel, FilePanel::ID_FILE_ICON_SIZE_24);
     assert(panel->onCmdFileIconSize(NULL, FXSEL(SEL_COMMAND, FilePanel::ID_FILE_ICON_SIZE_24), NULL) == 1);
     assert(xf_toolbariconsize(&app, "filepaneliconsize") == 24);
+    assert(app.reg().readIntEntry("SETTINGS", "filepaneldetailiconsize", 0) == 24);
     assert(files->getViewIconSize() == 24 && explorer->getRightPanel()->getList()->getViewIconSize() == 24);
+    assert(files->getDetailIconSize() == 24 && explorer->getRightPanel()->getList()->getDetailIconSize() == 24);
     assert(panel->onUpdFileIconSize(&fileSize24, FXSEL(SEL_UPDATE, FilePanel::ID_FILE_ICON_SIZE_24), NULL) == 1);
     assert(fileSize24.getCheck());
     FXMenuPane treeSizeMenu(sizePanel);
@@ -4287,6 +4318,8 @@ int main(int argc, char** argv)
         assert(xf_toolbariconsize(&app, "customtoolbariconsize") == savedCustomToolbarSize);
         assert(files->getViewIconSize() == 16);
         assert(explorer->getRightPanel()->getList()->getViewIconSize() == 16);
+        assert(files->getDetailIconSize() == 16);
+        assert(explorer->getRightPanel()->getList()->getDetailIconSize() == 16);
         assert(FXMAX(treeRoot->getOpenIcon()->getWidth(), treeRoot->getOpenIcon()->getHeight()) == 32);
     }
     {
@@ -4307,7 +4340,7 @@ int main(int argc, char** argv)
         assert(xf_toolbariconsize(&app, "filepaneliconsize") == 16);
         assert(xf_toolbariconsize(&app, "treepaniconsize") == 32);
         assert(xf_toolbariconsize(&app, "customtoolbariconsize") == savedCustomToolbarSize);
-         assert(files->getViewIconSize() == 16 &&
+        assert(files->getViewIconSize() == 16 && files->getDetailIconSize() == 16 &&
              FXMAX(treeRoot->getOpenIcon()->getWidth(), treeRoot->getOpenIcon()->getHeight()) == 32);
     }
     app.reg().writeIntEntry("SETTINGS", "maintoolbariconsize", savedMainToolbarSize);
