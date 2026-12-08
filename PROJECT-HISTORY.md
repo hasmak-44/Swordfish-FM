@@ -3,8 +3,8 @@
 Last updated: 8 December 2026, through the Codespace handover and user-reported
 startup, mount, rename and icon-size fixes (section 3.180).
 Latest prerelease: `swordfish-0.0.4-beta2`.
-Latest stable release: `swordfish-0.0.3`.
-Previous stable release: `swordfish-0.0.2`.
+Latest stable release: `swordfish-0.0.4`.
+Previous stable release: `swordfish-0.0.3`.
 
 **Purpose:** preserve enough history, decisions, architecture and operational
 knowledge to resume development if the chat, development machine or temporary
@@ -23,15 +23,14 @@ Historical implementation details below do not override the current code.
    direction, read [the extension discussion](docs/design/extensions.md).
 2. Inspect the current branch, commit and both staged and unstaged changes.
    Do not reset or clean the worktree to make it look like a fresh checkout.
-3. The current published stable baseline is **0.0.3**:
+3. The current published stable baseline is **0.0.4**:
    - Repository: <https://github.com/hasmak-44/Swordfish-FM>
    - Development/default branch used for this work: `portable-layout`
-   - Release tag: `swordfish-0.0.3` (the application commit is the tagged one)
-   - [Stable release](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.3)
-   - The previous stable release, `swordfish-0.0.2` (application commit
-     `30a9a315476a9cf358560b5beba27f6c00a3fac7`), remains published.
-   - The newer [0.0.4 beta 2 prerelease](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.4-beta2)
-     is not the latest stable release; it is recorded in section 3.142.
+   - Release tag: `swordfish-0.0.4`, pointing to `1af7fc12da0a99791b2763abb31e8a06813c88f6`.
+   - [Stable release](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.4)
+   - The previous stable release, `swordfish-0.0.3`, remains published.
+   - The earlier [0.0.4 beta 2 prerelease](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.4-beta2)
+     is recorded in section 3.142.
      Beta 1 (section 3.128) remains published.
 4. Treat published releases as locked. Do not move their tags, replace their
    assets, or present local test builds as a new stable release.
@@ -6200,7 +6199,7 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   Its test archive and checksum were served privately; the user downloaded it
   and the temporary port was closed.
 
-### 3.180. Stable 0.0.4 release preparation (8 December 2026, in progress)
+### 3.180. Stable 0.0.4 release (8 December 2026)
 
 - The user requested publishing 0.0.4 as the latest stable release. `configure.ac`
   and `debian/changelog` are set to 0.0.4; README, portable instructions,
@@ -6211,11 +6210,23 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   `./src/swordfish --version` prints 0.0.4; portable launcher regression passes
   10 tests; focused Main Toolbar regression passes 6 checks; release-note
   extraction matches the workflow. A root system `.deb` was not built locally.
-- Do not create the tag until release metadata is committed and checked. After
-  pushing the 0.0.4 source commit, push `swordfish-0.0.4` to trigger the
-  multi-architecture workflow, wait for all jobs, and confirm the GitHub
-  release/assets are complete and marked Latest. Do not upload a local test
-  bundle as the stable release.
+- Release metadata was committed as `1af7fc12`, tagged `swordfish-0.0.4` and
+  pushed. GitHub Actions run 48142457792 succeeded for all four architectures
+  and published the release. GitHub's Latest endpoint confirms 0.0.4 is stable,
+  not draft or prerelease. The workflow published 14 assets: ZIP, tar.gz and
+  portable `.deb` for each architecture, plus source and SHA-256 sums. The
+  armhf job used QEMU and took about 30 minutes. No native system `.deb` is
+  among these release assets.
+- At the user's request the two previously published bonus theme packs and
+  their individual `.sha256` files were added to 0.0.4 without replacing any
+  original release assets. Their digests match the beta-2 originals. The original
+  0.0.4 SHA256SUMS predates these additions; verify them with their own checksum
+  files. Future release workflows fetch and verify both pinned packs before
+  creating the main release checksum manifest. The separate Vivid test pack
+  was not previously published and was not added to the release.
+- The run emitted Node.js 20 deprecation warnings for checkout and artifact
+  actions. Checkout was updated to v5 in later branch commit `8a33c3c5`; the
+  published tag was not moved. Review artifact actions before the next release.
 
 ## 4. The archive-command / false idle-timeout bug
 

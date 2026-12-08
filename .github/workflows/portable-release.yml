@@ -170,6 +170,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y autoconf automake autopoint gettext libtool
 
+      - name: Add verified bonus themes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download swordfish-0.0.4-beta2 \
+            --pattern Swordfish-Bonus-Themes.tar.gz \
+            --pattern Swordfish-Bonus-Themes-2.zip \
+            --dir build/release
+          (cd build/release && printf '%s\n' \
+            '5a38a7c285bb11fc1530dbe192a39a3e23c2f3abd104b8c41addeebfae2d5851  Swordfish-Bonus-Themes.tar.gz' \
+            'd26415598284f584bc4849026112661e3499def23a0f66ded2b3055b24b04e63  Swordfish-Bonus-Themes-2.zip' \
+            | sha256sum --check)
+
       - name: Add source archive and checksums
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
