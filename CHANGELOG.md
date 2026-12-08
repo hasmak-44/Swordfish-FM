@@ -342,7 +342,7 @@ Release archives contain no settings profile or test data.
 - The address bar pencil button switches only its own pane. Preferences sets
   the default mode; changing it resets both panes to the new default.
 - The custom toolbar can show icons and titles, icons only, or titles only
-  (Preferences → Appearance → Custom Tool Bar). Right-click the custom toolbar
+  (Preferences → Appearance → Icon Sizes → Custom Tool Bar). Right-click the custom toolbar
   to change its display or icon size immediately. Built-in toolbars are
   unchanged.
 - Network: after you have searched once, Swordfish searches again by itself
@@ -475,7 +475,7 @@ stability. The stable 0.0.2 release remains available unchanged.
   Location columns, with **Restore Selected Items** and **Empty Trash**
   controls above the list. Restore returns selected items to their original
   locations.
-- Preferences > Appearance > **Tool Bar Icon Size** sets the custom toolbar's icon
+- Preferences > Appearance > Icon Sizes > **Custom Tool Bar** sets the custom toolbar's icon
   size using **16 px**, **24 px** or **32 px** radio buttons, scaled for display
   DPI. Accept applies the change; Cancel discards it. Image and
   system icons are reloaded from their source at the new size, preserving their

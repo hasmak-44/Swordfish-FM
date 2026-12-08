@@ -6155,6 +6155,9 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   `e1c1471670a44e6d11452b4d0c1759b75f0fb45297516b9529eb24e11a0e2e77`). It is
   served with its checksum from `build/download/details-24-bbe9bbf/` on private
   Codespaces port 8765. No tag or release was created.
+- Renamed the Appearance tab from **Toolbar** to **Icon Sizes** and updated the
+  manual, portable notes, design map and changelog navigation paths; the Custom
+  Tool Bar group remains a separate setting within that tab.
 
 ## 4. The archive-command / false idle-timeout bug
 

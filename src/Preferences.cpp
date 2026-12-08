@@ -2023,7 +2023,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     new FXButton(themebuttons, _("Remove"), NULL, this, ID_THEME_REMOVE, BUTTON_NORMAL);
 
     // Icon size and labels of the custom actions toolbar; the built-in toolbars keep the theme look
-    FXVerticalFrame* toolbarPage = addPage(APPEARANCE, _("Toolbar"));
+    FXVerticalFrame* toolbarPage = addPage(APPEARANCE, _("Icon Sizes"));
     const char* toolbariconlabels[] = { _("16 px"), _("24 px"), _("32 px") };
     FXGroupBox* maintoolbaricons = new FXGroupBox(toolbarPage, _("Main Toolbars"),
                                                   GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);

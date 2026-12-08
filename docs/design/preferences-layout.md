@@ -37,7 +37,7 @@ All existing settings are kept; only their location changes.
 | Panels & Tabs | Folder panel view; Startup list; Tabs; Scrolling |
 | File List | Displayed columns; Column order; Folder sizes and previews |
 | File Operations | Copy suffix; Confirmations; Warnings (from the old Dialogs tab) |
-| Appearance | Theme; Toolbar; Icon theme; Fonts; Screen DPI |
+| Appearance | Theme; Icon Sizes; Icon theme; Fonts; Screen DPI |
 | Language | Language |
 | Programs | Default programs; Application handling; Volume management |
 | Key Bindings | Key bindings |

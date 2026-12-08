@@ -228,7 +228,7 @@ include an editing entry, even with no configured/applicable actions.
 **View → Custom Toolbar** toggles this independent toolbar; its far-right
 **Settings** button opens the editor with an **Edit Custom Actions** tooltip.
 Custom-action toolbar contents remain separate from the built-in toolbars.
-In **Preferences → Appearance → Toolbar → Tool Bar Icon Size**, choose the **16 px**,
+In **Preferences → Appearance → Icon Sizes → Custom Tool Bar**, choose the **16 px**,
 **24 px** or **32 px** radio button for the custom toolbar. Sizes scale with
 display DPI. The change applies when Preferences is accepted; Cancel discards
 it. Image and system icons are loaded at the selected size, keeping their
