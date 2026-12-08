@@ -18,11 +18,37 @@ if [ ! -x "$app_root/usr/bin/swordfish" ]; then
     exit 1
 fi
 
-for directory in config data cache state scripts themes/colors textures patterns images icons/custom-actions custom-actions addons; do
-    if ! mkdir -p "$data_root/$directory"; then
+if ! (umask 077; mkdir -p "$data_root"); then
+    printf 'Cannot create portable data directory: %s\n' "$data_root" >&2
+    exit 1
+fi
+
+data_path_has_symlink() {
+    path=$1
+    while [ "$path" != "$data_root" ] && [ "$path" != / ]; do
+        [ -L "$path" ] && return 0
+        path=${path%/*}
+        [ -n "$path" ] || path=/
+    done
+    [ -L "$data_root" ]
+}
+
+secure_data_directory() {
+    if [ -d "$1" ] && ! data_path_has_symlink "$1" && ! chmod 700 "$1"; then
+        printf 'Cannot secure portable data directory: %s\n' "$1" >&2
+        exit 1
+    fi
+}
+
+secure_data_directory "$data_root"
+
+for directory in config data cache state scripts themes themes/colors textures patterns images icons icons/custom-actions custom-actions addons; do
+    data_directory="$data_root/$directory"
+    if ! (umask 077; mkdir -p "$data_directory"); then
         printf 'Cannot create portable data directory: %s\n' "$data_root/$directory" >&2
         exit 1
     fi
+    secure_data_directory "$data_directory"
 done
 if [ ! -w "$data_root" ]; then
     printf 'Portable data directory is not writable: %s\n' "$data_root" >&2

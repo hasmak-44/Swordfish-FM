@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
 Last updated: 8 December 2026, through the Codespace handover and user-reported
-startup, mount, rename and icon-size fixes (section 3.177).
+startup, mount, rename and icon-size fixes (section 3.178).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -6149,6 +6149,28 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   in both Details and Icons views. Copies are in
   `build/icon-size-validation-7d00bec3/`. The focused test passes.
 - The Details-baseline and screenshot-test changes were committed and pushed as
+### 3.178. Portable data permissions and self-update ownership review (8 December 2026)
+
+- The generated portable AppDir had `portable-data` directories at mode 0777:
+  both the clean bundle builder and `AppRun` used plain `mkdir -p` under the
+  inherited umask. They now create managed data directories with mode 0700;
+  `AppRun` also tightens existing managed directories to 0700 without changing
+  files or chmodding through symlinked data paths. `tests/portable-launcher-regression.py`
+  forces umask 000 and verifies new and legacy directories are private, existing
+  content survives, and external symlink targets keep their modes. Ten launcher
+  tests pass.
+- Current ownership: the ZIP/AppDir is built as the invoking user. The portable
+  wrapper `.deb` keeps its payload and integration files dpkg-owned, then its
+  `postinst` extracts a user-owned copy; `/opt` as a parent is still root-owned.
+  The current `postrm` deletes that copy and its portable data. The already-built
+  `bbe9bbf` artifact still has mode 0777; no replacement bundle was built while
+  waiting for the user's remaining feedback.
+- A safe independent self-update design needs a user-owned, writable app copy,
+  signed update metadata, staging/rollback, and a separate portable-data
+  directory. The current wrapper must stop overwriting the app copy on apt
+  upgrade and must not remove it/data on package removal. Full proposal and
+  limitations were provided in the conversation; no updater or packaging
+  redesign is implemented here.
   `bbe9bbf47bb24b91ccabbec4907d7a3f54b3e02e`. The updated amd64 portable test
   bundle is `build/Swordfish-Portable-test.20261208-bbe9bbf-amd64.tar.gz`
   (88,290,921 bytes; SHA-256

@@ -1,6 +1,8 @@
 #!/usr/bin/python3
 import json
+import os
 from pathlib import Path
+import stat
 import shutil
 import subprocess
 import tempfile
@@ -16,6 +18,12 @@ HOST_KEYS = (
 USER_CONTENT_DIRS = (
     "themes/colors", "textures", "patterns", "images", "custom-actions",
     "scripts", "icons/custom-actions", "addons",
+)
+
+PRIVATE_CONTENT_DIRS = (
+    "config", "data", "cache", "state", "scripts", "themes", "themes/colors",
+    "textures", "patterns", "images", "icons", "icons/custom-actions",
+    "custom-actions", "addons",
 )
 
 
@@ -69,10 +77,13 @@ class PortableLauncherTests(unittest.TestCase):
             "GIO_MODULE_DIR": "",
         }
 
-    def launch(self, env, program="AppRun"):
+    def launch(self, env, program="AppRun", umask=None):
+        options = {}
+        if umask is not None:
+            options["preexec_fn"] = lambda: os.umask(umask)
         result = subprocess.run(
             [str(self.bundle / program), "argument with spaces"],
-            env=env, capture_output=True, text=True, check=True, timeout=10)
+            env=env, capture_output=True, text=True, check=True, timeout=10, **options)
         return json.loads(result.stdout)
 
     def check_host(self, result, expected):
@@ -88,12 +99,20 @@ class PortableLauncherTests(unittest.TestCase):
                 self.assertTrue(path.is_dir())
                 self.assertEqual(list(path.iterdir()), [])
 
+    def check_private_content_dirs(self, data_root):
+        for directory in ("", *PRIVATE_CONTENT_DIRS):
+            with self.subTest(private_directory=directory or "."):
+                path = data_root / directory
+                self.assertTrue(path.is_dir())
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700)
+
     def test_normal_launch_records_host_defaults(self):
-        result = self.launch(self.env)
+        result = self.launch(self.env, umask=0)
         self.check_host(result, self.expected)
         self.assertEqual(
             result["environment"]["SWORDFISH_PORTABLE_DATA"], str(self.bundle / "portable-data"))
         self.check_empty_content_dirs(self.bundle / "portable-data")
+        self.check_private_content_dirs(self.bundle / "portable-data")
 
     def test_launch_records_startup_timing(self):
         env = dict(self.env, SWORDFISH_STARTUP_T0="1", SWORDFISH_STARTUP_PIXBUF_START="2")
@@ -105,10 +124,26 @@ class PortableLauncherTests(unittest.TestCase):
     def test_launch_preserves_existing_content(self):
         texture = self.bundle / "portable-data/textures/category/keep.png"
         texture.parent.mkdir(parents=True)
+        texture.parent.chmod(0o777)
         texture.write_bytes(b"existing content")
+        (self.bundle / "portable-data/textures").chmod(0o777)
+        (self.bundle / "portable-data").chmod(0o777)
         self.launch(self.env)
         self.assertEqual(texture.read_bytes(), b"existing content")
+        self.assertEqual(stat.S_IMODE((self.bundle / "portable-data/textures").stat().st_mode), 0o700)
         self.assertTrue((self.bundle / "portable-data/patterns").is_dir())
+        self.check_private_content_dirs(self.bundle / "portable-data")
+
+    def test_symlinked_data_directory_permissions_are_not_changed(self):
+        data_root = self.bundle / "portable-data"
+        data_root.mkdir()
+        shared_themes = self.root / "shared themes"
+        shared_themes.mkdir()
+        shared_themes.chmod(0o777)
+        (data_root / "themes").symlink_to(shared_themes, target_is_directory=True)
+        self.launch(self.env)
+        self.assertEqual(stat.S_IMODE(shared_themes.stat().st_mode), 0o777)
+        self.assertTrue((shared_themes / "colors").is_dir())
 
     def test_normal_launch_records_custom_host_environment(self):
         expected = dict(self.expected)
@@ -213,6 +248,7 @@ class PortableLauncherTests(unittest.TestCase):
             result["environment"]["SWORDFISH_PORTABLE_DATA"], str(self.root / "test.AppImage.data"))
         self.assertTrue((self.root / "test.AppImage.data/cache/pixbuf-loaders.cache").is_file())
         self.check_empty_content_dirs(self.root / "test.AppImage.data")
+        self.check_private_content_dirs(self.root / "test.AppImage.data")
 
 
 if __name__ == "__main__":

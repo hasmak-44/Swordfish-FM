@@ -211,8 +211,13 @@ done
 ln -s AppRun "$output_dir/run-swfw"
 ln -s usr/share/swordfish/app-icon "$output_dir/app-icon"
 
-for directory in config data cache state scripts themes/colors textures patterns images icons/custom-actions custom-actions addons; do
-    mkdir -p "$output_dir/portable-data/$directory"
+data_root="$output_dir/portable-data"
+(umask 077; mkdir -p "$data_root")
+chmod 700 "$data_root"
+for directory in config data cache state scripts themes themes/colors textures patterns images icons icons/custom-actions custom-actions addons; do
+    data_directory="$data_root/$directory"
+    (umask 077; mkdir -p "$data_directory")
+    chmod 700 "$data_directory"
 done
 
 printf 'Built %s portable folder against %s (%s) at %s\n' "$arch" "$(. /etc/os-release; printf '%s' "$PRETTY_NAME")" "$glibc_version" "$output_dir"
