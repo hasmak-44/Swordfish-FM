@@ -6185,7 +6185,7 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   bundle has been built yet, in keeping with the user's request to wait for the
   remaining feedback before building.
 
-### 3.179. Main toolbar icon-size reflow (8 December 2026, local work)
+### 3.179. Main toolbar icon-size reflow (8 December 2026)
 
 - The user reports that increasing then reducing the Main Toolbars icon size
   leaves gaps between controls instead of returning them to adjacent positions.
@@ -6195,10 +6195,14 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   through Preferences, accepting each change and checking control adjacency.
   The built-in toolbar context menu remains docking-only; sizing stays in
   Preferences > Appearance > Icon Sizes.
-- Source-level diagnostics and whitespace checks passed. The UI test and build
-  were deliberately not run because the user asked to wait for all feedback
-  before building. These changes remain local and uncommitted; no package build
-  or tag was created.
+- Source-level diagnostics and whitespace checks passed. The focused Main
+  Toolbar UI regression and native build passed. A test package was built from
+  commit `d9f22cdf0a188e629d9d1791a165e90236001ab7` as
+  `build/Swordfish-Portable-test.20261208-d9f22cdf-amd64.tar.gz` (88,297,829
+  bytes; SHA-256
+  `aef94ab64de9f3ceea389556f88ca2f02ee52aafa0e98399e97ae6d518a8e876`). The
+  archive and checksum are served from `build/download/toolbar-reflow-d9f22cdf/`
+  on private Codespaces port 8765. No tag or release was created.
 
 ## 4. The archive-command / false idle-timeout bug
 
