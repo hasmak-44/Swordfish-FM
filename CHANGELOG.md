@@ -24,7 +24,8 @@ and close older Swordfish windows before trying a different build.
   Tree/Places in Preferences, plus size choices in file and Tree/Places context
   menus. File zoom remains relative to its selected baseline; Custom Toolbar
   sizing remains separate. New profiles use a 24 px baseline while legacy
-  profiles preserve their prior visual size.
+  profiles preserve their prior visual size. Toolbar and Tree/Places icons fit
+  the selected maximum dimension while retaining their source proportions.
 - Appearance fixes: toolbar, layout and device icons are re-blended when the
   theme changes, so they no longer keep the previous theme's background; column
   sort arrows use the header text colour; tree lines stay visible on

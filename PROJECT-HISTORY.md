@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
 Last updated: 8 December 2026, through the Codespace handover and user-reported
-startup, mount, rename and icon-size fixes (section 3.175).
+startup, mount, rename and icon-size fixes (section 3.176).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.3`.
 Previous stable release: `swordfish-0.0.2`.
@@ -6107,6 +6107,25 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   private Codespaces port 8765. The build artifacts and forwarded port are
   workspace-local and are not part of the repository commit. No tag or release
   was created.
+
+### 3.176. Normalize preference-sized icon footprints (8 December 2026)
+
+- The user's screenshots showed inconsistent visual footprints at the selected
+  icon sizes. Source assets such as the default folder icon are 18x16 while
+  action icons are 16x16; scaling both by `size / 16` made a 24 px folder icon
+  27x24 and left it 18 px wide at the 16 px setting. The shared toolbar/tree
+  icon scaler now fits each asset's longest side to the selected 16/24/32 px
+  value and preserves its aspect ratio. File-list icons already use this
+  longest-side rule.
+- Regression coverage checks square and non-square sources at all three sizes,
+  tree footprints, and Preferences/menu behavior. The full search-window suite
+  passes 66 checks; toolbar UI passes; Theme Workflow passes 29 checks; focused
+  tab restore passes without fake-helper warnings. The native app target builds
+  cleanly. The Search Actions test now manually pumps the CommandWindow output
+  chore, matching the neighboring Custom Actions regression and avoiding an
+  intermittent placeholder-only assertion.
+- This follow-up is local work on `portable-layout` after `b95a1e2a`/`28773a3f`.
+  No new tag or release was created; a replacement test build is being prepared.
 
 ## 4. The archive-command / false idle-timeout bug
 

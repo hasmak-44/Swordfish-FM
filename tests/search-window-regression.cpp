@@ -3714,6 +3714,11 @@ static void checkSearchFileActions(FXApp& app, XFileExplorer* explorer, const FX
             }
         }
         FXText* output = sizes ? findCommandText(sizes) : NULL;
+        if (sizes && app.hasChore(sizes, CommandWindow::ID_WATCHPROCESS))
+        {
+            app.removeChore(sizes, CommandWindow::ID_WATCHPROCESS);
+            sizes->onWatchProcess(NULL, 0, NULL);
+        }
         if (output)
         {
             sizeOutput = output->getText();
@@ -4213,6 +4218,28 @@ int main(int argc, char** argv)
     SidebarItem* sidebarRoot = sidebar ? static_cast<SidebarItem*>(sidebar->getFirstItem()) : NULL;
     assert(treeRoot && treeRoot->getOpenIcon());
     assert(sidebarRoot && sidebarRoot->getOpenIcon());
+    for (FXint size : {16, 24, 32})
+    {
+        FXIcon* scaledFolder = xf_toolbaricon(&app, minifoldericon, size);
+        FXIcon* scaledAction = xf_toolbaricon(&app, minicopyicon, size);
+        FXIcon* folder = scaledFolder ? scaledFolder : minifoldericon;
+        FXIcon* action = scaledAction ? scaledAction : minicopyicon;
+        const FXint folderLongest = FXMAX(minifoldericon->getWidth(), minifoldericon->getHeight());
+        const FXint actionLongest = FXMAX(minicopyicon->getWidth(), minicopyicon->getHeight());
+        assert(FXMAX(folder->getWidth(), folder->getHeight()) == size);
+        assert(FXMAX(action->getWidth(), action->getHeight()) == size);
+        assert(folder->getWidth() == FXMAX(1, (minifoldericon->getWidth() * size + folderLongest / 2) /
+                                                folderLongest));
+        assert(folder->getHeight() == FXMAX(1, (minifoldericon->getHeight() * size + folderLongest / 2) /
+                                                 folderLongest));
+        assert(action->getWidth() == FXMAX(1, (minicopyicon->getWidth() * size + actionLongest / 2) /
+                            actionLongest));
+        assert(action->getHeight() == FXMAX(1, (minicopyicon->getHeight() * size + actionLongest / 2) /
+                             actionLongest));
+        delete scaledFolder;
+        delete scaledAction;
+    }
+    puts("PASS: toolbar and tree icon sources fit the selected footprint without distortion");
     app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
     FXMenuPane fileSizeMenu(panel);
     FXMenuRadio fileSize24(&fileSizeMenu, "24 px", panel, FilePanel::ID_FILE_ICON_SIZE_24);
@@ -4225,16 +4252,16 @@ int main(int argc, char** argv)
     FXMenuRadio treeSize32(&treeSizeMenu, "32 px", sizePanel, DirPanel::ID_TREE_ICON_SIZE_32);
     assert(sizePanel->onCmdTreeIconSize(NULL, FXSEL(SEL_COMMAND, DirPanel::ID_TREE_ICON_SIZE_32), NULL) == 1);
     assert(xf_toolbariconsize(&app, "treepaniconsize") == 32);
-    assert(treeRoot->getOpenIcon()->getHeight() == 32);
+    assert(FXMAX(treeRoot->getOpenIcon()->getWidth(), treeRoot->getOpenIcon()->getHeight()) == 32);
     assert(sizePanel->onUpdTreeIconSize(&treeSize32, FXSEL(SEL_UPDATE, DirPanel::ID_TREE_ICON_SIZE_32), NULL) == 1);
     assert(treeSize32.getCheck());
     sizePanel->setIconSize(24);
-    assert(treeRoot->getOpenIcon()->getHeight() == 24);
+    assert(FXMAX(treeRoot->getOpenIcon()->getWidth(), treeRoot->getOpenIcon()->getHeight()) == 24);
     app.reg().writeIntEntry("SETTINGS", "treepaniconsize", 24);
     sizePanel->setIconSize(24);
     const FXint sidebarHeight24 = sidebarRoot->getHeight(sidebar);
     sizePanel->setIconSize(16);
-    assert(treeRoot->getOpenIcon()->getHeight() == 16);
+    assert(FXMAX(treeRoot->getOpenIcon()->getWidth(), treeRoot->getOpenIcon()->getHeight()) == 16);
     app.reg().writeIntEntry("SETTINGS", "treepaniconsize", 16);
     sizePanel->setIconSize(16);
     const FXint sidebarHeight16 = sidebarRoot->getHeight(sidebar);
@@ -4260,7 +4287,7 @@ int main(int argc, char** argv)
         assert(xf_toolbariconsize(&app, "customtoolbariconsize") == savedCustomToolbarSize);
         assert(files->getViewIconSize() == 16);
         assert(explorer->getRightPanel()->getList()->getViewIconSize() == 16);
-        assert(treeRoot->getOpenIcon()->getHeight() == 32);
+        assert(FXMAX(treeRoot->getOpenIcon()->getWidth(), treeRoot->getOpenIcon()->getHeight()) == 32);
     }
     {
         PreferencesBox cancelledSizePreferences(explorer);
@@ -4280,7 +4307,8 @@ int main(int argc, char** argv)
         assert(xf_toolbariconsize(&app, "filepaneliconsize") == 16);
         assert(xf_toolbariconsize(&app, "treepaniconsize") == 32);
         assert(xf_toolbariconsize(&app, "customtoolbariconsize") == savedCustomToolbarSize);
-        assert(files->getViewIconSize() == 16 && treeRoot->getOpenIcon()->getHeight() == 32);
+         assert(files->getViewIconSize() == 16 &&
+             FXMAX(treeRoot->getOpenIcon()->getWidth(), treeRoot->getOpenIcon()->getHeight()) == 32);
     }
     app.reg().writeIntEntry("SETTINGS", "maintoolbariconsize", savedMainToolbarSize);
     static_cast<XFileExplorer*>(mainWindow)->setMainToolbarIconSize(savedMainToolbarSize);

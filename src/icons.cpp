@@ -667,14 +667,18 @@ FXint xf_toolbariconsize(FXApp* app, const char* key)
 
 FXIcon* xf_toolbaricon(FXApp* app, FXIcon* icon, FXint size)
 {
-    if (!icon || size <= 16) return NULL;
-    const FXint width = icon->getWidth() * size / 16, height = icon->getHeight() * size / 16;
+    if (!icon || size < 1) return NULL;
+    const FXint sourceWidth = icon->getWidth(), sourceHeight = icon->getHeight();
+    const FXint longest = FXMAX(sourceWidth, sourceHeight);
+    const FXint width = FXMAX(1, (sourceWidth * size + longest / 2) / longest);
+    const FXint height = FXMAX(1, (sourceHeight * size + longest / 2) / longest);
+    if (width == sourceWidth && height == sourceHeight) return NULL;
     // Device symbols are redrawn at the target size so they stay sharp.
     if (icon == minidevicemounticon || icon == minideviceunmounticon || icon == minideviceejecticon)
     {
         const DeviceSymbol symbol = icon == minidevicemounticon ? DEVICE_SYMBOL_MOUNT :
                                     icon == minideviceunmounticon ? DEVICE_SYMBOL_UNMOUNT : DEVICE_SYMBOL_EJECT;
-        return makeDeviceIcon(app, symbol, height, app->getBaseColor());
+        return makeDeviceIcon(app, symbol, size, app->getBaseColor());
     }
     if (!icon->getData()) return NULL;
     FXColor* pixels = NULL;
