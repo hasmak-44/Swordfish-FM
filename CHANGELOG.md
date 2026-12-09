@@ -8,6 +8,8 @@
 - Added 16, 24 and 32 px icon sizes to the General, Tools and Panel toolbar
   grip context menus. The setting is shared across the three toolbars, and
   the Custom Toolbar keeps its own size.
+- Fixed gaps between the main toolbar groups after reducing icon size.
+  Changing size now resets stale dock positions so the groups pack together.
 
 ## swordfish-0.0.4 — 8 December 2026
 

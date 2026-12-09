@@ -128,6 +128,7 @@ class MainToolBar : public ThemeToolBar
     FXToolBarGrip* grip = NULL;
     FXMenuPane* menu = NULL;
     FXMenuButton* overflow = NULL;
+    FXint iconSize = 0;
 
     static FXint widthOf(FXWindow* widget)
     {
@@ -243,6 +244,13 @@ public:
             delete entry.scaledIcon;
             entry.scaledIcon = scaled;
         }
+        // Dock sites retain old coordinates even after their toolbars shrink.
+        if (iconSize && iconSize != size && isDocked())
+        {
+            if (horizontal()) move(0, getY());
+            else move(getX(), 0);
+        }
+        iconSize = size;
         recalc();
         if (getParent()) getParent()->recalc();
     }

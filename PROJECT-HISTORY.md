@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 8 December 2026, through the Codespace handover and user-reported
-startup, mount, rename and icon-size fixes (section 3.180).
+Last updated: 9 December 2026, through the focused wheel, toolbar context-menu
+and toolbar alignment fixes (section 3.183).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.4`.
 Previous stable release: `swordfish-0.0.3`.
@@ -45,7 +45,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.143-3.170. Older beta and RC notes are
+9. For the latest state, read sections 3.180-3.183. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -6267,6 +6267,37 @@ of six light/dark screenshots passed at normal and narrow widths, including a
 long caption and all three selected sizes. The manual and changelog are
 updated. The user requested a branch push only, without a new tag or release.
 No portable build was made.
+
+### 3.183. Toolbar groups realign after icon-size reduction (9 December 2026)
+
+The user supplied `build/toolbars (edited).png`, showing gaps between the
+General, Tools and Panel toolbars after changing from 16 to 32 px and back.
+The earlier reflow fix in section 3.179 recalculated the dock but did not clear
+its remembered toolbar positions. FOX deliberately preserves these coordinates,
+so shrinking the bars alone could leave gaps. The previous regression checked
+button adjacency within each bar but only non-overlap between bars.
+
+On an actual icon-size change, docked main toolbars now reset their position
+along the docking axis before the existing dock relayout. This packs groups
+together without changing their order or docking side. Initial setup, floating
+bars and reapplying an unchanged size retain their positions. The Custom
+Toolbar remains independent.
+
+The strengthened adjacency assertion failed against the previous implementation
+and passed with the fix. Native `swordfish` and `swfw` builds passed without
+warnings. The focused Main Toolbar UI runner passed with Fluxbox, including
+Preferences and real context-menu size changes, 16/32/16 sequences, same-size
+manual-position preservation, overflow, narrow widths, hide/show, vertical
+docking and floating/redocking, including size changes while vertical or
+floating. An independent visual review passed all twelve light/dark screenshots
+at 1240 and 800 px for each step of 16/32/16, plus long-label menu checks.
+Initial captures had transient black rectangles; moving the pointer clear
+before capture, as the existing screenshot cases do, eliminated them.
+
+Validation used `/tmp/swordfish-wheel-build` and the existing extracted
+libarchive development files, with no system package changes. The user
+requested delivery on `portable-layout` only, without a new tag or release.
+No portable build was made. User-machine acceptance remains pending.
 
 ## 4. The archive-command / false idle-timeout bug
 

@@ -1377,6 +1377,16 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
     }
     const FXint originalIconSize = xf_toolbariconsize(&app, "maintoolbariconsize");
     const FXint customIconSize = xf_toolbariconsize(&app, "customtoolbariconsize");
+    auto checkGroupAdjacency = [&]()
+    {
+        FXint right = 0;
+        for (FXToolBar* bar : bars)
+        {
+            if (!bar->shown()) continue;
+            assert(bar->getX() == right);
+            right += bar->getWidth();
+        }
+    };
     auto chooseContextSize = [&](FXToolBar* bar, FXint size, const char* screenshot = NULL, bool longLabel = false)
     {
         class ChooseSize : public FXObject
@@ -1450,6 +1460,8 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
             for (FXButton* button : widgets<FXButton>(toolbar))
                 if (FXIcon* icon = button->getIcon())
                     assert(FXMAX(icon->getWidth(), icon->getHeight()) == size);
+        settle();
+        checkGroupAdjacency();
     };
     chooseContextSize(bars[0], 32);
     chooseContextSize(bars[1], 24);
@@ -1466,6 +1478,7 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
         assert(changeSize.handled);
         settle();
         check();
+        checkGroupAdjacency();
         for (unsigned n = 0; n < bars.size(); ++n)
         {
             FXToolBar* bar = bars[n];
@@ -1479,6 +1492,17 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
             }
         }
     }
+    puts("PASS: shrinking main toolbar icons returns toolbar groups to adjacent left-aligned positions");
+    FXToolBar* lastBar = bars.back();
+    lastBar->move(lastBar->getX() + 24, lastBar->getY());
+    window->setMainToolbarIconSize(originalIconSize);
+    settle();
+    assert(lastBar->getX() == bars[1]->getX() + bars[1]->getWidth() + 24);
+    window->setMainToolbarIconSize(originalIconSize == 32 ? 16 : 32);
+    window->setMainToolbarIconSize(originalIconSize);
+    settle();
+    checkGroupAdjacency();
+    puts("PASS: reapplying the same icon size preserves manually positioned toolbar groups");
     puts("PASS: main toolbar stays on one row; exact fit, one-pixel overflow, narrow resize and widening preserve command order");
     window->resize(800, 600);
     for (FXToolBar* bar : bars)
@@ -1493,11 +1517,26 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
     FXDockSite* side = panelBar->findDockAtSide(LAYOUT_SIDE_LEFT);
     assert(dock && side);
     panelBar->dock(side); settle();
+    for (FXint size : {32, 16, originalIconSize})
+    {
+        window->setMainToolbarIconSize(size); settle();
+        assert(panelBar->getParent() == side);
+        assert(panelBar->getY() == side->getPadTop() + side->getBorderWidth());
+    }
     assert(!overflows.back()->shown());
     for (FXWindow* child = panelBar->getFirst(); child != overflows.back(); child = child->getNext())
         assert(child->shown());
     panelBar->undock(30, 30); settle();
     assert(panelBar->getParent() == panelBar->getWetDock());
+    const FXint floatingX = panelBar->getWetDock()->getX();
+    const FXint floatingY = panelBar->getWetDock()->getY();
+    for (FXint size : {32, 16, originalIconSize})
+    {
+        window->setMainToolbarIconSize(size); settle();
+        assert(panelBar->getParent() == panelBar->getWetDock());
+        assert(panelBar->getWetDock()->getX() == floatingX);
+        assert(panelBar->getWetDock()->getY() == floatingY);
+    }
     panelBar->dock(dock, next); panelBar->setLayoutHints(hints); settle(); check();
     puts("PASS: hiding/showing groups, vertical docking, floating and redocking retain original toolbar controls");
 
@@ -1514,6 +1553,20 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
         themes[color].writeActive(app.reg()); window->applyTheme(themes[color]);
         if (getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS"))
         {
+            for (FXint width : {1240, 800})
+            {
+                window->position(0, 0, width, width == 1240 ? 730 : 600); settle();
+                unsigned step = 0;
+                for (FXint size : {16, 32, 16})
+                {
+                    chooseContextSize(bars[0], size);
+                    check();
+                    FXString name = FXString(color ? "gap-dark-" : "gap-light-") +
+                        FXStringVal(width) + "-" + FXStringVal(++step) + "-" + FXStringVal(size);
+                    assert(system("xdotool mousemove 1278 898") == 0);
+                    captureWindow(window, name.text());
+                }
+            }
             window->position(0, 0, 1240, 730); settle();
             chooseContextSize(bars[0], 24, color ? "main-menu-dark-16" : "main-menu-light-16");
             window->position(0, 0, 800, 600); settle();
