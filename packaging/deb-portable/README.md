@@ -6,7 +6,7 @@ self-contained folder, instead of spreading files across `/usr`.
 
 ## What happens
 
-1. **Install.** `apt install ./swordfish-portable_0.0.4-1_amd64.deb`, MX
+1. **Install.** `apt install ./swordfish-portable_0.0.5.rc1-1_amd64.deb`, MX
    Package Installer or Synaptic. The package itself only places a staging
    archive in `/usr/lib/swordfish-portable/`, a menu entry and menu icons.
 2. **Choose a location.** The installer finds the user who started the
@@ -37,8 +37,8 @@ deletes a folder that carries the package's marker file.
 ## Building
 
 ```sh
-gh release download swordfish-0.0.4 -p 'Swordfish-Portable-0.0.4-amd64.tar.gz'
-packaging/deb-portable/build-deb.sh -a amd64 -o /tmp/deb Swordfish-Portable-0.0.4-amd64.tar.gz
+gh release download swordfish-0.0.5-rc1 -p 'Swordfish-Portable-0.0.5-rc1-amd64.tar.gz'
+packaging/deb-portable/build-deb.sh -a amd64 -o /tmp/deb Swordfish-Portable-0.0.5-rc1-amd64.tar.gz
 ```
 
 The archive can be for amd64, i386, armhf or arm64. The architecture is
@@ -53,7 +53,7 @@ the maintainer field.
 For an isolated Debian install, reinstall and removal regression check:
 
 ```sh
-sh tests/run-portable-deb-regression.sh /tmp/deb/swordfish-portable_0.0.4-1_amd64.deb
+sh tests/run-portable-deb-regression.sh /tmp/deb/swordfish-portable_0.0.5~rc1-1_amd64.deb
 ```
 
 The check uses Docker and may download the `debian:bookworm-slim` image. It
@@ -80,5 +80,5 @@ These are deliberate departures from Debian policy, to discuss:
   `portable-data`, not only `purge`.
 
 A conventional system package built from the source release
-(`Swordfish-FM-0.0.4-source.tar.gz`) is available for distributions that
+(`Swordfish-FM-0.0.5-rc1-source.tar.gz`) is available for distributions that
 prefer system-installed files.

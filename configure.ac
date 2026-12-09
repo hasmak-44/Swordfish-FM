@@ -3,7 +3,7 @@
 #
 
 # Initialize
-AC_INIT([swordfish],[0.0.4])
+AC_INIT([swordfish],[0.0.5-rc1])
 AC_CONFIG_SRCDIR([src/XFileExplorer.cpp])
 AM_INIT_AUTOMAKE([subdir-objects -Wall tar-pax])
 AC_CONFIG_HEADERS([config.h])

@@ -1,6 +1,30 @@
+Swordfish Portable 0.0.5 RC1 — 9 December 2026
+==============================================
+Release candidate for 0.0.5, published as the latest release; 0.0.4 remains
+the previous stable release. Portable ZIP, tar.gz and portable `.deb` packages
+are provided for amd64, i386, armhf and arm64. Extract the ZIP into a new
+folder and launch AppRun. Back up existing portable-data before transferring
+settings. Release archives contain no test settings.
+
+- Ordinary mouse-wheel scrolling works again in both file panels; Ctrl+wheel
+  still zooms.
+- The General, Tools and Panel toolbar context menus offer 16, 24 and 32 px
+  icon sizes. Reducing the size packs the toolbar groups back to the left
+  without gaps.
+- File-pane zoom uses smaller, finer steps.
+- Tree/Places and the main toolbars have their own zoom levels. Ctrl+wheel
+  zooms the area under the pointer, and View > Zoom offers Zoom Out, Zoom In
+  and Reset Zoom for File Panes, Tree and Places, and Main Toolbars. Zoom
+  levels are kept across restarts.
+
+Validated with the custom-actions GUI regression suite, a Debian 10/glibc 2.28
+portable test build, and the user's real-machine checks of scrolling, zoom in
+all areas, zoom limits and reset, persistence, toolbar layout, and light/dark
+themes at default and narrow sizes. See CHANGELOG.md and PROJECT-HISTORY.md.
+
 Swordfish Portable 0.0.4 — 8 December 2026
 ==========================================
-Latest stable release; replaces 0.0.3 as the recommended version. Portable ZIP,
+Previous stable release; 0.0.5 RC1 is the latest release candidate. Portable ZIP,
 tar.gz and portable `.deb` packages are provided for amd64, i386, armhf and
 arm64. Extract the ZIP into a new folder and launch AppRun. Back up existing
 portable-data before transferring settings. Release archives contain no test

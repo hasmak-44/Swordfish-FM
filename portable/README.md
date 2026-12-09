@@ -1,6 +1,7 @@
 # Portable Linux build
 
-Current latest release: **0.0.4** (`swordfish-0.0.4`), a stable release.
+Current latest release: **0.0.5 RC1** (`swordfish-0.0.5-rc1`), a release
+candidate. The previous stable release is **0.0.4** (`swordfish-0.0.4`).
 Extract into a new folder and back up existing `portable-data` before
 migrating it. Release archives do not include a settings profile or test data.
 
@@ -68,6 +69,13 @@ menus also offer those choices. File-pane zoom remains relative to its selected
 baseline, and the Custom Toolbar keeps its own size setting. A new profile uses
 24 px; an existing profile keeps its previous displayed size. Inline rename
 fields offer Cut, Copy, Paste, Cancel and Rename on right-click.
+
+0.0.5 RC1 adds 16/24/32 px choices to the General, Tools and Panel toolbar
+context menus, finer file-pane zoom steps, and independent zoom for
+Tree/Places and the main toolbars. Ctrl+wheel zooms the area under the
+pointer; **View > Zoom** has File Panes, Tree and Places, and Main Toolbars
+submenus, each with Zoom Out, Zoom In and Reset Zoom. The Panel toolbar zoom
+buttons still affect only the file panes.
 
 ## Theme Editor and Preferences
 
@@ -661,7 +669,7 @@ Run as Administrator is restricted to one program or script at a time and uses
 the system authentication service. Swordfish never collects or stores passwords
 and does not elevate the entire file-manager session.
 
-Pushing a release tag such as `swordfish-0.0.4` (or an older-style
+Pushing a release tag such as `swordfish-0.0.5-rc1` (or an older-style
 `swordfish-portable-*` / `SwordFish-Portable-*` tag) starts the
 `portable-release.yml` workflow. It builds the portable folder in the Debian
 10 container for amd64, i386, armhf and arm64 (armhf under QEMU emulation)

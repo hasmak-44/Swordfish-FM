@@ -1,3 +1,11 @@
+swordfish-fm (0.0.5~rc1-1) unstable; urgency=medium
+
+  * Release candidate 1 for Swordfish FM 0.0.5: restored file-panel wheel
+    scrolling, toolbar icon-size menus and realignment, fine-grained file-pane
+    zoom, and independent Tree/Places and main-toolbar zoom.
+
+ -- hasmak-44 <336807243+hasmak-44@users.noreply.github.com>  Wed, 09 Dec 2026 22:00:00 +0000
+
 swordfish-fm (0.0.4-1) unstable; urgency=medium
 
   * Release Swordfish FM 0.0.4 with portable data permissions, unified file icon

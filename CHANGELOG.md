@@ -1,6 +1,11 @@
 # Swordfish FM portable changelog
 
-## Unreleased — post-0.0.4 fixes
+## swordfish-0.0.5-rc1 — 9 December 2026
+
+Release candidate 1 for 0.0.5. Portable ZIP, tar.gz and portable `.deb`
+packages are provided for amd64, i386, armhf and arm64. Back up
+`portable-data` before transferring settings. Release archives do not include
+test profiles.
 
 - Restored ordinary mouse-wheel scrolling in both file panels. The Ctrl+wheel
   zoom handler now forwards non-zoom wheel events to the existing scrolling

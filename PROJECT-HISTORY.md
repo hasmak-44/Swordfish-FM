@@ -1,7 +1,7 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 9 December 2026, through independent zoom controls (section 3.185).
-Latest prerelease: `swordfish-0.0.4-beta2`.
+Last updated: 9 December 2026, through the 0.0.5 RC1 release (section 3.186).
+Latest release (marked Latest on GitHub): `swordfish-0.0.5-rc1`, a release candidate.
 Latest stable release: `swordfish-0.0.4`.
 Previous stable release: `swordfish-0.0.3`.
 
@@ -22,7 +22,9 @@ Historical implementation details below do not override the current code.
    direction, read [the extension discussion](docs/design/extensions.md).
 2. Inspect the current branch, commit and both staged and unstaged changes.
    Do not reset or clean the worktree to make it look like a fresh checkout.
-3. The current published stable baseline is **0.0.4**:
+3. The latest published release is **0.0.5 RC1** (`swordfish-0.0.5-rc1`,
+   section 3.186), marked Latest on GitHub at the user's request. The current
+   published stable baseline is **0.0.4**:
    - Repository: <https://github.com/hasmak-44/Swordfish-FM>
    - Development/default branch used for this work: `portable-layout`
    - Release tag: `swordfish-0.0.4`, pointing to `1af7fc12da0a99791b2763abb31e8a06813c88f6`.
@@ -44,7 +46,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.180-3.185. Older beta and RC notes are
+9. For the latest state, read sections 3.180-3.186. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -6353,6 +6355,24 @@ across restart, Panel toolbar buttons affecting only the file panes, toolbar
 icon-size changes returning to the left with no gap, toolbar zoom combined
 with icon-size changes, fine-grained file-pane zoom, and dark theme and narrow
 window layouts. All passed.
+
+### 3.186. Swordfish 0.0.5 RC1 release (9 December 2026)
+
+- After the user confirmed the `0.0.4+test.20261209-2105` build (section
+  3.185), they asked to publish 0.0.5 RC1 as the latest release, check the
+  About version, remove the test draft, clean up builds and update all
+  documentation.
+- `configure.ac` is `0.0.5-rc1`; `debian/changelog` is `0.0.5~rc1-1`.
+  CHANGELOG, RELEASE-NOTES, README, `portable/README.md`, the portable `.deb`
+  README and the user manual header (previously still saying 0.0.3 beta) now
+  describe 0.0.5 RC1. The changelog section covers sections 3.181-3.185.
+- A local build reported `swordfish version 0.0.5-rc1`, and Help > About
+  showed "SwordFish Version 0.0.5-rc1" in an Xvfb screenshot.
+- The tag-triggered workflow treats `rc` versions as draft prereleases. GitHub
+  cannot mark a prerelease as Latest, so after the workflow finished the
+  release was published as a normal (non-prerelease) release marked Latest,
+  with the title "Swordfish 0.0.5 RC1". 0.0.4 remains the previous stable
+  release.
 
 ## 4. The archive-command / false idle-timeout bug
 

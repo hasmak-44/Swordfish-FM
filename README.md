@@ -10,14 +10,15 @@ For the development history, confirmed decisions, known limitations and recovery
 instructions if the conversation is lost, read
 [Project history and recovery guide](PROJECT-HISTORY.md).
 
-> **Swordfish Portable v0.0.4 — latest stable release**
+> **Swordfish Portable v0.0.5 RC1 — latest release (release candidate)**
 >
-> Adds independent 16/24/32 px icon sizes, Details icons that follow the
-> selected File Panels size, improved toolbar resizing, owner-only portable
-> data directories, inline rename editing actions, and faster startup when
-> restoring GVFS tabs. Includes portable ZIP, tar.gz and `.deb` packages for
-> amd64, i386, armhf and arm64. [0.0.3](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.3)
-> remains available.
+> Restores mouse-wheel scrolling in the file panels, adds icon-size choices to
+> the toolbar context menus, keeps the toolbar groups packed after size
+> changes, makes file-pane zoom finer, and adds independent Ctrl+wheel zoom for
+> Tree/Places and the main toolbars (View → Zoom). Includes portable ZIP,
+> tar.gz and `.deb` packages for amd64, i386, armhf and arm64.
+> [0.0.4](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.4)
+> remains available as the previous stable release.
 >
 > 0.0.2 makes Swordfish fully independent of an installed Xfe: its automount
 > helper is now `swf-automount`, so it can no longer overwrite or stop Xfe's
@@ -67,13 +68,13 @@ system. It supports amd64 (x86_64), i386, armhf and arm64 Linux.
 ### Download and run Swordfish
 
 The portable ZIP runs without a system-wide install. Choose the asset matching
-your architecture from the [Swordfish 0.0.4 release](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.4).
+your architecture from the [Swordfish 0.0.5 RC1 release](https://github.com/hasmak-44/Swordfish-FM/releases/tag/swordfish-0.0.5-rc1).
 
-1. Download **Swordfish-Portable-0.0.4-amd64.zip** for 64-bit x86, or the
+1. Download **Swordfish-Portable-0.0.5-rc1-amd64.zip** for 64-bit x86, or the
    corresponding `i386`, `armhf`, or `arm64` ZIP under **Assets**.
    Your browser downloads the ZIP using its normal download settings.
 2. Extract the ZIP to the place where you want to keep Swordfish. The ZIP
-   contains the complete `Swordfish-Portable-0.0.4-amd64` folder. **Extract the whole
+   contains the complete `Swordfish-Portable-0.0.5-rc1-amd64` folder. **Extract the whole
    folder; do not move files out of it. Keep the folder together.**
 3. If you are upgrading, first extract into a **new folder** and keep your
    working copy until the new one works. Back up `portable-data` before transferring settings.
@@ -93,12 +94,12 @@ The portable build is not a system-wide installation.
 
 | Asset | Purpose |
 | --- | --- |
-| **Swordfish-Portable-0.0.4-amd64.zip** | **Recommended for 64-bit x86.** Stable bundle built against Debian 10 / glibc 2.28. Choose the matching architecture suffix for other systems. |
-| Swordfish-Portable-0.0.4-`<arch>`.tar.gz | The same portable bundle in tar.gz format. |
-| `swordfish-portable_0.0.4-1_<arch>.deb` | Installer for a user-owned portable copy. Package upgrades replace the app copy; removing the package deletes it and its `portable-data`. Back up first. |
-| Swordfish-FM-0.0.4-source.tar.gz | Source code, not a ready-to-run application. |
+| **Swordfish-Portable-0.0.5-rc1-amd64.zip** | **Recommended for 64-bit x86.** Release-candidate bundle built against Debian 10 / glibc 2.28. Choose the matching architecture suffix for other systems. |
+| Swordfish-Portable-0.0.5-rc1-`<arch>`.tar.gz | The same portable bundle in tar.gz format. |
+| `swordfish-portable_0.0.5.rc1-1_<arch>.deb` | Installer for a user-owned portable copy. Package upgrades replace the app copy; removing the package deletes it and its `portable-data`. Back up first. |
+| Swordfish-FM-0.0.5-rc1-source.tar.gz | Source code, not a ready-to-run application. |
 
-Use `Swordfish-0.0.4-SHA256SUMS` to verify the downloads.
+Use `Swordfish-0.0.5-rc1-SHA256SUMS` to verify the downloads.
 You need only one portable package.
 
 For technical details or to build it yourself, see
