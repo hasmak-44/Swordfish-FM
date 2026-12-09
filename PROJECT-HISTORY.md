@@ -6333,8 +6333,26 @@ dispatches Ctrl+wheel events through the FOX handlers for both sidebar trees
 and built-in toolbar buttons and checks the independent settings. Physical
 X11 wheel input was not verified: xdotool button-4 synthesis in Xvfb did not
 reach FOX's mouse-wheel handlers. The complete custom-actions UI suite passes.
-The manual and changelog are updated. This implementation is local; no commit,
-push or release was requested.
+The manual and changelog are updated. Committed and pushed as `7213469e` on
+`portable-layout`; no tag or release was published.
+
+Test build handoff: `Swordfish-Portable-0.0.4+test.20261209-2105-amd64.tar.gz`
+(88,293,780 bytes, SHA-256
+`5a632ed688c33529fd66f5b2287d0aeb0a1066b335b373ed3852c919ea043ad2`), built
+for Debian 10/glibc 2.28 after pruning a corrupt Docker build cache. The
+private Codespaces port 8765 download failed at about 30 KB/s and the port was
+closed. The tarball is attached to an untagged draft release
+`test-20261209-2105`, which the user asked to keep. GitHub downloads were also
+slow for the user although other hosts were fast. The tarball remains in
+`build/`. The user downloaded and opened it and confirmed in a real X11
+session that plain wheel scrolling works in both file panes and the tree, and
+that Ctrl+wheel zoom works in the file panes, Tree/Places and main toolbars.
+The user then also confirmed: shared Tree/Places zoom, each View → Zoom
+submenu affecting only its area, zoom limits and reset, zoom persistence
+across restart, Panel toolbar buttons affecting only the file panes, toolbar
+icon-size changes returning to the left with no gap, toolbar zoom combined
+with icon-size changes, fine-grained file-pane zoom, and dark theme and narrow
+window layouts. All passed.
 
 ## 4. The archive-command / false idle-timeout bug
 
