@@ -1286,6 +1286,97 @@ static void checkFilePanelWheel(FXApp& app, XFileExplorer* window, const FXStrin
     puts("PASS: wheel scrolls both file panels in Details and Icons; Ctrl+wheel still zooms both panes");
 }
 
+static void checkFineFilePanelZoom(FXApp& app, XFileExplorer* window, const FXString& fixture)
+{
+    FileList* icons = window->getLeftPanel()->getList();
+    FileList* details = window->getRightPanel()->getList();
+    icons->setViewMode(FileList::VIEW_ICONS);
+    details->setViewMode(FileList::VIEW_DETAILS);
+    assert(icons->getViewIconSize() == 36 && details->getDetailIconSize() == 30);
+
+    auto zoom = [&](FXuint selector)
+    {
+        assert(icons->handle(NULL, FXSEL(SEL_COMMAND, selector), NULL));
+    };
+    FXEvent wheel = {};
+    wheel.state = CONTROLMASK;
+    wheel.code = 120;
+    zoom(FileList::ID_ZOOM_RESET);
+    int detailSize = 24;
+    for (int size : {27, 30, 33, 36})
+    {
+        assert(details->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+        assert(icons->getViewIconSize() == size);
+        assert(details->getDetailIconSize() > detailSize && details->getDetailIconSize() <= detailSize + 2);
+        detailSize = details->getDetailIconSize();
+    }
+    wheel.code = -120;
+    assert(icons->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+    assert(icons->getViewIconSize() == 33 && details->getDetailIconSize() == 29);
+    assert(app.reg().write());
+    FXRegistry saved(app.getAppName(), app.getVendorName());
+    assert(saved.read());
+    assert(saved.readIntEntry("SETTINGS", "file_zoom_level", 0) == icons->getZoomStep());
+
+    for (int click = 0; click < 30; ++click)
+    {
+        const int previous = icons->getViewIconSize();
+        zoom(FileList::ID_ZOOM_IN);
+        const int size = icons->getViewIconSize();
+        assert(size >= previous && size <= previous * 1.125 + 1);
+    }
+    assert(icons->getViewIconSize() == 96 && details->getDetailIconSize() == 60);
+    for (int click = 0; click < 30; ++click) zoom(FileList::ID_ZOOM_OUT);
+    assert(icons->getViewIconSize() == 12 && details->getDetailIconSize() == 15);
+
+    icons->setViewMode(FileList::VIEW_THUMBNAILS);
+    FXMenuPane presets(window);
+    FXMenuRadio size160(&presets, "160 px", icons, FileList::ID_THUMB_SIZE_160);
+    zoom(FileList::ID_THUMB_SIZE_160);
+    assert(icons->getViewIconSize() == 120);
+    assert(icons->handle(&size160, FXSEL(SEL_UPDATE, FileList::ID_THUMB_SIZE_160), NULL));
+    assert(size160.getCheck());
+    zoom(FileList::ID_ZOOM_RESET);
+    assert(icons->getViewIconSize() == 48 && details->getDetailIconSize() == 24);
+    puts("PASS: legacy zoom is preserved; finer wheel steps synchronize views, save, and retain zoom limits and Reset");
+
+    if (getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS"))
+    {
+        std::ofstream longName((fixture + "/a-long-file-name-to-check-wrapping-and-spacing-across-adjacent-zoom-levels.txt").text());
+        assert(longName);
+        longName.close();
+        icons->setViewMode(FileList::VIEW_ICONS);
+        app.setTooltipPause(60000);
+        const Theme themes[] = {
+            Theme("Light", "", FXRGB(238,238,238), FXRGB(100,100,110), FXRGB(255,255,255),
+                  FXRGB(20,20,20), FXRGB(45,90,140), FXRGB(255,255,255), FXRGB(250,250,250),
+                  FXRGB(20,20,20), FXRGB(230,235,240)),
+            Theme("Dark", "", FXRGB(35,42,52), FXRGB(90,100,110), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(55,95,140), FXRGB(255,255,255), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(35,43,55))
+        };
+        assert(system("xdotool mousemove 1278 898") == 0);
+        for (const Theme& theme : themes)
+        {
+            theme.writeActive(app.reg());
+            window->applyTheme(theme);
+            for (int width : {1240, 800})
+            {
+                window->position(0, 0, width, 600);
+                for (int level : {-7, 0, 1, 2, 3, 4, 14})
+                {
+                    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", level);
+                    FileList::refreshIconSizes(&app);
+                    const FXString name = "zoom-" + theme.name + "-" + FXStringVal(width) + "-" +
+                                          FXStringVal(icons->getViewIconSize());
+                    assert(system("xdotool mousemove 1278 898") == 0);
+                    captureWindow(window, name.text());
+                }
+            }
+        }
+    }
+}
+
 static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FXString& fixture)
 {
     const FXint oldWidth = window->getWidth(), oldHeight = window->getHeight();
@@ -3442,6 +3533,12 @@ int main(int argc, char** argv)
         app.reg().writeStringEntry("OPTIONS", "toolstoolbar", wrapped.text());
         app.reg().writeStringEntry("OPTIONS", "paneltoolbar", wrapped.text());
     }
+    if (getenv("SWORDFISH_TEST_WHEEL_ONLY"))
+    {
+        app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", 24);
+        app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", 24);
+        app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 1);
+    }
     vector_FXString paths; paths.push_back(fixture); paths.push_back(fixture);
     XFileExplorer* window = new XFileExplorer(&app, paths, 3);
     assert(FXString(app.reg().readStringEntry("KEYBINDINGS", "undo", "")) == "Ctrl-Z");
@@ -3454,6 +3551,7 @@ int main(int argc, char** argv)
     checkFilePanelWheel(app, window, fixture);
     if (getenv("SWORDFISH_TEST_WHEEL_ONLY"))
     {
+        checkFineFilePanelZoom(app, window, fixture);
         std::fflush(stdout);
         std::_Exit(0);
     }
@@ -3553,18 +3651,17 @@ int main(int argc, char** argv)
         mouseClick(back, 3);
         pump(app, 300);
         for (FXMenuPane* menu : widgets<FXMenuPane>(app.getRootWindow())) { assert(!menu->shown()); }
-        app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 1);
+        FileList* list = window->getLeftPanel()->getList();
+        zoom->getTarget()->handle(zoom, FXSEL(SEL_COMMAND, FilePanel::ID_ZOOM_RESET), NULL);
+        const int baseline = list->getViewIconSize();
         zoom->getTarget()->handle(zoom, FXSEL(SEL_COMMAND, zoom->getSelector()), NULL);
-        assert(app.reg().readIntEntry("SETTINGS", "file_zoom_step", -1) == 2);
-        const int zoom64 = window->getLeftPanel()->getList()->getViewIconSize();
+        assert(list->getViewIconSize() > baseline);
         for (int click = 0; click < 10; ++click)
             zoom->getTarget()->handle(zoom, FXSEL(SEL_COMMAND, FilePanel::ID_ZOOM_OUT), NULL);
-        assert(app.reg().readIntEntry("SETTINGS", "file_zoom_step", 0) == -3);
-        assert(app.reg().readUnsignedEntry("SETTINGS", "bigthumb_size", 0) == 32);
-        assert(window->getLeftPanel()->getList()->getViewIconSize() * 4 <= zoom64 + 4);
+        assert(list->getViewIconSize() == (baseline + 1) / 2);
         zoom->getTarget()->handle(zoom, FXSEL(SEL_COMMAND, FilePanel::ID_ZOOM_RESET), NULL);
-        assert(app.reg().readIntEntry("SETTINGS", "file_zoom_step", -1) == 1);
-        puts("PASS: three extra zoom-out levels stop at 16 px and Reset Zoom restores the default");
+        assert(list->getViewIconSize() == baseline);
+        puts("PASS: toolbar zoom-out stops at half the baseline and Reset Zoom restores the baseline");
         puts("PASS: original built-in toolbar order/icons and Zoom In retained; stale customization ignored, no toolbar editor or presentation menus");
         checkMainToolbarOverflow(app, window, fixture);
     }

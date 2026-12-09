@@ -4200,7 +4200,7 @@ int main(int argc, char** argv)
     {
         app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", size);
         app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", size);
-        app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+        app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 0);
         FileList::refreshIconSizes(&app);
         assert(files->getViewIconSize() == size);
         assert(explorer->getRightPanel()->getList()->getViewIconSize() == size);
@@ -4230,16 +4230,15 @@ int main(int argc, char** argv)
     }
     app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", 24);
     app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", 24);
-    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 0);
     FileList::refreshIconSizes(&app);
     assert(files->onCmdZoom(NULL, FXSEL(SEL_COMMAND, FileList::ID_ZOOM_IN), NULL) == 1);
-    assert(files->getZoomStep() == 1 && files->getViewIconSize() == 36);
-    assert(files->getZoomStep() == 1 && files->getViewIconSize() == 36 && files->getDetailIconSize() == 30);
+    assert(files->getZoomStep() == 1 && files->getViewIconSize() == 27 && files->getDetailIconSize() == 26);
     assert(files->onCmdZoom(NULL, FXSEL(SEL_COMMAND, FileList::ID_ZOOM_RESET), NULL) == 1);
     assert(files->getZoomStep() == 0 && files->getViewIconSize() == 24 && files->getDetailIconSize() == 24);
     app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", savedFileIconSize);
     app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", savedDetailIconSize);
-    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", savedZoomStep);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", savedZoomStep);
     FileList::refreshIconSizes(&app);
     DirPanel* sizePanel = explorer->getDirPanel();
     DirItem* treeRoot = static_cast<DirItem*>(sizePanel->getList()->getFirstItem());
@@ -4269,7 +4268,7 @@ int main(int argc, char** argv)
         delete scaledAction;
     }
     puts("PASS: toolbar and tree icon sources fit the selected footprint without distortion");
-    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 0);
     FXMenuPane fileSizeMenu(panel);
     FXMenuRadio fileSize24(&fileSizeMenu, "24 px", panel, FilePanel::ID_FILE_ICON_SIZE_24);
     assert(panel->onCmdFileIconSize(NULL, FXSEL(SEL_COMMAND, FilePanel::ID_FILE_ICON_SIZE_24), NULL) == 1);
@@ -4346,14 +4345,14 @@ int main(int argc, char** argv)
     app.reg().writeIntEntry("SETTINGS", "maintoolbariconsize", savedMainToolbarSize);
     static_cast<XFileExplorer*>(mainWindow)->setMainToolbarIconSize(savedMainToolbarSize);
     app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", savedFileIconSize);
-    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", savedZoomStep);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", savedZoomStep);
     FileList::refreshIconSizes(&app);
     app.reg().writeIntEntry("SETTINGS", "treepaniconsize", savedTreeIconSize);
     sizePanel->setIconSize(savedTreeIconSize);
     puts("PASS: Preferences applies independent toolbar, file-pane and Tree sizes; values persist, reopen and Cancel safely");
     puts("PASS: file icon baselines are independent of relative zoom; both panes and Tree icons resize");
     if (getenv("SWORDFISH_TEST_ICON_SIZES_ONLY")) std::_Exit(0);
-    app.reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 0);
     FXEvent zoomWheel = {};
     zoomWheel.state = CONTROLMASK;
     zoomWheel.code = 120;

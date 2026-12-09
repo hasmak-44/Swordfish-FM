@@ -43,6 +43,7 @@
 #include "FilePanel.h"
 #include "XFileExplorer.h"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 extern FXMainWindow* mainWindow;
@@ -276,14 +277,59 @@ gpointer folderSizeThread(gpointer data)
 namespace
 {
 std::vector<FileList*> zoomLists;
-// Saved file_zoom_step values 0..4 predate the smaller levels, so negative
-// steps are used for zooming out further without changing saved choices.
-const int minZoomStep = -3;
-const int maxZoomStep = 4;
-const int zoomSizeTable[] = { 16, 20, 24, 32, 48, 64, 96, 128 };
-const int zoomRowSizeTable[] = { 10, 12, 14, 16, 20, 24, 32, 40 };
-const int* const zoomSizes = zoomSizeTable - minZoomStep;
-const int* const zoomRowSizes = zoomRowSizeTable - minZoomStep;
+struct ZoomLevel
+{
+    int step;
+    double iconSize;
+    double detailSize;
+};
+
+// Keep the old sizes as anchors so saved zoom settings migrate without a visual change.
+constexpr ZoomLevel zoomAnchors[] = {
+    {-7, 16, 10}, {-5, 20, 12}, {-3, 24, 14}, {0, 32, 16},
+    {4, 48, 20}, {7, 64, 24}, {11, 96, 32}, {14, 128, 40}
+};
+constexpr int legacyResetIndex = 3;
+constexpr int lastZoomAnchor = ARRAYNUMBER(zoomAnchors) - 1;
+constexpr int minZoomStep = zoomAnchors[0].step;
+constexpr int maxZoomStep = zoomAnchors[lastZoomAnchor].step;
+constexpr char zoomLevelKey[] = "file_zoom_level";
+
+ZoomLevel zoomLevel(int step)
+{
+    const ZoomLevel* upper = zoomAnchors + 1;
+    while (step > upper->step) ++upper;
+    const ZoomLevel& lower = upper[-1];
+    const double fraction = double(step - lower.step) / (upper->step - lower.step);
+    return {step, lower.iconSize + fraction * (upper->iconSize - lower.iconSize),
+            lower.detailSize + fraction * (upper->detailSize - lower.detailSize)};
+}
+
+const ZoomLevel& legacyZoomLevel(FXRegistry& registry)
+{
+    if (registry.existingEntry("SETTINGS", "file_zoom_step"))
+    {
+        const int step = FXCLAMP(-legacyResetIndex, registry.readIntEntry("SETTINGS", "file_zoom_step", 0),
+                                 lastZoomAnchor - legacyResetIndex);
+        return zoomAnchors[step + legacyResetIndex];
+    }
+    const FXuint thumbnailSize = registry.readUnsignedEntry("SETTINGS", "bigthumb_size", 64);
+    int nearest = legacyResetIndex;
+    for (int i = legacyResetIndex + 1; i <= lastZoomAnchor; ++i)
+    {
+        if (std::abs(2 * zoomAnchors[i].iconSize - thumbnailSize) <
+            std::abs(2 * zoomAnchors[nearest].iconSize - thumbnailSize))
+        {
+            nearest = i;
+        }
+    }
+    return zoomAnchors[nearest];
+}
+
+int thumbnailPresetSize(FXSelector selector)
+{
+    return 64 + 32 * (FXSELID(selector) - FileList::ID_THUMB_SIZE_64);
+}
 
 FXint filePanelIconSize(FXApp* app)
 {
@@ -583,43 +629,26 @@ FileList::FileList(FXWindow* focuswin, FXComposite* p, FXuint* ic, FXuint nc,
     options |= ICONLIST_COLUMNS;
     FXRegistry& registry = getApp()->reg();
     const FXbool hasFilePanelIconSize = registry.existingEntry("SETTINGS", "filepaneliconsize");
+    const FXbool hasZoomLevel = registry.existingEntry("SETTINGS", zoomLevelKey);
     const FXbool hasLegacyZoom = registry.existingEntry("SETTINGS", "file_zoom_step") ||
                                  registry.existingEntry("SETTINGS", "bigthumb_size");
     if (!hasFilePanelIconSize)
     {
         registry.writeIntEntry("SETTINGS", "filepaneliconsize", hasLegacyZoom ? 32 : 24);
     }
-    if (!getApp()->reg().existingEntry("SETTINGS", "file_zoom_step"))
+    if (!hasZoomLevel)
     {
-        if (!getApp()->reg().existingEntry("SETTINGS", "bigthumb_size"))
-        {
-            getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", 0);
-        }
-        else
-        {
-            int oldSize = getApp()->reg().readUnsignedEntry("SETTINGS", "bigthumb_size", 96);
-            int nearest = 0;
-            for (int step = 1; step < 5; ++step)
-            {
-                if (abs(zoomSizes[step] * 2 - oldSize) < abs(zoomSizes[nearest] * 2 - oldSize))
-                {
-                    nearest = step;
-                }
-            }
-            getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", nearest);
-        }
+        registry.writeIntEntry("SETTINGS", zoomLevelKey, legacyZoomLevel(registry).step);
     }
     if (!registry.existingEntry("SETTINGS", "filepaneldetailiconsize"))
     {
         FXint detailSize = filePanelIconSize(getApp());
-        if (!hasFilePanelIconSize && hasLegacyZoom)
+        if (!hasFilePanelIconSize && hasLegacyZoom && !hasZoomLevel)
         {
-            const FXint step = FXCLAMP(minZoomStep, registry.readIntEntry("SETTINGS", "file_zoom_step", 0),
-                                       maxZoomStep);
-            const FXint oldSize = registry.readUnsignedEntry("SETTINGS", "minithumb_size", 16);
-            detailSize = (oldSize * 16 + zoomRowSizes[step] / 2) / zoomRowSizes[step];
+            const FXuint oldSize = registry.readUnsignedEntry("SETTINGS", "minithumb_size", 16);
+            detailSize = (FXint)FXCLAMP(8.0, oldSize * 16.0 / legacyZoomLevel(registry).detailSize + 0.5, 64.0);
         }
-        registry.writeIntEntry("SETTINGS", "filepaneldetailiconsize", FXMAX(8, FXMIN(64, detailSize)));
+        registry.writeIntEntry("SETTINGS", "filepaneldetailiconsize", detailSize);
     }
     zoomLists.push_back(this);
     applyZoom();
@@ -2645,67 +2674,25 @@ long FileList::onUpdToggleThumbnailView(FXObject* sender, FXSelector, void*)
 
 long FileList::onCmdThumbnailSize(FXObject*, FXSelector sel, void*)
 {
-    FXuint size = 96;
-    switch (FXSELID(sel))
-    {
-    case ID_THUMB_SIZE_64:
-        size = 64;
-        break;
-    case ID_THUMB_SIZE_96:
-        size = 96;
-        break;
-    case ID_THUMB_SIZE_128:
-        size = 128;
-        break;
-    case ID_THUMB_SIZE_160:
-        size = 160;
-        break;
-    default:
-        break;
-    }
+    const int size = thumbnailPresetSize(sel);
     int step = 0;
-    for (int candidate = 1; candidate < 5; ++candidate)
+    for (int candidate = 1; candidate <= maxZoomStep; ++candidate)
     {
-        if (abs(zoomSizes[candidate] * 2 - (int)size) < abs(zoomSizes[step] * 2 - (int)size))
+        if (std::abs(2 * zoomLevel(candidate).iconSize - size) < std::abs(2 * zoomLevel(step).iconSize - size))
         {
             step = candidate;
         }
     }
-    getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", step);
-    for (size_t i = 0; i < zoomLists.size(); ++i)
-    {
-        if (zoomLists[i]->getApp() == getApp() && !(zoomLists[i]->getListType() & FILELIST_SEARCH))
-        {
-            zoomLists[i]->applyZoom();
-            zoomLists[i]->scan(true);
-        }
-    }
+    getApp()->reg().writeIntEntry("SETTINGS", zoomLevelKey, step);
+    refreshIconSizes(getApp());
     return 1;
 }
 
 
 long FileList::onUpdThumbnailSize(FXObject* sender, FXSelector sel, void*)
 {
-    FXuint size = zoomSizes[getZoomStep()] * 2;
-    FXuint expected = 96;
-    switch (FXSELID(sel))
-    {
-    case ID_THUMB_SIZE_64:
-        expected = 64;
-        break;
-    case ID_THUMB_SIZE_96:
-        expected = 96;
-        break;
-    case ID_THUMB_SIZE_128:
-        expected = 128;
-        break;
-    case ID_THUMB_SIZE_160:
-        expected = 160;
-        break;
-    default:
-        break;
-    }
-    sender->handle(this, FXSEL(SEL_COMMAND, size == expected ? ID_CHECK : ID_UNCHECK), NULL);
+    const double size = 2 * zoomLevel(getZoomStep()).iconSize;
+    sender->handle(this, FXSEL(SEL_COMMAND, size == thumbnailPresetSize(sel) ? ID_CHECK : ID_UNCHECK), NULL);
     return 1;
 }
 
@@ -6220,7 +6207,7 @@ FXbool FileList::loadPreviewIcons(FileItem* item, const FXString& pathname, FXbo
 
     // Scaled max sizes
     FXuint max_bigthumb_size = getViewIconSize();
-    FXuint max_minithumb_size = scalefrac * getApp()->reg().readUnsignedEntry("SETTINGS", "minithumb_size", 16);
+    FXuint max_minithumb_size = getDetailIconSize();
 
     // Possibly scale the big icon (best quality)
     FXuint w = bigthumb->getWidth();
@@ -6380,15 +6367,15 @@ long FileList::onUpdView(FXObject* sender, FXSelector sel, void*)
 
 int FileList::getZoomStep() const
 {
-    return FXCLAMP(minZoomStep, getApp()->reg().readIntEntry("SETTINGS", "file_zoom_step", 1), maxZoomStep);
+    return FXCLAMP(minZoomStep, getApp()->reg().readIntEntry("SETTINGS", zoomLevelKey, 0), maxZoomStep);
 }
 
 void FileList::applyZoom()
 {
-    int step = getZoomStep();
+    const ZoomLevel level = zoomLevel(getZoomStep());
     const double baseScale = filePanelIconSize(getApp()) / 32.0;
-    const double bigIconSize = zoomSizes[step] * baseScale;
-    const double detailIconSize = zoomRowSizes[step] * filePanelDetailIconSize(getApp()) / 16.0;
+    const double bigIconSize = level.iconSize * baseScale;
+    const double detailIconSize = level.detailSize * filePanelDetailIconSize(getApp()) / 16.0;
     int bigSize = (int)(bigIconSize * scalefrac * (displaythumbnails ? 2 : 1) + 0.5);
     getApp()->reg().writeUnsignedEntry("SETTINGS", "bigthumb_size", (FXuint)(bigIconSize * 2 + 0.5));
     getApp()->reg().writeUnsignedEntry("SETTINGS", "minithumb_size",
@@ -6427,15 +6414,8 @@ long FileList::onCmdZoom(FXObject*, FXSelector sel, void*)
 {
     int step = FXSELID(sel) == ID_ZOOM_RESET ? 0 :
                FXCLAMP(minZoomStep, getZoomStep() + (FXSELID(sel) == ID_ZOOM_IN ? 1 : -1), maxZoomStep);
-    getApp()->reg().writeIntEntry("SETTINGS", "file_zoom_step", step);
-    for (size_t i = 0; i < zoomLists.size(); ++i)
-    {
-        if (zoomLists[i]->getApp() == getApp() && !(zoomLists[i]->getListType() & FILELIST_SEARCH))
-        {
-            zoomLists[i]->applyZoom();
-            zoomLists[i]->scan(true);
-        }
-    }
+    getApp()->reg().writeIntEntry("SETTINGS", zoomLevelKey, step);
+    refreshIconSizes(getApp());
     return 1;
 }
 

@@ -1,7 +1,6 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 9 December 2026, through the focused wheel, toolbar context-menu
-and toolbar alignment fixes (section 3.183).
+Last updated: 9 December 2026, through fine-grained file-pane zoom (section 3.184).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.4`.
 Previous stable release: `swordfish-0.0.3`.
@@ -45,7 +44,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.180-3.183. Older beta and RC notes are
+9. For the latest state, read sections 3.180-3.184. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -6298,6 +6297,24 @@ Validation used `/tmp/swordfish-wheel-build` and the existing extracted
 libarchive development files, with no system package changes. The user
 requested delivery on `portable-layout` only, without a new tag or release.
 No portable build was made. User-machine acceptance remains pending.
+
+### 3.184. Fine-grained file-pane zoom (9 December 2026)
+
+Ctrl+wheel and the shared menu/toolbar zoom commands now use 22 levels instead
+of eight. Icons view on a 24 px baseline goes 24, 27, 30, 33, 36 px rather than
+24 directly to 36. Details view uses smaller increments. The previous sizes
+anchor the intermediate levels, so legacy profiles migrate to `file_zoom_level`
+without a visual jump. Zoom limits, both-pane synchronization, plain-wheel
+scrolling and resetting to the chosen baseline remain unchanged.
+
+The old implementation failed the first intermediate-size check. The native
+`swordfish` and `swfw` builds, focused wheel and search-window icon-size/wheel
+checks, and full Custom Actions UI suite passed. The full suite and a toolbar
+subset each had a transient popup assertion on the first run but passed on
+rerun. Independent review of normal and narrow light/dark captures passed
+the new intermediate levels; the existing Details background-click gutters
+were left intact. The manual and changelog are updated. The user requested
+delivery on `portable-layout` only, without a new tag or release.
 
 ## 4. The archive-command / false idle-timeout bug
 

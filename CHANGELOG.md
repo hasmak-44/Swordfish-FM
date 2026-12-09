@@ -10,6 +10,8 @@
   the Custom Toolbar keeps its own size.
 - Fixed gaps between the main toolbar groups after reducing icon size.
   Changing size now resets stale dock positions so the groups pack together.
+- File-pane zoom now uses smaller steps with Ctrl+wheel, menus and toolbar
+  buttons, without changing the zoom limits or saved sizes.
 
 ## swordfish-0.0.4 — 8 December 2026
 
