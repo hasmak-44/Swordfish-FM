@@ -4558,14 +4558,7 @@ long FXDockBar::onPopupMenu(FXObject*, FXSelector, void* ptr)
 
     FXMenuPane dockmenu(this);
 
-    new FXMenuCaption(&dockmenu, _("Docking"));
-    new FXMenuSeparator(&dockmenu);
-    new FXMenuCommand(&dockmenu, _("Top"), docktopicon, this, ID_DOCK_TOP);
-    new FXMenuCommand(&dockmenu, _("Bottom"), dockbottomicon, this, ID_DOCK_BOTTOM);
-    new FXMenuCommand(&dockmenu, _("Left"), docklefticon, this, ID_DOCK_LEFT);
-    new FXMenuCommand(&dockmenu, _("Right"), dockrighticon, this, ID_DOCK_RIGHT);
-    new FXMenuCommand(&dockmenu, _("Float"), dockfreeicon, this, ID_DOCK_FLOAT);
-    new FXMenuCommand(&dockmenu, _("Flip"), dockflipicon, this, ID_DOCK_FLIP);
+    xf_dockmenuitems(&dockmenu, this);
 
     dockmenu.create();
     dockmenu.popup(NULL, event->root_x, event->root_y);

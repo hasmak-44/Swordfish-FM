@@ -1234,6 +1234,58 @@ public:
     }
 };
 
+static void checkFilePanelWheel(FXApp& app, XFileExplorer* window, const FXString& fixture)
+{
+    const FXString directory = fixture + "/wheel-scrolling";
+    assert(mkdir(directory.text(), 0700) == 0);
+    for (int i = 0; i < 300; ++i)
+    {
+        std::ofstream file((directory + FXString().format("/file-%03d.txt", i)).text());
+        assert(file);
+    }
+    FileList* lists[] = {window->getLeftPanel()->getList(), window->getRightPanel()->getList()};
+    const int originalZoom = lists[0]->getZoomStep();
+    for (FileList* list : lists)
+    {
+        const FXString originalDirectory = list->getDirectory();
+        const FileList::ViewMode originalMode = list->getViewMode();
+        list->setDirectory(directory);
+        for (FileList::ViewMode mode : {FileList::VIEW_DETAILS, FileList::VIEW_ICONS})
+        {
+            list->setViewMode(mode);
+            pump(app, 200);
+            assert(list->getContentHeight() > list->getViewportHeight());
+            list->setPosition(0, 0);
+            FXEvent wheel = {};
+            wheel.code = -120;
+            assert(list->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+            pump(app, 250);
+            assert(list->getYPosition() < 0);
+            assert(list->getZoomStep() == originalZoom);
+            const int down = list->getYPosition();
+            wheel.code = 120;
+            assert(list->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+            pump(app, 250);
+            assert(list->getYPosition() > down);
+
+            wheel.state = CONTROLMASK;
+            assert(list->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+            pump(app, 100);
+            for (FileList* pane : lists) assert(pane->getZoomStep() == originalZoom + 1);
+            wheel.code = -120;
+            assert(list->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+            pump(app, 100);
+            for (FileList* pane : lists) assert(pane->getZoomStep() == originalZoom);
+        }
+        list->setViewMode(originalMode);
+        list->setDirectory(originalDirectory);
+    }
+    for (int i = 0; i < 300; ++i)
+        assert(unlink((directory + FXString().format("/file-%03d.txt", i)).text()) == 0);
+    assert(rmdir(directory.text()) == 0);
+    puts("PASS: wheel scrolls both file panels in Details and Icons; Ctrl+wheel still zooms both panes");
+}
+
 static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FXString& fixture)
 {
     const FXint oldWidth = window->getWidth(), oldHeight = window->getHeight();
@@ -1324,6 +1376,86 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
         else assert(hidden > 0);
     }
     const FXint originalIconSize = xf_toolbariconsize(&app, "maintoolbariconsize");
+    const FXint customIconSize = xf_toolbariconsize(&app, "customtoolbariconsize");
+    auto chooseContextSize = [&](FXToolBar* bar, FXint size, const char* screenshot = NULL, bool longLabel = false)
+    {
+        class ChooseSize : public FXObject
+        {
+            FXApp& app;
+            FXint current, size;
+            const char* screenshot;
+            bool longLabel;
+            unsigned attempts = 0;
+        public:
+            bool done = false;
+            ChooseSize(FXApp& app, FXint current, FXint size, const char* screenshot, bool longLabel) :
+                app(app), current(current), size(size), screenshot(screenshot), longLabel(longLabel) {}
+            long handle(FXObject*, FXSelector, void*) override
+            {
+                for (FXMenuPane* pane : widgets<FXMenuPane>(app.getRootWindow()))
+                {
+                    if (!pane->shown()) continue;
+                    unsigned docking = 0, sizes = 0;
+                    FXMenuRadio* choice = NULL;
+                    for (FXWindow* child = pane->getFirst(); child; child = child->getNext())
+                    {
+                        const FXuint id = FXSELID(child->getSelector());
+                        if (id >= FXDockBar::ID_DOCK_FLOAT && id <= FXDockBar::ID_DOCK_FLIP)
+                            ++docking;
+                        if (FXMenuRadio* radio = dynamic_cast<FXMenuRadio*>(child))
+                        {
+                            ++sizes;
+                            radio->getTarget()->handle(radio, FXSEL(SEL_UPDATE, radio->getSelector()), NULL);
+                            const FXString label = radio->getText();
+                            assert(label == "16 px" || label == "24 px" || label == "32 px");
+                            assert(radio->getCheck() == (label == FXStringVal(current) + " px"));
+                            if (label == FXStringVal(size) + " px") choice = radio;
+                        }
+                    }
+                    assert(docking == 6 && sizes == 3 && choice);
+                    if (screenshot)
+                    {
+                        if (longLabel)
+                        {
+                            for (FXMenuCaption* caption : widgets<FXMenuCaption>(pane))
+                                if (caption->getText() == "Icon Sizes")
+                                    caption->setText("Icon size for the General, Tools and Panel toolbars");
+                            pane->resize(pane->getDefaultWidth(), pane->getDefaultHeight());
+                        }
+                        captureWindow(app.getRootWindow(), screenshot);
+                    }
+                    mouseClick(choice, 1);
+                    done = true;
+                    return 1;
+                }
+                assert(++attempts < 20 && "Toolbar docking menu did not open");
+                app.addTimeout(this, 1, 50);
+                return 0;
+            }
+        } choose(app, xf_toolbariconsize(&app, "maintoolbariconsize"), size, screenshot, longLabel);
+        FXToolBarGrip* grip = dynamic_cast<FXToolBarGrip*>(bar->getFirst());
+        assert(grip && grip->shown());
+        mouseHover(grip);
+        assert(system("xdotool mousedown 3") == 0);
+        pump(app, 50);
+        app.addTimeout(&choose, 1, 50);
+        assert(system("xdotool mouseup 3") == 0);
+        assert(waitFor(app, [&]() { return choose.done; }));
+        assert(xf_toolbariconsize(&app, "maintoolbariconsize") == size);
+        assert(xf_toolbariconsize(&app, "customtoolbariconsize") == customIconSize);
+        FXRegistry settingsOnDisk(app.getAppName(), app.getVendorName());
+        assert(settingsOnDisk.read());
+        assert(settingsOnDisk.readIntEntry("SETTINGS", "maintoolbariconsize", 0) == size);
+        for (FXToolBar* toolbar : bars)
+            for (FXButton* button : widgets<FXButton>(toolbar))
+                if (FXIcon* icon = button->getIcon())
+                    assert(FXMAX(icon->getWidth(), icon->getHeight()) == size);
+    };
+    chooseContextSize(bars[0], 32);
+    chooseContextSize(bars[1], 24);
+    chooseContextSize(bars[2], 16);
+    chooseContextSize(bars[0], originalIconSize);
+    puts("PASS: right-click docking menus resize all main toolbar icons and save the setting without changing Custom Toolbar size");
     for (FXint iconSize : {32, 16, 24, 16, originalIconSize})
     {
         PreferencesBox preferences(window);
@@ -1380,6 +1512,14 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
     for (unsigned color = 0; color < 2; ++color)
     {
         themes[color].writeActive(app.reg()); window->applyTheme(themes[color]);
+        if (getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS"))
+        {
+            window->position(0, 0, 1240, 730); settle();
+            chooseContextSize(bars[0], 24, color ? "main-menu-dark-16" : "main-menu-light-16");
+            window->position(0, 0, 800, 600); settle();
+            chooseContextSize(bars[0], 32, color ? "main-menu-dark-24" : "main-menu-light-24", true);
+            chooseContextSize(bars[0], originalIconSize, color ? "main-menu-dark-32" : "main-menu-light-32");
+        }
         for (FXint width : {1240, 1024, 800})
         {
             window->position(0, 0, width, width == 1240 ? 730 : 600); settle(); check();
@@ -3258,6 +3398,12 @@ int main(int argc, char** argv)
     assert(FXString(app.reg().readStringEntry("KEYBINDINGS", "go_to_trash", "")) == "Alt-G");
     mainWindow = window;
     app.create(); window->show(); pump(app, 1000);
+    checkFilePanelWheel(app, window, fixture);
+    if (getenv("SWORDFISH_TEST_WHEEL_ONLY"))
+    {
+        std::fflush(stdout);
+        std::_Exit(0);
+    }
     puts("PASS: Undo/Redo shortcut defaults migrate conflicting legacy bindings without replacing custom bindings");
     checkFileOperationHistory(app, window, fixture);
     if (getenv("SWORDFISH_TEST_UNDO_REDO_ONLY"))

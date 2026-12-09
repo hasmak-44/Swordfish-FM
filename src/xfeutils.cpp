@@ -3891,6 +3891,18 @@ FXArrowButton* xf_historybutton(FXComposite* parent, FXObject* target, FXSelecto
     return button;
 }
 
+void xf_dockmenuitems(FXMenuPane* menu, FXDockBar* bar)
+{
+    new FXMenuCaption(menu, _("Docking"));
+    new FXMenuSeparator(menu);
+    new FXMenuCommand(menu, _("Top"), docktopicon, bar, FXDockBar::ID_DOCK_TOP);
+    new FXMenuCommand(menu, _("Bottom"), dockbottomicon, bar, FXDockBar::ID_DOCK_BOTTOM);
+    new FXMenuCommand(menu, _("Left"), docklefticon, bar, FXDockBar::ID_DOCK_LEFT);
+    new FXMenuCommand(menu, _("Right"), dockrighticon, bar, FXDockBar::ID_DOCK_RIGHT);
+    new FXMenuCommand(menu, _("Float"), dockfreeicon, bar, FXDockBar::ID_DOCK_FLOAT);
+    new FXMenuCommand(menu, _("Flip"), dockflipicon, bar, FXDockBar::ID_DOCK_FLIP);
+}
+
 
 // Background color of a bar, shaded from the base color (level 0 = base color)
 // The shading percentage per level is read from SETTINGS/bar_shading (0 disables shading)

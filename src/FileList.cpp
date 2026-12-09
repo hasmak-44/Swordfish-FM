@@ -6439,10 +6439,11 @@ long FileList::onCmdZoom(FXObject*, FXSelector sel, void*)
     return 1;
 }
 
-long FileList::onMouseWheel(FXObject*, FXSelector, void* ptr)
+long FileList::onMouseWheel(FXObject* sender, FXSelector sel, void* ptr)
 {
     FXEvent* event = (FXEvent*)ptr;
-    if (!(event->state & CONTROLMASK) || (getListType() & FILELIST_SEARCH)) return 0;
+    if (!(event->state & CONTROLMASK) || (getListType() & FILELIST_SEARCH))
+        return FXScrollArea::onVMouseWheel(sender, sel, ptr);
     onCmdZoom(this, FXSEL(SEL_COMMAND, event->code > 0 ? ID_ZOOM_IN : ID_ZOOM_OUT), NULL);
     return 1;
 }

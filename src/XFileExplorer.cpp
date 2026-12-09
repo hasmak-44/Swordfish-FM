@@ -124,6 +124,7 @@ class MainToolBar : public ThemeToolBar
         bool separator;
     };
     std::vector<Entry> entries;
+    XFileExplorer* owner = NULL;
     FXToolBarGrip* grip = NULL;
     FXMenuPane* menu = NULL;
     FXMenuButton* overflow = NULL;
@@ -161,7 +162,14 @@ protected:
     MainToolBar() {}
 
 public:
-    enum { ID_COMMAND = ThemeToolBar::ID_LAST, ID_LAST = ID_COMMAND + 256 };
+    enum
+    {
+        ID_COMMAND = ThemeToolBar::ID_LAST,
+        ID_SIZE_16 = ID_COMMAND + 256,
+        ID_SIZE_24,
+        ID_SIZE_32,
+        ID_LAST
+    };
 
     MainToolBar(FXComposite* parent, FXComposite* shell, FXuint opts) :
         ThemeToolBar(parent, shell, opts)
@@ -176,15 +184,16 @@ public:
             if (!entry.scaledIcon) continue;
             if (FXButton* button = dynamic_cast<FXButton*>(entry.button)) button->setIcon(entry.originalIcon);
             if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(entry.item))
-                command->setIcon(entry.originalIcon);
+                if (command->getIcon()) command->setIcon(entry.originalIcon);
             delete entry.scaledIcon;
         }
         delete overflow;
         delete menu;
     }
 
-    void initialize(bool panelControls = false)
+    void initialize(XFileExplorer* window, bool panelControls = false)
     {
+        owner = window;
         menu = new FXMenuPane(this, POPUP_SHRINKWRAP);
         for (FXWindow* child = getFirst(); child; child = child->getNext())
         {
@@ -213,8 +222,7 @@ public:
             }
             else if (dynamic_cast<FXVerticalSeparator*>(child))
                 item = new FXMenuSeparator(menu);
-            const bool hasOverflowIcon = button && !dynamic_cast<FXMenuRadio*>(item);
-            entries.push_back({child, item, hasOverflowIcon ? button->getIcon() : NULL, NULL, !button && !arrow});
+            entries.push_back({child, item, button ? button->getIcon() : NULL, NULL, !button && !arrow});
         }
         overflow = new FXMenuButton(this, ">>\t" + FXString(_("More toolbar commands")), NULL, menu,
                                    MENUBUTTON_DOWN | BUTTON_TOOLBAR | FRAME_NONE | LAYOUT_CENTER_Y);
@@ -227,11 +235,13 @@ public:
         for (Entry& entry : entries)
         {
             if (!entry.originalIcon) continue;
-            delete entry.scaledIcon;
-            entry.scaledIcon = xf_toolbaricon(getApp(), entry.originalIcon, size);
-            FXIcon* icon = entry.scaledIcon ? entry.scaledIcon : entry.originalIcon;
+            FXIcon* scaled = xf_toolbaricon(getApp(), entry.originalIcon, size);
+            FXIcon* icon = scaled ? scaled : entry.originalIcon;
             if (FXButton* button = dynamic_cast<FXButton*>(entry.button)) button->setIcon(icon);
-            if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(entry.item)) command->setIcon(icon);
+            if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(entry.item))
+                if (command->getIcon()) command->setIcon(icon);
+            delete entry.scaledIcon;
+            entry.scaledIcon = scaled;
         }
         recalc();
         if (getParent()) getParent()->recalc();
@@ -379,12 +389,58 @@ public:
             sender->handle(this, FXSEL(SEL_COMMAND, button->isEnabled() ? ID_ENABLE : ID_DISABLE), pointer);
         return 1;
     }
+
+    long onContextMenu(FXObject*, FXSelector, void* pointer)
+    {
+        const FXEvent* event = static_cast<const FXEvent*>(pointer);
+        if (event->moved) return 1;
+
+        FXMenuPane popup(owner);
+        xf_dockmenuitems(&popup, this);
+        new FXMenuSeparator(&popup);
+        new FXMenuCaption(&popup, _("Icon Sizes"));
+        new FXMenuRadio(&popup, _("16 px"), this, ID_SIZE_16);
+        new FXMenuRadio(&popup, _("24 px"), this, ID_SIZE_24);
+        new FXMenuRadio(&popup, _("32 px"), this, ID_SIZE_32);
+        xf_windowcolors(&popup);
+        popup.create();
+        popup.popup(NULL, event->root_x, event->root_y);
+        popup.forceRefresh();
+        getApp()->runModalWhileShown(&popup);
+        return 1;
+    }
+
+    long onCmdIconSize(FXObject*, FXSelector selector, void*)
+    {
+        const FXint size = 16 + (FXSELID(selector) - ID_SIZE_16) * 8;
+        if (size != xf_toolbariconsize(getApp(), "maintoolbariconsize"))
+        {
+            getApp()->reg().writeIntEntry("SETTINGS", "maintoolbariconsize", size);
+            owner->setMainToolbarIconSize(size);
+            if (!getApp()->reg().write())
+                MessageBox::error(owner, BOX_OK, _("Settings"),
+                                  _("Your settings could not be saved. Check the settings folder permissions."));
+        }
+        return 1;
+    }
+
+    long onUpdIconSize(FXObject* sender, FXSelector selector, void*)
+    {
+        FXMenuRadio* radio = static_cast<FXMenuRadio*>(sender);
+        radio->setRadioColor(radio->getBackColor());
+        const FXint size = 16 + (FXSELID(selector) - ID_SIZE_16) * 8;
+        radio->setCheck(size == xf_toolbariconsize(getApp(), "maintoolbariconsize"));
+        return 1;
+    }
 };
 
 FXDEFMAP(MainToolBar) MainToolBarMap[] =
 {
-    FXMAPFUNCS(SEL_COMMAND, MainToolBar::ID_COMMAND, MainToolBar::ID_LAST - 1, MainToolBar::onCommand),
-    FXMAPFUNCS(SEL_UPDATE, MainToolBar::ID_COMMAND, MainToolBar::ID_LAST - 1, MainToolBar::onUpdate)
+    FXMAPFUNCS(SEL_COMMAND, MainToolBar::ID_COMMAND, MainToolBar::ID_SIZE_16 - 1, MainToolBar::onCommand),
+    FXMAPFUNCS(SEL_UPDATE, MainToolBar::ID_COMMAND, MainToolBar::ID_SIZE_16 - 1, MainToolBar::onUpdate),
+    FXMAPFUNC(SEL_RIGHTBUTTONRELEASE, MainToolBar::ID_TOOLBARGRIP, MainToolBar::onContextMenu),
+    FXMAPFUNCS(SEL_COMMAND, MainToolBar::ID_SIZE_16, MainToolBar::ID_SIZE_32, MainToolBar::onCmdIconSize),
+    FXMAPFUNCS(SEL_UPDATE, MainToolBar::ID_SIZE_16, MainToolBar::ID_SIZE_32, MainToolBar::onUpdIconSize)
 };
 FXIMPLEMENT(MainToolBar, ThemeToolBar, MainToolBarMap, ARRAYNUMBER(MainToolBarMap))
 
@@ -1863,9 +1919,9 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     new FXButton(paneltoolbar, TAB + _("Zoom In"), minizoominicon, lpanel, FilePanel::ID_ZOOM_IN,
                  BUTTON_TOOLBAR | LAYOUT_CENTER_Y | LAYOUT_LEFT | FRAME_NONE);
 
-    static_cast<MainToolBar*>(generaltoolbar)->initialize();
-    static_cast<MainToolBar*>(toolstoolbar)->initialize();
-    static_cast<MainToolBar*>(paneltoolbar)->initialize(true);
+    static_cast<MainToolBar*>(generaltoolbar)->initialize(this);
+    static_cast<MainToolBar*>(toolstoolbar)->initialize(this);
+    static_cast<MainToolBar*>(paneltoolbar)->initialize(this, true);
     setMainToolbarIconSize(xf_toolbariconsize(getApp(), "maintoolbariconsize"));
 
     // Edit the current panel's path

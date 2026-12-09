@@ -6228,6 +6228,46 @@ cache" rule in sections 3.154 and 3.170 and the regression checks noted there.
   actions. Checkout was updated to v5 in later branch commit `8a33c3c5`; the
   published tag was not moved. Review artifact actions before the next release.
 
+### 3.181. File-panel mouse-wheel scrolling (9 December 2026)
+
+The user reported that ordinary mouse-wheel scrolling stopped working in both
+file panels in 0.0.4, suspecting the Ctrl+wheel zoom change. Confirmed:
+`FileList::onMouseWheel` intercepted the event and returned zero for non-zoom
+input, but FOX does not automatically invoke the inherited handler afterward.
+It now explicitly forwards non-zoom events to `FXScrollArea::onVMouseWheel`,
+preserving the existing scrolling implementation and Ctrl+wheel zoom.
+
+Added a focused case to the existing Custom Actions UI regression harness.
+It fails with the released handler and passes with the fix: both left and
+right panels scroll down and up in Details and Icons views without changing
+zoom, while Ctrl+wheel zooms both panes in and out. Validation command:
+`SWORDFISH_TEST_WHEEL_ONLY=1 bash tests/run-custom-actions-ui-regression.sh`
+against the rebuilt application staged in `/tmp/swordfish-wheel-build`.
+The application build and focused regression passed with no compiler warnings.
+The missing libarchive development files were extracted under
+`/tmp/swordfish-build-deps/root`; no system packages were installed.
+
+This fix and the toolbar context-menu fix in section 3.182 are delivered
+together on `portable-layout`. Desktop acceptance remains pending.
+
+### 3.182. Main toolbar icon sizes in the context menu (9 December 2026)
+
+Right-clicking the grip of the General, Tools or Panel toolbar now shows
+16, 24 and 32 px below the existing docking commands. The checked value and
+saved setting are shared with Preferences > Appearance > Icon Sizes. A choice
+resizes and relayouts all three built-in toolbars immediately, including the
+Panel buttons whose overflow entries are text-only radio items. The Custom
+Toolbar keeps its separate menu and size.
+
+The native `swordfish` and `swfw` targets built without warnings. The focused
+Main Toolbar UI regression exercised all three menus with X11 clicks, verified
+the checked and saved values and measured each built-in button icon. It also
+passed the existing overflow, reflow and docking checks. An independent review
+of six light/dark screenshots passed at normal and narrow widths, including a
+long caption and all three selected sizes. The manual and changelog are
+updated. The user requested a branch push only, without a new tag or release.
+No portable build was made.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

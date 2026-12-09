@@ -1,5 +1,14 @@
 # Swordfish FM portable changelog
 
+## Unreleased — post-0.0.4 fixes
+
+- Restored ordinary mouse-wheel scrolling in both file panels. The Ctrl+wheel
+  zoom handler now forwards non-zoom wheel events to the existing scrolling
+  handler instead of swallowing them.
+- Added 16, 24 and 32 px icon sizes to the General, Tools and Panel toolbar
+  grip context menus. The setting is shared across the three toolbars, and
+  the Custom Toolbar keeps its own size.
+
 ## swordfish-0.0.4 — 8 December 2026
 
 Stable release. Portable ZIP, tar.gz and portable `.deb` packages are provided

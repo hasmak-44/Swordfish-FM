@@ -802,6 +802,7 @@ TrashSelection xf_trashselection(const vector_FXString& paths);
 FXbool xf_confirmtrashdelete(FXWindow* owner, TrashSelection selection, const vector_FXString& paths);
 
 FXArrowButton* xf_historybutton(FXComposite*, FXObject*, FXSelector, const FXString&);
+void xf_dockmenuitems(FXMenuPane*, FXDockBar*);
 
 // Background color of a bar, shaded from the base color (level 0 = base color)
 FXColor xf_barcolor(FXApp*, int level);
