@@ -252,6 +252,7 @@ FXIcon* xf_loadwindowicon(FXApp* app, const FXString& iconpath, FXbool root, FXd
 
 // Toolbar icon sizes, chosen in Preferences: 16 = theme size, 24 = smoothed 1.5x, 32 = exact 2x
 FXint xf_toolbariconsize(FXApp* app, const char* key);
+FXint xf_zoomiconsize(FXint baseSize, FXint step);
 // New icon enlarged for a toolbar of the given size, or NULL when no enlargement is needed
 FXIcon* xf_toolbaricon(FXApp* app, FXIcon* icon, FXint size);
 

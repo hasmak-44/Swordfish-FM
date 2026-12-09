@@ -12,6 +12,9 @@
   Changing size now resets stale dock positions so the groups pack together.
 - File-pane zoom now uses smaller steps with Ctrl+wheel, menus and toolbar
   buttons, without changing the zoom limits or saved sizes.
+- Added independent Ctrl+wheel zoom for Tree and Places and the built-in
+  General, Tools and Panel toolbars. View → Zoom groups the controls by area;
+  the Panel toolbar's existing zoom buttons still affect both file panes.
 
 ## swordfish-0.0.4 — 8 December 2026
 

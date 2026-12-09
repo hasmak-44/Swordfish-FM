@@ -77,6 +77,7 @@ public:
     long onQueryTip(FXObject*, FXSelector, void*);
     long onDevicePress(FXObject*, FXSelector, void*);
     long onDeviceRelease(FXObject*, FXSelector, void*);
+    long onMouseWheel(FXObject*, FXSelector, void*);
     FXint deviceButtonLeft(FXbool eject = true) const;
     SidebarItem* deviceButtonAt(FXint x, FXint y) const;
     SidebarItem::DeviceAction deviceActionAt(FXint x, FXint y) const;

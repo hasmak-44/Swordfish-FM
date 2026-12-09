@@ -115,10 +115,20 @@ extern FXStringDict* updevices;
 class MainToolBar : public ThemeToolBar
 {
     FXDECLARE(MainToolBar)
+    class ButtonTarget : public FXObject
+    {
+        MainToolBar* toolbar;
+        FXObject* target;
+    public:
+        ButtonTarget(MainToolBar* bar, FXObject* original) : toolbar(bar), target(original) {}
+        long handle(FXObject*, FXSelector, void*) override;
+    };
     struct Entry
     {
         FXWindow* button;
         FXWindow* item;
+        FXObject* target;
+        ButtonTarget* eventTarget;
         FXIcon* originalIcon;
         FXIcon* scaledIcon;
         bool separator;
@@ -182,11 +192,15 @@ public:
     {
         for (Entry& entry : entries)
         {
-            if (!entry.scaledIcon) continue;
-            if (FXButton* button = dynamic_cast<FXButton*>(entry.button)) button->setIcon(entry.originalIcon);
+            if (FXButton* button = dynamic_cast<FXButton*>(entry.button))
+            {
+                button->setTarget(entry.target);
+                button->setIcon(entry.originalIcon);
+            }
             if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(entry.item))
                 if (command->getIcon()) command->setIcon(entry.originalIcon);
             delete entry.scaledIcon;
+            delete entry.eventTarget;
         }
         delete overflow;
         delete menu;
@@ -205,6 +219,7 @@ public:
             }
             FXButton* button = dynamic_cast<FXButton*>(child);
             FXArrowButton* arrow = dynamic_cast<FXArrowButton*>(child);
+            FXObject* target = child->getTarget();
             FXWindow* item = NULL;
             if (button || arrow)
             {
@@ -223,7 +238,11 @@ public:
             }
             else if (dynamic_cast<FXVerticalSeparator*>(child))
                 item = new FXMenuSeparator(menu);
-            entries.push_back({child, item, button ? button->getIcon() : NULL, NULL, !button && !arrow});
+            ButtonTarget* eventTarget = button || arrow ? new ButtonTarget(this, target) : NULL;
+            if (button) button->setTarget(eventTarget);
+            if (arrow) arrow->setTarget(eventTarget);
+            entries.push_back({child, item, target, eventTarget, button ? button->getIcon() : NULL, NULL,
+                               !button && !arrow});
         }
         overflow = new FXMenuButton(this, ">>\t" + FXString(_("More toolbar commands")), NULL, menu,
                                    MENUBUTTON_DOWN | BUTTON_TOOLBAR | FRAME_NONE | LAYOUT_CENTER_Y);
@@ -232,7 +251,7 @@ public:
 
     void setIconSize(FXint size)
     {
-        size = size == 24 || size == 32 ? size : 16;
+        size = FXCLAMP(8, size, 64);
         for (Entry& entry : entries)
         {
             if (!entry.originalIcon) continue;
@@ -398,6 +417,14 @@ public:
         return 1;
     }
 
+    long onMouseWheel(FXObject* sender, FXSelector selector, void* pointer)
+    {
+        FXEvent* event = static_cast<FXEvent*>(pointer);
+        if (!(event->state & CONTROLMASK)) return 0;
+        owner->zoomMainToolbars(event->code > 0 ? 1 : -1);
+        return 1;
+    }
+
     long onContextMenu(FXObject*, FXSelector, void* pointer)
     {
         const FXEvent* event = static_cast<const FXEvent*>(pointer);
@@ -442,11 +469,19 @@ public:
     }
 };
 
+long MainToolBar::ButtonTarget::handle(FXObject* sender, FXSelector selector, void* pointer)
+{
+    if (FXSELTYPE(selector) == SEL_MOUSEWHEEL)
+        return toolbar->onMouseWheel(sender, selector, pointer);
+    return target ? target->handle(sender, selector, pointer) : 0;
+}
+
 FXDEFMAP(MainToolBar) MainToolBarMap[] =
 {
     FXMAPFUNCS(SEL_COMMAND, MainToolBar::ID_COMMAND, MainToolBar::ID_SIZE_16 - 1, MainToolBar::onCommand),
     FXMAPFUNCS(SEL_UPDATE, MainToolBar::ID_COMMAND, MainToolBar::ID_SIZE_16 - 1, MainToolBar::onUpdate),
     FXMAPFUNC(SEL_RIGHTBUTTONRELEASE, MainToolBar::ID_TOOLBARGRIP, MainToolBar::onContextMenu),
+    FXMAPFUNC(SEL_MOUSEWHEEL, 0, MainToolBar::onMouseWheel),
     FXMAPFUNCS(SEL_COMMAND, MainToolBar::ID_SIZE_16, MainToolBar::ID_SIZE_32, MainToolBar::onCmdIconSize),
     FXMAPFUNCS(SEL_UPDATE, MainToolBar::ID_SIZE_16, MainToolBar::ID_SIZE_32, MainToolBar::onUpdIconSize)
 };
@@ -455,6 +490,7 @@ FXIMPLEMENT(MainToolBar, ThemeToolBar, MainToolBarMap, ARRAYNUMBER(MainToolBarMa
 
 void XFileExplorer::setMainToolbarIconSize(FXint size)
 {
+    size = xf_zoomiconsize(size, getApp()->reg().readIntEntry("SETTINGS", "main_toolbar_zoom_step", 0));
     if (generaltoolbar) static_cast<MainToolBar*>(generaltoolbar)->setIconSize(size);
     if (toolstoolbar) static_cast<MainToolBar*>(toolstoolbar)->setIconSize(size);
     if (paneltoolbar) static_cast<MainToolBar*>(paneltoolbar)->setIconSize(size);
@@ -465,6 +501,32 @@ void XFileExplorer::setMainToolbarIconSize(FXint size)
     }
     recalc();
     if (id()) layout();
+}
+
+void XFileExplorer::zoomMainToolbars(FXint delta)
+{
+    FXint step = FXCLAMP(-3, getApp()->reg().readIntEntry("SETTINGS", "main_toolbar_zoom_step", 0) + delta, 3);
+    if (delta == 0) step = 0;
+    getApp()->reg().writeIntEntry("SETTINGS", "main_toolbar_zoom_step", step);
+    setMainToolbarIconSize(xf_toolbariconsize(getApp(), "maintoolbariconsize"));
+}
+
+long XFileExplorer::onCmdMainToolbarZoom(FXObject*, FXSelector sel, void*)
+{
+    const FXint delta = FXSELID(sel) == ID_MAIN_TOOLBAR_ZOOM_RESET ? 0 :
+                        FXSELID(sel) == ID_MAIN_TOOLBAR_ZOOM_IN ? 1 : -1;
+    zoomMainToolbars(delta);
+    return 1;
+}
+
+long XFileExplorer::onUpdMainToolbarZoom(FXObject* sender, FXSelector sel, void*)
+{
+    const FXint step = FXCLAMP(-3, getApp()->reg().readIntEntry("SETTINGS", "main_toolbar_zoom_step", 0), 3);
+    const FXint id = FXSELID(sel);
+    const FXbool enabled = id == ID_MAIN_TOOLBAR_ZOOM_RESET ? step != 0 :
+                           id == ID_MAIN_TOOLBAR_ZOOM_IN ? step < 3 : step > -3;
+    sender->handle(this, FXSEL(SEL_COMMAND, enabled ? ID_ENABLE : ID_DISABLE), NULL);
+    return 1;
 }
 
 // Helper function to draw a toolbar separator
@@ -718,6 +780,10 @@ long MenuPane::onUnmap(FXObject*, FXSelector, void*)
 // Map
 FXDEFMAP(XFileExplorer) XFileExplorerMap[] =
 {
+    FXMAPFUNCS(SEL_COMMAND, XFileExplorer::ID_MAIN_TOOLBAR_ZOOM_OUT,
+               XFileExplorer::ID_MAIN_TOOLBAR_ZOOM_IN, XFileExplorer::onCmdMainToolbarZoom),
+    FXMAPFUNCS(SEL_UPDATE, XFileExplorer::ID_MAIN_TOOLBAR_ZOOM_OUT,
+               XFileExplorer::ID_MAIN_TOOLBAR_ZOOM_IN, XFileExplorer::onUpdMainToolbarZoom),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_TOGGLE_STATUS, XFileExplorer::onCmdToggleStatus),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_RUN, XFileExplorer::onCmdRun),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_SU, XFileExplorer::onCmdSu),
@@ -2176,9 +2242,23 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     new FXMenuRadio(viewmenu, _("&Icons"), lpanel, FilePanel::ID_SHOW_BIG_ICONS);
     new FXMenuRadio(viewmenu, _("&Thumbnails"), lpanel, FilePanel::ID_SHOW_THUMBNAILS);
     new FXMenuSeparator(viewmenu);
-    new FXMenuCommand(viewmenu, _("Zoom &Out"), minizoomouticon, lpanel, FilePanel::ID_ZOOM_OUT);
-    new FXMenuCommand(viewmenu, _("Zoom &In"), minizoominicon, lpanel, FilePanel::ID_ZOOM_IN);
-    new FXMenuCommand(viewmenu, _("&Reset Zoom"), minizoom100icon, lpanel, FilePanel::ID_ZOOM_RESET);
+    FXMenuPane* zoommenu = new FXMenuPane(this);
+    FXMenuPane* fileZoomMenu = new FXMenuPane(this);
+    new FXMenuCommand(fileZoomMenu, _("Zoom &Out"), minizoomouticon, lpanel, FilePanel::ID_ZOOM_OUT);
+    new FXMenuCommand(fileZoomMenu, _("Zoom &In"), minizoominicon, lpanel, FilePanel::ID_ZOOM_IN);
+    new FXMenuCommand(fileZoomMenu, _("&Reset Zoom"), minizoom100icon, lpanel, FilePanel::ID_ZOOM_RESET);
+    new FXMenuCascade(zoommenu, _("&File Panes"), NULL, fileZoomMenu);
+    FXMenuPane* treeZoomMenu = new FXMenuPane(this);
+    new FXMenuCommand(treeZoomMenu, _("Zoom &Out"), minizoomouticon, dirpanel, DirPanel::ID_TREE_ZOOM_OUT);
+    new FXMenuCommand(treeZoomMenu, _("Zoom &In"), minizoominicon, dirpanel, DirPanel::ID_TREE_ZOOM_IN);
+    new FXMenuCommand(treeZoomMenu, _("&Reset Zoom"), minizoom100icon, dirpanel, DirPanel::ID_TREE_ZOOM_RESET);
+    new FXMenuCascade(zoommenu, _("&Tree and Places"), NULL, treeZoomMenu);
+    FXMenuPane* toolbarZoomMenu = new FXMenuPane(this);
+    new FXMenuCommand(toolbarZoomMenu, _("Zoom &Out"), minizoomouticon, this, ID_MAIN_TOOLBAR_ZOOM_OUT);
+    new FXMenuCommand(toolbarZoomMenu, _("Zoom &In"), minizoominicon, this, ID_MAIN_TOOLBAR_ZOOM_IN);
+    new FXMenuCommand(toolbarZoomMenu, _("&Reset Zoom"), minizoom100icon, this, ID_MAIN_TOOLBAR_ZOOM_RESET);
+    new FXMenuCascade(zoommenu, _("&Main Toolbars"), NULL, toolbarZoomMenu);
+    new FXMenuCascade(viewmenu, _("&Zoom"), NULL, zoommenu);
 
     viewmenutitle = new FXMenuTitle(menubar, _("&View"), NULL, viewmenu);
 

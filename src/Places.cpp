@@ -28,6 +28,7 @@
 #include "MessageBox.h"
 #include "Places.h"
 #include "DirList.h"
+#include "DirPanel.h"
 #include "AppLogger.h"
 #include "RemoteDirectory.h"
 #include "XFileExplorer.h"
@@ -47,6 +48,7 @@ void BookmarksList::restoreColumnSizing(const FXString& name, FileList* list)
 
 FXDEFMAP(SidebarTree) SidebarTreeMap[] =
 {
+    FXMAPFUNC(SEL_MOUSEWHEEL, 0, SidebarTree::onMouseWheel),
     FXMAPFUNC(SEL_COMMAND, SidebarTree::ID_REMOTE_CHANGED, SidebarTree::onRemoteChanged),
     FXMAPFUNC(SEL_COLLAPSED, 0, SidebarTree::onCollapseItem),
     FXMAPFUNC(SEL_EXPANDED, 0, SidebarTree::onExpandItem),
@@ -59,6 +61,19 @@ FXDEFMAP(SidebarTree) SidebarTreeMap[] =
 };
 FXIMPLEMENT(SidebarTree, FXTreeList, SidebarTreeMap, ARRAYNUMBER(SidebarTreeMap))
 FXIMPLEMENT(SidebarFrame, FXPacker, NULL, 0)
+
+long SidebarTree::onMouseWheel(FXObject* sender, FXSelector selector, void* pointer)
+{
+    FXEvent* event = static_cast<FXEvent*>(pointer);
+    if (!(event->state & CONTROLMASK))
+        return FXScrollArea::onVMouseWheel(sender, selector, pointer);
+    if (getTarget())
+    {
+        const FXuint command = event->code > 0 ? DirPanel::ID_TREE_ZOOM_IN : DirPanel::ID_TREE_ZOOM_OUT;
+        getTarget()->handle(this, FXSEL(SEL_COMMAND, command), NULL);
+    }
+    return 1;
+}
 
 static FXdouble linearColorComponent(FXuint component)
 {
@@ -99,7 +114,8 @@ FXIcon* sidebarIcon(const SidebarItem& item, const FXTreeList* list, FXbool open
 {
     FXIcon* source = open ? item.getOpenIcon() : item.getClosedIcon();
     if (!source) return NULL;
-    const FXint size = xf_toolbariconsize(list->getApp(), "treepaniconsize");
+    const FXint size = xf_zoomiconsize(xf_toolbariconsize(list->getApp(), "treepaniconsize"),
+                                       list->getApp()->reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0));
     if (size <= 16) return source;
     const std::pair<FXIcon*, FXint> key(source, size);
     FXIcon*& scaled = sidebarScaledIcons[key];

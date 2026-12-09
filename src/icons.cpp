@@ -665,6 +665,12 @@ FXint xf_toolbariconsize(FXApp* app, const char* key)
     return size == 24 || size == 32 ? size : 16;
 }
 
+FXint xf_zoomiconsize(FXint baseSize, FXint step)
+{
+    step = FXCLAMP(-3, step, 3);
+    return FXMAX(1, (FXint)(baseSize * std::pow(1.1, step) + 0.5));
+}
+
 FXIcon* xf_toolbaricon(FXApp* app, FXIcon* icon, FXint size)
 {
     if (!icon || size < 1) return NULL;

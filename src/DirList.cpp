@@ -20,6 +20,7 @@
 #include "InputDialog.h"
 #include "MessageBox.h"
 #include "DirList.h"
+#include "DirPanel.h"
 #include "AppLogger.h"
 #include "RemoteDirectory.h"
 #include "ArchiveDirectory.h"
@@ -59,6 +60,7 @@ FXIMPLEMENT(DirItem, FXTreeItem, NULL, 0)
 // Map
 FXDEFMAP(DirList) DirListMap[] =
 {
+    FXMAPFUNC(SEL_MOUSEWHEEL, 0, DirList::onMouseWheel),
     FXMAPFUNC(SEL_COMMAND, DirList::ID_REMOTE_CHANGED, DirList::onRemoteChanged),
     FXMAPFUNC(SEL_DRAGGED, 0, DirList::onDragged),
     FXMAPFUNC(SEL_TIMEOUT, DirList::ID_REFRESH_TIMER, DirList::onCmdRefreshTimer),
@@ -135,7 +137,8 @@ DirList::DirList(FXWindow* focuswin, FXComposite* p, FXObject* tgt, FXSelector s
     counter = 0;
     prevSelItem = NULL;
     focuswindow = focuswin;
-    treeIconSize = xf_toolbariconsize(getApp(), "treepaniconsize");
+    treeIconSize = xf_zoomiconsize(xf_toolbariconsize(getApp(), "treepaniconsize"),
+                                   getApp()->reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0));
 
 #if defined(linux)
 
@@ -1927,10 +1930,23 @@ void DirList::rescaleItems(DirItem* item)
 
 void DirList::setIconSize(FXint size)
 {
-    treeIconSize = size == 24 || size == 32 ? size : 16;
+    treeIconSize = FXCLAMP(8, size, 64);
     rescaleItems(list);
     recalc();
     update();
+}
+
+long DirList::onMouseWheel(FXObject* sender, FXSelector selector, void* pointer)
+{
+    FXEvent* event = static_cast<FXEvent*>(pointer);
+    if (!(event->state & CONTROLMASK))
+        return FXScrollArea::onVMouseWheel(sender, selector, pointer);
+    if (getTarget())
+    {
+        const FXuint command = event->code > 0 ? DirPanel::ID_TREE_ZOOM_IN : DirPanel::ID_TREE_ZOOM_OUT;
+        getTarget()->handle(this, FXSEL(SEL_COMMAND, command), NULL);
+    }
+    return 1;
 }
 
 

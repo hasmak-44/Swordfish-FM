@@ -1,6 +1,6 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 9 December 2026, through fine-grained file-pane zoom (section 3.184).
+Last updated: 9 December 2026, through independent zoom controls (section 3.185).
 Latest prerelease: `swordfish-0.0.4-beta2`.
 Latest stable release: `swordfish-0.0.4`.
 Previous stable release: `swordfish-0.0.3`.
@@ -44,7 +44,7 @@ Historical implementation details below do not override the current code.
    reports and the fixes released in beta 2 in sections 3.129-3.142.
 8. Before claiming a feature is implemented, distinguish code, automated
    validation, portable validation and the user's real-machine confirmation.
-9. For the latest state, read sections 3.180-3.184. Older beta and RC notes are
+9. For the latest state, read sections 3.180-3.185. Older beta and RC notes are
    historical context, not the current local development status.
 
 This guide was originally added after the frozen RC4 application commit and is
@@ -6315,6 +6315,26 @@ rerun. Independent review of normal and narrow light/dark captures passed
 the new intermediate levels; the existing Details background-click gutters
 were left intact. The manual and changelog are updated. The user requested
 delivery on `portable-layout` only, without a new tag or release.
+
+### 3.185. Independent Tree/Places and toolbar zoom (9 December 2026)
+
+Following agreement on the controls, Ctrl+wheel over the directory tree or
+Places sidebar now changes their shared icon scale independently from the file
+panes. Ctrl+wheel over a General, Tools or Panel toolbar button changes the
+shared scale of all three built-in toolbars. View → Zoom groups Zoom Out,
+Zoom In and Reset Zoom beneath File Panes, Tree and Places, and Main Toolbars.
+The existing three Panel toolbar zoom buttons remain file-pane-only. Plain
+wheel scrolling is preserved. The right-click and Preferences 16/24/32 choices
+remain each area's icon-size baseline; zoom levels use a bounded +/-3 range and
+are persisted separately per area.
+
+The native `swordfish` and `swfw` builds passed. A focused GUI regression
+dispatches Ctrl+wheel events through the FOX handlers for both sidebar trees
+and built-in toolbar buttons and checks the independent settings. Physical
+X11 wheel input was not verified: xdotool button-4 synthesis in Xvfb did not
+reach FOX's mouse-wheel handlers. The complete custom-actions UI suite passes.
+The manual and changelog are updated. This implementation is local; no commit,
+push or release was requested.
 
 ## 4. The archive-command / false idle-timeout bug
 

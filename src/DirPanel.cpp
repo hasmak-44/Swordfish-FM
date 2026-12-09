@@ -584,6 +584,8 @@ FXDEFMAP(DirPanel) DirPanelMap[] =
                DirPanel::onCmdTreeIconSize),
     FXMAPFUNCS(SEL_UPDATE, DirPanel::ID_TREE_ICON_SIZE_16, DirPanel::ID_TREE_ICON_SIZE_32,
                DirPanel::onUpdTreeIconSize),
+    FXMAPFUNCS(SEL_COMMAND, DirPanel::ID_TREE_ZOOM_OUT, DirPanel::ID_TREE_ZOOM_IN, DirPanel::onCmdTreeZoom),
+    FXMAPFUNCS(SEL_UPDATE, DirPanel::ID_TREE_ZOOM_OUT, DirPanel::ID_TREE_ZOOM_IN, DirPanel::onUpdTreeZoom),
     FXMAPFUNC(SEL_COMMAND, DirPanel::ID_MOVEUP_BOOKMARK, DirPanel::onCmdMoveUpBookmark),
     FXMAPFUNC(SEL_COMMAND, DirPanel::ID_MOVEDOWN_BOOKMARK, DirPanel::onCmdMoveDownBookmark),
     FXMAPFUNC(SEL_UPDATE, DirPanel::ID_MOVEUP_BOOKMARK, DirPanel::onUpdMoveUpBookmark),
@@ -5700,10 +5702,36 @@ long DirPanel::onUpdTreeIconSize(FXObject* sender, FXSelector sel, void*)
     return 1;
 }
 
+long DirPanel::onCmdTreeZoom(FXObject*, FXSelector sel, void*)
+{
+    const FXint delta = FXSELID(sel) == ID_TREE_ZOOM_RESET ? 0 :
+                        FXSELID(sel) == ID_TREE_ZOOM_IN ? 1 : -1;
+    zoomTreePanel(delta);
+    return 1;
+}
+
+long DirPanel::onUpdTreeZoom(FXObject* sender, FXSelector sel, void*)
+{
+    const FXint step = FXCLAMP(-3, getApp()->reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0), 3);
+    const FXint id = FXSELID(sel);
+    const FXbool enabled = id == ID_TREE_ZOOM_RESET ? step != 0 :
+                           id == ID_TREE_ZOOM_IN ? step < 3 : step > -3;
+    sender->handle(this, FXSEL(SEL_COMMAND, enabled ? ID_ENABLE : ID_DISABLE), NULL);
+    return 1;
+}
+
+void DirPanel::zoomTreePanel(FXint delta)
+{
+    FXint step = FXCLAMP(-3, getApp()->reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0) + delta, 3);
+    if (delta == 0) step = 0;
+    getApp()->reg().writeIntEntry("SETTINGS", "tree_pan_zoom_step", step);
+    setIconSize(xf_toolbariconsize(getApp(), "treepaniconsize"));
+}
+
 
 void DirPanel::setIconSize(FXint size)
 {
-    size = size == 24 || size == 32 ? size : 16;
+    size = xf_zoomiconsize(size, getApp()->reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0));
     if (dirlist) dirlist->setIconSize(size);
     SidebarTree::clearIconCache();
     if (sidebar)

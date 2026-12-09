@@ -226,6 +226,9 @@ public:
         ID_TREE_ICON_SIZE_16,
         ID_TREE_ICON_SIZE_24,
         ID_TREE_ICON_SIZE_32,
+        ID_TREE_ZOOM_OUT,
+        ID_TREE_ZOOM_RESET,
+        ID_TREE_ZOOM_IN,
         ID_LAST,
     };
     long exploreUp(DirItem* item, const DirItem* rootitem, const int task);
@@ -255,6 +258,9 @@ public:
     void appendTreeIconSizeMenu(FXMenuPane*);
     long onCmdTreeIconSize(FXObject*, FXSelector, void*);
     long onUpdTreeIconSize(FXObject*, FXSelector, void*);
+    long onCmdTreeZoom(FXObject*, FXSelector, void*);
+    long onUpdTreeZoom(FXObject*, FXSelector, void*);
+    void zoomTreePanel(FXint delta);
     long onExpandTree(FXObject*, FXSelector, void*);
     long onCollapseTree(FXObject*, FXSelector, void*);
     long onCmdProperties(FXObject*, FXSelector, void*);

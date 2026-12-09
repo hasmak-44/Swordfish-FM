@@ -176,6 +176,7 @@ private:
 public:
     void setIconSize(FXint size);
     long onCmdRefresh(FXObject*, FXSelector, void*);
+    long onMouseWheel(FXObject*, FXSelector, void*);
     long onRemoteChanged(FXObject*, FXSelector, void*);
     long onCmdRefreshTimer(FXObject*, FXSelector, void*);
 #if defined(linux)

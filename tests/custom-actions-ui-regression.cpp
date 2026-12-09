@@ -20,6 +20,9 @@
 #include "icons.h"
 #include "File.h"
 #include "Theme.h"
+#include "DirPanel.h"
+#include "DirList.h"
+#include "Places.h"
 #include <algorithm>
 #include <cassert>
 #include <cerrno>
@@ -1284,6 +1287,163 @@ static void checkFilePanelWheel(FXApp& app, XFileExplorer* window, const FXStrin
         assert(unlink((directory + FXString().format("/file-%03d.txt", i)).text()) == 0);
     assert(rmdir(directory.text()) == 0);
     puts("PASS: wheel scrolls both file panels in Details and Icons; Ctrl+wheel still zooms both panes");
+}
+
+static FXMenuCascade* findMenuCascade(FXPopup* menu, const FXString& name)
+{
+    for (FXWindow* child = menu->getFirst(); child; child = child->getNext())
+        if (FXMenuCascade* cascade = dynamic_cast<FXMenuCascade*>(child))
+        {
+            FXString text = cascade->getText();
+            text.substitute("&", "");
+            if (text == name) return cascade;
+        }
+    return NULL;
+}
+
+static void checkIndependentAreaZoom(FXApp& app, XFileExplorer* window)
+{
+    DirPanel* dirpanel = window->getDirPanel();
+    std::vector<SidebarTree*> sidebars = widgets<SidebarTree>(window);
+    assert(dirpanel && dirpanel->getList() && !sidebars.empty());
+    DirList* directoryTree = dirpanel->getList();
+    SidebarTree* sidebar = sidebars.front();
+
+    const FXint treeBaseline = 32;
+    const FXint toolbarBaseline = 24;
+    app.reg().writeIntEntry("SETTINGS", "treepaniconsize", treeBaseline);
+    app.reg().writeIntEntry("SETTINGS", "maintoolbariconsize", toolbarBaseline);
+    dirpanel->zoomTreePanel(0);
+    dirpanel->setIconSize(treeBaseline);
+    window->zoomMainToolbars(0);
+    window->setMainToolbarIconSize(toolbarBaseline);
+    assert(dynamic_cast<DirItem*>(directoryTree->getFirstItem())->getOpenIcon()->getWidth() == treeBaseline);
+    FXEvent wheel = {};
+    wheel.state = CONTROLMASK;
+    wheel.code = 120;
+    assert(directoryTree->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+    assert(app.reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0) == 1);
+    assert(dynamic_cast<DirItem*>(directoryTree->getFirstItem())->getOpenIcon()->getWidth() ==
+           xf_zoomiconsize(treeBaseline, 1));
+    assert(app.reg().readIntEntry("SETTINGS", "main_toolbar_zoom_step", 0) == 0);
+
+    const FXint sidebarHeight = sidebar->getFirstItem()->getHeight(sidebar);
+    assert(sidebar->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+    assert(app.reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0) == 2);
+    assert(sidebar->getFirstItem()->getHeight(sidebar) > sidebarHeight);
+
+    wheel.code = -120;
+    assert(sidebar->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+    assert(app.reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0) == 1);
+    assert(dynamic_cast<DirItem*>(directoryTree->getFirstItem())->getOpenIcon()->getWidth() ==
+           xf_zoomiconsize(treeBaseline, 1));
+    wheel.state = 0;
+    wheel.code = 120;
+    assert(directoryTree->handle(NULL, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+    assert(app.reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0) == 1);
+
+    std::vector<FXToolBar*> toolbars;
+    FXButton* button = NULL;
+    for (FXToolBar* toolbar : widgets<FXToolBar>(window))
+        for (FXMenuButton* more : widgets<FXMenuButton>(toolbar))
+            if (more->getTipText() == "More toolbar commands")
+            {
+                toolbars.push_back(toolbar);
+                if (!button)
+                    for (FXButton* candidate : widgets<FXButton>(toolbar))
+                        if (candidate->getIcon()) { button = candidate; break; }
+            }
+    assert(toolbars.size() == 3 && button);
+    const FXint originalButtonSize = FXMAX(button->getIcon()->getWidth(), button->getIcon()->getHeight());
+    const FXint expectedToolbarSize = xf_zoomiconsize(toolbarBaseline, 1);
+    wheel.state = CONTROLMASK;
+    assert(button->shown());
+    assert(button->getTarget()->handle(button, FXSEL(SEL_MOUSEWHEEL, 0), &wheel));
+    assert(app.reg().readIntEntry("SETTINGS", "main_toolbar_zoom_step", 0) == 1);
+    assert(FXMAX(button->getIcon()->getWidth(), button->getIcon()->getHeight()) == expectedToolbarSize);
+    assert(app.reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0) == 1);
+    wheel.state = 0;
+    assert(button->getTarget()->handle(button, FXSEL(SEL_MOUSEWHEEL, 0), &wheel) == 0);
+    assert(app.reg().readIntEntry("SETTINGS", "main_toolbar_zoom_step", 0) == 1);
+
+    FXMenuTitle* view = NULL;
+    for (FXMenuTitle* title : widgets<FXMenuTitle>(window))
+        if (title->getText().contains("View")) view = title;
+    assert(view);
+    FXMenuCascade* zoom = findMenuCascade(view->getMenu(), "Zoom");
+    assert(zoom);
+    FXMenuCascade* treeMenu = findMenuCascade(zoom->getMenu(), "Tree and Places");
+    assert(treeMenu);
+    FXint areaCount = 0;
+    for (FXWindow* child = zoom->getMenu()->getFirst(); child; child = child->getNext())
+        if (dynamic_cast<FXMenuCascade*>(child)) ++areaCount;
+    assert(areaCount == 3);
+    const char* names[] = {"File Panes", "Tree and Places", "Main Toolbars"};
+    for (const char* name : names)
+    {
+        FXMenuCascade* area = findMenuCascade(zoom->getMenu(), name);
+        assert(area);
+        FXint commands = 0;
+        for (FXWindow* child = area->getMenu()->getFirst(); child; child = child->getNext())
+            if (dynamic_cast<FXMenuCommand*>(child)) ++commands;
+        assert(commands == 3);
+    }
+
+    if (getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS"))
+    {
+        const Theme themes[] = {
+            Theme("Light", "", FXRGB(238,238,238), FXRGB(100,100,110), FXRGB(255,255,255),
+                  FXRGB(20,20,20), FXRGB(45,90,140), FXRGB(255,255,255), FXRGB(250,250,250),
+                  FXRGB(20,20,20), FXRGB(230,235,240)),
+            Theme("Dark", "", FXRGB(35,42,52), FXRGB(90,100,110), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(55,95,140), FXRGB(255,255,255), FXRGB(24,30,40),
+                  FXRGB(230,235,240), FXRGB(35,43,55))
+        };
+        for (const Theme& theme : themes)
+        {
+            theme.writeActive(app.reg());
+            window->applyTheme(theme);
+            for (int width : {1240, 800})
+            {
+                window->position(0, 0, width, width == 1240 ? 730 : 600);
+                pump(app, 200);
+                for (int step : {-3, 0, 3})
+                {
+                    app.reg().writeIntEntry("SETTINGS", "tree_pan_zoom_step", step);
+                    dirpanel->setIconSize(treeBaseline);
+                    zoom->getMenu()->popup(NULL, 100, 30);
+                    treeMenu->getMenu()->popup(NULL, 350, 30);
+                    const FXString name = FXString("area-zoom-") + theme.name + "-" +
+                        FXStringVal(width) + "-" + FXStringVal(step);
+                    captureWindow(app.getRootWindow(), name.text());
+                    treeMenu->getMenu()->popdown();
+                    zoom->getMenu()->popdown();
+                }
+            }
+        }
+    }
+
+    FXMenuCascade* toolbarMenu = findMenuCascade(zoom->getMenu(), "Main Toolbars");
+    FXMenuCommand* toolbarReset = NULL;
+    for (FXWindow* child = toolbarMenu->getMenu()->getFirst(); child; child = child->getNext())
+        if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(child))
+            if (command->getText().contains("Reset")) toolbarReset = command;
+    assert(toolbarReset && toolbarReset->getTarget()->handle(toolbarReset,
+           FXSEL(SEL_COMMAND, toolbarReset->getSelector()), NULL));
+    assert(app.reg().readIntEntry("SETTINGS", "main_toolbar_zoom_step", 0) == 0);
+    assert(FXMAX(button->getIcon()->getWidth(), button->getIcon()->getHeight()) == originalButtonSize);
+    FXMenuCommand* treeReset = NULL;
+    for (FXWindow* child = treeMenu->getMenu()->getFirst(); child; child = child->getNext())
+        if (FXMenuCommand* command = dynamic_cast<FXMenuCommand*>(child))
+            if (command->getText().contains("Reset")) treeReset = command;
+    assert(treeReset && treeReset->getTarget()->handle(treeReset, FXSEL(SEL_COMMAND, treeReset->getSelector()), NULL));
+    assert(app.reg().readIntEntry("SETTINGS", "tree_pan_zoom_step", 0) == 0);
+    assert(app.reg().write());
+    FXRegistry settings(app.getAppName(), app.getVendorName());
+    assert(settings.read());
+    assert(settings.readIntEntry("SETTINGS", "tree_pan_zoom_step", -99) == 0);
+    assert(settings.readIntEntry("SETTINGS", "main_toolbar_zoom_step", -99) == 0);
+    puts("PASS: View > Zoom has three area submenus; Ctrl+wheel independently zooms Tree/Places and main toolbars");
 }
 
 static void checkFineFilePanelZoom(FXApp& app, XFileExplorer* window, const FXString& fixture)
@@ -3549,6 +3709,12 @@ int main(int argc, char** argv)
     mainWindow = window;
     app.create(); window->show(); pump(app, 1000);
     checkFilePanelWheel(app, window, fixture);
+    if (getenv("SWORDFISH_TEST_ZOOM_AREAS_ONLY"))
+    {
+        checkIndependentAreaZoom(app, window);
+        std::fflush(stdout);
+        std::_Exit(0);
+    }
     if (getenv("SWORDFISH_TEST_WHEEL_ONLY"))
     {
         checkFineFilePanelZoom(app, window, fixture);
@@ -3684,12 +3850,12 @@ int main(int argc, char** argv)
         std::vector<FXArrowButton*> rightHistory = paneHistoryButtons(right);
         FXArrowButton* toolbarBack = NULL;
         FXArrowButton* toolbarForward = NULL;
-        for (FXArrowButton* button : widgets<FXArrowButton>(window))
-        {
-            if (button->getTarget() != window) { continue; }
-            if (FXSELID(button->getSelector()) == XFileExplorer::ID_DIR_BACK_HIST) { toolbarBack = button; }
-            if (FXSELID(button->getSelector()) == XFileExplorer::ID_DIR_FORWARD_HIST) { toolbarForward = button; }
-        }
+        for (FXToolBar* toolbar : widgets<FXToolBar>(window))
+            for (FXArrowButton* button : widgets<FXArrowButton>(toolbar))
+            {
+                if (FXSELID(button->getSelector()) == XFileExplorer::ID_DIR_BACK_HIST) { toolbarBack = button; }
+                if (FXSELID(button->getSelector()) == XFileExplorer::ID_DIR_FORWARD_HIST) { toolbarForward = button; }
+            }
         assert(toolbarBack && toolbarForward);
         for (FXArrowButton* button : {toolbarBack, toolbarForward})
         {
@@ -4305,9 +4471,10 @@ int main(int argc, char** argv)
             assert(actions->icon(0)->getWidth() == minirunicon->getHeight());
             assert(actions->icon(0)->getHeight() == minirunicon->getHeight() / 2);
             bool originalBack = false;
-            for (FXButton* button : widgets<FXButton>(window))
-                if (button->getTarget() == window && FXSELID(button->getSelector()) == XFileExplorer::ID_DIR_BACK)
-                    originalBack = button->getIcon() == minidirbackicon;
+            for (FXToolBar* toolbar : widgets<FXToolBar>(window))
+                for (FXButton* button : widgets<FXButton>(toolbar))
+                    if (FXSELID(button->getSelector()) == XFileExplorer::ID_DIR_BACK)
+                        originalBack = button->getIcon() == minidirbackicon;
             assert(originalBack);
         };
         checkToolbarIcons(16);

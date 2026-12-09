@@ -262,6 +262,9 @@ public:
         ID_FILE_UNDO,
         ID_FILE_REDO,
         ID_STARTUP_IDLE,
+        ID_MAIN_TOOLBAR_ZOOM_OUT,
+        ID_MAIN_TOOLBAR_ZOOM_RESET,
+        ID_MAIN_TOOLBAR_ZOOM_IN,
         ID_LAST
     };
 
@@ -281,6 +284,7 @@ public:
     void saveConfig(FXbool restarting = false);
     void applyTheme(const Theme&, FXWindow* = NULL);
     void setMainToolbarIconSize(FXint size);
+    void zoomMainToolbars(FXint delta);
 
     void openFiles(vector_FXString);
     long onSigHarvest(FXObject*, FXSelector, void*);
@@ -315,6 +319,8 @@ public:
     long onCmdTrashSize(FXObject*, FXSelector, void*);
     long onCmdHorzVertPanels(FXObject*, FXSelector, void*);
     long onCmdEqualPanels(FXObject*, FXSelector, void*);
+    long onCmdMainToolbarZoom(FXObject*, FXSelector, void*);
+    long onUpdMainToolbarZoom(FXObject*, FXSelector, void*);
     long onCmdShowPanels(FXObject*, FXSelector, void*);
     long onCmdRestart(FXObject*, FXSelector, void*);
     long onCmdNewWindow(FXObject*, FXSelector, void*);
