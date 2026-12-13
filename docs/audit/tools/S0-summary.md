@@ -17,6 +17,10 @@ confirm by reading the code. Line numbers are at the baseline.
   `/usr/bin/msgfmt` works. This is an environment issue, not a code defect;
   S14 should still decide whether `configure` should check for the ITS rules.
 - Tools: GCC 13.3.0, Cppcheck 2.13.0, clang-tidy 18.1.3.
+- Sanitizer test harness: [`S0-run-tests.sh`](S0-run-tests.sh) (expects
+  the sanitizer tree in `/tmp/audit-s0/asan`; writes logs to
+  `/tmp/audit-s0/testlogs` and `/tmp/audit-s0/asanlogs`). For the default
+  build, replace `asan` with `default` in its paths and drop the `SAN` flags.
 
 ## Default build (shipped flags `-O2 -Wall`)
 
