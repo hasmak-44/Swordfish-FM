@@ -7,7 +7,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Active stage**: S0, baseline and tooling. Session started 20:37 UTC on
   laughing-spoon (4 cores); wrap-up by 23:07, hard stop 23:22 UTC.
 - **Resume point**: S0 builds, warnings, inventory done (see
-  `tools/S0-summary.md`); next cppcheck, clang-tidy, ASan/UBSan + tests,
+  `tools/S0-summary.md`); cppcheck done; next clang-tidy, ASan/UBSan + tests,
   linker unused-section report.
 - **Open verification**: none.
 - **Last session**: 13 December 2026, framework set up; no code reviewed yet.

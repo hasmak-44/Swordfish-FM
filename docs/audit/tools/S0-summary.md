@@ -92,3 +92,72 @@ standard Autotools/Debian/meta files:
   build, release workflow or package. S14 to decide whether it is needed.
 - The tracked generated `configure` has `PACKAGE_VERSION='0.0.4-beta2'`
   while `configure.ac` says `0.0.5-rc1` (S14).
+
+## Cppcheck 2.13
+
+Command (from the warnings-build tree, using a `bear` compile database):
+`cppcheck --project=compile_commands.json -j4 -D__LP64__ -D__linux__
+-D__GNUC__=13 -D__GNUG__=13 --platform=unix64
+--enable=warning,style,performance,portability --suppress=missingIncludeSystem
+--suppress='*:/usr/include/*' --suppress=duplInheritedMember --std=c++17`.
+
+**The platform `-D` options are essential.** Without them, FOX's `fxdefs.h`
+hits `#error "FXlong and FXulong not defined"` and cppcheck silently skips
+every FOX-based file (a first run reported only 167 results, all from
+non-FOX files). `duplInheritedMember` is suppressed because every
+`FXDECLARE` class triggers it.
+
+2081 results: 6 error, 14 warning, 17 performance, 1 portability, 2043
+style. Bulk style ids (`cstyleCast` 942, `missingOverride` 315, `const*`
+~370, `variableScope` 171, `useStlAlgorithm` 93, `noExplicitConstructor`
+21) are modernisation/trim candidates for S18, concentrated in `IconList`,
+`FileList`, `DirPanel`, `DirList` and `FilePanel`. Everything else (150
+lines) is in [cppcheck-filtered.txt](cppcheck-filtered.txt).
+
+### Triaged during S0
+
+- **False positives / tool artefacts**: `syntaxError` at
+  `src/main.cpp:428`, `src/XFileWrite.cpp:263`,
+  `src/SystemIntegration.cpp:1501` (cppcheck mis-parses the quoted
+  `LOCALEDIR` / `SWORDFISH_COMMAND_LINK_HELPER` `-D` values);
+  `danglingTemporaryLifetime` at `src/NetworkDiscovery.cpp:1515-1516` and
+  `src/SystemIcons.cpp:215` (temporaries used within the same full
+  expression); `uninitvar` at `src/IconList.cpp:3158/3187` (assigned in the
+  `do` body before use).
+- **S2** `src/File.cpp:1075`, `:1547`, `:1553`, `:1555`, `:1577`, `:2491`:
+  `int` results compared with `true`/`false` (`ret == true` means
+  `ret == 1`). Confirm what each callee can return (for example cancel or
+  partial codes) and whether any value other than 0/1 is misclassified.
+  `src/File.cpp:1089` value assigned to `ret` is never used.
+- **S2** `src/Transfer.cpp:1309-1313`: `close_range` is guarded by
+  `defined(linux)`, which is only defined in GNU language modes; `__linux__`
+  is the portable spelling. With a strict `-std=c++17` build the fallback
+  closes every descriptor up to `maxfd` in a loop.
+- **S1** `src/xfeutils.cpp:3622`: cppcheck says
+  `xf_trashselection(paths) == TrashSelection::Unavailable` is always false
+  (the function may never return `Unavailable`); check the enum's callers.
+  `src/xfeutils.cpp:1667` unread `p2`.
+- **S3/S4** `src/FilePanel.cpp:1521/1551` and `src/DirPanel.cpp:3638/3668`
+  "always true" drag-type checks; `src/FilePanel.cpp:9563` redundant
+  `else if (num > 1)`; unused `f` at `src/FilePanel.cpp:3679/4809/5089/5297`
+  and `src/Properties.cpp:1191`; `src/FileList.cpp:1770` unused `index`,
+  `:2434` `waitcursor` overwritten before use.
+- **S6** `src/DirPanel.cpp:2780` "`freshNetworkServices()==0` always
+  false"; `src/DirList.cpp:381` redundant-null-check warning.
+- **S7** `src/IconList.cpp:322/425/515` unused geometry variables;
+  `:4532/4541` duplicate `break`; `src/IconList.h:463` virtual `recalc()`
+  called from the destructor (`:6375`); `src/TextLabel.cpp:695` redundant
+  conditional assignment.
+- **S8** `src/ComboBox.cpp:581` current-item comparison after `moveItem` is
+  always false (check whether the selection-change notification can fire).
+- **S10** `src/ThemeEditor.cpp:3662` bounds warning on `areaKeys` (index
+  derived from tree item data; check the encoding can't exceed 12 areas);
+  `src/SystemIcons.cpp:553` same expression assigned to `minimum` and
+  `maximum`; `src/ColorTools.cpp:496` redundant initialisation.
+- **S12/S13** `src/RemoteDirectory.cpp:580` "`count<0` always true";
+  `src/NetworkDiscovery.cpp:457/698` `substr` prefix self-assignment.
+- **S14** `src/CustomActionsUI.cpp:1566` owns resources without copy
+  constructor/assignment (check it is never copied);
+  `src/CustomActionsUI.cpp:46/51` and `src/XFileExplorer.cpp:145/150`
+  `&`/`?:` precedence.
+- **S15** vendored `st/` and `libsn/` unsigned/always-true conditions.
