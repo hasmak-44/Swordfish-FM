@@ -220,25 +220,25 @@ use-after-free or double free) in any run. **UBSan** reported only:
 
 - `src/moderncontrols.cpp:209-211` (`drawGradientRectangle`): `dr << 16`
   etc. with negative deltas, about 160 reports. Left shift of a negative
-  value is UB before C++20 (works on GCC). Low. **S14 lead.**
+  value is UB before C++20 (works on GCC). Low. **S8 lead.**
 - `src/moderncontrols.cpp:1957/1959` (arrow sizing `hh << 1`) with a
-  negative height on tiny widgets. Low. **S14 lead.**
+  negative height on tiny widgets. Low. **S8 lead.**
 
 **LeakSanitizer** (exit-time, grouped by first project frame; the bulk has
 no project frame and is FOX/fontconfig/Xlib state at exit):
 
 - `CommandWindow::create()` (`src/CommandWindow.cpp:143`): a new `FXFont`
   is created for every command window and never deleted, so it leaks one
-  font (plus X server font) per Custom Action / command run. **S11 lead,
+  font (plus X server font) per Custom Action / command run. **S12 lead,
   likely real.**
 - `disabledIcon` (`src/moderncontrols.cpp:127`): cache of up to 1024
   icons, cleared at the limit but never freed at exit. Bounded; exit-only.
-  S14 note.
+  S8 note.
 - `StringList::insertFirstItem/insertBeforeItem` (`src/StringList.cpp:15,41`):
   list nodes still live at exit; check who owns `StringList` instances and
-  whether they are ever freed (history lists). **S7/S9 lead.**
+  whether they are ever freed (history lists). **S1 lead.**
 - `xf_toolbaricon`, `xf_layouticon`, `loadAppIcons` (`src/icons.cpp:593,694,925-980`):
-  generated icons never freed; exit-only. S12 note.
+  generated icons never freed; exit-only. S1 note.
 - `XFApp` construction (`src/xfeutils.h:852`): FXApp-internal, exit-only.
 - Test code leaks (`tests/search-window-regression.cpp:2993,3195`): test
   only. S16 note.
@@ -252,3 +252,90 @@ no project frame and is FOX/fontconfig/Xlib state at exit):
   longer exist in `src/`.
 - Fixed runner timeouts (90-240 s) can't be scaled for slow builds or
   machines.
+
+## clang-tidy 18
+
+Run with `run-clang-tidy-18 -p /tmp/audit-s0 -j 4` over the 56 project
+translation units in `src/` (the vendored `st/` and `libsn/` were excluded;
+headers are reported through the files that include them). Checks:
+`bugprone-*`, `clang-analyzer-*`, `performance-*`,
+`misc-redundant-expression`, `misc-unused-*`,
+`readability-function-cognitive-complexity` (threshold 50); excluded as
+bulk noise: `bugprone-easily-swappable-parameters`,
+`bugprone-narrowing-conversions`, `bugprone-reserved-identifier`,
+`clang-analyzer-optin.cplusplus.VirtualCall`. Paths in the outputs are
+relative to `src/`.
+
+1362 unique results. `bugprone-suspicious-enum-usage` (537) is FOX option
+flags combined with `|` across enums, and is dropped as noise; the other
+825 are in [`clang-tidy-filtered.txt`](clang-tidy-filtered.txt), sorted by
+file and line. Counts: unused parameters 207, cognitive complexity 109,
+pass-by-value 94, int-to-pointer 61 (FOX `void*` message data), switch
+without default 60, assignment in `if` 44, branch clones 40, implicit
+widening 38, enum size 32, incorrect rounding 28 (`(int)(x + 0.5)`),
+GLib casts through `void*` 18, redundant expressions 13, analyzer 37.
+
+Not triaged in S0 beyond the notes below; each stage reads its files' lines.
+
+### Analyzer and high-signal results (leads by stage)
+
+- **S1**: `main.cpp:31-32` and `XFileWrite.cpp:28-29` `#include` the
+  `.cpp` files `foxhacks.cpp` and `moderncontrols.cpp` (each compiled twice;
+  see inventory).
+- **S2**: `File.cpp:1089` value stored to `ret` never read (an ignored
+  result in a file operation?); `ArchiveDirectory.cpp:369-370`
+  `strcasecmp` chain used as a boolean (correct but obscure).
+- **S3**: `FileList.cpp:1516` `info.dirs + info.files` added as unsigned
+  before widening to `FXlong`; `FileList.cpp:2062-2094` popup items
+  "leaked" (FOX parent ownership, probably false positive); redundant
+  `*p != '\0' && *p > '\t'` pattern at `FileList.cpp:4526-4707` (8×).
+- **S4**: null-object calls `FilePanel.cpp:2794, 2828, 9031`; dead store
+  `9224`; popup/cascade "leaks" `871, 7135-7453` (check ownership).
+- **S5**: null-object call `XFileExplorer.cpp:416`; dead `btn` stores
+  `1912-1936`; `5845` decrement inside a complex condition. The
+  use-after-free reported through `FXWindow.h:331` (loop at
+  `XFileExplorer.cpp:743-746`, `delete getFirst()`) is a **false
+  positive**: deleting a FOX child unlinks it.
+- **S6**: `DirList.cpp:2750` possible null `to` dereference in item
+  removal; `DirList.cpp:730` popup "leaks"; dead stores
+  `DirList.cpp:2213`, `DirPanel.cpp:3006, 3275`; redundant `'\0'` checks
+  `DirList.cpp:328-386`.
+- **S7**: `IconList.cpp:3175-4339` signed `char` to `int` conversions
+  (6×; text with bytes ≥ 0x80).
+- **S8**: `foxhacks.cpp:271` garbage value compared in
+  `sameSettingsStat` (uninitialised `stat` on some path?).
+- **S9**: null-object calls `Preferences.cpp:745, 3189`.
+- **S10**: null-object call `Theme.cpp:515` (same code as the S0 coupling
+  lead); dead store `ColorTools.cpp:495`; `BackgroundImage.cpp:32-33`
+  `rewind` without error check (the "always true" expression there is a
+  false positive: two `fgetc` calls); `ThemeEditor.cpp:2630` increment in
+  a complex condition.
+- **S11**: `RenameDialog.cpp:462` garbage left operand of `&` (`info`
+  possibly uninitialised when `stat` fails?); `Properties.cpp:347, 812`
+  "leaks"; dead store `FileDialog.cpp:295`.
+- **S13**: `Places.cpp:903` dead `nread`; `NetworkDiscovery.cpp:200`
+  `sizeof` of a pointer; GLib casts through `void*` (GLib macro style,
+  noise).
+
+### Cognitive complexity (simplification candidates)
+
+109 functions exceed 50; 35 exceed 100. The full ranked list is in
+[`cognitive-complexity.txt`](cognitive-complexity.txt). The top ones:
+
+| Score | Function | Stage |
+|---:|---|---|
+| 964 | `FileList::listItems` (`FileList.cpp:7816`) | S3 |
+| 471 | `File::copyfile` (`File.cpp:1129`) | S2 |
+| 362 | `FilePanel::onCmdFileMan` (`FilePanel.cpp:3789`) | S4 |
+| 313 | `XFileExplorer::saveConfig` (`XFileExplorer.cpp:2583`) | S5 |
+| 241 | `DirPanel::onCmdDirMan` (`DirPanel.cpp:4049`) | S6 |
+| 226 | `ArchInputDialog::onCmdOption` (`ArchInputDialog.cpp:162`) | S12 |
+| 225 | `DirPanel::syncSidebar` (`DirPanel.cpp:716`) | S6 |
+| 200 | `FileList::onDNDDrop` (`FileList.cpp:1961`) | S3 |
+| 198 | `FileList::updateItems` (`FileList.cpp:7307`) | S3 |
+| 192 | `XFileExplorer::create` (`XFileExplorer.cpp:3426`) | S5 |
+| 187 | `XFileExplorer::XFileExplorer` (`XFileExplorer.cpp:901`) | S5 |
+| 181 | `SearchEngine::walk` (`SearchEngine.cpp:337`) | S12 |
+| 174 | `PropertiesBox::PropertiesBox` (`Properties.cpp:177`) | S11 |
+| 174 | `FilePanel::onCmdEdit` (`FilePanel.cpp:5587`) | S4 |
+| 167 | `xf_runTransferWorker` (`Transfer.cpp:761`) | S2 |
