@@ -1,0 +1,208 @@
+# Functions removed by --gc-sections in every binary that links their object (baseline 69b03c20, -O0)
+# object<TAB>function. Virtual functions and FOX message handlers are kept by vtables/message maps and cannot appear here.
+../libsn/sn-common.o	sn_display_error_trap_pop
+../libsn/sn-common.o	sn_display_error_trap_push
+../libsn/sn-common.o	sn_display_get_x_display
+../libsn/sn-common.o	sn_internal_get_net_startup_id_atom
+../libsn/sn-common.o	sn_internal_get_utf8_string_atom
+../libsn/sn-common.o	sn_xcb_display_process_event
+../libsn/sn-launchee.o	sn_launchee_context_get_id_has_timestamp
+../libsn/sn-launchee.o	sn_launchee_context_get_startup_id
+../libsn/sn-launchee.o	sn_launchee_context_get_timestamp
+../libsn/sn-launchee.o	sn_launchee_context_ref
+../libsn/sn-launchee.o	sn_launchee_context_setup_window
+../libsn/sn-launcher.o	sn_launcher_context_complete
+../libsn/sn-launcher.o	sn_launcher_context_get_initiated
+../libsn/sn-launcher.o	sn_launcher_context_get_initiated_time
+../libsn/sn-launcher.o	sn_launcher_context_get_last_active_time
+../libsn/sn-launcher.o	sn_launcher_context_get_startup_id
+../libsn/sn-launcher.o	sn_launcher_context_ref
+../libsn/sn-launcher.o	sn_launcher_context_set_extra_property
+../libsn/sn-launcher.o	sn_launcher_context_set_wmclass
+../libsn/sn-launcher.o	sn_launcher_context_set_workspace
+../libsn/sn-launcher.o	sn_launcher_set_application_id
+../libsn/sn-monitor.o	sn_monitor_event_ref
+../libsn/sn-monitor.o	sn_startup_sequence_complete
+../libsn/sn-monitor.o	sn_startup_sequence_get_application_id
+../libsn/sn-monitor.o	sn_startup_sequence_get_binary_name
+../libsn/sn-monitor.o	sn_startup_sequence_get_completed
+../libsn/sn-monitor.o	sn_startup_sequence_get_description
+../libsn/sn-monitor.o	sn_startup_sequence_get_icon_name
+../libsn/sn-monitor.o	sn_startup_sequence_get_id
+../libsn/sn-monitor.o	sn_startup_sequence_get_initiated_time
+../libsn/sn-monitor.o	sn_startup_sequence_get_last_active_time
+../libsn/sn-monitor.o	sn_startup_sequence_get_name
+../libsn/sn-monitor.o	sn_startup_sequence_get_screen
+../libsn/sn-monitor.o	sn_startup_sequence_get_timestamp
+../libsn/sn-monitor.o	sn_startup_sequence_get_wmclass
+../libsn/sn-monitor.o	sn_startup_sequence_get_workspace
+../libsn/sn-util.o	fallback_calloc
+../libsn/sn-util.o	sn_mem_is_system_malloc
+../libsn/sn-util.o	sn_mem_set_vtable
+../libsn/sn-util.o	sn_set_utf8_validator
+../libsn/sn-util.o	sn_try_malloc
+../libsn/sn-util.o	sn_try_realloc
+../libsn/sn-xutils.o	sn_internal_set_utf8_string
+../st/x.o	selclear_
+BrowseInputDialog.o	BrowseInputDialog::selectAll()
+ColorSelector.o	ColorDialog::isOpaqueOnly() const
+ComboBox.o	ComboBox::fillItems(FX::FXString const&)
+ComboBox.o	ComboBox::fillItems(char const**)
+ComboBox.o	ComboBox::findItem(FX::FXString const&, int, unsigned int) const
+ComboBox.o	ComboBox::getBackColor() const
+ComboBox.o	ComboBox::getComboStyle() const
+ComboBox.o	ComboBox::getFont() const
+ComboBox.o	ComboBox::getHelpText() const
+ComboBox.o	ComboBox::getItem(int) const
+ComboBox.o	ComboBox::getJustify() const
+ComboBox.o	ComboBox::getNumColumns() const
+ComboBox.o	ComboBox::getNumVisible() const
+ComboBox.o	ComboBox::getSelBackColor() const
+ComboBox.o	ComboBox::getSelTextColor() const
+ComboBox.o	ComboBox::getSortFunc() const
+ComboBox.o	ComboBox::getTextColor() const
+ComboBox.o	ComboBox::getTipText() const
+ComboBox.o	ComboBox::isEditable() const
+ComboBox.o	ComboBox::moveItem(int, int)
+ComboBox.o	ComboBox::prependItem(FX::FXString const&, void*)
+ComboBox.o	ComboBox::removeItem(int)
+ComboBox.o	ComboBox::selectAll()
+ComboBox.o	ComboBox::setComboStyle(unsigned int)
+ComboBox.o	ComboBox::setEditable(unsigned char)
+ComboBox.o	ComboBox::setFont(FX::FXFont*)
+ComboBox.o	ComboBox::setHelpText(FX::FXString const&)
+ComboBox.o	ComboBox::setItemData(int, void*) const
+ComboBox.o	ComboBox::setItemText(int, FX::FXString const&)
+ComboBox.o	ComboBox::setJustify(unsigned int)
+ComboBox.o	ComboBox::setNumColumns(int)
+CommandWindow.o	CommandWindow::getLength()
+CommandWindow.o	CommandWindow::setText(char const*)
+CustomActions.o	CustomActions::save(FX::FXSettings&) const
+DirHistBox.o	DirHistBox::DirHistBox(FX::FXWindow*, char const**, unsigned int, int, int, int, int)
+DirHistBox.o	DirHistBox::box(FX::FXWindow*, unsigned int, char const**, int, int, int, int)
+DirList.o	DirList::getCurrentFile() const
+DirList.o	DirList::getItemFilename(TreeItem const*) const
+DirList.o	DirList::isItemExecutable(TreeItem const*) const
+DirList.o	DirList::isItemFile(TreeItem const*) const
+DirList.o	DirList::removeItems(TreeItem*, TreeItem*, unsigned char)
+DirList.o	DirList::setAssociations(FileDict*)
+DirList.o	DirList::setCurrentFile(FX::FXString const&, unsigned char)
+DirList.o	DirList::setMatchMode(unsigned int)
+DirPanel.o	DirPanel::unmountedDevices(std::vector<FX::FXString, std::allocator<FX::FXString> >&, std::vector<FX::FXString, std::allocator<FX::FXString> >&)
+FileDialog.o	FileDialog::getCurrentPattern() const
+FileDialog.o	FileDialog::getDirectory() const
+FileDialog.o	FileDialog::getFileBoxStyle() const
+FileDialog.o	FileDialog::getItemSpace() const
+FileDialog.o	FileDialog::getOpenFilename(FX::FXWindow*, FX::FXString const&, FX::FXString const&, FX::FXString const&, int)
+FileDialog.o	FileDialog::getOpenFilenames(FX::FXWindow*, FX::FXString const&, FX::FXString const&, FX::FXString const&, int)
+FileDialog.o	FileDialog::getPattern() const
+FileDialog.o	FileDialog::getPatternList() const
+FileDialog.o	FileDialog::getPatternText(int) const
+FileDialog.o	FileDialog::getReadOnly() const
+FileDialog.o	FileDialog::getSaveFilename(FX::FXWindow*, FX::FXString const&, FX::FXString const&, FX::FXString const&, int)
+FileDialog.o	FileDialog::getSelectMode() const
+FileDialog.o	FileDialog::setCurrentPattern(int)
+FileDialog.o	FileDialog::setFileBoxStyle(unsigned int)
+FileDialog.o	FileDialog::setItemSpace(int)
+FileDialog.o	FileDialog::setPattern(FX::FXString const&)
+FileDialog.o	FileDialog::setPatternText(int, FX::FXString const&)
+FileDialog.o	FileDialog::setReadOnly(unsigned char)
+FileDialog.o	FileDialog::showHiddenFiles(unsigned char)
+FileDialog.o	FileDialog::showReadOnly(unsigned char)
+FileDialog.o	FileDialog::shownHiddenFiles() const
+FileDialog.o	FileDialog::shownReadOnly() const
+FileDialog.o	FileSelector::getCurrentPattern() const
+FileDialog.o	FileSelector::getDirectory() const
+FileDialog.o	FileSelector::getItemSpace() const
+FileDialog.o	FileSelector::getPattern() const
+FileDialog.o	FileSelector::getPatternList() const
+FileDialog.o	FileSelector::getPatternText(int) const
+FileDialog.o	FileSelector::getReadOnly() const
+FileDialog.o	FileSelector::setItemSpace(int)
+FileDialog.o	FileSelector::setPattern(FX::FXString const&)
+FileDialog.o	FileSelector::setPatternText(int, FX::FXString const&)
+FileDialog.o	FileSelector::setReadOnly(unsigned char)
+FileDialog.o	FileSelector::showReadOnly(unsigned char)
+FileDialog.o	FileSelector::shownReadOnly() const
+FileDict.o	FileDict::FileDict(FX::FXApp*, FX::FXSettings*)
+FileDict.o	FileDict::getIconPath() const
+FileDict.o	FileDict::remove(char const*)
+FileDict.o	FileDict::setIconPath(FX::FXString const&)
+FileList.o	FileList::getCurrentFile() const
+FileList.o	FileList::getItemAssoc(int) const
+FileList.o	FileList::isItemExecutable(int) const
+FileList.o	FileList::setAssociations(FileDict*)
+FileList.o	FileList::setMatchMode(unsigned int)
+FileList.o	FileList::showOnlyDirectories() const
+FilePanel.o	FilePanel::onUpdSelMult(FX::FXObject*, unsigned int, void*)
+IconList.o	IconList::ascending(IconItem const*, IconItem const*)
+IconList.o	IconList::ascendingCase(IconItem const*, IconItem const*)
+IconList.o	IconList::compareSection(char const*, char const*, int)
+IconList.o	IconList::compareSectionCase(char const*, char const*, int)
+IconList.o	IconList::descending(IconItem const*, IconItem const*)
+IconList.o	IconList::descendingCase(IconItem const*, IconItem const*)
+IconList.o	IconList::extractItem(int, unsigned char)
+IconList.o	IconList::fillItems(FX::FXString const&, FX::FXIcon*, FX::FXIcon*, void*, unsigned char)
+IconList.o	IconList::fillItems(char const**, FX::FXIcon*, FX::FXIcon*, void*, unsigned char)
+IconList.o	IconList::findItemByData(void const*, int, unsigned int) const
+IconList.o	IconList::getHeaderIcon(int) const
+IconList.o	IconList::getItemBigIcon(int) const
+IconList.o	IconList::getItemMiniIcon(int) const
+IconList.o	IconList::insertItem(int, FX::FXString const&, FX::FXIcon*, FX::FXIcon*, void*, unsigned char)
+IconList.o	IconList::isItemCurrent(int) const
+IconList.o	IconList::isItemEnabled(int) const
+IconList.o	IconList::moveItem(int, int, unsigned char)
+IconList.o	IconList::onCommand(FX::FXObject*, unsigned int, void*)
+IconList.o	IconList::prependItem(FX::FXString const&, FX::FXIcon*, FX::FXIcon*, void*, unsigned char)
+IconList.o	IconList::prependItem(IconItem*, unsigned char)
+IconList.o	IconList::setHeaderIcon(int, FX::FXIcon*)
+IconList.o	IconList::setHeaderText(int, FX::FXString const&)
+IconList.o	IconList::setHeaders(FX::FXString const&, int)
+IconList.o	IconList::setHeaders(char const**, int)
+IconList.o	IconList::setHelpText(FX::FXString const&)
+IconList.o	IconList::setItem(int, FX::FXString const&, FX::FXIcon*, FX::FXIcon*, void*, unsigned char)
+IconList.o	IconList::setItem(int, IconItem*, unsigned char)
+IconList.o	IconList::setItemData(int, void*)
+IconList.o	IconList::setItemSpace(int)
+MessageBox.o	MessageBox::information(FX::FXApp*, unsigned int, char const*, char const*, ...)
+MessageBox.o	MessageBox::question(FX::FXApp*, unsigned int, char const*, char const*, ...)
+MessageBox.o	MessageBox::warning(FX::FXApp*, unsigned int, char const*, char const*, ...)
+OverwriteBox.o	OverwriteBox::OverwriteBox(FX::FXWindow*, FX::FXString const&, FX::FXString const&, FX::FXString&, FX::FXString&, FX::FXString&, FX::FXString&, unsigned int, unsigned int, int, int)
+PathLinker.o	PathLinker::unfocus()
+RemoteDirectory.o	RemoteDirectory::downloadsPending()
+SearchEngine.o	SearchEngine::matchName(SearchQuery const&, char const*, bool&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&)
+SearchEngine.o	SearchEngine::running() const
+SearchEngine.o	__gthread_active_p()
+StringList.o	StringList::insertAfterItem(FX::FXString, StringItem*)
+StringList.o	StringList::insertLastItem(FX::FXString)
+StringList.o	StringList::printFromFirst()
+StringList.o	StringList::printFromLast()
+StringList.o	StringList::removeAfterItem(StringItem*)
+StringList.o	StringList::removeAllItemsAfter(StringItem*)
+StringList.o	StringList::removeBeforeItem(StringItem*)
+StringList.o	StringList::removeLastItem()
+SystemIcons.o	portableCustomActionIconReference(FX::FXString const&)
+TextLabel.o	TextLabel::coord(int) const
+TextLabel.o	TextLabel::getJustify() const
+TextLabel.o	TextLabel::isPosSelected(int) const
+TextLabel.o	TextLabel::isPosVisible(int) const
+TextLabel.o	TextLabel::setJustify(unsigned int)
+TextLabel.o	TextLabel::setSelection(int, int)
+TextWindow.o	TextWindow::TextWindow(FX::FXWindow*, FX::FXString const&, int, int)
+TextWindow.o	TextWindow::appendText(char const*)
+TextWindow.o	TextWindow::getLength()
+TextWindow.o	TextWindow::scrollToLastLine()
+Theme.o	Theme::serialize() const
+WriteWindow.o	WriteWindow::visitLine(int)
+XFileExplorer.o	XFileExplorer::onCmdNewTab(FX::FXObject*, unsigned int, void*)
+XFileWrite.o	(anonymous namespace)::findInterruptedSettingsSave(FX::FXString const&, FX::FXString&)
+XFileWrite.o	xf_blocksettingswrites()
+XFileWrite.o	xf_locksettingsfile(FX::FXString&)
+XFileWrite.o	xf_portablesettingssynchronized()
+XFileWrite.o	xf_portablesettingswatching()
+XFileWrite.o	xf_watchportablesettings(FX::FXRegistry*)
+xfeutils.o	xf_hassubdirs(FX::FXString)
+xfeutils.o	xf_isgroupmember(unsigned int)
+xfeutils.o	xf_isreadable(FX::FXString const&)
+xfeutils.o	xf_mountroot(FX::FXString const&)
+xfeutils.o	xf_strlcat(char*, char const*, unsigned long)

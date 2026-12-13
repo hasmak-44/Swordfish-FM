@@ -339,3 +339,52 @@ Not triaged in S0 beyond the notes below; each stage reads its files' lines.
 | 174 | `PropertiesBox::PropertiesBox` (`Properties.cpp:177`) | S11 |
 | 174 | `FilePanel::onCmdEdit` (`FilePanel.cpp:5587`) | S4 |
 | 167 | `xf_runTransferWorker` (`Transfer.cpp:761`) | S2 |
+
+## Linker unused-section report (orphan candidates)
+
+Built in `/tmp/audit-s0/gc` with `-O0 -ffunction-sections -fdata-sections`
+and linked with `-Wl,--gc-sections,--print-gc-sections`. Each binary
+(`swordfish`, `swfw`, `swordfish-network`, `swordfish-preview`,
+`swordfish-command-link`, `swf-automount`) was relinked separately. A
+function counts as unused only if it was removed from **every** binary that
+links its object, and only strong symbols (`T`/`t` in `nm`) are counted,
+so header inline and template copies are excluded. Virtual functions and
+FOX handlers listed in a message map are kept by vtables or maps and can't
+appear; any handler that does appear has no map entry.
+
+Result: 206 functions in
+[`gc-unused-functions.txt`](gc-unused-functions.txt) (object, function).
+Per-file `rodata` copies of header constants (e.g. `DialogColors::*`) were
+dropped as noise.
+
+How to read it:
+- `XFileWrite.o` entries (`xf_watchportablesettings`, `xf_locksettingsfile`,
+  `xf_blocksettingswrites`, `findInterruptedSettingsSave`, …) are the
+  second copy of `foxhacks.cpp` that `swfw` doesn't use; they are **not**
+  orphans (consequence of the double `#include`, S8/S18).
+- `libsn/` (42) and `st/x.o` `selclear_`: unused parts of vendored
+  libraries; S15 decides whether trimming is worth diverging from upstream.
+- `FileDialog` (35), `ComboBox` (29), `IconList` (29), `TextLabel` (6):
+  mostly FOX-copied widget API never called (getters/setters). Prune
+  candidates for S7/S11/S8; low risk, low value individually.
+- Spot-checked as genuine orphans (no callers or map entry in `src/` or
+  `tests/`):
+  - **Handlers with no message-map entry**: `XFileExplorer::onCmdNewTab`
+    (`XFileExplorer.cpp:5261`, S5) and `FilePanel::onUpdSelMult`
+    (`FilePanel.cpp:10303`, S4).
+  - `xf_strlcat` (`xfeutils.cpp:1084`), `xf_isgroupmember`
+    (`xfeutils.cpp:2259`), `xf_hassubdirs`, `xf_isreadable`,
+    `xf_mountroot` (S1).
+  - `portableCustomActionIconReference` (`SystemIcons.cpp:1189`, S10).
+- Other project functions to confirm in their stages: `StringList` (8
+  unused list operations, S1); `DirList`/`FileList` association, match-mode
+  and current-file API (S6/S3, likely XFE leftovers); `DirPanel::unmountedDevices`
+  (S6); `DirHistBox` constructor/`box` (S5); `MessageBox::information/question/warning`
+  static helpers (S11); `OverwriteBox` constructor overload (S2);
+  `FileDict` constructor/icon path/`remove` (S2); `TextWindow`,
+  `CommandWindow`, `WriteWindow::visitLine` (S12); `SearchEngine::matchName/running`
+  (S12); `RemoteDirectory::downloadsPending` (S13); `CustomActions::save`
+  (S14); `Theme::serialize` (S10); `ColorDialog::isOpaqueOnly`,
+  `BrowseInputDialog::selectAll`, `PathLinker::unfocus`.
+- Functions called only from tests would also appear here; check `tests/`
+  before pruning.
