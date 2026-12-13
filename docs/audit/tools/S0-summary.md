@@ -189,3 +189,66 @@ in a checked cast, which exposes two structural problems:
   before a `static_cast` (S10).
 
 The sanitizer runs below therefore use `-fno-sanitize=vptr`.
+
+### Regression runners under the sanitizer build
+
+Built in `/tmp/audit-s0/asan` with `-O1 -g -fno-omit-frame-pointer
+-fsanitize=address,undefined -fno-sanitize=vptr`, then run the regression
+runners against it (`LSAN_OPTIONS=exitcode=0`, so leaks never fail a run).
+Runners that failed under the sanitizers were rerun on the default build
+(`/tmp/audit-s0/default`, shipped flags).
+
+| Runner | Sanitizer build | Default build |
+|---|---|---|
+| custom-actions, search-engine, system-integration, network-discovery | pass | – |
+| icon-links, native-directory-helper (`src/swordfish-network`), network-discovery-diagnostic, portable-launcher (Python) | pass | – |
+| file-copy, archive-folder, launch-error, portable-profile | pass | – |
+| search-window | runner timeout (180 s) | pass |
+| custom-actions-ui (`SWORDFISH_TEST_WM=1`) | runner timeout (180/240 s) | pass |
+| theme-workflow | runner timeout (90 s) | pass |
+| folder-expansion | link failure: runner uses `Makefile` CXXFLAGS but not LDFLAGS | pass |
+| preview | not run: runner hard-codes `g++ -std=gnu++11` with no flags | pass |
+| command-link | not run: needs the Docker portable-builder image | – |
+| portable-deb | not run: needs a built `.deb` | – |
+
+Result: **every runnable test passes on the baseline.** The timeouts are
+the runners' own fixed limits, which sanitizer slowdown exceeds; every
+test that ran to completion under the sanitizers passed.
+
+**AddressSanitizer reported no memory errors** (no overflows,
+use-after-free or double free) in any run. **UBSan** reported only:
+
+- `src/moderncontrols.cpp:209-211` (`drawGradientRectangle`): `dr << 16`
+  etc. with negative deltas, about 160 reports. Left shift of a negative
+  value is UB before C++20 (works on GCC). Low. **S14 lead.**
+- `src/moderncontrols.cpp:1957/1959` (arrow sizing `hh << 1`) with a
+  negative height on tiny widgets. Low. **S14 lead.**
+
+**LeakSanitizer** (exit-time, grouped by first project frame; the bulk has
+no project frame and is FOX/fontconfig/Xlib state at exit):
+
+- `CommandWindow::create()` (`src/CommandWindow.cpp:143`): a new `FXFont`
+  is created for every command window and never deleted, so it leaks one
+  font (plus X server font) per Custom Action / command run. **S11 lead,
+  likely real.**
+- `disabledIcon` (`src/moderncontrols.cpp:127`): cache of up to 1024
+  icons, cleared at the limit but never freed at exit. Bounded; exit-only.
+  S14 note.
+- `StringList::insertFirstItem/insertBeforeItem` (`src/StringList.cpp:15,41`):
+  list nodes still live at exit; check who owns `StringList` instances and
+  whether they are ever freed (history lists). **S7/S9 lead.**
+- `xf_toolbaricon`, `xf_layouticon`, `loadAppIcons` (`src/icons.cpp:593,694,925-980`):
+  generated icons never freed; exit-only. S12 note.
+- `XFApp` construction (`src/xfeutils.h:852`): FXApp-internal, exit-only.
+- Test code leaks (`tests/search-window-regression.cpp:2993,3195`): test
+  only. S16 note.
+
+**S16 leads (test harness)**:
+- `tests/run-folder-expansion-regression.sh:39-44` copies CXXFLAGS but not
+  LDFLAGS, and `tests/run-preview-regression.sh:9` ignores the configured
+  flags, so neither can run under sanitizers.
+- `tests/run-folder-expansion-regression.sh:35` excludes stale Xfe object
+  names (`XFileArchive.o`, `XFileImage.o`, `XFilePackage.o`) that no
+  longer exist in `src/`.
+- Fixed runner timeouts (90-240 s) can't be scaled for slow builds or
+  machines.
