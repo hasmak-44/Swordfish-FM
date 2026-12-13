@@ -6391,7 +6391,17 @@ window layouts. All passed.
   2 h 45 min hard stop because the Codespace stops after 240 minutes; 2-core
   machines for reading stages, 4-core for S0 tool runs.
 - Protocol: `docs/audit/README.md`. Stage plan, resume point and session log:
-  `docs/audit/STATUS.md`. 20 stages (S0-S19). Next: S0 baseline and tooling.
+  `docs/audit/STATUS.md`. 20 stages (S0-S19).
+- S0 (baseline and tooling) finished the same evening: all tool output and
+  per-stage leads are in `docs/audit/tools/` (`S0-summary.md` first). Every
+  runnable regression test passes on the baseline; no ASan memory errors.
+  Next: S1 in a fresh session on a 2-core machine ("start audit S1").
+- Still open for later sessions: `friendly-winner` Codespace is left
+  untouched (won't start; don't delete without asking); S17 needs the user
+  to switch to a different model family; `command-link` and `portable-deb`
+  runners were not run in S0 (need the Docker builder image / a `.deb`).
+- Audit build trees live in `/tmp/audit-s0` and are lost on machine change;
+  nothing there is needed, as the results are in `docs/audit/tools/`.
 
 ## 4. The archive-command / false idle-timeout bug
 
