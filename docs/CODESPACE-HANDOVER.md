@@ -86,6 +86,12 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**Active: complete code audit (started 13 December 2026).** Follow
+[docs/audit/README.md](audit/README.md) and resume from the position in
+[docs/audit/STATUS.md](audit/STATUS.md). Code is frozen at `69b03c20`
+(0.0.5 RC1); no source changes until the final report and an agreed action
+plan.
+
 The 8 December 2026 feedback batch is documented in the latest dated history
 section. It covers saved GVFS-tab restore probes, Mount/Unmount target
 selection, inline-rename editing actions, Ctrl+wheel zoom, and independent icon

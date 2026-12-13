@@ -1,0 +1,55 @@
+# Code audit status
+
+Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
+
+## Current position
+
+- **Next stage**: S0, baseline and tooling (needs a 4-core machine).
+- **Resume point**: start of S0, step 1.
+- **Open verification**: none.
+- **Last session**: 13 December 2026, framework set up; no code reviewed yet.
+
+## Stage plan
+
+Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
+2 h 30 min; a stage may span two sessions if needed.
+
+| Stage | Scope | Lines | Status |
+|---|---|---:|---|
+| S0 | Baseline and tooling: regenerate Autotools, warnings-max build (`-Wall -Wextra -Wshadow` etc.), cppcheck, clang-tidy, ASan/UBSan build with all regression runners, linker unused-section report, inventory of files nothing builds/installs/documents. Write summaries to `tools/`. | — | Not started |
+| S1 | Startup and core utilities: `main`, `xfedefs`, `xfeutils`, `AppLogger`, `startupnotification`, `help`, `icons`, `swordfish-command-link`, `PathLinker`, `StringList` | 9.5k | Not started |
+| S2 | File operations core (data-loss risk): `File`, `Transfer`, `FileDict`, `Execution`, `OverwriteBox`, `ExtractProgress`, `ArchiveDirectory` | 10.1k | Not started |
+| S3 | `FileList` | 9.7k | Not started |
+| S4 | `FilePanel` | 11.2k | Not started |
+| S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Not started |
+| S6 | Tree: `DirPanel`, `DirList` | 10.5k | Not started |
+| S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Not started |
+| S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Not started |
+| S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Not started |
+| S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Not started |
+| S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Not started |
+| S12 | Search, text and commands: `FileSearch`, `SearchEngine`, `WriteWindow`, `XFileWrite`, `TextWindow`, `CommandWindow`, `HistInputDialog`, `ArchInputDialog`, `Preview`, `PreviewWorker`, `DragPreview` | 10.2k | Not started |
+| S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Not started |
+| S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Not started |
+| S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Not started |
+| S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Not started |
+| S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode | ~8k | Not started |
+| S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Not started |
+| S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
+
+After S19: agree an action plan with the user. No fixes before then.
+
+## Leads noted during setup (to confirm in the named stage)
+
+- S14: `sfm_icons_official_3sets.zip` is tracked in the repository root; check
+  whether anything builds, installs or documents it.
+- S0/S14: the tracked generated `configure` at the baseline has
+  `PACKAGE_VERSION='0.0.4-beta2'`, while `configure.ac` has `0.0.5-rc1`.
+  Regenerate before building; in S14 decide whether generated Autotools files
+  should stay tracked at all.
+
+## Session log
+
+| Date (UTC) | Stage | Codespace | Model | Start–end | Covered | Commit |
+|---|---|---|---|---|---|---|
+| 2026-12-13 | Setup | laughing-spoon | claude-opus-5.5 | 20:18–20:33 | Protocol, stage plan | (this commit) |

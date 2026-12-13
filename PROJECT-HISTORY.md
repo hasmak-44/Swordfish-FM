@@ -6374,6 +6374,25 @@ window layouts. All passed.
   with the title "Swordfish 0.0.5 RC1". 0.0.4 remains the previous stable
   release.
 
+### 3.187. Complete code audit started (13 December 2026)
+
+- The user asked for a complete A-to-Z audit and code review: stale,
+  orphaned, broken and stray code, conflicts, pruning, simplification,
+  stability and speed. An earlier draft of this plan existed only in the
+  `friendly-winner` Codespace, which won't start, so it was lost; this plan
+  replaces it.
+- Decisions: report first, then a separate action plan; development frozen at
+  `69b03c20` (0.0.5 RC1); no code changes during the audit (overrides
+  fix-immediately until the report is accepted); documents live in
+  `docs/audit/` on `portable-layout` (public is fine); independence
+  "option 1 plus" (fresh context per stage, code before history, a second
+  model verifies High/Critical findings, and a second full read of
+  data-loss code by a different model); stages of about 2 h 30 min with a
+  2 h 45 min hard stop because the Codespace stops after 240 minutes; 2-core
+  machines for reading stages, 4-core for S0 tool runs.
+- Protocol: `docs/audit/README.md`. Stage plan, resume point and session log:
+  `docs/audit/STATUS.md`. 20 stages (S0-S19). Next: S0 baseline and tooling.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

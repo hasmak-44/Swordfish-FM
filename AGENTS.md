@@ -7,6 +7,11 @@ and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md). The ha
 file explains how to recover current branch state, build and test safely, preserve
 worktree changes, and leave the next session a useful update.
 
+**A complete code audit is in progress** (see [docs/audit/README.md](docs/audit/README.md)
+and [docs/audit/STATUS.md](docs/audit/STATUS.md)). Until its final report and an
+agreed action plan, record defects as audit findings instead of fixing them; the
+user has set this exception to the policy below.
+
 ## Zero error tolerance policy
 
 Any error, bug, conflict, warning, failing or stale test, or other defect discovered during a session, no matter how small or harmless it seems, and whether or not it predates the session, must be addressed in that session unless the user says otherwise. Do not just note it as "pre-existing" or "unrelated" and move on: fix it, or, if a fix needs a decision from the user, raise it with them.
