@@ -4,8 +4,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Next stage**: S0, baseline and tooling (needs a 4-core machine).
-- **Resume point**: start of S0, step 1.
+- **Active stage**: S0, baseline and tooling. Session started 20:37 UTC on
+  laughing-spoon (4 cores); wrap-up by 23:07, hard stop 23:22 UTC.
+- **Resume point**: S0 step 1 (clean baseline copy and builds).
 - **Open verification**: none.
 - **Last session**: 13 December 2026, framework set up; no code reviewed yet.
 
@@ -16,7 +17,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 
 | Stage | Scope | Lines | Status |
 |---|---|---:|---|
-| S0 | Baseline and tooling: regenerate Autotools, warnings-max build (`-Wall -Wextra -Wshadow` etc.), cppcheck, clang-tidy, ASan/UBSan build with all regression runners, linker unused-section report, inventory of files nothing builds/installs/documents. Write summaries to `tools/`. | — | Not started |
+| S0 | Baseline and tooling: regenerate Autotools, warnings-max build (`-Wall -Wextra -Wshadow` etc.), cppcheck, clang-tidy, ASan/UBSan build with all regression runners, linker unused-section report, inventory of files nothing builds/installs/documents. Write summaries to `tools/`. | — | In progress |
 | S1 | Startup and core utilities: `main`, `xfedefs`, `xfeutils`, `AppLogger`, `startupnotification`, `help`, `icons`, `swordfish-command-link`, `PathLinker`, `StringList` | 9.5k | Not started |
 | S2 | File operations core (data-loss risk): `File`, `Transfer`, `FileDict`, `Execution`, `OverwriteBox`, `ExtractProgress`, `ArchiveDirectory` | 10.1k | Not started |
 | S3 | `FileList` | 9.7k | Not started |
@@ -53,3 +54,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | Date (UTC) | Stage | Codespace | Model | Start–end | Covered | Commit |
 |---|---|---|---|---|---|---|
 | 2026-12-13 | Setup | laughing-spoon | claude-opus-5.5 | 20:18–20:33 | Protocol, stage plan | (this commit) |
+| 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37– | (in progress) | |
