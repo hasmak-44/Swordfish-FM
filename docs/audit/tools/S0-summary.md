@@ -161,3 +161,31 @@ lines) is in [cppcheck-filtered.txt](cppcheck-filtered.txt).
   `src/CustomActionsUI.cpp:46/51` and `src/XFileExplorer.cpp:145/150`
   `&`/`?:` precedence.
 - **S15** vendored `st/` and `libsn/` unsigned/always-true conditions.
+
+## Sanitizer build (ASan + UBSan)
+
+A full `-fsanitize=address,undefined` build **does not link**. UBSan's
+`vptr` check emits references to the type information of every class used
+in a checked cast, which exposes two structural problems:
+
+- **S6 lead (UB / orphan class)**: `TreeItem` (`src/DirList.h:11-25`) has
+  `FXDECLARE(TreeItem)` but no `FXIMPLEMENT(TreeItem)` anywhere, and is
+  never constructed. `DirList::createItem` (`src/DirList.cpp:304-307`)
+  creates a `DirItem`, a *sibling* class also derived directly from
+  `FXTreeItem`, and C-casts it to `TreeItem*`. About 60 casts in
+  `DirList.cpp` (31) and `DirPanel.cpp` (29) treat `DirItem` objects as
+  `TreeItem`. This is undefined behaviour that works only because the
+  layouts match; it also blocks vptr sanitizer checks for the whole app.
+- **S18 lead (coupling)**: in the `swfw` editor binary, `MessageBox.o`
+  references `FilePanel`, `XFileExplorer` and `DirPanel`, and `Theme.o`
+  references `FilePanel`, none of which `swfw` links. Shared dialog and
+  theme code depends on main-window classes (compare the existing rule that
+  `FileList` code must not reference `FilePanel`). Example:
+  `MessageBox::onCmdSu` (`src/MessageBox.cpp:384-413`) casts the global
+  `mainWindow` to `XFileExplorer*`; in `swfw`, `mainWindow` is declared at
+  `src/XFileWrite.cpp:42` and never assigned. `swfw` never uses
+  `BOX_OK_SU`, so this is a latent trap, not a live crash (S11).
+  `Theme.cpp:488-516` identifies classes by `getClassName()` strings
+  before a `static_cast` (S10).
+
+The sanitizer runs below therefore use `-fno-sanitize=vptr`.
