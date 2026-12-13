@@ -6399,7 +6399,7 @@ window layouts. All passed.
 - Still open for later sessions: `friendly-winner` Codespace is left
   untouched (won't start; don't delete without asking); S17 needs the user
   to switch to a different model family; `command-link` and `portable-deb`
-  runners were not run in S0 (need the Docker builder image / a `.deb`).
+  runners are deliberately skipped for the audit (user decision; see docs/audit/README.md).
 - Audit build trees live in `/tmp/audit-s0` and are lost on machine change;
   nothing there is needed, as the results are in `docs/audit/tools/`.
 

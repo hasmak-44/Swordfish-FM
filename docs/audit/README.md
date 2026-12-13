@@ -58,6 +58,16 @@ The user chose "option 1 plus" (13 December 2026):
 - If a stage won't fit, stop at a file boundary, record the exact resume
   point, and continue the same stage next session. Don't rush coverage.
 - Reading stages run on a 2-core machine. S0 builds and tool runs use 4 cores.
+- **Steps deliberately skipped** (user decision, 13 December 2026, to avoid
+  unneeded work without weakening the audit):
+  - Don't run the `portable-deb` or `command-link` test runners (they need a
+    built `.deb` or the Docker builder image). S14 and S16 still read their
+    code and packaging files.
+  - Don't rerun the test suite in later stages; S0 showed every runnable
+    test passes on the frozen baseline. A stage may run one targeted test or
+    small probe only when needed to confirm a specific finding.
+  - Kept on purpose: 2-core machines for reading stages, second-model
+    verification of High/Critical findings, and the S17 second read.
 
 ## Resume procedure (new session or another Codespace)
 
