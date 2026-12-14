@@ -242,7 +242,7 @@ except for the explicitly labelled command probe.
 
 - **Severity**: Medium
 - **Category**: Conflict
-- **Location**: `src/FilePanel.cpp:1469` (`onClipboardLost`), `src/FilePanel.cpp:10007` (`onUpdPaste`)
+- **Location**: `src/FilePanel.cpp:1472` (`onClipboardLost`), `src/FilePanel.cpp:10007` (`onUpdPaste`)
 - **Evidence**: Copy Path sets global `clipboard_type` to `COPYNAME_CLIPBOARD`; losing clipboard ownership does not clear it. Even after reading valid external URI data, the update handler disables Paste when that global still says Copy Name.
 - **Impact**: An external file copy can leave Paste greyed out until a Swordfish copy/cut resets the global.
 - **Suggested fix**: Apply the internal text-only policy only while Swordfish owns that specific clipboard; use offered types/data for external owners.
@@ -320,7 +320,7 @@ except for the explicitly labelled command probe.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/FilePanel.cpp:5643`, `src/FilePanel.cpp:5833` (`onCmdEdit`)
+- **Location**: `src/FilePanel.cpp:5641`, `src/FilePanel.cpp:5833` (`onCmdEdit`)
 - **Evidence**: The shared-viewer pass calls `openablePath` for archive members. If associations differ, the second pass starts again from `getItemPathname` and requires `xf_isfile` on that virtual path. The older `ID_EDIT` branches inside both passes are unreachable because Edit already returns at the top.
 - **Impact**: Selecting archive members needing different viewers can silently open none, despite creating temporary copies in the first pass.
 - **Suggested fix**: Resolve each selected item once into a path and viewer, then group those records; remove the obsolete edit branches.
@@ -446,6 +446,19 @@ except for the explicitly labelled command probe.
 - **Verification**: Unverified
 - **Related**: S4-020 (different size display)
 
+### S4-035 — Different archive entry points disagree on the same suffix
+
+- **Severity**: Low
+- **Category**: Simplify
+- **Location**: `src/FilePanel.cpp:7066` (`archiveMenuKind`), 7768 (`createArchiveFromDrop`), 7995 (`onCmdAddToArch`)
+- **Evidence**: The menu classifier and drag-create code recognize `.taz` as a compressed tar archive. The ordinary create command omits it from the equivalent list and falls into the branch that appends `.tar.gz`. The dialog even contains handling for `.taz` (`src/ArchInputDialog.cpp:453`).
+- **Impact**: The same requested archive name takes a different format/name path depending on whether creation started in the menu or from a drop. Adding support in one suffix list does not update the others.
+- **Suggested fix**: Use one format lookup with explicit create/extract capabilities, shared by menu availability, naming and command selection.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S4-015, S4-016
+
 ## S0 lead disposition
 
 - The duplicated clipboard tests and redundant `selmult` work are covered by
@@ -464,3 +477,18 @@ except for the explicitly labelled command probe.
 - S4-018 covers the ignored `chdir` result at 9224. The largest complexity
   leads have concrete consequences in transfer destination selection, clipboard
   parsing and the duplicated View path; no separate finding just for a score.
+
+## What the existing regression evidence covers
+
+The S0 suite was not rerun. Three relevant distinctions for follow-up:
+
+- `tests/folder-expansion-regression.cpp:1698` and 1858 restore items from
+  different trashes; those assertions don't test the case where a directory
+  already occupies the intended restore destination (S4-011).
+- `tests/search-window-regression.cpp:1373` checks the **filesystem** outcome
+  of a numbered rename by calling `File::rename` directly, not the path the
+  panel subsequently assigns to the search row (S4-009).
+- `tests/archive-folder-regression.cpp:548` checks collisions through
+  `ArchiveDirectory::extract`, as described in `PROJECT-HISTORY.md` §3.172.
+  S4-016 concerns a different route, the external-command extractor. Passing
+  the former test does not establish overwrite protection in the latter.
