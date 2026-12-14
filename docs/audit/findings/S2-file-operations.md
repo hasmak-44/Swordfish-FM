@@ -133,3 +133,89 @@ Baseline: `69b03c20`.
 - **Effort**: S
 - **Confidence**: High
 - **Verification**: Unverified
+
+### S2-012 — Archive publication fallback can overwrite a concurrently created name
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/ArchiveDirectory.cpp:1266-1272` (`runExtraction`)
+- **Evidence**: Publication first uses `renameat2(..., RENAME_NOREPLACE)`. When the filesystem/kernel reports `EINVAL` or `ENOSYS`, the fallback checks the destination with `fstatat` and then calls ordinary `renameat`. A concurrent process can create the destination between those calls; `renameat` can then replace that file (or an empty directory) without the normal conflict dialog.
+- **Impact**: On filesystems that require the fallback, extraction can silently destroy a destination created after the existence check, violating the no-overwrite behavior.
+- **Suggested fix**: Preserve atomic no-replace semantics on the fallback path, or fail safely and route the item through the normal conflict handling.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `PROJECT-HISTORY.md` §3.172 documents exclusive publication and normal conflict handling.
+
+### S2-013 — Archive freshness checks miss same-size rewrites with restored mtime
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ArchiveDirectory.cpp:153-156` (`sameStamp`); `1491-1495`, `1968-1974`, `2126-2130`
+- **Evidence**: `sameStamp` compares device, inode, size and nanosecond mtime, but not ctime. Rewriting an archive in place with the same size and restoring its previous mtime leaves every compared field unchanged even though its contents changed. The cached index can then be applied to the new archive contents.
+- **Impact**: A stale member name or ordinal can be used to extract the wrong data, or the archive listing and extracted contents can disagree.
+- **Suggested fix**: Include ctime (seconds and nanoseconds) in the stamp comparisons and invalidate/rebuild the index when it changes.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+
+### S2-014 — Worker-thread creation failures escape archive UI paths
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/ArchiveDirectory.cpp:858-869` (`startJob`); `1593-1605` (`ArchiveProgress::begin`)
+- **Evidence**: Both paths construct and detach a `std::thread` without handling `std::system_error`. The index path has already assigned `archive.job` and changed the archive state to `LOADING`; the extraction path has already created its staging directory. The exception has no catch in the application source and can escape the GUI event dispatch.
+- **Impact**: If the system cannot create a thread, the application can terminate; the extraction staging directory can also be left behind.
+- **Suggested fix**: Catch thread-start failures, restore the archive state or remove the staging directory, and report the failure through the existing UI error path.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+
+### S2-015 — Cancellation does not stop archive publication or conflict handling
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ArchiveDirectory.cpp:1237-1284` (`runExtraction`); `1738-1748` (`onCmdCancel`); `2162-2165`, `2185-2188`
+- **Evidence**: The publication loop does not check `x.cancel` between top-level items. If Cancel is clicked after publication begins, the worker can continue moving every staged item. After the progress dialog returns, both `extract` and `extractAll` call `moveConflicts` for any finished job with conflicts, without checking whether the result was `CANCELLED`.
+- **Impact**: A cancelled extraction can continue writing files and can show overwrite/merge prompts after the user has cancelled.
+- **Suggested fix**: Check cancellation during publication and do not start conflict resolution after a cancelled result; report and refresh any partial output already published.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+
+### S2-016 — ARCHIVE_RETRY can publish an incomplete archive index as ready
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/ArchiveDirectory.cpp:469-470,566-570,1013-1024`
+- **Evidence**: `buildIndex` continues only for `ARCHIVE_OK` and `ARCHIVE_WARN`, and sets a diagnostic only for `ARCHIVE_FATAL` or `ARCHIVE_FAILED`. If `archive_read_next_header` returns `ARCHIVE_RETRY` (documented by the installed libarchive header as “Retry might succeed”), the loop ends without a diagnostic. `ArchiveQueue::onPoll` can consequently publish the members accumulated so far as `READY`.
+- **Impact**: A transient retry result can leave an archive displayed as complete while its index contains only a prefix, or no members.
+- **Suggested fix**: Retry `ARCHIVE_RETRY` with a bounded policy or fail the index with a diagnostic; do not mark a partial index ready.
+- **Effort**: S
+- **Confidence**: Medium
+- **Verification**: Unverified
+
+### S2-017 — Directory timestamp restoration errors are ignored
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/ArchiveDirectory.cpp:1248-1257` (`runExtraction`)
+- **Evidence**: The return value from `utimensat` is ignored while restoring extracted directory timestamps. File timestamp restoration uses checked `futimens` at line 1204, but a directory timestamp failure is not added to the extraction errors and does not affect the result.
+- **Impact**: Extraction can report success even when directory mtimes were not restored.
+- **Suggested fix**: Check `utimensat` and report its failure through `x.fail`, consistent with file timestamp handling.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+
+### S2-018 — Archive path traversal variable shadows its parameter
+
+- **Severity**: Low
+- **Category**: Simplify
+- **Location**: `src/ArchiveDirectory.cpp:935` (`resolve`)
+- **Evidence**: The `resolve(..., FXbool start)` parameter is shadowed by a local `size_t start`. S0's `-Wshadow` build recorded this warning.
+- **Impact**: The warning adds noise to compiler diagnostics and makes the distinct path-traversal offset and startup flag harder to distinguish.
+- **Suggested fix**: Rename the local offset variable.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0 lead in `docs/audit/tools/S0-summary.md`.
