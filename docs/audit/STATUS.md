@@ -4,10 +4,11 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: S2 (file operations core) is complete; it started
-  14 December 2026 at 11:11 UTC on a 2-core machine.
-- **Resume point**: Begin S3 in a fresh session at `src/FileList.cpp:1`.
-  `File.cpp`/`.h`, `Transfer.cpp`/`.h`, `FileDict.cpp`/`.h`,
+- **Active stage**: S3 (`FileList`) started 14 December 2026 at 11:38 UTC
+  on a 2-core machine (unattended run; hard stop 13:15 UTC).
+- **Resume point**: `src/FileList.cpp:1` (S3 just started; findings in
+  [findings/S3-file-list.md](findings/S3-file-list.md)).
+  S2 is complete: `File.cpp`/`.h`, `Transfer.cpp`/`.h`, `FileDict.cpp`/`.h`,
   `Execution.cpp`/`.h`, `OverwriteBox.cpp`/`.h`, `ExtractProgress.cpp`/`.h`,
   and `ArchiveDirectory.cpp`/`.h` were reviewed in detail; see S2-001–S2-018.
 - **Open verification**: S1 is closed. The independent S2 second review
@@ -27,7 +28,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S0 | Baseline and tooling: regenerate Autotools, warnings-max build (`-Wall -Wextra -Wshadow` etc.), cppcheck, clang-tidy, ASan/UBSan build with all regression runners, linker unused-section report, inventory of files nothing builds/installs/documents. Write summaries to `tools/`. | — | Done |
 | S1 | Startup and core utilities: `main`, `xfedefs`, `xfeutils`, `AppLogger`, `startupnotification`, `help`, `icons`, `swordfish-command-link`, `PathLinker`, `StringList` | 9.5k | Done |
 | S2 | File operations core (data-loss risk): `File`, `Transfer`, `FileDict`, `Execution`, `OverwriteBox`, `ExtractProgress`, `ArchiveDirectory` | 10.1k | Done; second review complete |
-| S3 | `FileList` | 9.7k | Not started |
+| S3 | `FileList` | 9.7k | In progress (started 2026-12-14 11:38 UTC) |
 | S4 | `FilePanel` | 11.2k | Not started |
 | S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Not started |
 | S6 | Tree: `DirPanel`, `DirList` | 10.5k | Not started |
@@ -69,3 +70,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37–21:50 | All S0 tooling; every runnable test passes on the baseline | `bc8552f8`–(this commit) |
 | 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–11:11 | Detailed review of all scoped files; S1-001–S1-026; independent second review of the four initially High findings (three retained High, S1-013 downgraded to Medium) | `26e561b1`–(this commit) |
 | 2026-12-14 | S2 | Codespace (2-core) | — | 11:11–11:37 | Detailed review through `ArchiveDirectory.cpp`/`.h`; S2-001–S2-018; independent reviewer downgraded S2-001 to High and confirmed S2-002/S2-004/S2-012/S2-014; reviewer model identifier unavailable | `c76b2bc3`, `6ee0b74e` |
+| 2026-12-14 | S3 | Codespace (2-core) | — | 11:38– | In progress | (start checkpoint) |
