@@ -98,6 +98,19 @@ Audit only; no application, build, packaging or test changes.
   names and available styles below describe this host, not an assumed
   installation-wide font inventory. Also ran `xgettext` to standard
   output on the frozen source with `po/Makevars:11` options.
+- `src/FontDialog.h` (155 lines): full read, all callers and tests.
+  Both programs build this chooser (`src/Makefile.am:50,116,207`).
+  The four production paths use local dialogs and set the selection
+  before `execute`. They use the base Accept/Cancel selectors; the
+  rollback mismatch in S9-018/029 does not apply here. The theme test
+  exercises layout and Help/Cancel (`tests/theme-workflow-regression.cpp:593-594,1272-1284`);
+  its bold-font check builds a descriptor directly, not through the
+  chooser (`:1551-1557,1783-1789`).
+- The `sizeof(selected.face) + 1` arguments at `src/FontDialog.cpp:180,230,493`
+  overstate the destination size by one (`src/xfeutils.cpp:1044-1064`).
+  The actual default is `Sans` and list names come from the same-sized
+  FOX face field. Use the array size as-is when consolidating the family
+  logic in S9-057; no overlong source established on these paths.
 
 ## Findings
 
@@ -1548,3 +1561,142 @@ Audit only; no application, build, packaging or test changes.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `src/ConnectDialog.cpp:26-31` uses extractable labels.
+
+### S9-065 - Each font dialog opening builds all four lists twice
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `src/FontDialog.cpp:191-198,210,247,337,416,717-724,847-850`;
+  `src/DialogBox.cpp:394-398,520-525`
+- **Evidence**: `setFontSelection` queries faces, weights, slants and
+  sizes, fills all four lists and creates the preview. `execute` then
+  creates the window, and the selector's `create` repeats all four
+  queries and rebuilds. Each filter handler also repeats the same
+  four-step sequence (`:561-571,585-595,608-618,632-646,660-674`).
+- **Impact**: Eight synchronous font queries instead of four before
+  interaction; more work on machines with large font collections. No
+  timing threshold or measured latency is inferred.
+- **Suggested fix**: Retain the requested descriptor until first create,
+  then use one refresh routine for the lists and preview. Refresh a
+  realized selector only when a selection or filter changes.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/Preferences.cpp:3863-3864,3888-3889`;
+  `src/ThemeEditor.cpp:3750-3751`; `src/WriteWindow.cpp:1628-1629`.
+
+### S9-066 - The style text command has no sender or implementation
+
+- **Severity**: Low
+- **Category**: Orphaned
+- **Location**: `src/FontDialog.h:7,50,69`; `src/FontDialog.cpp:20,81-86,543-557`
+- **Evidence**: The style field is read-only with no target; the list
+  sends `ID_STYLE`. Whole-baseline searches for `ID_STYLE_TEXT` and
+  `onCmdStyleText` find only the declarations, map entry and handler
+  that returns 1. The header forward-declares the class immediately
+  before defining it. Comments at `:515,525,542,811` describe directory
+  navigation or a separator, not these font operations.
+- **Impact**: The interface suggests there is another way to set style
+  that maintainers need to support or validate.
+- **Suggested fix**: Remove the unused selector, handler, map entry,
+  redundant declaration and misleading comments. Keep editable size input.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-060.
+
+### S9-067 - The stream interface omits the font selection itself
+
+- **Severity**: Low
+- **Category**: Stale
+- **Location**: `src/FontDialog.h:29-35,106-110,136-140`;
+  `src/FontDialog.cpp:729-780,830-843`
+- **Evidence**: `FontSelector` saves and reloads its controls and preview
+  font but not `selected`, which is what the getter and list builders
+  use. The protected constructor does not initialize this descriptor.
+  The dialog streams only the selector after its base. A repository-wide
+  check of the types and stream calls found no application or regression
+  path serializing these dialogs.
+- **Impact**: A stream round trip does not preserve the selection. This
+  is an unused interface, not a defect in ordinary registry loading.
+- **Suggested fix**: Remove the unused custom stream overrides if not
+  supported, or initialize and serialize the descriptor and regenerate
+  the controls from that one source of truth.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-065.
+
+### S9-068 - Select reopens the committed font instead of the pending edit
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:949-950,2168-2181,3852-3898,4613-4627,5114-5116,5343-5345`
+- **Evidence**: Both editable fields hold pending font descriptions, but
+  the two Select commands always initialize the chooser from the registry.
+  With a pending 14-point Serif choice and a saved 10-point font, each
+  modal chooser opened at 100 decipoints. For the normal font the probe
+  returned `picker=C059 [UKWN],100 cancel=DejaVu Serif,140,normal,regular`
+  then `picker=C059 [UKWN],100 accept=C059 [UKWN],100,normal,regular`.
+  The text-font result was identical. S9-057 explains the family change,
+  not the stale size.
+- **Impact**: Selecting a font, then reopening Select to refine it before
+  Apply, can undo the first choice. Cancel inside the picker keeps it.
+- **Suggested fix**: Initialize one shared chooser helper from the target
+  field's current validated text. Keep the committed snapshots for
+  Preferences Cancel only.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/ThemeEditor.cpp:3743-3756` already uses the current draft.
+
+### S9-069 - A saved theme font can override a later Normal font change on restart
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:2484-2486,2511-2513,4613-4619,4855-4861,4940-4954`;
+  `src/Theme.cpp:357-364,367-380`; `src/main.cpp:626-633`;
+  `src/XFileExplorer.cpp:4128,4266-4273`
+- **Evidence**: Activating a theme with `main.font` writes it both to
+  `theme_details` and to `SETTINGS/font`. Changing Normal font alone
+  writes only the latter. The driver applied 14-point Serif over an
+  active 10-point Sans theme and deferred the restart. A fresh process
+  loaded the same private registry and set the application font as in
+  `main`: `reload registry=DejaVu Serif,140,normal,regular before=DejaVu Serif,140,normal,regular`.
+  Creating the real main window then gave
+  `after create=DejaVu Sans,100,normal,regular main=DejaVu Sans,100,normal,regular`.
+  If a new theme is selected in the same Apply, its later `writeActive`
+  can replace the direct setting in that save too.
+- **Impact**: The restart prompt and the value shown in Preferences
+  promise a change that does not take effect in the main window.
+- **Suggested fix**: Define a single active normal font, synchronize
+  the active theme property when explicitly editing it and reflect
+  theme selection in the field. Do not rewrite the named library theme
+  without an explicit theme save.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10; `tests/theme-workflow-regression.cpp:1551-1557,1783-1789`
+  verifies theme activation but not a subsequent Normal font change.
+
+### S9-070 - Cancelling Write's font chooser still saves the window configuration
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/WriteWindow.cpp:545,974,1405-1412,1510-1576,1622-1639,1893-1905`
+- **Evidence**: Write seeds the chooser from the actual editor and only
+  replaces its font after Accept. But `saveConfig()` is outside that
+  branch. Even Cancel writes this window's font, geometry, colours,
+  wrapping and history to the shared Write registry and ignores the
+  write result. Static caller check, not a full Write process test.
+- **Impact**: With two Write windows using different fonts, opening and
+  cancelling the chooser in the older one can overwrite the preference
+  just saved from the newer one before either is closed.
+- **Suggested fix**: Return without saving on cancellation. Persist a
+  changed font explicitly on acceptance and check the write; leave the
+  general window save to its normal lifecycle.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-026; S12 `WriteWindow`. Its `OPTIONS/textfont` is
+  distinct from the manager's `SETTINGS/textfont`.
