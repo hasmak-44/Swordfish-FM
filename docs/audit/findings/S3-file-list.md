@@ -74,7 +74,7 @@ Baseline: `69b03c20`. Scope: `src/FileList.cpp` (8869 lines) and
 - **Severity**: High
 - **Category**: Broken
 - **Location**: `src/FileList.cpp:8757-8766` (`FileList::listItems` label build), `src/FileList.cpp:6686` (`getItemFilename`), `src/FileList.cpp:6711` (`getItemPathname`), `src/FileList.cpp:6593-6606` (`fileequal`), `src/FileList.cpp:8193-8200` (old-item match); consumers such as `src/FilePanel.cpp:4872,5345` (trash/delete)
-- **Evidence**: An item label is the tab-joined column texts, with the name as field 0 and the full path as the last field. `listItems` passes `relname` straight into `setItemLabels` and `item->label.format("%s\t%s…")` without replacing tabs; only the search-list path in `updateItems` does `labels[i].substitute('\t', ' ')` (line 7754). Outside Trash and search lists, `getItemFilename` returns `label.section('\t', 0)` and `getItemPathname` returns `FXPath::absolute(directory, label.section('\t', 0))`, so for a file named `notes<TAB>x` both return `notes`. `fileequal` stops at the first tab in either string, so `notes` and `notes<TAB>x` also match the same old item during a rescan. A repository-wide search finds no other tab sanitising in `FileList`.
+- **Evidence**: An item label is the tab-joined column texts, with the name as field 0 and the full path as the last field. `listItems` passes `relname` straight into `setItemLabels` and `item->label.format("%s\t%s…")` without replacing tabs; only the search-list path in `updateItems` does `labels[i].substitute('\t', ' ')` (line 7754), and `appendSearchResults` keeps the exact path separately because "a filename can itself contain a tab" (lines 7806-7809). Outside Trash and search lists, `getItemFilename` returns `label.section('\t', 0)` and `getItemPathname` returns `FXPath::absolute(directory, label.section('\t', 0))`, so for a file named `notes<TAB>x` both return `notes`. `fileequal` stops at the first tab in either string, so `notes` and `notes<TAB>x` also match the same old item during a rescan. A repository-wide search finds no other tab sanitising in `FileList`.
 - **Impact**: With `notes` and `notes<TAB>x` in one folder, selecting `notes<TAB>x` and choosing Delete or Move to Trash acts on `notes` (data loss on the wrong file); without a `notes` file, the operation fails on a non-existent path. The other columns are shifted one place right. Tabs in names are rare but legal and can come from archives, downloads or other tools.
 - **Suggested fix**: Keep the real name (or path) in a `FileItem` member, as search results already do with `searchPath`, and use it in `getItemFilename`/`getItemPathname`/matching; also replace tabs in the displayed label.
 - **Effort**: M
@@ -355,6 +355,32 @@ Baseline: `69b03c20`. Scope: `src/FileList.cpp` (8869 lines) and
 - **Verification**: Unverified
 - **Related**: S0 tool leads (`docs/audit/tools`)
 
+### S3-028 — Search-list metadata code is a drifted copy of the folder-list code
+
+- **Severity**: Low
+- **Category**: Duplicate
+- **Location**: `src/FileList.cpp:7307-7792` (`FileList::updateItems`, search lists) versus `src/FileList.cpp:8263-8780` (`FileList::listItems`)
+- **Evidence**: `updateItems` repeats the stat, type, association, icon and label logic of `listItems`, and the copies differ: (1) the Date column uses a hard-coded `FXSystem::time("%x %X", …)` (line 7405) instead of the `SETTINGS/time_format` value `listItems` reads (lines 7862, 8286); (2) for an executable with an association whose description is empty, `updateItems` sets the type to that empty string (line 7579), while `listItems` keeps "Executable" (`fileassoc->extension != ""` test, lines 8526-8528); (3) `updateItems` never calls `scaleItemIcons`, which `listItems` (line 8775) and `refreshPreviews` (line 6282) use to fit icons to the zoom and icon-size settings, and `IconItem::drawBigIcon`/`drawMiniIcon` draw icons at their own size (`src/IconList.cpp:402-450`).
+- **Impact**: Search results show dates in a different format from the panels, can show a blank Type for some executables, and show non-preview icons at the theme's size rather than the configured size. Every later fix to one copy must be repeated in the other.
+- **Suggested fix**: Extract one "fill item from stat" helper used by both paths.
+- **Effort**: M
+- **Confidence**: Medium (the icon-size effect is from code reading, not observed)
+- **Verification**: Unverified
+- **Related**: S3-006
+
+### S3-029 — Drop hover leaves a generic, unscaled icon on the hovered folder
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/FileList.cpp:1641-1663` (`FileList::clearDropHover`), `src/FileList.cpp:1821-1822` (`onDNDMotion`)
+- **Evidence**: While a drag hovers over a folder, `onDNDMotion` sets the shared `minifolderopenicon`/`bigfolderopenicon`; `clearDropHover` then always sets `minifoldericon`/`bigfoldericon` (or the folder-link pair). Neither goes through `scaleItemIcons` (used by `listItems` at line 8775 to fit icons to the zoom and icon-size settings), and the restore ignores the item's real icon (locked folder, mount point, association or archive icon). `listItems` rebuilds an item's icons only when forced or when its times change (lines 8257-8259), and restoring the original directory after the drag doesn't rescan when the directory is unchanged (`setDirectory`, lines 6045-6085).
+- **Impact**: After a drag passes over a folder, that folder can show at a different icon size, or with a plain folder icon instead of its locked/mount/custom icon, until it changes or the list is fully refreshed.
+- **Suggested fix**: Save the item's icons when the hover starts and restore them, and scale the hover icon with `sizedIcon`.
+- **Effort**: S
+- **Confidence**: Medium (from code reading; not observed)
+- **Verification**: Unverified
+- **Related**: S3-009
+
 ## Leads checked, no finding
 
 - `loadLegacyColumnLayout` bounds: `keys[]` has 9 entries and `NMAX_COLS` is 9 (`src/xfedefs.h:152`).
@@ -368,3 +394,5 @@ Baseline: `69b03c20`. Scope: `src/FileList.cpp` (8869 lines) and
 - S0 clang-analyzer "leaks" of drop-menu items (2062-2094): FOX menu children are owned and deleted by their `FXMenuPane` parent; false positive.
 - Destructor poison values (`associations = (FileDict*)-1`, `list = (FileItem*)-1L`, 1281-1282): deliberate FOX idiom; the leak there is S3-007.
 - `scanFolderSize` does not check `errno` after `readdir`: it only feeds a displayed size estimate.
+- Drop-hover bookkeeping: `prevIndex` starts at -1 (line 618), and `clearDropHover` checks the index range and the remembered name before touching an item, so a rescan during a drag cannot restore the wrong item.
+- `updateItems` removes vanished search results with `removeItem(u, true)` and adjusts `u`/`last`; search lists never populate the `list` chain (`scan` calls only `updateItems` for them, line 7081), so this deletes nothing still referenced.
