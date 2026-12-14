@@ -4,12 +4,11 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: none. S6 is complete; start **S7** (custom widgets:
-  `IconList`, `TextLabel`, `TabButtons`) at `src/IconList.cpp:1` in a fresh
-  session.
-- **S6 session**: 14 December 2026, 13:09-14:12 UTC.
-- **Open verification**: none for S6 (independent review complete; see
-  [S6 findings](findings/S6-tree.md)).
+- **Active stage**: S7 (custom widgets: `IconList`, `TextLabel`, `TabButtons`).
+  Started reading `src/IconList.cpp` (through line 420) and
+  `src/IconList.h` (through line 320); resume at those next lines.
+- **S7 session**: 14 December 2026, started 17:38 UTC.
+- **Open verification**: none yet for S7.
 - **Last completed stage**: S6: 25 findings (0 Critical, 4 High, 16 Medium,
   5 Low); independent verification complete.
 
@@ -27,7 +26,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S4 | `FilePanel` | 11.2k | Done; second review complete |
 | S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Done; second review complete |
 | S6 | Tree: `DirPanel`, `DirList` | 10.5k | Done; second review complete |
-| S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Not started |
+| S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | In progress |
 | S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Not started |
 | S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Not started |
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Not started |
@@ -69,3 +68,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S4 | Codespace | — | 12:21–12:38 | Both files; S4-001–S4-035; one isolated gzip/gunzip probe. Independent review of all 16 initially High/Critical: 12 original ratings confirmed, four downgraded; reviewer model identifier unavailable | `4dcd42ff`, `3d983eba`, `0c5e9241`, `366a593d`, (this commit) |
 | 2026-12-14 | S5 | Codespace | — | 12:41–12:50 | All of `XFileExplorer.cpp/.h`, `DirHistBox`, `BookmarkDialog`; S5-001–S5-028; one tiny `FXPath::name` probe. Independent review of the one High finding: confirmed; reviewer model identifier unavailable | `e073990d`, (this commit) |
 | 2026-12-14 | S6 | Codespace | — | 13:09-14:12 | All four files; S6-001-S6-025. Isolated frozen-source ASan probes (teardown UAF, null hover timer, popup retention, empty-folder marker, dictionary removal, symlink-cycle growth). Independent review of 8 initially High/Critical findings: 4 confirmed, 3 downgraded to Medium, the Critical downgraded to Low (collapse handler unreachable); reviewer model identifier unavailable | `8744c58e`, `6f2ad880`, `8c595df7`, `334d68bb`, (this commit) |
+| 2026-12-14 | S7 | Codespace | — | 17:38-ongoing | Started custom-widget review at the frozen baseline; preserving existing generated build/catalog changes | (this commit) |
