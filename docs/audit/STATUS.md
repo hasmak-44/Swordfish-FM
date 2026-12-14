@@ -5,8 +5,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Active stage**: S7 (custom widgets: `IconList`, `TextLabel`, `TabButtons`).
-  Started reading `src/IconList.cpp` (through line 420) and
-  `src/IconList.h` (through line 320); resume at those next lines.
+  Read `src/IconList.h` completely and `src/IconList.cpp` through line
+  2050; resume at `src/IconList.cpp:2051`. Initial findings:
+  [S7-widgets.md](findings/S7-widgets.md) (S7-001-S7-003).
 - **S7 session**: 14 December 2026, started 17:38 UTC.
 - **Open verification**: none yet for S7.
 - **Last completed stage**: S6: 25 findings (0 Critical, 4 High, 16 Medium,
