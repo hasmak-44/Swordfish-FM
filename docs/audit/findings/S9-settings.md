@@ -72,6 +72,16 @@ Audit only; no application, build, packaging or test changes.
   same before-restore copy sequence without launching a replacement app.
   Timer order was controlled explicitly; this tests possible interleavings,
   not their frequency.
+- `src/ProfileBackup.h` (36 lines): all declarations have callers.
+  Retention defaults to five and is bounded to 1-100; the safety copy
+  deliberately passes `~0u` so the selected backup survives that step.
+  Automatic backup excludes root and session restarts, not ordinary
+  Restore-tabs launches (`src/XFileExplorer.cpp:3429,4066-4074,4134-4140`).
+  Restore passes `SWORDFISH_SKIP_BACKUP` to a fresh process, strips the
+  session-resume flag, and waits for window readiness before exiting
+  (`:582-591,620-632,660-707,4233-4242`; `src/main.cpp:670-688`).
+  S0's `getpid()` casts at `src/ProfileBackup.cpp:365,410` are redundant
+  on the build host, not evidence of a wrong PID.
 
 ## Findings
 
@@ -1010,8 +1020,9 @@ Audit only; no application, build, packaging or test changes.
 - **Location**: `src/ProfileBackup.cpp:165-172,187-204,229-246,265-276,382-403,420-465,526-551`
 - **Evidence**: A missing root is a successful empty `entries` result;
   a disappearing entry is success in `copyTree`. Both directory reads
-  also treat a `readdir` error as end of input. There is no completeness
-  check beyond the kind marker. With an existing good backup and a
+  also treat a `readdir` error as end of input. A missing staged top-level
+  member can fail a later restore rename, but omitted names and missing
+  nested members have no such check. With an existing good backup and a
   temporarily absent configuration folder, the probe got
   `missing-root create=1 old=0 marker=1 has-settings=0` at keep=1.
   With the live folder returned, making a safety copy and restoring the
@@ -1098,3 +1109,253 @@ Audit only; no application, build, packaging or test changes.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S9-041, S9-042.
+
+### S9-046 - A failed manual backup can display "Backup created."
+
+- **Severity**: High
+- **Category**: Conflict
+- **Location**: `src/ProfileBackup.h:23-30`; `src/ProfileBackup.cpp:329-340,473-483,560-592`;
+  `src/Preferences.cpp:2262-2308`; `src/XFileExplorer.cpp:4137-4140,4217-4229`
+- **Evidence**: The worker clears `backupRunning` when it sets one shared
+  `completed` flag. A new claim can erase that unread result. The 500 ms
+  startup and 300 ms Preferences timers both consume the same one-shot
+  `finished` result. If it is absent and `busy` is false, Preferences
+  assumes success. With a regular file where the backup directory should
+  be, the driver started a worker, then a manual backup after it was idle,
+  and delivered the main-window check before the Preferences check:
+  `failed-worker status=Backup created. list=0`. Even without a second
+  consumer, completion can occur between the two separately locked queries.
+- **Impact**: The user can be told they have a recovery copy when none
+  was made. The error may only reach the log or be lost entirely.
+- **Suggested fix**: Associate results with a request and one owner.
+  Query running/completed/error atomically, never infer success from
+  idleness, and do not overwrite an uncollected result.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-047, S9-053.
+
+### S9-047 - Manual and pre-restore backups can miss current settings
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/Preferences.cpp:2258-2268,2317-2334`;
+  `src/ProfileBackup.cpp:265-276,371-380`; `src/foxhacks.cpp:1002-1029`
+- **Evidence**: Back Up Now ignores failure of the registry flush.
+  Restore skips it entirely (`getApp()->flush()` flushes the display,
+  not `xferc`). Both copy files on disk. The driver made the temporary
+  registry destination unavailable while leaving the old file readable:
+  `flush-failure pending=1 live=1 saved=0 status=Backup created.` For a
+  dirty registry, the same sequence as Restore gave
+  `pre-restore dirty=1 live=1 safety=0`. The test used `verify_copy` as
+  a marker; real unflushed writes include the tree icon size and toolbar
+  zoom (`src/DirPanel.cpp:5688-5694`, `src/XFileExplorer.cpp:506-512`).
+- **Impact**: A successful copy may lack the very changes the user is
+  trying to preserve. The pre-restore copy is the recovery route when
+  the app subsequently restarts without saving.
+- **Suggested fix**: Commit already-applied registry changes and check
+  the result before either copy, without accepting Preferences drafts.
+  On failure, report it and do not prune or replace the live profile.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-016, S9-046; `docs/manual/index.html:669-670`.
+
+### S9-048 - Back Up Now permanently prunes to an unapplied retention count
+
+- **Severity**: Critical
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:1570-1585,2262,4708-4709,5262-5264`;
+  `src/ProfileBackup.cpp:348-352,402,471-476,594-597`
+- **Evidence**: The manual command passes the live spinner, not the
+  committed `keepCount`, to the worker. Starting with two earlier
+  snapshots and a stored limit of five, the driver changed the spinner
+  to one, used Back Up Now, then cancelled without applying:
+  `draft before count=2 keep=5`, `draft after cancel count=1 keep=5`.
+  The one remaining snapshot was the newly created one.
+- **Impact**: The explicit backup action also deletes both existing
+  recovery points without confirming a retention change. Cancel leaves
+  the preference at five but cannot undo those deletions.
+- **Suggested fix**: Prune with the committed count. If the current
+  spinner is meant to apply immediately, explicitly confirm the count
+  reduction and pending removals before performing them.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-039; `docs/manual/index.html:669,674-675`.
+
+### S9-049 - A failed safety copy can be named as a saved recovery point
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ProfileBackup.cpp:71-80,355-371,396-403,514-524`;
+  `src/Preferences.cpp:2331-2344`
+- **Evidence**: `createClaimed` fills the output name before creating
+  its working directory and leaves it set on failure. The restore
+  error handler appends "Your settings from before the restore are saved
+  as backup" if the name is nonempty. With a regular file at the Backup
+  location, `makeFolders` accepts `EEXIST`, then creation fails:
+  `safety create=0 has-name=1 saved=0 error=1`.
+- **Impact**: Replacement is correctly skipped, but the error can point
+  the user to a nonexistent backup precisely when recovery is in question.
+- **Suggested fix**: Publish the name only on successful completion,
+  track safety-copy success separately and verify existing directories.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-046, S9-047.
+
+### S9-050 - The window left open after a failed restart has inconsistent save behavior
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/XFileExplorer.cpp:582-588,4233-4242`;
+  `src/Preferences.cpp:2348-2357,4603-4610,4960-4976`;
+  `src/foxhacks.cpp:838-843,952-953`; `src/xfeutils.cpp:1556-1572`
+- **Evidence**: Restore intentionally blocks stale registry writes before
+  restarting. On failure the user is warned that changes are no longer
+  saved, but Preferences is still usable, `write()` reports true without
+  writing, and direct file saves such as language bypass the block.
+  With no launch arguments in the fixture, after a real restore:
+  `restart launched=0 reason=The application launch command is unavailable.`
+  Applying a language and verification change then produced
+  `after blocked apply live=1 disk=0 language=en`.
+- **Impact**: The stale dialog appears to accept settings it cannot save,
+  yet can change part of the just-restored configuration on disk.
+- **Suggested fix**: Preserve the protection against exit-time saves,
+  but close or disable stale editing surfaces and offer restart retry
+  or exit without saving instead of permitting partial commits.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-023; `tests/portable-profile-guard-regression.cpp:659-662`
+  explicitly expects the blocked write to leave the restored file alone.
+
+### S9-051 - The settings lock does not cover a coherent snapshot or the restore swap
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/ProfileBackup.cpp:249-276,329-346,407-465,526-557`;
+  `src/foxhacks.cpp:211-243,845-848,991-999`
+- **Evidence**: The mutex is process-local. A portable copy enumerates
+  before locking and then acquires and releases a shared lock once for
+  each top-level entry. Installed mode proceeds with no such lock.
+  Restore moves live entries and then places saved entries with no
+  settings-file lock at all. A peer can therefore observe the absence
+  of `xferc` or save between phases. Static interleaving, not a claim of
+  corruption in the documented single-window restore procedure.
+- **Impact**: Concurrent saves can produce a mixed snapshot. The warning
+  to close other windows reduces restore exposure but does not coordinate
+  the automatic backups made at startup in separate windows.
+- **Suggested fix**: Serialize publication/pruning per profile and use
+  the same writer coordination for replacement. Capture a consistent
+  source generation or detect changes and retry without committing it.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S8-001; `docs/manual/index.html:243,670`; history 3.137.
+
+### S9-052 - Metadata and cleanup failures disappear from the backup result
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ProfileBackup.cpp:83-115,150-162,200-204,304-305,348-352,390-402,463-465`
+- **Evidence**: Output close errors are checked, but `fchmod`, `futimens`,
+  directory `chmod` and `utimensat` results are not. Stale cleanup, prune
+  and final removal of the old settings tree discard `removeTree` failures.
+  Its opening `lstat` can return false without setting the error text.
+- **Impact**: A backup may lose executable mode or timestamps, exceed
+  retention, or leave an entire hidden old tree behind with no indication.
+- **Suggested fix**: Check required metadata, report unsupported optional
+  attributes distinctly, and surface cleanup failures with their paths
+  separately from the success or failure of the main copy.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-043, S9-045.
+
+### S9-053 - Background backup start and shutdown have no complete lifecycle
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/ProfileBackup.cpp:468-487,560-585`; `src/ProfileBackup.h:23-30`;
+  `src/Preferences.cpp:811-814,2262-2266`; `src/XFileExplorer.cpp:4134-4140,4585-4600,5194-5221`
+- **Evidence**: The same false result means busy or thread-start failure.
+  Startup silently skips either, while Preferences always reports busy.
+  Only a later start or result collection joins the worker. Neither quit
+  nor ordinary restart waits for backup completion. Whole-tree callers
+  provide no shutdown operation; the worker object is retained for reuse.
+- **Impact**: A quick exit can interrupt an accepted backup with no
+  completion indication. Partial cleanup on a later run is not completion
+  of the requested copy. This is not a per-run object leak claim.
+- **Suggested fix**: Distinguish busy from start failure and provide a
+  shutdown phase to finish or explicitly cancel and clean up pending work.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-041, S9-046.
+
+### S9-054 - Equal installed XDG homes put the backup destination inside its own input
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/main.cpp:410-419`; `src/ProfileBackup.cpp:48-51,174-200,238-244,265-275,355-376,490-495`
+- **Evidence**: With the same installed configuration and data home,
+  the input is `swordfish` and the destination is `swordfish/Backup`.
+  The partial directory is created before enumeration. Nothing excludes
+  `Backup` or the partial from recursive copying, so the walker includes
+  its own new output. Code trace only; no recursive copy was run.
+- **Impact**: This layout cannot produce a bounded settings snapshot;
+  copying can continue into earlier copies until a filesystem limit.
+- **Suggested fix**: Check for overlapping resolved roots before creating
+  any output. Require a disjoint destination or consistently exclude the
+  backup tree from both copying and live replacement.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-055; normal portable paths are separate (`portable/AppRun:70-73`).
+
+### S9-055 - The single settings root still carries unused multi-root machinery
+
+- **Severity**: Low
+- **Category**: Simplify
+- **Location**: `src/ProfileBackup.cpp:1,32-51,60,192-194,242,273,372-381,547-555`;
+  `src/ProfileBackup.h:6-12`
+- **Evidence**: The sole root always has empty `sub`, empty `excluded`
+  and `locked="*"`. The alternative target-creation branch, per-name
+  lock choice and exclusion search cannot vary. A relative path is built
+  on every descent but the only filter ignores it. The file heading
+  still says settings and content.
+- **Impact**: The apparent choices obscure what is actually copied and
+  which level of the tree exclusions apply to.
+- **Suggested fix**: Use the single configuration root directly and one
+  explicit top-level selection policy. Keep backup location and profile
+  kind separate. Drop the redundant PID casts identified in S0.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-043; history 3.143; `docs/audit/tools/gcc-warnings-extra.txt:406-407`.
+
+### S9-056 - Restore performs two complete copies and waits for restart on the GUI thread
+
+- **Severity**: Medium
+- **Category**: Speed
+- **Location**: `src/Preferences.cpp:2258-2268,2326-2349`;
+  `src/ProfileBackup.cpp:119-162,265-276,407-465,514-557`;
+  `src/XFileExplorer.cpp:660-707,4233-4241`
+- **Evidence**: Unlike Back Up Now, the Restore command repaints once,
+  flushes the display and calls both synchronous APIs before returning
+  to FOX. These copy the live tree to the safety backup and the selected
+  tree to staging, swap entries and remove the old tree. The same handler
+  then waits for replacement-window readiness with a 30-second deadline.
+  Static path check; that deadline is not a measured launch delay or a
+  bound on the file operations.
+- **Impact**: Slow storage or a large installed scripts folder can leave
+  the window unresponsive with only a fixed "Restoring..." message.
+- **Suggested fix**: Run the two copy phases as one serialized job with
+  progress, keep competing edits disabled, and handle launch readiness
+  through the event loop. Keep the swap and recovery steps non-cancellable.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-043, S9-045, S9-046, S9-053.
