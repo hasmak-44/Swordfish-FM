@@ -82,6 +82,22 @@ Audit only; no application, build, packaging or test changes.
   (`:582-591,620-632,660-707,4233-4242`; `src/main.cpp:670-688`).
   S0's `getpid()` casts at `src/ProfileBackup.cpp:365,410` are redundant
   on the build host, not evidence of a wrong PID.
+- `src/FontDialog.cpp` (864 lines): full read, including all 16 message
+  mappings, list rebuilding, preview ownership, streaming and the dialog
+  wrapper. `owner` and `target` in S0's warnings at `:812,823` are
+  parameters forwarded to the base constructor and help button; neither
+  is a mistaken assignment to an inherited member. The four successful
+  `listFonts` paths free their arrays. The preview installs its replacement
+  before deleting the old font (`:469-486`), and the selector deletes
+  the last one (`:784-786`). S8-023 already covers the separate lifetime
+  of combo-box context menus.
+- Font checks used the same isolated driver, actual list and filter
+  commands, modal dialogs and a fresh process for registry reload.
+  Geometry checks ran at 100, 300 and 400 DPI on a 1600x1100 display.
+  All exited 0; the S8-015/016 drawing diagnostics recurred. Family
+  names and available styles below describe this host, not an assumed
+  installation-wide font inventory. Also ran `xgettext` to standard
+  output on the frozen source with `po/Makevars:11` options.
 
 ## Findings
 
@@ -1359,3 +1375,176 @@ Audit only; no application, build, packaging or test changes.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S9-043, S9-045, S9-046, S9-053.
+
+### S9-057 - The font chooser substitutes the first family for both built-in defaults
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FontDialog.cpp:202-232,688-724`;
+  `src/xfedefs.h:23-31`; `src/Preferences.cpp:3858-3869,3884-3894`
+- **Evidence**: The chooser compares the requested face byte-for-byte
+  with the listed names, including their foundry suffixes. On a miss it
+  selects row zero and overwrites `selected.face`. FOX successfully
+  resolved both requested aliases before the chooser replaced them:
+  `requested=Sans resolved=DejaVu Sans [PfEd] descriptor=Sans picked=C059 [UKWN] actual=C059 [UKWN] fixed=0`
+  and `requested=Mono resolved=DejaVu Sans Mono [PfEd] descriptor=Mono picked=C059 [UKWN] actual=C059 [UKWN] fixed=0`.
+- **Impact**: Simply opening Select and accepting, or changing just size,
+  can change the family. The default text font even became proportional.
+- **Suggested fix**: Match the resolved family and foundry when there is
+  no exact match. Preserve the requested alias until the user chooses a
+  different family. Make an unavailable face explicit rather than choosing
+  the first row silently.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-061; `src/ThemeEditor.cpp:3743-3756`, `src/WriteWindow.cpp:1622-1636`.
+
+### S9-058 - Reopening an italic font can reset it to regular
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FontDialog.cpp:337-395,543-549,697-700,717-724`
+- **Evidence**: The validation treats `ReverseOblique` as an upper bound.
+  In FOX 1.6.57 `FXFont.h:188-192` it is **1**, below ReverseItalic (2),
+  Straight (5), Italic (8) and Oblique (9). All four are changed to 1
+  before the style list is built. If 1 is absent the first style wins.
+  Selecting a listed italic face and passing the returned descriptor
+  back in gave `family=C059 [UKWN] slant=8 label=italic roundtrip-slant=5 label=regular`.
+- **Impact**: A size or weight edit can unintentionally remove italics
+  even for an exact installed face with that style available.
+- **Suggested fix**: Validate the actual supported enum values, including
+  the unspecified case, and only fall back for an unavailable style.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-057, S9-059.
+
+### S9-059 - A valid custom size falls back to six points when the size list is rebuilt
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FontDialog.cpp:403-432,452-463,491-510,526-549,717-721`
+- **Evidence**: Scalable faces offer 15 presets starting at 60 decipoints.
+  The edit field accepts other values, but any list rebuild with no
+  exact preset takes item zero and copies its value into the descriptor.
+  The probe got `typed=13.5 shown=13.5 decipoints=135 highlighted=10.0`
+  then `roundtrip-size=60 shown=6.0` on reloading the descriptor. Typing
+  13.5 again and choosing another style gave `after-style-size=60 shown=6.0`.
+- **Impact**: Reopening the chooser or changing an unrelated attribute can
+  more than halve a valid font size. Accept then stores the smaller size.
+- **Suggested fix**: Preserve a valid size for scalable fonts and insert
+  its row or leave the presets unselected. Choose a supported strike
+  explicitly for a bitmap-only font.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-060.
+
+### S9-060 - Typed sizes can disagree with both the selected row and the returned size
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FontDialog.cpp:89-94,515-539`; `src/FontDialog.h:20-21,31`
+- **Evidence**: Text is parsed as a float, multiplied by ten, truncated
+  to unsigned and stored in the descriptor's `FXushort` **before** the
+  60-2400 clamp (FOX 1.6.57 `FXFont.h:118-125`, `FXString.h:711`).
+  Neither the field nor the list is synchronized. The size command gave
+  `typed=14 shown=14 decipoints=140 highlighted=10.0`,
+  `typed=12.2 shown=12.2 decipoints=121 highlighted=10.0`,
+  `typed=word shown=word decipoints=60 highlighted=10.0` and
+  `typed=6566 shown=6566 decipoints=124 highlighted=10.0`.
+- **Impact**: Even a valid decimal can lose a tenth of a point. Invalid
+  or out-of-range values can produce plausible but unrelated results.
+- **Suggested fix**: Validate a complete finite value and range before
+  narrowing, round to decipoints, and update the field and list from the
+  accepted value. Keep the last valid choice on an input error.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-059; `src/ThemeEditor.cpp:3773-3779` checks typed percentages.
+
+### S9-061 - A filter with no matching fonts still accepts the previous face
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FontDialog.cpp:208-233,245-248,335-340,413-420,585-595,729-732,816-820`;
+  `src/DialogBox.cpp:185-196`
+- **Evidence**: The queries clear the lists and fields first, but only
+  replace the previous descriptor on a match. The handler previews it
+  regardless, and the button goes straight to base Accept. Selecting
+  Ultra condensed left zero families, styles and sizes on this host.
+  In the modal text-font picker, using its Accept target then produced
+  `empty families=0 enabled=1 accepted=C059 [UKWN],100,normal,regular,ultracondensed`.
+- **Impact**: The picker returns a combination it just found unavailable.
+  The preview or next launch can use a substitute without explaining why.
+- **Suggested fix**: Represent no match explicitly, clear the stale preview
+  and disable Accept until a valid choice exists. Offer to clear filters.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-057; `src/ComboBox.cpp:442-464`.
+
+### S9-062 - All Fonts changes the saved font format and drops attributes
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/FontDialog.cpp:161-164,660-683,714-715`;
+  `src/Preferences.cpp:3866-3869,3891-3894`; `src/ThemeEditor.cpp:3753-3755`;
+  `src/WriteWindow.cpp:1558-1560,1631-1638`
+- **Evidence**: All Fonts puts `FXFont::X11` into the **returned** flags.
+  This is the raw font string flag (FOX 1.6.57 `FXFont.h:180`), not
+  just a list filter. The normal `getFont()` serialization and parsing
+  sequence on a 14-point oblique selection produced
+  `serialized=DejaVu Sans Mono [PfEd] size=140->0 slant=9->0`.
+  Feeding the descriptor directly back into the picker instead clears
+  the flag unconditionally, even on Linux (`flags=256` to `flags=0`).
+- **Impact**: A seemingly broader font search can cause size and style
+  to disappear when the selection is saved as text.
+- **Suggested fix**: Keep enumeration options separate from the selected
+  descriptor. Use raw mode only for an actual raw X11 specification and
+  check the serialized selection for equivalent size, face and style.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-058, S9-059.
+
+### S9-063 - At high DPI the font list cannot display a whole row
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FontDialog.cpp:53-65,71-94`; `src/Preferences.cpp:2121-2128`
+- **Evidence**: The family, weight, style and size matrix fixes its height
+  to 160 pixels, including labels and text fields. With the normal 10-point
+  Sans font, measured family-list viewport/row heights were 110/21 at
+  100 DPI, 46/53 at 300 and 12/70 at 400. At 400 DPI, resizing the dialog
+  from 1580x548 to 1560x1050 left `matrix=160 viewport=12 row=70`.
+  All three DPI values are inside the offered 60-800 range.
+- **Impact**: The outer dialog can scroll and resize but the family list
+  still clips every item, making the font controls hard to use precisely
+  when larger UI text is needed.
+- **Suggested fix**: Size the matrix from its labels, fields and a minimum
+  number of measured visible rows. Let the outer scroller handle overflow.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `tests/theme-workflow-regression.cpp:593-594` checks the
+  dialog actions, not visible chooser rows.
+
+### S9-064 - Weight and style choices never reach the translation catalogue
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/FontDialog.cpp:256-301,347-376`; `po/POTFILES.in:17`; `po/Makevars:11`
+- **Evidence**: The switch arms assign unmarked literals. Only `_(wgt)`
+  and `_(slt)` are marked, too late for extraction. `xgettext` found
+  50 messages in this file but none of the 14 distinct lower-case
+  weight/style names. A baseline search of all PO and POT files found
+  no matching message IDs either. `Normal` for width is a different key.
+- **Impact**: The controls can be translated while choices such as
+  "extra light", "regular" and "italic" remain English.
+- **Suggested fix**: Mark the literal alternatives with `N_()` and keep
+  translation at display time, or translate the literals directly.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/ConnectDialog.cpp:26-31` uses extractable labels.
