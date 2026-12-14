@@ -261,3 +261,16 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `tests/launch-error-regression.cpp`
+
+### S1-021 — icons.h is not self-contained
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/icons.h:17-20`
+- **Evidence**: The header includes `<functional>` but declares APIs using FOX types such as `FXbool`, `FXApp`, `FXuint`, `FXString`, and `FXSettings` without including their declarations. A targeted syntax-only compile of a translation unit containing only `#include "icons.h"` fails at `FXbool` and `FXString`; current users rely on including another FOX header first.
+- **Impact**: Standalone inclusion of this header fails to compile and makes callers depend on fragile include ordering.
+- **Suggested fix**: Include `<fx.h>` in `icons.h` or provide the required declarations there.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Confirmed by targeted g++ syntax-only probe
+- **Related**: `src/Places.h:4-5`; `src/icons.cpp:15-18`
