@@ -7,6 +7,9 @@ Audit only; no application, test, build or packaging changes.
 
 - `src/foxhacks.cpp` (4986 lines) and `src/moderncontrols.cpp` (4717):
   top-to-bottom read, caller checks and focused probes complete.
+- `src/ComboBox.cpp` (986 lines) and `src/ComboBox.h`: top-to-bottom read,
+  every construction site traced; in-process handler probes against the
+  same objects (no input injection or second X client).
 - Isolated probe: reused the S7 ASan/UBSan objects after comparing the
   source tree's tracked C/C++ inputs with `69b03c20`. Linked a temporary
   driver in `/tmp` with a renamed copy of `main.o`, FOX 1.6.57 and GLib
@@ -104,7 +107,8 @@ Audit only; no application, test, build or packaging changes.
   zero the length and report the failed transfer rather than dispatch it.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified pending independent review. With a second
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable);
+  severity and line references accepted. With a second
   X connection offering two 15-byte URI records, `getDNDData` returned
   `INCR complete ok=1 bytes=30 advertised=30` with the empty terminator and
   `INCR paused_no_terminator ok=1 bytes=15 advertised=30` when the sender
@@ -291,7 +295,10 @@ Audit only; no application, test, build or packaging changes.
   separate registry and Trash encodings compatible.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified pending independent review. Both
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable).
+  The reviewer noted that `xf_encodeuripath` (`src/xfeutils.cpp:1850-1869`)
+  already escapes `#` and `?` and could serve the fix, and that the wrong
+  target depends on the receiving parser; it did not itself run GLib. Both
   `g_filename_from_uri` and `g_file_new_for_uri`/`g_file_get_path` resolved
   `file:///tmp/Q#1.txt`, `file:///tmp/Q?x` and `file:///tmp/Q#part/subdir`
   to `/tmp/Q`. FOX's own decode round trip retained all three original
@@ -473,8 +480,8 @@ Audit only; no application, test, build or packaging changes.
   the conversion with the worker (`src/Transfer.cpp:797`).
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified pending independent review; static path,
-  no claim of a crash with a UI-created profile.
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable);
+  static path, no claim of a crash with a UI-created profile.
 - **Related**: S8-018; `src/Preferences.cpp:2126-2128`; S9.
 
 ### S8-020 - Scaling shifts root expand boxes off the left edge
@@ -544,3 +551,169 @@ Audit only; no application, test, build or packaging changes.
 - **Confidence**: High
 - **Verification**: Unverified; source comparison and baseline `git grep`.
 - **Related**: S8-008, S8-013; S18.
+
+### S8-023 - Combo box context menus outlive their combo box
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/ComboBox.cpp:897-923` (`ComboBox::onCmdPopupMenu`),
+  `:886-893` (destructor), `src/ComboBox.h:51`
+- **Evidence**: Every right-button release on the text field (`:38`)
+  creates a new `FXMenuPane(this)` (`:905`) and four or five
+  `FXMenuCommand` children that target the combo box. The pointer in
+  `popupmenu` is overwritten on the next right-click and the destructor
+  deletes only `pane`, so a menu is not freed when its combo box is
+  destroyed; it is retained until application teardown. The combo box is
+  the menu's owner, not its parent: the pane is a child of the root
+  window, so an application-wide refresh still walks it after the owning
+  dialog is gone. Temporary dialogs with combo boxes include every
+  `FileDialog` (filter field of the embedded `FileSelector`,
+  `src/FileDialog.cpp:195`; 28 stack-allocated instances, for example
+  `src/ArchInputDialog.cpp:139`), `PropertiesBox` (owner and group,
+  `src/Properties.cpp:81`, `:84`; `delete this` at `:1630`, `:1845`,
+  `:1870`), `ConnectDialog` and `FontDialog`. In-process
+  file operations call `getApp()->forceRefresh()` before conflict and
+  error prompts (`File::forceTimeout`, `src/File.cpp:810-817`, called from
+  `:915` onwards) and when a delayed progress window appears
+  (`src/File.h:138-149`, `File::onTimeout` at `src/File.cpp:3501`).
+  `src/TabButtons.cpp:484` calls it when a drag hovers over a tab.
+  The `list->getCursorPosition` result at `:902` is overwritten at `:917`.
+- **Impact**: Each right-click leaks a menu and its X windows for the rest
+  of the session. After a right-click in any closed dialog's combo field,
+  the next application-wide forced refresh updates a menu command whose
+  target is freed memory, which can crash the file manager during a later
+  delete, overwrite prompt, delayed progress window or tab drag.
+- **Suggested fix**: Allocate `popupmenu` only when it is null, reuse it for
+  each popup, and delete it in the destructor. Deleting it in the destructor
+  alone would still leak every overwritten menu. Separately, drop the dead
+  `:902` call.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable);
+  High retained because the right-click in a temporary dialog is a less
+  common prerequisite; source-only review. Five right-click handler calls
+  on a live combo gave `menus=5 created=5`; after deleting the combo the
+  same five remained. A real `FileDialog` filter combo, after a direct
+  right-button-release handler call, popdown and deletion with the dialog,
+  survived the event loop, then `forceRefresh()` stopped with
+  `AddressSanitizer: SEGV` in `FX::FXWindow::onUpdate` from
+  `FX::FXMenuCaption::onUpdate` and `FX::FXWindow::forceRefresh()`.
+- **Related**: S8-024; S10 dialog lifetime; S17 crash paths.
+
+### S8-024 - Context menu Copy, Cut and Paste act on the whole field
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ComboBox.cpp:926-978`, `:45`
+- **Evidence**: Copy, Cut, Paste and Clear each call `field->selectAll()`
+  before forwarding to `FXTextField`. Paste therefore replaces the whole
+  text instead of inserting at the cursor, and Cut removes everything
+  regardless of the user's selection. `:45` maps `SEL_UPDATE` for Paste to
+  `onUpdYes`, and Cut, Paste and Clear are offered on `COMBOBOX_STATIC`
+  fields, where the read-only `FXTextField` ignores them.
+- **Impact**: In Open With, Connect or a history input, using the menu to
+  paste a path after a typed command discards the command; a partial Cut
+  removes the whole entry. Ctrl+V inserts at the cursor, so keyboard and
+  menu disagree. Static fields such as the Properties owner and group
+  show enabled entries that do nothing.
+- **Suggested fix**: Forward to the field without `selectAll()` (select all
+  only when nothing is selected, for Copy), and disable or omit Cut,
+  Paste and Clear when the field is not editable.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: In-process handler calls: keyboard paste of
+  `/home/user` after `xdg-open ` gave `"xdg-open /home/user"`; the menu
+  Paste gave `"/home/user"`. Menu Cut with `gimp` selected in
+  `gimp --new-instance` left `""`. A static field reported the Paste update
+  handled, `editable=0`, and kept `"staff"` after Paste and Clear.
+- **Related**: S8-023, S8-025.
+
+### S8-025 - Clearing the history list also erases the typed text
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/ComboBox.cpp:81`, `:982-986` (`onCmdClearList`),
+  `:621-626` (`clearItems`)
+- **Evidence**: The button is labelled "Clear" with the tip "Reset history
+  list". Its handler calls `clearItems()`, which clears the list and then
+  calls `field->setText(FXString::null)`. History combos are created with
+  the clear button by `HistInputDialog` (`src/HistInputDialog.cpp:473`)
+  and `ConnectDialog` (`src/ConnectDialog.cpp:74`, `:91`).
+- **Impact**: Clearing old history while a command or server name is typed
+  also deletes that entry, with no undo.
+- **Suggested fix**: In `onCmdClearList`, save and restore the field text
+  around `list->clearItems()`, or call the list directly.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: In-process: `items=2 text="typed command"` before the
+  clear handler, `items=0 text=""` after it.
+- **Related**: S8-024. `HistInputDialog`'s `appnames` and `appcommands`
+  (`src/HistInputDialog.h:73-74`) are never filled; left for S10.
+
+### S8-026 - The address-bar Paste and Open path is unreachable
+
+- **Severity**: Low
+- **Category**: Orphaned
+- **Location**: `src/ComboBox.cpp:61`, `:911-914`, `:957-968`
+  (`onCmdPasteOpen`); `src/ComboBox.h:43`, `:84`
+- **Evidence**: "Paste and Open" is added only when `address` is true. Every
+  constructor call passes `addr=false`: `ConnectDialog` (`:64`, `:74`,
+  `:91`), `HistInputDialog` (`:473`, whose six creators pass `false`),
+  `Preferences` (`:45`, `:2206`), `FileDialog` (`:195`), `FileSearch`
+  (`:351`), `FontDialog` (`:101`, `:133`, `:149`) and `Properties` (`:81`,
+  `:84`). The handler also sends `SEL_KEYPRESS` with a stack `FXEvent`
+  whose fields other than `code` are uninitialized.
+- **Impact**: Dead UI text, icon and handler; if revived, the key handler
+  reads indeterminate `state`, `text` and coordinates.
+- **Suggested fix**: Remove `address`, `ID_PASTE_OPEN`, the menu entry and
+  the handler, or value-initialize the event and send `SEL_COMMAND`
+  through the combo target instead of a synthetic key press.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Baseline `git grep` of every `ComboBox`,
+  `HistComboBox` and `HistInputDialog` construction.
+- **Related**: S8-027.
+
+### S8-027 - Most of the ComboBox API has no caller
+
+- **Severity**: Low
+- **Category**: Prune
+- **Location**: `src/ComboBox.h:80`; `src/ComboBox.cpp:372-862`, `:573-595`
+  (`moveItem`), `:599-617` (`removeItem`)
+- **Evidence**: S0's linker report lists 29 unused `ComboBox` methods
+  (`docs/audit/tools/gc-unused-functions.txt:49-77`), including `moveItem`,
+  `removeItem`, `prependItem`, `fillItems` and most style accessors.
+  `moveItem` sets `" "` when the moved item becomes current, while
+  `removeItem` sets an empty text. `setItemText` is reached only through
+  `FileSelector::setPatternText` (`src/FileDialog.cpp:1618`) and
+  `FileDialog::setPatternText` (`:2464`), neither of which is called.
+  `ID_POPUP_MENU` has no message map entry.
+- **Impact**: Much of `:372-862`, which mirrors FOX's `FXComboBox`, is kept
+  for no caller, and the copies already disagree with each other.
+- **Suggested fix**: Delete the unused methods and ID, or keep only the
+  members the callers need; make `moveItem` match `removeItem` if kept.
+- **Effort**: M
+- **Confidence**: Medium (other binaries checked through S0's per-binary
+  report only)
+- **Verification**: Unverified; S0 report and baseline `git grep`.
+- **Related**: S0 summary prune candidates; S8-026, S8-028.
+
+### S8-028 - The ComboBox header describes behaviour it does not have
+
+- **Severity**: Low
+- **Category**: Stale
+- **Location**: `src/ComboBox.h:5-18`, `:29`, `:43`
+- **Evidence**: A commented-out copy of FOX's style enum remains at the top.
+  The class comment says a change in the text sends `SEL_COMMAND`, but
+  `onTextChanged` sends `SEL_CHANGED` (`src/ComboBox.cpp:231-234`).
+  `address` is documented as "True if combo box is an address bar"
+  although no combo box sets it (S8-026).
+- **Impact**: Readers wiring a new combo box can listen for the wrong
+  message or look for an address mode that is never enabled.
+- **Suggested fix**: Delete the commented enum, state that `SEL_CHANGED`
+  follows edits and `SEL_COMMAND` follows Enter or list selection, and
+  drop the address comment with the member.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified; source reading.
+- **Related**: S8-026, S8-027.

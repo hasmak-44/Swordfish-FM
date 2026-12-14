@@ -4,18 +4,19 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **In progress**: S8 (FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox`).
-  Started 14 December 2026, 18:26 UTC. `src/foxhacks.cpp` and
-  `src/moderncontrols.cpp` read and probed. [S8 findings](findings/S8-fox-overrides.md)
-  S8-001-S8-022. Resume caller/behavior checks at `src/ComboBox.cpp:1`
-  and `src/ComboBox.h:1`. S8-003, S8-011 and S8-019 await independent review.
-- **Last completed stage**: S7 (custom widgets: `IconList`, `TextLabel`,
-  `TabButtons`). First top-to-bottom read of all six scoped files, caller
-  checks, focused probes and required independent reviews are complete.
-  Findings: [S7-widgets.md](findings/S7-widgets.md) (13 findings: 0 Critical,
-  0 High, 9 Medium, 4 Low). The two initially High findings were downgraded
-  to Medium by independent reviewers; their model identifiers were
-  unavailable. Frozen-source probe build: `/tmp/swordfish-audit-s7.eCng2v`.
+- **Next stage**: S9 (settings: `Preferences`, `KeyBindings`,
+  `KeyBindingsDialog`, `ProfileBackup`, `FontDialog`). Not started; begin in a
+  fresh session as required by the audit protocol, with a Claude model
+  selected explicitly (see the protocol's provider-block section). Resume at
+  `src/Preferences.cpp:1`.
+- **Last completed stage**: S8 (FOX overrides: `foxhacks`, `moderncontrols`,
+  `ComboBox`). Top-to-bottom read of all four scoped files, caller checks,
+  focused probes and required independent reviews are complete. Findings:
+  [S8-fox-overrides.md](findings/S8-fox-overrides.md) (28 findings: 0
+  Critical, 4 High, 15 Medium, 9 Low). All four High findings were confirmed
+  by independent reviewers; their model identifiers were unavailable.
+  Frozen-source probe objects: `/tmp/swordfish-audit-s7.eCng2v` (the S8
+  scratch driver directory was deleted at close).
 
 ## Stage plan
 
@@ -32,7 +33,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Done; second review complete |
 | S6 | Tree: `DirPanel`, `DirList` | 10.5k | Done; second review complete |
 | S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Done; second review complete |
-| S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | In progress |
+| S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Done; second review complete |
 | S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Not started |
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Not started |
 | S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Not started |
@@ -74,4 +75,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S5 | Codespace | — | 12:41–12:50 | All of `XFileExplorer.cpp/.h`, `DirHistBox`, `BookmarkDialog`; S5-001–S5-028; one tiny `FXPath::name` probe. Independent review of the one High finding: confirmed; reviewer model identifier unavailable | `e073990d`, (this commit) |
 | 2026-12-14 | S6 | Codespace | — | 13:09-14:12 | All four files; S6-001-S6-025. Isolated frozen-source ASan probes (teardown UAF, null hover timer, popup retention, empty-folder marker, dictionary removal, symlink-cycle growth). Independent review of 8 initially High/Critical findings: 4 confirmed, 3 downgraded to Medium, the Critical downgraded to Low (collapse handler unreachable); reviewer model identifier unavailable | `8744c58e`, `6f2ad880`, `8c595df7`, `334d68bb`, (this commit) |
 | 2026-12-14 | S7 | Codespace | — | 17:38-18:20 | Read all six scoped files; completed caller searches and focused frozen-source probes. Recorded 13 findings (0 Critical, 0 High, 9 Medium, 4 Low). Independent review downgraded S7-004 and S7-012 from High to Medium. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | (this commit) |
-| 2026-12-14 | S8 | Codespace | — | 18:26- | Reviewed both included FOX override files and ran an isolated Xvfb probe; S8-001-S8-022. At 18:38 the provider blocked an Auto-selected OpenAI model as "possible cybersecurity risk" (also in S7 at 17:50). The cause was traced to probe techniques, and prevention was added to the protocol; work continued on Claude. | `2dadc9d2`, `75b57ac2`, `dc09ea6f`, (this commit) |
+| 2026-12-14 | S8 | Codespace | — | 18:26-19:42 | Read all four scoped files (`foxhacks.cpp`, `moderncontrols.cpp`, `ComboBox.cpp/.h`); caller checks and isolated frozen-source Xvfb probes. Recorded 28 findings (0 Critical, 4 High, 15 Medium, 9 Low); independent review confirmed S8-003, S8-011, S8-019 and S8-023 as High. At 18:38 the provider blocked an Auto-selected OpenAI model as "possible cybersecurity risk" (also in S7 at 17:50). The cause was traced to probe techniques, and prevention was added to the protocol; work continued on Claude. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | `2dadc9d2`, `75b57ac2`, `dc09ea6f`, `3e5920e5`, (this commit) |

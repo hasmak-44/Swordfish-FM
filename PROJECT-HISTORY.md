@@ -6522,6 +6522,32 @@ window layouts. All passed.
   S8 in a fresh session at `src/foxhacks.cpp:1`. [STATUS.md](docs/audit/STATUS.md)
   remains authoritative.
 
+### 3.194. Code audit S8: FOX overrides (14 December 2026)
+
+- Reviewed `foxhacks.cpp`, `moderncontrols.cpp` and `ComboBox.cpp/.h` against
+  frozen baseline `69b03c20`; completed caller searches and isolated
+  frozen-source Xvfb probes. Twenty-eight findings are recorded in
+  [S8-fox-overrides.md](docs/audit/findings/S8-fox-overrides.md): 0 Critical,
+  4 High, 15 Medium, 9 Low.
+- Independent reviewers confirmed all four High findings: a stalled
+  incremental clipboard transfer accepted as a complete paste (S8-003),
+  exported file URIs that another application can resolve to a different
+  path (S8-011), a zero divisor from an out-of-range stored scale (S8-019),
+  and combo box context menus that outlive their combo box, so a later
+  application-wide refresh can crash after a temporary dialog closes
+  (S8-023). Model identifiers were unavailable.
+- Twice, in S7 at 17:50 and in S8 at 18:38, the provider stopped an
+  Auto-selected OpenAI model with "422 This content was flagged for possible
+  cybersecurity risk". The audit text was neutral; the trigger was low-level
+  probe techniques in the conversation. The protocol now has a provider-block
+  section (select a Claude model explicitly, prefer standard tools and code
+  citations for such evidence, give reviewers only finding text), and the
+  handover points to it (`3e5920e5`).
+- No application, test, build or packaging changes; generated Autotools and
+  `.gmo` changes were preserved unstaged. S8 is complete; begin S9 in a fresh
+  session at `src/Preferences.cpp:1`. [STATUS.md](docs/audit/STATUS.md)
+  remains authoritative.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
