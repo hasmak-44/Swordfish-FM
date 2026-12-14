@@ -4,7 +4,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: none; S4 (`FilePanel`) is complete. Next: S5 in a fresh session.
+- **Active stage**: S5 (main window) started 14 December 2026 12:41 UTC; wrap-up from 15:11, hard stop 15:26.
 - **Resume point**: `src/XFileExplorer.cpp:1` (main window, then `DirHistBox` and `BookmarkDialog`).
 - **Open verification**: none required. The independent reviewer confirmed 12
   initial ratings and downgraded four; see [S4 findings](findings/S4-file-panel.md).
