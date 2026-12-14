@@ -6,8 +6,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 - **Active stage**: S3 (`FileList`) started 14 December 2026 at 11:38 UTC
   on a 2-core machine (unattended run; hard stop 13:15 UTC).
-- **Resume point**: `src/FileList.cpp:1` (S3 just started; findings in
-  [findings/S3-file-list.md](findings/S3-file-list.md)).
+- **Resume point**: `src/FileList.cpp:7307` (`FileList::updateItems`, up to
+  line 7816; every other part of `FileList.cpp`/`.h` has been reviewed).
+  Findings so far: S3-001–S3-027 in
+  [findings/S3-file-list.md](findings/S3-file-list.md).
   S2 is complete: `File.cpp`/`.h`, `Transfer.cpp`/`.h`, `FileDict.cpp`/`.h`,
   `Execution.cpp`/`.h`, `OverwriteBox.cpp`/`.h`, `ExtractProgress.cpp`/`.h`,
   and `ArchiveDirectory.cpp`/`.h` were reviewed in detail; see S2-001–S2-018.
@@ -70,4 +72,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37–21:50 | All S0 tooling; every runnable test passes on the baseline | `bc8552f8`–(this commit) |
 | 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–11:11 | Detailed review of all scoped files; S1-001–S1-026; independent second review of the four initially High findings (three retained High, S1-013 downgraded to Medium) | `26e561b1`–(this commit) |
 | 2026-12-14 | S2 | Codespace (2-core) | — | 11:11–11:37 | Detailed review through `ArchiveDirectory.cpp`/`.h`; S2-001–S2-018; independent reviewer downgraded S2-001 to High and confirmed S2-002/S2-004/S2-012/S2-014; reviewer model identifier unavailable | `c76b2bc3`, `6ee0b74e` |
-| 2026-12-14 | S3 | Codespace (2-core) | — | 11:38– | In progress | (start checkpoint) |
+| 2026-12-14 | S3 | Codespace (2-core) | — | 11:38– | In progress: `FileList.h` and `FileList.cpp` except `updateItems` (7307-7816); S3-001–S3-027 | `8b6881bc`, (this commit) |
