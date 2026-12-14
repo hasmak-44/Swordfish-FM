@@ -367,3 +367,100 @@ except for the explicitly labelled command probe.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S4-001; S13
+
+### S4-029 — Unused panel selector IDs, handler declaration and flag
+
+- **Severity**: Low
+- **Category**: Orphaned
+- **Location**: `src/FilePanel.h:57`, 173, 228, 352
+- **Evidence**: A whole-tree `git grep -w` at the freeze found `ctrlkey` and `ID_LABEL` only in this header. `ID_FILE_ASSOC` and `onCmdFileAssoc` have a live main-window implementation and target, but the **FilePanel** versions have no definition, mapping or sender. The active popup control flag is `ctrl`, not `ctrlkey`.
+- **Impact**: The header advertises an association handler the panel cannot service and keeps unused selector slots and state.
+- **Suggested fix**: Remove the panel-only declarations and flag, keeping the main-window association command intact; preserve any necessary selector range boundaries.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S4-021; `src/Properties.cpp:1407`, `src/XFileExplorer.cpp:809`
+
+### S4-030 — Each local context menu leaves its Folder Sizes submenu behind
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/FilePanel.cpp:7311`, 7349, 7551 (`onCmdPopupMenu`); `src/FileList.cpp:1534`
+- **Evidence**: Both local-menu branches call `appendFolderSizeMenu`, which allocates a separate `FXMenuPane` with the panel as owner and returns void. Unlike the Sort submenu, it is not added to `ownedPanes` and so is not deleted when the popup closes. The installed FOX 1.6 `FXMenuCascade` destructor clears its popup reference without deleting that popup.
+- **Impact**: Repeated context menus accumulate popup objects and their menu widgets for the session, even when Folder Sizes was never selected.
+- **Suggested fix**: Return the allocated pane and register it with the popup's existing ownership list, or supply an explicitly owned pane to populate.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0 menu allocation leads (the cascade *children* themselves are not the leak)
+
+### S4-031 — Panel Refresh scans the wrong directory first and does nothing at root
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FilePanel.cpp:8663` (`onCmdRefresh`)
+- **Evidence**: Refresh sets the directory to `/` and then back. `FileList::setDirectory` clears rows and scans only on a directory change (`src/FileList.cpp:6045`, 6081). At `/` neither call changes directories. Outside `/` this rebuilds two lists instead of updating the displayed list. The dedicated list refresh already invalidates relevant caches and scans in place (`src/FileList.cpp:5757`).
+- **Impact**: Operations relying on an immediate panel refresh at root can show stale results until another refresh. Elsewhere the extra work can discard selection or terminate an inline edit unnecessarily.
+- **Suggested fix**: Use the list's explicit refresh path and update panel chrome separately. Preserve the active pane's focus.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: The `notify` parameter of the `FilePanel.h:473` forwarding method actually controls **history**, not UI notification.
+
+### S4-032 — Open With can leave the wait cursor active after opening an archive member
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/FilePanel.cpp:2855` (`openablePath`), `src/FilePanel.cpp:6852` (`onCmdOpenWith`)
+- **Evidence**: For a member, the helper ends a wait cursor before extracting and begins one afterward, assuming the caller was already waiting. Direct Open With resolves the paths *before* starting its own wait cursor at 6859. It ends only its own wait at 6941; an empty path also returns before this cleanup. In the installed FOX toolkit, ending a wait at depth zero is a no-op.
+- **Impact**: The cursor can remain busy after the dialog/launch completes or member extraction fails.
+- **Suggested fix**: Let the scope that starts a wait end it. Do not have a path resolver resume a cursor it did not establish.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S4-005, S4-025 (other differences between open paths)
+
+### S4-033 — Paste button updates fetch clipboard contents and stat paths repeatedly
+
+- **Severity**: Medium
+- **Category**: Speed
+- **Location**: `src/FilePanel.cpp:9910` (`onUpdPaste`)
+- **Evidence**: A routine FOX update requests the selection payload in multiple formats until one succeeds. For plain text it walks all lines and calls `xf_existfile` on each absolute path. There is no cache by clipboard owner/content. Empty plain text also leaves `clipboard_valid` true without any path having passed validation.
+- **Impact**: Merely updating the toolbar can perform repeated synchronous X selection transfers and filesystem lookups, including on mounted shares; empty text can enable an action with nothing to paste.
+- **Suggested fix**: Check offered types cheaply, require a nonempty selection, and validate paths when pasting or once per clipboard change.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S4-019
+
+### S4-034 — Compare Sizes traverses selected directories twice and hides read errors
+
+- **Severity**: Medium
+- **Category**: Speed
+- **Location**: `src/FilePanel.cpp:9447` (`onCmdDirUsage`)
+- **Evidence**: A first `du` computes sizes for sorting. `cut` then discards those sizes and `xargs` runs a second `du` over the same paths for display. Both size passes discard their standard error.
+- **Impact**: Large or remote directory selections incur two full traversals; inaccessible entries can yield incomplete totals without explaining the missing data.
+- **Suggested fix**: Keep each path with its first measured byte count; sort numerically, format and sum those results, and surface enumeration failures.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S4-020 (different size display)
+
+## S0 lead disposition
+
+- The duplicated clipboard tests and redundant `selmult` work are covered by
+  S4-003 and S4-021. The initial `File* f = NULL` values reported at 3679,
+  4809, 5089 and 5297 are dead initializers, not leaked file operations: the
+  pointers are subsequently assigned and used.
+- The null-object leads at 2794 and 2828 assume there is no active pane.
+  At normal main-window construction `src/XFileExplorer.cpp:1372` wires both
+  peers and activates the left; `setInactive` sets the peer's current pointer.
+  Both panes receive the constructed `DirPanel` (1305, 1339, 1355), so the
+  missing null guard at 9031 was not counted as a reachable production crash.
+- The password text field at 871 is a child of the dialog's matrix. The
+  specific menu items/cascades warned about at 7135–7453 are children of their
+  menu panes, not separately owned allocations. S4-030 distinguishes the
+  actual detached submenu from those warnings.
+- S4-018 covers the ignored `chdir` result at 9224. The largest complexity
+  leads have concrete consequences in transfer destination selection, clipboard
+  parsing and the duplicated View path; no separate finding just for a score.
