@@ -4,13 +4,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: S4 (`FilePanel`), started 14 December 2026 at 12:21 UTC.
-- **Resume point**: both S4 files reviewed through EOF; incorporate the
-  independent second review and close the stage.
-- **Open verification**: independent review of the 16 initially High/Critical
-  [S4 findings](findings/S4-file-panel.md) is in progress.
-- **Last session**: 14 December 2026, S3 complete: detailed `FileList` review
-  and independent second review of all High findings.
+- **Active stage**: none; S4 (`FilePanel`) is complete. Next: S5 in a fresh session.
+- **Resume point**: `src/XFileExplorer.cpp:1` (main window, then `DirHistBox` and `BookmarkDialog`).
+- **Open verification**: none required. The independent reviewer confirmed 12
+  initial ratings and downgraded four; see [S4 findings](findings/S4-file-panel.md).
+- **Last session**: 14 December 2026, S4 complete: 35 findings, including
+  two Critical: unprompted archive overwrites and unsafe package removal.
 
 ## Stage plan
 
@@ -23,7 +22,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S1 | Startup and core utilities: `main`, `xfedefs`, `xfeutils`, `AppLogger`, `startupnotification`, `help`, `icons`, `swordfish-command-link`, `PathLinker`, `StringList` | 9.5k | Done |
 | S2 | File operations core (data-loss risk): `File`, `Transfer`, `FileDict`, `Execution`, `OverwriteBox`, `ExtractProgress`, `ArchiveDirectory` | 10.1k | Done; second review complete |
 | S3 | `FileList` | 9.7k | Done; second review complete |
-| S4 | `FilePanel` | 11.2k | In progress |
+| S4 | `FilePanel` | 11.2k | Done; second review complete |
 | S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Not started |
 | S6 | Tree: `DirPanel`, `DirList` | 10.5k | Not started |
 | S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Not started |
@@ -65,4 +64,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–11:11 | Detailed review of all scoped files; S1-001–S1-026; independent second review of the four initially High findings (three retained High, S1-013 downgraded to Medium) | `26e561b1`–(this commit) |
 | 2026-12-14 | S2 | Codespace (2-core) | — | 11:11–11:37 | Detailed review through `ArchiveDirectory.cpp`/`.h`; S2-001–S2-018; independent reviewer downgraded S2-001 to High and confirmed S2-002/S2-004/S2-012/S2-014; reviewer model identifier unavailable | `c76b2bc3`, `6ee0b74e` |
 | 2026-12-14 | S3 | Codespace (2-core) | — | 11:38–12:05 | Detailed review of `FileList.cpp`/`.h`; S3-001–S3-030; independent reviewer confirmed S3-006/S3-007; reviewer model identifier unavailable | `8b6881bc`, `9351dd5b`, `e6bcb685`, (this commit) |
-| 2026-12-14 | S4 | Codespace | — | 12:21– | Reviewed `FilePanel.cpp` and `.h`; S4-001–S4-035, S0 leads and relevant regression coverage; independent review pending | `4dcd42ff`, `3d983eba`, `0c5e9241`, (this checkpoint) |
+| 2026-12-14 | S4 | Codespace | — | 12:21–12:38 | Both files; S4-001–S4-035; one isolated gzip/gunzip probe. Independent review of all 16 initially High/Critical: 12 original ratings confirmed, four downgraded; reviewer model identifier unavailable | `4dcd42ff`, `3d983eba`, `0c5e9241`, `366a593d`, (this commit) |

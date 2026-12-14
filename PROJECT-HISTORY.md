@@ -6440,6 +6440,31 @@ window layouts. All passed.
   Continue with S4 (`FilePanel`) in a fresh session at `src/FilePanel.cpp:1`;
   `docs/audit/STATUS.md` is authoritative.
 
+### 3.190. Code audit S4: file panels (14 December 2026)
+
+- Reviewed all 10,425 lines of `src/FilePanel.cpp` and 799 lines of
+  `src/FilePanel.h` against the `69b03c20` freeze. The stage record is
+  [S4-file-panel.md](docs/audit/findings/S4-file-panel.md); it distinguishes
+  the panel's clipboard, rename, Trash and external archive actions from the
+  core file-operation and libarchive paths reviewed in S2 and S3.
+- One disposable command probe checked single-stream archive behavior: gzip
+  and gunzip both returned zero, removed their respective inputs, and wrote
+  beside the source rather than to the chosen destination. No UI test,
+  suite rerun, build, package, tag or release was needed. No application or
+  test code changed.
+- The start, implementation and header checkpoints were pushed to
+  `portable-layout` as `4dcd42ff`, `3d983eba` and `0c5e9241`, followed
+  by coverage checkpoint `366a593d` and the S4 handoff commit. Pre-existing
+  generated Autotools and translation changes were left unstaged; an
+  unrestricted whitespace check flags generated icon Makefiles, not S4 docs.
+- Independent second review retained 12 of the 16 original High/Critical
+  ratings. S4-002, S4-007 and S4-023 dropped to Medium; S4-013 dropped to
+  High. Final: 2 Critical, 11 High, 18 Medium, 4 Low. The Critical findings
+  are unprompted replacement of existing files during external archive
+  extraction and shell interpretation of the filename during package removal.
+- S4 is complete. Resume S5 at `src/XFileExplorer.cpp:1` in a fresh session;
+  [STATUS.md](docs/audit/STATUS.md) is authoritative.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

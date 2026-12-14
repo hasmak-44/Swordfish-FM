@@ -4,22 +4,29 @@ Baseline: `69b03c20`. Locations below are in `src/FilePanel.cpp` unless another
 file is named. These are findings, not fixes. Evidence is from the frozen source
 except for the explicitly labelled command probe.
 
+**Final count:** 35 findings: 2 Critical, 11 High, 18 Medium and 4 Low.
+An independent rubber-duck reviewer checked all 16 initially High/Critical
+findings against the frozen code: 12 retained their rating, four were
+downgraded, none were disputed. The runtime did not expose the reviewer's
+model identifier. “Confirmed” below means verified by that static second
+review, not reproduced in the GUI.
+
 ### S4-001 — Network login puts the password in a process argument
 
 - **Severity**: High
 - **Category**: Security
-- **Location**: `src/FilePanel.cpp:1014` (`resolveNetworkPath`), `src/FilePanel.cpp:750` (`networkRun`)
+- **Location**: `src/FilePanel.cpp:1011`, 1030 (`resolveNetworkPath`), `src/FilePanel.cpp:752` (`networkRun`)
 - **Evidence**: The password is quoted into a shell command string both for mounting and for saving it in the keyring. `xf_getcommandoutput` executes that string with `popen` (`src/xfeutils.cpp:3115`). Quoting preserves the password as data for the shell; it does not keep it out of the shell's argument list.
 - **Impact**: Process observers with permission to see those arguments can see the password during a connection attempt. No credentials were collected or tested.
 - **Suggested fix**: Start the helper with argument vectors and feed the secret through a private stdin pipe, or use the GIO/keyring APIs directly.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). The exposure is in the command arguments, not the mount URI or the logged URI.
 - **Related**: S13 (Connect to Server)
 
 ### S4-002 — Panel destruction deletes non-owning links and an already-owned child
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Stability
 - **Location**: `src/FilePanel.cpp:1333` (`~FilePanel`)
 - **Evidence**: `current` can be `this` (1369); `next` is the other pane, wired in both directions (`src/XFileExplorer.cpp:1372`). The destructor deletes both after deleting `list`. It also deletes `statusbar` before `closefilter`, a child of a frame under that bar. The main window itself deletes both panels.
@@ -27,8 +34,8 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Treat active/peer links as borrowed; let FOX destroy descendant widgets and explicitly release only separately owned objects.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
-- **Related**: `src/XFileExplorer.cpp:4313`; S5 teardown review
+- **Verification**: Downgraded from High (rubber-duck; model identifier unavailable). Explicit destruction is unsafe, but normal process exit does not destroy the panels.
+- **Related**: `src/XFileExplorer.cpp:4341`; S5 teardown review
 
 ### S4-003 — Requesting one clipboard format changes what other formats return
 
@@ -53,7 +60,7 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Parse into a fresh local result, reject missing/invalid operation headers or explicitly default to Copy; dispatch only a validated Copy or Move.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). S4-003 means Swordfish can itself produce a headerless list. The stale Cut/Copy case is reachable across windows; the Copy Path recursion case is normally blocked by Paste's update handler.
 - **Related**: S4-003; `src/xfedefs.h:8`; tree-panel counterpart in S6
 
 ### S4-005 — Single click does not implement archive-folder activation
@@ -79,12 +86,12 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Snapshot stable media path/name pairs before the dialog. Resolve each stored path's stream address on acceptance, skipping explicitly if no longer available.
 - **Effort**: S
 - **Confidence**: Medium
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). A remote-list completion (`src/FileList.cpp:5818`) can rebuild rows while the dialog is open.
 - **Related**: S13 remote-list lifecycle
 
 ### S4-007 — Paste chooses the focused row instead of the selected destination
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/FilePanel.cpp:3846` (`onCmdFileMan`)
 - **Evidence**: When exactly one row is selected, Paste inspects `getCurrentItem()` instead of retrieving the selected index. It does not check whether that row is selected. Other commands (e.g. `onCmdOpenNewTab`, 2728) distinguish these states.
@@ -92,7 +99,7 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Use `getNumSelectedItems(&index)` and use the selected directory only if it is an eligible destination.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High (rubber-duck; model identifier unavailable). Focus and selection must differ, and the default destination-confirmation dialog lets the user correct the target. An invalid-index exit was not established.
 - **Related**: `src/FileList.h:660`
 
 ### S4-008 — Inline rename reconstructs the wrong source for a drive Trash row
@@ -105,7 +112,7 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Bind the edit to the stored source path at edit start, revalidate that identity before commit, and define the Trash rename policy in S4-023.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). The combined listing retains the correct physical path but inline rename does not use it.
 - **Related**: S4-023; distinct from the tab-delimited name issue S3-006
 
 ### S4-009 — A search result can be redirected to a file that was not renamed
@@ -118,20 +125,20 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Return an explicit outcome including the actual destination. Retarget the row only after a completed rename; preserve it on skip, cancel or error.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). Error, Skip and numbered rename can misdirect the row; Cancel returns zero and does not.
 - **Related**: `src/FileList.cpp:6716`; S17
 
 ### S4-010 — Move to Trash proceeds even when restore metadata was not saved
 
 - **Severity**: High
 - **Category**: Broken
-- **Location**: `src/FilePanel.cpp:5007`, `src/FilePanel.cpp:5035` (`onCmdFileTrash`)
+- **Location**: `src/FilePanel.cpp:5007`, `src/FilePanel.cpp:5036` (`onCmdFileTrash`)
 - **Evidence**: Both write-protection branches ignore `xf_create_trashinfo` and then call `fmove`. The writer can return an error opening the sidecar and does not check its write or close result (`src/xfeutils.cpp:825`). Conversely, neither branch rolls back a successfully created sidecar if the move fails.
 - **Impact**: An item can leave its original folder with no usable Restore information, or a failed move can leave orphan information. This is the ordinary Trash command, not just the drag fallback.
 - **Suggested fix**: Reserve the name and persist a complete sidecar before moving. Abort on a metadata error; remove only the operation's sidecar if the payload did not move.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). An unreported write/close error can leave unusable metadata even when the subsequent same-filesystem move succeeds.
 - **Related**: S3-013; compare the transfer worker's checked call at `src/Transfer.cpp:891`
 
 ### S4-011 — Restore passes its option as a byte count and changes the destination
@@ -144,8 +151,8 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Supply the restore flag in the correct argument position; prefer a named restore entry point so a boolean cannot silently bind to a size.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
-- **Related**: S17; manual, “Restore Selected Items”
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). The default `restore=false` reaches the directory-appending branch.
+- **Related**: `src/DirPanel.cpp:5114` has the same argument mismatch (S6); S17; manual, “Restore Selected Items”
 
 ### S4-012 — Cancelling Restore can leave periodic refresh disabled
 
@@ -162,7 +169,7 @@ except for the explicitly labelled command probe.
 
 ### S4-013 — New File does not create exclusively
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/FilePanel.cpp:6341` (`onCmdNewFile`)
 - **Evidence**: After a separate existence check, creation uses a truncating open, not exclusive creation. Permissions are then changed by pathname after the file has been closed.
@@ -170,7 +177,7 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Create atomically with `O_CREAT | O_EXCL` and mode `0666` filtered by the process umask; report `EEXIST` and avoid reopening/chmod by path.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from Critical (rubber-duck; model identifier unavailable). Truncation requires a competing change in a narrow interval; High is consistent with S2-012. The atomic-create fix is still needed.
 - **Related**: S2-012 (another check/publication race); S17
 
 ### S4-014 — History writes use input length as the destination capacity
@@ -183,33 +190,33 @@ except for the explicitly labelled command probe.
 - **Suggested fix**: Bound each copy by the destination row size and handle overlength input explicitly, or store history as strings. Apply the same rule to history restoration in S5.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). The same mistake affects history shifting at 6936 and the S5 history-loading paths.
 - **Related**: S1-011 (different caller/buffer); `src/XFileExplorer.cpp:3712`, 3737
 
 ### S4-015 — Single-stream compression ignores the chosen name and can remove the input
 
 - **Severity**: High
 - **Category**: Broken
-- **Location**: `src/FilePanel.cpp:8003` (`onCmdAddToArch`); decompression counterparts at 8212, 8384 and 8484
+- **Location**: `src/FilePanel.cpp:8005` (`onCmdAddToArch`); decompression counterparts at 8209, 8386 and 8490
 - **Evidence**: Single-stream command branches pass input operands without specifying the requested output. gzip/bzip2/xz normally replace the input with a sibling. The extract path similarly passes the absolute compressed filename; setting the child working directory does not redirect that output. `File::archive`/`extract` and `ExtractProgress::run` do not supply a separate output stream.
 - **Impact**: “Add to Archive” can remove the original and report success without creating the chosen output. “Extract Here” can remove its input archive. The selected destination for extraction, when this handler is invoked with one, is not honored by these tools. This is not a claim that zstd deletes input by default.
 - **Suggested fix**: For a single stream, preserve the source, write to the explicitly selected destination through a temporary file, and publish on success. Reject multiple sources for a single-stream output or offer a tar container.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified (independent review); one isolated gzip/gunzip command-semantics probe, not an end-to-end UI test: creation exited 0, removed `sample`, produced `sample.gz` instead of `out/custom.gz`; extraction from `out` exited 0, removed `sample.gz`, and produced `sample` beside it, not in `out`.
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). One isolated gzip/gunzip command-semantics probe, not an end-to-end UI test: creation exited 0, replaced `sample` with `sample.gz` instead of creating `out/custom.gz`; extraction from `out` exited 0 and converted `sample.gz` back to `sample` beside it, not in `out`.
 - **Related**: `src/ArchInputDialog.cpp:88`; `src/ExtractProgress.cpp:183`; S17
 
 ### S4-016 — Ordinary archive extraction can silently replace destination files
 
 - **Severity**: Critical
 - **Category**: Broken
-- **Location**: `src/FilePanel.cpp:7868` (`extractArchiveFromDrop`), `src/FilePanel.cpp:8246`, 8407, 8506 (menu counterparts)
-- **Evidence**: ZIP, 7z and RAR branches request unconditional overwrite or assume-yes behavior. `File::extract` checks that the directory exists, then runs the command there without a per-file conflict decision. “Extract to Folder” explicitly accepts an already-existing output directory.
+- **Location**: `src/FilePanel.cpp:7868` (`extractArchiveFromDrop`), `src/FilePanel.cpp:8229`, 8406, 8510 (menu counterparts)
+- **Evidence**: ZIP, 7z and RAR branches request unconditional overwrite or assume-yes behavior. GNU tar's normal extraction also replaces existing files by default. `File::extract` checks that the directory exists, then runs the command there without a per-file conflict decision. “Extract to Folder” explicitly accepts an already-existing output directory.
 - **Impact**: A like-named file already in the destination can be replaced without a collision prompt or backup. This concerns ordinary archives and the external-command extraction path, not libarchive's separate member-copy workflow.
 - **Suggested fix**: Extract to private staging, then use the existing file-conflict policy when publishing; at minimum use no-clobber behavior and report skipped collisions.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). Ordinary extraction can destroy existing destination data without a collision decision. The separate single-stream zstd branch also requests forced overwrite; this should not be generalized to every decompressor.
 - **Related**: `src/File.cpp:2997`; `src/ExtractProgress.cpp:183`; S17
 
 ### S4-017 — Package removal trusts a filename rather than the package identity
@@ -218,24 +225,24 @@ except for the explicitly labelled command probe.
 - **Category**: Security
 - **Location**: `src/FilePanel.cpp:8622` (`onCmdPkgUninstall`)
 - **Evidence**: The RPM branch takes text before the first hyphen; the Debian branch takes text before the first underscore. Neither queries the package metadata. Both concatenate the result into a shell command; `File::pkgUninstall` starts a `CommandWindow`, which invokes a shell (`src/File.cpp:3403`; `src/CommandWindow.cpp:266`). This handler does not itself elevate privileges.
-- **Impact**: Legitimate hyphenated RPM names can target a different package. File-controlled text also crosses a command boundary under the file manager's existing privileges.
+- **Impact**: Legitimate hyphenated RPM names can target a different package. Shell interpretation of file-controlled text can execute unintended commands with the file manager's existing privileges, including in root mode.
 - **Suggested fix**: Read and validate the package name from metadata, display the resolved identity for confirmation, and invoke the package manager with separate arguments rather than shell text.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). `CommandWindow::create` starts the command immediately (`src/CommandWindow.cpp:152`); there is no intervening confirmation of the resolved identity. Standard Debian filename conventions do not make a filename authoritative.
 - **Related**: S17 root-mode review
 
 ### S4-018 — Closing a legacy archive mount can block the GUI for ten minutes
 
 - **Severity**: High
 - **Category**: Stability
-- **Location**: `src/FilePanel.cpp:9213` (`onCmdArchiveClose`)
+- **Location**: `src/FilePanel.cpp:9217` (`onCmdArchiveClose`)
 - **Evidence**: After a successful unmount, a loop checks the serving PID and sleeps for 100 ms up to 6,000 times inside the command handler. No FOX event processing occurs in the loop. The later return-to-start-directory result at 9224 is ignored.
 - **Impact**: While a legacy archive saves, both panes and the rest of the window can become unresponsive. The acceptance of legacy mounts is intentional; the synchronous wait is not required for save verification.
 - **Suggested fix**: Use a FOX timeout to poll completion with a deadline, preserve the verification step, and avoid changing the parent's working directory.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable). The polling loop runs synchronously on the GUI thread after unmount.
 - **Related**: `PROJECT-HISTORY.md` §3.161; S0 dead-store lead at 9224
 
 ### S4-019 — Copy Path can leave Paste disabled after another app copies files
@@ -292,15 +299,15 @@ except for the explicitly labelled command probe.
 
 ### S4-023 — Renaming a top-level item in Trash loses its restore information
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/FilePanel.cpp:4759` (`onCmdInlineRename`), `src/FilePanel.cpp:3712` (`bulkRename`)
+- **Location**: `src/FilePanel.cpp:4761` (`onCmdInlineRename`), 3712 (`bulkRename`), 4340 (`onCmdFileMan`)
 - **Evidence**: Renaming is allowed inside Trash. After a successful local rename, `File::rename` calls `xf_cleanuptrashinfo(source)`; for a direct Trash child whose old name has disappeared, that helper removes the old sidecar. Neither the core nor the panel moves that information to the new basename. Restore looks up the sidecar using the new basename.
 - **Impact**: The renamed payload still exists in Trash but Restore can no longer determine its original path. This also applies when the panel correctly identifies a home Trash row.
 - **Suggested fix**: Disallow renaming direct Trash entries unless the operation can rename the payload and preserve its sidecar together; do not treat an in-Trash rename as removal from Trash.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High (rubber-duck; model identifier unavailable). Renaming within Trash is deliberate and the payload can be moved out manually; the original restore path is nevertheless lost.
 - **Related**: S4-008; `src/File.cpp:2272`; `src/xfeutils.cpp:3794`, 3853
 
 ### S4-024 — Trash status uses a frozen count and assumes a fixed column order
