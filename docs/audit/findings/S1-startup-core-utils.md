@@ -160,15 +160,15 @@ Baseline: `69b03c20`.
 
 ### S1-013 — Save-time free-space checks can block indefinitely on remote mounts
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Speed
 - **Location**: `src/xfeutils.cpp:122` (`xf_getavailablespace`); caller at `src/WriteWindow.cpp:1264`
 - **Evidence**: `xf_getavailablespace` calls `statvfs` synchronously on the target directory. `WriteWindow::saveFile` calls it directly before saving, on the GUI thread. Unlike the mount-probe helper, this call has no timeout or asynchronous execution.
-- **Impact**: Saving to an unresponsive network or user-space mount can leave the editor window blocked without a bound.
+- **Impact**: Saving from the editor to an unresponsive network or user-space mount can leave that editor window blocked without a bound; this finding is limited to the editor save path.
 - **Suggested fix**: Perform the space check with a bounded, non-GUI-thread probe, or avoid a separate probe and report errors from the actual save operation.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by independent code review: confirmed hang is limited to the editor save workflow)
 - **Related**: S1-006; `src/xfeutils.h:507` (`xf_statvfs_timeout`)
 
 ### S1-014 — Trash deletion dates are adjusted by a fixed hour
