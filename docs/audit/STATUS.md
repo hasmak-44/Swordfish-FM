@@ -4,11 +4,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Next stage**: S9 (settings: `Preferences`, `KeyBindings`,
-  `KeyBindingsDialog`, `ProfileBackup`, `FontDialog`). Not started; begin in a
-  fresh session as required by the audit protocol, with a Claude model
-  selected explicitly (see the protocol's provider-block section). Resume at
-  `src/Preferences.cpp:1`.
+- **In progress**: S9 (settings: `Preferences`, `KeyBindings`,
+  `KeyBindingsDialog`, `ProfileBackup`, `FontDialog`). Started 14 December
+  2026, 19:45 UTC. Resume at `src/Preferences.cpp:1`. All ten files match
+  `69b03c20`.
 - **Last completed stage**: S8 (FOX overrides: `foxhacks`, `moderncontrols`,
   `ComboBox`). Top-to-bottom read of all four scoped files, caller checks,
   focused probes and required independent reviews are complete. Findings:
@@ -34,7 +33,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S6 | Tree: `DirPanel`, `DirList` | 10.5k | Done; second review complete |
 | S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Done; second review complete |
 | S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Done; second review complete |
-| S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Not started |
+| S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | In progress |
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Not started |
 | S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Not started |
 | S12 | Search, text and commands: `FileSearch`, `SearchEngine`, `WriteWindow`, `XFileWrite`, `TextWindow`, `CommandWindow`, `HistInputDialog`, `ArchInputDialog`, `Preview`, `PreviewWorker`, `DragPreview` | 10.2k | Not started |
@@ -76,3 +75,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S6 | Codespace | — | 13:09-14:12 | All four files; S6-001-S6-025. Isolated frozen-source ASan probes (teardown UAF, null hover timer, popup retention, empty-folder marker, dictionary removal, symlink-cycle growth). Independent review of 8 initially High/Critical findings: 4 confirmed, 3 downgraded to Medium, the Critical downgraded to Low (collapse handler unreachable); reviewer model identifier unavailable | `8744c58e`, `6f2ad880`, `8c595df7`, `334d68bb`, (this commit) |
 | 2026-12-14 | S7 | Codespace | — | 17:38-18:20 | Read all six scoped files; completed caller searches and focused frozen-source probes. Recorded 13 findings (0 Critical, 0 High, 9 Medium, 4 Low). Independent review downgraded S7-004 and S7-012 from High to Medium. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | (this commit) |
 | 2026-12-14 | S8 | Codespace | — | 18:26-19:42 | Read all four scoped files (`foxhacks.cpp`, `moderncontrols.cpp`, `ComboBox.cpp/.h`); caller checks and isolated frozen-source Xvfb probes. Recorded 28 findings (0 Critical, 4 High, 15 Medium, 9 Low); independent review confirmed S8-003, S8-011, S8-019 and S8-023 as High. At 18:38 the provider blocked an Auto-selected OpenAI model as "possible cybersecurity risk" (also in S7 at 17:50). The cause was traced to probe techniques, and prevention was added to the protocol; work continued on Claude. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | `2dadc9d2`, `75b57ac2`, `dc09ea6f`, `3e5920e5`, (this commit) |
+| 2026-12-14 | S9 | Codespace | — | 19:45- | Settings review started at `src/Preferences.cpp:1`. | (this commit) |
