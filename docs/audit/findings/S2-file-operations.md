@@ -109,3 +109,15 @@ Baseline: `69b03c20`.
 - **Effort**: S
 - **Confidence**: High
 - **Verification**: Unverified
+
+### S2-010 — JAR classification captures an unbounded manifest synchronously
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/Execution.h:60-68,75-78`; `src/xfeutils.cpp:3105-3127`; callers include `src/FilePanel.cpp:7410` and `src/FileSearch.cpp:1975`
+- **Evidence**: For a ZIP-format `.jar`, `xf_executionKind` runs `unzip -p` to read `META-INF/MANIFEST.MF` through `xf_getcommandoutput`. That helper calls `popen`, appends every output line to an `FXString` until EOF, and has no output limit or timeout. `xf_administratorActionAvailable` invokes this classifier while building file-operation menus; `xf_executeFile` also classifies the file before `executionCommand` classifies it again.
+- **Impact**: A selected JAR with a very large manifest can block the GUI while its full uncompressed contents are captured in memory, potentially exhausting memory. Repeated classification can repeat the synchronous extraction.
+- **Suggested fix**: Read only the required `Main-Class` metadata with strict output and time bounds, and avoid repeating the extraction for the same operation.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
