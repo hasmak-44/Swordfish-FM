@@ -4,9 +4,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Next stage**: S8 (FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox`).
-  Not started; begin in a fresh session as required by the audit protocol.
-  Resume at `src/foxhacks.cpp:1`.
+- **In progress**: S8 (FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox`).
+  Started 14 December 2026, 18:26 UTC. Resume at `src/foxhacks.cpp:1`.
 - **Last completed stage**: S7 (custom widgets: `IconList`, `TextLabel`,
   `TabButtons`). First top-to-bottom read of all six scoped files, caller
   checks, focused probes and required independent reviews are complete.
@@ -30,7 +29,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Done; second review complete |
 | S6 | Tree: `DirPanel`, `DirList` | 10.5k | Done; second review complete |
 | S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Done; second review complete |
-| S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Not started |
+| S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | In progress |
 | S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Not started |
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Not started |
 | S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Not started |
@@ -72,3 +71,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S5 | Codespace | — | 12:41–12:50 | All of `XFileExplorer.cpp/.h`, `DirHistBox`, `BookmarkDialog`; S5-001–S5-028; one tiny `FXPath::name` probe. Independent review of the one High finding: confirmed; reviewer model identifier unavailable | `e073990d`, (this commit) |
 | 2026-12-14 | S6 | Codespace | — | 13:09-14:12 | All four files; S6-001-S6-025. Isolated frozen-source ASan probes (teardown UAF, null hover timer, popup retention, empty-folder marker, dictionary removal, symlink-cycle growth). Independent review of 8 initially High/Critical findings: 4 confirmed, 3 downgraded to Medium, the Critical downgraded to Low (collapse handler unreachable); reviewer model identifier unavailable | `8744c58e`, `6f2ad880`, `8c595df7`, `334d68bb`, (this commit) |
 | 2026-12-14 | S7 | Codespace | — | 17:38-18:20 | Read all six scoped files; completed caller searches and focused frozen-source probes. Recorded 13 findings (0 Critical, 0 High, 9 Medium, 4 Low). Independent review downgraded S7-004 and S7-012 from High to Medium. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | (this commit) |
+| 2026-12-14 | S8 | Codespace | — | 18:26- | Started FOX overrides; all four scoped files match `69b03c20`. | (this commit) |
