@@ -6548,6 +6548,33 @@ window layouts. All passed.
   session at `src/Preferences.cpp:1`. [STATUS.md](docs/audit/STATUS.md)
   remains authoritative.
 
+### 3.195. Code audit S9: settings (14 December 2026)
+
+- Reviewed the ten `Preferences`, `KeyBindings`, `KeyBindingsDialog`,
+  `ProfileBackup` and `FontDialog` source and header files (9,608 lines)
+  against `69b03c20`, including their callers and persistence paths.
+  [S9-settings.md](docs/audit/findings/S9-settings.md) records 70 findings:
+  3 Critical, 5 High, 47 Medium, 15 Low.
+- All three Critical findings were reproduced. Applying unrelated settings
+  can delete a custom theme if a bundled theme is missing (S9-001), or if
+  Remove was followed by Escape or window close instead of Cancel (S9-018).
+  A successful registry write can truncate shared palettes and active theme
+  data on disk (S9-038).
+- Independent review of all 15 initially Critical or High findings confirmed
+  five ratings and downgraded ten; none were disputed. The reviewer model
+  identifier was unavailable. Three backup findings remain High: incomplete
+  snapshots accepted as complete (S9-042), loss of installed scripts whose
+  names match housekeeping exclusions (S9-043), and deletion of older backups
+  using an unapplied retention limit (S9-048).
+- Isolated FOX/Xvfb checks used the frozen S7 ASan/UBSan objects and
+  disposable profiles. They covered Preferences, shortcuts, themes, backup
+  and restore, and font selection, reload and layout at 100, 300 and 400 DPI.
+  The S8-015/016 drawing diagnostics recurred. No full suite rerun.
+- S9 checkpoints were pushed to `portable-layout`. No application, test,
+  build or packaging changes; existing generated Autotools and `.gmo`
+  changes remain unstaged. S9 is complete. Start S10 in a fresh session
+  at `src/ThemeEditor.cpp:1` per [STATUS.md](docs/audit/STATUS.md).
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

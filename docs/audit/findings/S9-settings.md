@@ -11,7 +11,7 @@ All ten files (9,608 lines) reviewed. **70 findings: 3 Critical, 5 High,
 | Final severity | Findings requiring follow-up first |
 |---|---|
 | Critical | S9-001 and S9-018: unintended deletion of custom themes. S9-038: lossy registry writes for palettes and active themes. |
-| High | S9-006: blocking theme read. S9-022: unreadable saved theme. S9-042: incomplete backups. S9-043: installed scripts lost on restore. S9-048: pruning to an uncommitted count. |
+| High | S9-006: blocking theme read. S9-022: unreadable saved theme. S9-042: incomplete backups. S9-043: installed scripts with excluded names lost on restore. S9-048: pruning to an uncommitted count. |
 
 Rule 4: an independent rubber-duck reviewer (model identifier unavailable)
 checked all 15 initially Critical or High findings against the frozen code.
@@ -28,12 +28,14 @@ primary evidence was untested.
   panel, execution and theme call sites.
   The main window constructs this dialog lazily and **reuses** it for both
   Preferences and System Integration (`src/XFileExplorer.cpp:6302-6320`).
-- S0 null calls: neither is established on the shipped path. At `:745`,
-  `settingLabels` walks non-null children and starts at the two indices
-  `2*t`, `2*t+1` with `t < numChildren()/2` (`:741-765`). At `:3189` the
-  icon list is constructed unconditionally (`:2147-2156`) before `show`
-  schedules the preview timeout (`:802-809`); the destructor removes it
-  (`:811-819`). Filtering repopulates the list and paths together.
+- S0 null calls: neither is established on the shipped path. At
+  `src/Preferences.cpp:741-765`, `settingLabels` walks non-null children
+  and starts at the two indices `2*t`, `2*t+1` with `t < numChildren()/2`.
+  The icon list used at `src/Preferences.cpp:3189` is constructed
+  unconditionally (`src/Preferences.cpp:2147-2156`) before `show`
+  schedules the preview timeout; the destructor removes it
+  (`src/Preferences.cpp:802-819`). Filtering repopulates the list and
+  paths together.
 - S0 complexity and shadowing: the inner `theme`, `id` and loop indices
   are local to their own blocks, not writes to the surrounding variables.
   No separate failure proved from shadowing. The duplicated column setup,
@@ -66,11 +68,11 @@ primary evidence was untested.
   `src/XFileExplorer.cpp:2063-2067,2364-2368` and `swordfishrc.in:69,75`.
   This does not change the S5 finding. S5-028 already covers shortcuts
   that rely on toolbar registration.
-- `src/KeyBindingsDialog.cpp` (84 lines) and `.h` (27): read in full,
+- `src/KeyBindingsDialog.cpp` (84 lines) and `src/KeyBindingsDialog.h` (27): read in full,
   including command delivery to all three lists. Unlike the outer editor
   this dialog uses the inherited accept/cancel IDs and is explicitly
-  deleted. The `icon` argument at `:23` is for the prompt label (`:41`),
-  not an assignment to the inherited icon (S0 GCC warning 339).
+  deleted. The `icon` argument is for the prompt label, not an assignment
+  to the inherited icon (`src/KeyBindingsDialog.cpp:23,41`; S0 GCC warning 339).
 - Followed the theme-file size discrepancy into the **separate** active
   and shared registry paths. Checked physical file lengths as well as
   reloaded values with the same disposable FOX setup. Both the shortcut
@@ -97,17 +99,17 @@ primary evidence was untested.
   Restore-tabs launches (`src/XFileExplorer.cpp:3429,4066-4074,4134-4140`).
   Restore passes `SWORDFISH_SKIP_BACKUP` to a fresh process, strips the
   session-resume flag, and waits for window readiness before exiting
-  (`:582-591,620-632,660-707,4233-4242`; `src/main.cpp:670-688`).
+  (`src/XFileExplorer.cpp:582-591,620-632,660-707,4233-4242`; `src/main.cpp:670-688`).
   S0's `getpid()` casts at `src/ProfileBackup.cpp:365,410` are redundant
   on the build host, not evidence of a wrong PID.
 - `src/FontDialog.cpp` (864 lines): full read, including all 16 message
   mappings, list rebuilding, preview ownership, streaming and the dialog
-  wrapper. `owner` and `target` in S0's warnings at `:812,823` are
+  wrapper. `owner` and `target` in S0's warnings at `src/FontDialog.cpp:812,823` are
   parameters forwarded to the base constructor and help button; neither
   is a mistaken assignment to an inherited member. The four successful
   `listFonts` paths free their arrays. The preview installs its replacement
-  before deleting the old font (`:469-486`), and the selector deletes
-  the last one (`:784-786`). S8-023 already covers the separate lifetime
+  before deleting the old font, and the selector deletes the last one
+  (`src/FontDialog.cpp:469-486,784-786`). S8-023 covers the separate lifetime
   of combo-box context menus.
 - Font checks used the same isolated driver, actual list and filter
   commands, modal dialogs and a fresh process for registry reload.
@@ -123,7 +125,7 @@ primary evidence was untested.
   rollback mismatch in S9-018/029 does not apply here. The theme test
   exercises layout and Help/Cancel (`tests/theme-workflow-regression.cpp:593-594,1272-1284`);
   its bold-font check builds a descriptor directly, not through the
-  chooser (`:1551-1557,1783-1789`).
+  chooser (`tests/theme-workflow-regression.cpp:1551-1557,1783-1789`).
 - The `sizeof(selected.face) + 1` arguments at `src/FontDialog.cpp:180,230,493`
   overstate the destination size by one (`src/xfeutils.cpp:1044-1064`).
   The actual default is `Sans` and list names come from the same-sized
@@ -136,10 +138,10 @@ primary evidence was untested.
 
 - **Severity**: Critical
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:1100-1114`, `:576-578`, `:4839`,
-  `:5353`, `:5405-5427`; `src/Theme.h:9`
+- **Location**: `src/Preferences.cpp:576-578,1100-1114,4839,5353,5405-5427`;
+  `src/Theme.h:9`
 - **Evidence**: Ten rows including Current Theme plus sixteen files are
-  expected (`:158-164`, `:1041-1098`). A file that fails to load is logged
+  expected (`src/Preferences.cpp:158-164,1041-1098`). A file that fails to load is logged
   and skipped, not given a placeholder. With just one missing, the first
   custom theme occupies row 25 and its file is tracked. Saving starts at
   the fixed `NUM_DEFAULT_THEMES` (26). That file therefore has no entry
@@ -169,8 +171,8 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Conflict
-- **Location**: `src/Preferences.cpp:166-220`, `:266-273`, `:4839`,
-  `:5353-5403`; `src/Theme.cpp:383-404`, `src/Theme.h:44`
+- **Location**: `src/Preferences.cpp:166-220,266-273,4839,5353-5403`;
+  `src/Theme.cpp:383-404`, `src/Theme.h:44`
 - **Evidence**: Even a deferred, unchanged theme is parsed again, its
   graphics validated/decoded and its file replaced. The reader accepts
   `#RRGGBBAA`; the writer calls `themeColorText` without `alpha=true`,
@@ -193,14 +195,13 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:207`, `:228-238`, `:527`,
-  `:2621-2657`, `:2954-2988`, `:5381-5385`
+- **Location**: `src/Preferences.cpp:207,228-238,527,2621-2657,2954-2988,5381-5385`
 - **Evidence**: Both dialogs check only empty and duplicate text. `A;B`
   can be written, but the loader rejects `;`. `.Blue` produces a hidden
   folder which discovery skips. The separate editor trims names and
   rejects semicolons (`src/ThemeEditor.cpp:3975-3981`) but also accepts
   the hidden-folder case. On rename, the previous file is removed once
-  the new file has been written (`:5405-5424`).
+  the new file has been written (`src/Preferences.cpp:5405-5424`).
 - **Impact**: A seemingly successful save or rename can leave the theme
   absent on reopening, recoverable by manually repairing the file or folder.
 - **Suggested fix**: Use one trimmed-name validator for every entry point
@@ -215,8 +216,7 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Conflict
-- **Location**: `src/Preferences.cpp:3007-3021`, `:3032-3051`, `:4850-4861`,
-  `:4965-4972`
+- **Location**: `src/Preferences.cpp:3007-3021,3032-3051,4850-4861,4965-4972`
 - **Evidence**: Selecting a custom theme loads `currTheme`. Remove erases
   the row and sets the preceding row current without notifying the selection
   handler or replacing `currTheme`. Apply checks the names only to rebase
@@ -238,13 +238,13 @@ primary evidence was untested.
 
 - **Severity**: Low
 - **Category**: Stability
-- **Location**: `src/Preferences.cpp:2616-2667`, `:2949-3003`;
+- **Location**: `src/Preferences.cpp:2616-2667,2949-3003`;
   `src/DialogBox.cpp:185-214,520-526`
 - **Evidence**: Save As and Rename allocate a fresh `InputDialog` with
   `new` on every invocation. Neither deletes it on success, Cancel or
   validation errors. The modal handlers stop the loop and hide the top
   window; they do not destroy it. Export already uses a stack dialog
-  (`:2702-2705`).
+  (`src/Preferences.cpp:2702-2705`).
 - **Impact**: Repeated use retains hidden windows and their widgets for
   the session.
 - **Suggested fix**: Use local `InputDialog` objects as in Export.
@@ -257,7 +257,7 @@ primary evidence was untested.
 
 - **Severity**: High
 - **Category**: Stability
-- **Location**: `src/Preferences.cpp:166-168`, `:534-563`, `:1114`;
+- **Location**: `src/Preferences.cpp:166-168,534-563,1114`;
   `src/xfeutils.cpp:2231-2254`
 - **Evidence**: The alternate-name scan requires `xf_isfile`, but the
   preferred `theme.swordfish-theme` path needs only a successful `lstat`
@@ -283,7 +283,7 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:928-939`, `:1905-1911`, `:3804-3806`
+- **Location**: `src/Preferences.cpp:928-939,1905-1911,3804-3806`
 - **Evidence**: Whole-baseline `git grep` for `ID_BROWSE_FILECOMP` finds
   the button, the `onCmdBrowse` switch arm and `src/Preferences.h:372`,
   but no message-map entry. The surrounding program buttons each map
@@ -303,7 +303,7 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:3822-3824`, `:4650-4651`;
+- **Location**: `src/Preferences.cpp:3822-3824,4650-4651`;
   `src/Execution.cpp:445-448,474-487`
 - **Evidence**: Selecting any PDF editor via Browse appends ` --draw`
   to the quoted executable. The launch path uses the stored command and
@@ -322,8 +322,7 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Conflict
-- **Location**: `src/Preferences.cpp:3750-3774`, `:4630-4662`, `:5231-5235`,
-  `:5323-5337`
+- **Location**: `src/Preferences.cpp:3750-3774,4630-4662,5231-5235,5323-5337`
 - **Evidence**: Restore sets `restoreprogramsettings` and fills the
   editable controls with defaults. Apply then deletes the program keys
   **instead of** reading those fields; terminal saving is gated too.
@@ -344,13 +343,14 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:3646-3675`, `:4630-4633`, `:4940-4964`;
+- **Location**: `src/Preferences.cpp:3646-3675,4630-4633,4940-4964`;
   `src/XFileExplorer.cpp:5194-5220`
 - **Evidence**: Restore promises to clear both opening and editing
   associations. The program defaults are reset before the restart prompt,
   but `applyAssociationChanges` is **after** `ID_RESTART`. The normal
   restart saves the current registry, starts a child and exits the parent
-  at `:5219`, so the association sections are not cleared on this path.
+  at `src/XFileExplorer.cpp:5219`, so the association sections are not
+  cleared on this path.
 - **Impact**: Combining Restore with a restart-requiring option such as
   DPI and choosing Restart now preserves the file-type overrides. Deferring
   that same restart gives a different result.
@@ -365,12 +365,12 @@ primary evidence was untested.
 
 - **Severity**: Low
 - **Category**: Orphaned
-- **Location**: `src/Preferences.h:90-117`, `src/Preferences.cpp:583-663`,
-  `:923-925`, `:1875-1887`, `:3453-3643`, `:3678-3747`
+- **Location**: `src/Preferences.h:90-117`;
+  `src/Preferences.cpp:583-663,923-925,1875-1887,3453-3643,3678-3747`
 - **Evidence**: Whole-tree searches for `associationlist`,
   `associationcommand`, `associationstatus` and the three `ID_ASSOCIATION_*`
   selectors show no widget construction or sender. All three pointers stay
-  null. Restore's call at `:3773` returns at the guard in `loadAssociations`;
+  null. Restore's call at `src/Preferences.cpp:3773` returns at the guard in `loadAssociations`;
   only the unconnected Apply/Reset handlers build row overrides. The
   extension-to-MIME scan feeds only this list.
 - **Impact**: Hundreds of lines suggest an editable list exists, including
@@ -388,8 +388,8 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Conflict
-- **Location**: `src/Preferences.cpp:1276-1283`, `:1394`, `:1693-1708`,
-  `:4718`, `:4739-4741`, `:5710-5721`; `src/Execution.cpp:535-557`
+- **Location**: `src/Preferences.cpp:1276-1283,1394,1693-1708,4718,4739-4741,5710-5721`;
+  `src/Execution.cpp:535-557`
 - **Evidence**: The checkbox writes `confirm_execute`, then the same
   handler overwrites it with `script_action == 1`. The checkbox is enabled
   for both Ask and Always run. Whole-tree checks show execution consults
@@ -410,7 +410,7 @@ primary evidence was untested.
 
 - **Severity**: Low
 - **Category**: Stale
-- **Location**: `src/Preferences.cpp:1399`, `:1443-1444`, `:4720`
+- **Location**: `src/Preferences.cpp:1399,1443-1444,4720`
 - **Evidence**: The checkbox reads `folderwarn` with a true default and
   writes `folder_warn`. A search of the entire baseline for both spellings
   finds no search-window reader of either key.
@@ -428,8 +428,7 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:1247-1249`, `:1454-1456`,
-  `:4722-4723`, `:5026-5027`, `:5231-5347`
+- **Location**: `src/Preferences.cpp:1247-1249,1454-1456,4722-4723,5026-5027,5231-5347`
 - **Evidence**: `oldstartdirmode` and `oldnewtabdirmode` are assigned only
   during construction. Apply calls `rememberPreferences`, which captures
   neither. Cancel restores both from those original values. Reopening the
@@ -449,12 +448,12 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:1410-1417`, `:5029-5030`,
-  `:5051-5054`, `:5663-5673`; `src/FileList.cpp:749`
+- **Location**: `src/Preferences.cpp:1410-1417,5029-5030,5051-5054,5663-5673`;
+  `src/FileList.cpp:749`
 - **Evidence**: On Linux the spinner's command writes `mount_timeout`
   and flushes the registry immediately. The snapshot and Cancel handlers
   cover the warning checkbox but not this value or spinner. Cancel itself
-  writes the registry again at `:5119`. The driver set the spinner to 93;
+  writes the registry again at `src/Preferences.cpp:5119`. The driver set the spinner to 93;
   `mount_timeout=93` remained on disk after Cancel.
 - **Impact**: A trial delay can remain effective in subsequent mount checks
   and future sessions even though the user declined the change.
@@ -469,11 +468,11 @@ primary evidence was untested.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Preferences.cpp:4565-4578`, `:4614-4626`,
-  `:4676-4768`, `:4839-4844`, `:4960-4964`, `:4985-5121`
+- **Location**: `src/Preferences.cpp:4565-4578,4614-4626,4676-4768,4839-4844,4960-4964,4985-5121`
 - **Evidence**: The handler changes the live registry, logs
-  `preferences-saved` at `:4733` and unconditionally calls `write` at
-  `:4768` before attempting to save the theme library. Failure there
+  `preferences-saved` at `src/Preferences.cpp:4733` and unconditionally
+  calls `write` at `src/Preferences.cpp:4768` before attempting to save
+  the theme library. Failure there
   returns with the dialog open. Cancel restores controls but does not
   reverse those persisted options. Only the final write is checked. With
   one tracked theme temporarily unavailable, changing copy verification,
@@ -495,8 +494,8 @@ primary evidence was untested.
 
 - **Severity**: Low
 - **Category**: Prune
-- **Location**: `src/Preferences.cpp:1733-1826`, `:2231`, `:4367-4383`,
-  `:4415-4440`; `src/Preferences.h:284`
+- **Location**: `src/Preferences.cpp:1733-1826,2231,4367-4383,4415-4440`;
+  `src/Preferences.h:284`
 - **Evidence**: Nine old visibility keys and nine absolute IDs are read,
   indexed directly into `colShown`, and used to populate the order list.
   `resetPaneColumns` then takes the actual panel layouts and rebuilds
@@ -517,9 +516,9 @@ primary evidence was untested.
 
 - **Severity**: Critical
 - **Category**: Conflict
-- **Location**: `src/Preferences.h:360-361`, `src/Preferences.cpp:907-909`,
-  `:3014`, `:4985-4992`, `:5218-5235`, `:5419`; `src/DialogBox.h:53-62`,
-  `src/DialogBox.cpp:20-24,167-180,201-213,491-493`
+- **Location**: `src/Preferences.h:360-361`;
+  `src/Preferences.cpp:907-909,3014,4985-4992,5218-5235,5419`;
+  `src/DialogBox.h:53-62`; `src/DialogBox.cpp:20-24,167-180,201-213,491-493`
 - **Evidence**: The Cancel button targets `PreferencesBox::ID_CANCEL`.
   Escape and window close dispatch **`DialogBox::ID_CANCEL`**, a different
   selector. The inherited nonvirtual handler just hides the dialog,
@@ -857,7 +856,7 @@ primary evidence was untested.
 - **Effort**: M
 - **Confidence**: High
 - **Verification**: Unverified
-- **Related**: S9-030; S0 `gcc-warnings-extra.txt:320-338`.
+- **Related**: S9-030; S0 `docs/audit/tools/gcc-warnings-extra.txt:320-338`.
 
 ### S9-033 - No owner releases the three live binding dictionaries
 
@@ -1025,9 +1024,10 @@ primary evidence was untested.
 - **Effort**: M
 - **Confidence**: High
 - **Verification**: Downgraded from High (rubber-duck; model identifier
-  unavailable). Distinct copies in the same second are unusual through
-  the busy-gated UI (`src/Preferences.cpp:2272-2276`). The live profile
-  is unaffected and the safety copy bypasses the normal retention limit.
+  unavailable). The UI disables the command during a backup, making
+  three copies in one second unusual (`src/Preferences.cpp:2272-2276`).
+  The live profile is unaffected. Creating the pre-restore safety copy
+  skips pruning for that operation only (`src/Preferences.cpp:2331-2334`).
 - **Related**: `tests/portable-profile-guard-regression.cpp:677-680` stops
   after three saves at keep=2, before reusing a pruned name.
 
@@ -1238,9 +1238,9 @@ primary evidence was untested.
   `pre-restore dirty=1 live=1 safety=0`. The test used `verify_copy` as
   a marker; real unflushed writes include the tree icon size and toolbar
   zoom (`src/DirPanel.cpp:5688-5694`, `src/XFileExplorer.cpp:506-512`).
-- **Impact**: A successful copy may contain older settings. In-memory
-  changes missing from the safety copy are not saved on the subsequent
-  restore restart.
+- **Impact**: A successful copy may contain older settings. Changes
+  already applied in memory but absent from the safety copy are lost
+  when Swordfish restarts after restore. These are not Preferences drafts.
 - **Suggested fix**: Commit already-applied registry changes and check
   the result before either copy, without accepting Preferences drafts.
   On failure, report it and do not prune or replace the live profile.
@@ -1639,7 +1639,7 @@ primary evidence was untested.
   sizes, fills all four lists and creates the preview. `execute` then
   creates the window, and the selector's `create` repeats all four
   queries and rebuilds. Each filter handler also repeats the same
-  four-step sequence (`:561-571,585-595,608-618,632-646,660-674`).
+  four-step sequence (`src/FontDialog.cpp:561-571,585-595,608-618,632-646,660-674`).
 - **Impact**: Eight synchronous font queries instead of four before
   interaction; more work on machines with large font collections. No
   timing threshold or measured latency is inferred.
@@ -1661,8 +1661,8 @@ primary evidence was untested.
   sends `ID_STYLE`. Whole-baseline searches for `ID_STYLE_TEXT` and
   `onCmdStyleText` find only the declarations, map entry and handler
   that returns 1. The header forward-declares the class immediately
-  before defining it. Comments at `:515,525,542,811` describe directory
-  navigation or a separator, not these font operations.
+  before defining it. Comments at `src/FontDialog.cpp:515,525,542,811`
+  describe directory navigation or a separator, not these font operations.
 - **Impact**: The interface suggests there is another way to set style
   that maintainers need to support or validate.
 - **Suggested fix**: Remove the unused selector, handler, map entry,
