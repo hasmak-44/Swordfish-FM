@@ -274,3 +274,42 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Confirmed by targeted g++ syntax-only probe
 - **Related**: `src/Places.h:4-5`; `src/icons.cpp:15-18`
+
+### S1-022 — Failed PNG decoding is treated as a successful icon load
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/icons.cpp:717-722` (`loadRedIcon`); `src/xfeutils.cpp:3193-3204` (`xf_loadiconfile`)
+- **Evidence**: Both functions call `FXPNGIcon::loadPixels`, which returns a success boolean, but discard that result. They continue to scale/create and return the non-null icon; `loadAppIcons` judges each icon load by whether the returned pointer is non-null.
+- **Impact**: If PNG decoding fails, the file can be treated as present, preventing the default-theme fallback and leaving a blank or invalid icon without the normal missing-icon status.
+- **Suggested fix**: Check the decode result and treat failure like a missing icon, including releasing the partial object.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `/usr/include/fox-1.6/FXPNGIcon.h:57` documents the boolean `loadPixels` result.
+
+### S1-023 — Custom bookmark icons are not reblended after theme changes
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/icons.cpp:496-505,814,1072`; `src/xfeutils.cpp:3193-3204`; `src/Places.cpp:1654-1656`
+- **Evidence**: `xf_rememberblend` ignores icons whenever `recordBlends` is false. `loadAppIcons` enables recording only for its own initial icon load and disables it before returning. `xf_loadiconfile` defaults to blending icons and is also used later to create custom bookmark icons; these icons are therefore blended with their then-current list background but are absent from the reblend registry. `XFileExplorer::applyTheme` changes the palette and calls `xf_reblendicons`, which can update only registered icons; its panel refresh does not reload the bookmark list.
+- **Impact**: After a live theme change, transparent custom bookmark icons can retain pixels blended for the old background and appear with a stale halo or patch.
+- **Suggested fix**: Reblend or reload persistent custom icons when applying a theme, while ensuring tracking does not retain pointers to destroyed icons.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/XFileExplorer.cpp:4245-4278,5574-5584`; `src/Places.cpp:1905-1910`
+
+### S1-024 — Device-symbol icon cache grows for every new theme color
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/icons.cpp:638-658` (`makeDeviceIcon`, `drawDeviceSymbol`)
+- **Evidence**: `drawDeviceSymbol` stores every generated icon in a function-static map keyed by symbol, size, and exact background color. No entry is removed or replaced. Theme application can change the background color used by sidebar device buttons, so each distinct theme color creates additional `FXIcon` objects retained for the process lifetime.
+- **Impact**: Repeatedly applying themes with different colors causes avoidable, cumulative memory growth.
+- **Suggested fix**: Bound the cache to the current palette or evict and destroy icons for superseded colors.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/Places.cpp:414`; `src/XFileExplorer.cpp:4245-4278`
