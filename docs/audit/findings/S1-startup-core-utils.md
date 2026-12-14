@@ -222,3 +222,16 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: None
+
+### S1-018 — Enabling logging after startup can write an orphan timing line
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/AppLogger.cpp:358,381`
+- **Evidence**: `appStartupFinish` sets `startupWritten = true` before checking whether application logging is enabled. If logging is Off, it clears the buffered startup block and returns. `appStartupMark` later treats `startupWritten` as evidence that the block was written and appends milestones directly when logging is enabled. Preferences changes the level immediately, so turning logging on before the first search window is opened writes `first-search-window-shown` to `startup.log` without its header or earlier timing steps.
+- **Impact**: `startup.log` can contain an isolated timing record that appears to belong to a startup block which was never recorded.
+- **Suggested fix**: Track whether a startup block was actually written separately from whether startup has finished, and suppress or correctly initialize later milestones when it was not.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/XFileExplorer.cpp:6682`; `src/Preferences.cpp:4588`
