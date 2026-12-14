@@ -6,12 +6,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 - **Active stage**: S1 (startup and core utilities), started 14 December 2026
   at 10:30 UTC on a 2-core machine.
-- **Resume point**: read `src/main.cpp` from the beginning. Form an initial
-  view of each source file before consulting `PROJECT-HISTORY.md` or the S0
-  leads in `tools/S0-summary.md`, `tools/gcc-warnings-extra.txt`,
-  `tools/cppcheck-filtered.txt`, `tools/clang-tidy-filtered.txt` and
-  `tools/gc-unused-functions.txt`.
-- **Open verification**: none (S0 produced leads, not findings).
+- **Resume point**: continue the detailed S1 review at `src/main.cpp:1`.
+  Initial source reads of all scoped files are complete. `StringList.cpp` and
+  `.h` were reviewed in detail; see finding S1-001.
+- **Open verification**: S1-001 is a Medium finding; no second review required.
 - **Last session**: 13 December 2026, S0 complete: builds, warnings,
   inventory, cppcheck, sanitizer test runs, clang-tidy, linker unused-function
   report.
@@ -66,4 +64,4 @@ After S19: agree an action plan with the user. No fixes before then.
 |---|---|---|---|---|---|---|
 | 2026-12-13 | Setup | laughing-spoon | claude-opus-5.5 | 20:18–20:33 | Protocol, stage plan | (this commit) |
 | 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37–21:50 | All S0 tooling; every runnable test passes on the baseline | `bc8552f8`–(this commit) |
-| 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–in progress | Stage started; source review not yet begun | pending |
+| 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–in progress | Initial read of scoped files; detailed StringList review and S1-001 | `26e561b1`–in progress |
