@@ -28,6 +28,26 @@ Audit only; no application, build, packaging or test changes.
   access, FOX commands and modal callbacks; neither the user's settings
   nor the installed themes were modified. The driver exited 0. Probe
   results are primary evidence, not rule 4 independent verification.
+- `src/KeyBindings.cpp` (1122 lines) and `src/KeyBindings.h` (80):
+  read in full. On Linux the editor and Restore have the same 74 keys
+  and fallback strings (28 global, 36 Swordfish, 10 Write). Compared
+  literal readers across the baseline and checked the variable-key
+  consumers too (`src/FileSearch.cpp:410-428,1595-1603,1951-1954`,
+  `src/XFileExplorer.cpp:909-927`). Checked the template separately;
+  the compiled fallback is not necessarily the effective default.
+- The isolated driver used the actual Preferences commands, binding lists
+  and modal key capture. After creating the Preferences owner before the
+  child dialog the run exited 0. UBSan repeated the already recorded
+  S8-015/016 drawing warnings at `src/moderncontrols.cpp:209-211,1957,1959`.
+  A row command on the first item did **not** trigger a header sort
+  (`row command=0 changed-sort=0`); header clicks have their own forwarder
+  at `src/IconList.cpp:2564-2568`. No separate shadowing failure found
+  for the local `data` and `message` strings (S0 GCC warnings 320-338).
+- Cross-stage note for consolidation: the default for Execute Command
+  in S5-001 is `Ctrl-E`, not `Ctrl-R` (Refresh). See
+  `src/XFileExplorer.cpp:2063-2067,2364-2368` and `swordfishrc.in:69,75`.
+  This does not change the S5 finding. S5-028 already covers shortcuts
+  that rely on toolbar registration.
 
 ## Findings
 
@@ -572,3 +592,221 @@ Audit only; no application, build, packaging or test changes.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S9-011, S9-012, S9-014.
+
+### S9-025 - The two sidebar shortcuts are edited under keys the sidebar never reads
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:4043-4049,4284-4285`;
+  `src/KeyBindings.cpp:235-241`; `src/DirPanel.cpp:1406-1438`
+- **Evidence**: Show places and Show tree use `dirpanel_places` and
+  `dirpanel_tree` in the editor and Restore. The two-tab sidebar registers
+  `dirpanel_first_tab` and `dirpanel_second_tab` instead. Whole-baseline
+  searches found no translation between these settings. The matching
+  fallbacks `Ctrl-F9` and `Ctrl-F10` hide the difference.
+- **Impact**: Editing or disabling either shortcut has no effect after
+  restart. Restore does not reset an override of the keys actually read.
+- **Suggested fix**: Use one pair of keys, migrate existing overrides with
+  defined precedence, and check the tab accelerators after reopening.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-034; `src/DirPanel.cpp:1413-1420` identifies the tab order.
+
+### S9-026 - Swordfish Write does not read the shortcuts saved for it
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/KeyBindings.cpp:113-125,228-251`; `src/main.cpp:388`;
+  `src/foxhacks.cpp:904-909,928-938,989`; `src/XFileWrite.cpp:232-234,269-279,314-341`;
+  `src/WriteWindow.cpp:809-825,864-874`; `src/xfedefs.h:289,299`
+- **Evidence**: Accept writes all three groups to the file manager's
+  `xfe` registry (`xferc`). Write uses `getApp()->reg()` with app name
+  `xfw` (`swordfishrc` defaults followed by `xfwrc`). Its other registry
+  uses `XFEAPPNAME`, here `"swordfish"`, and does not copy key bindings.
+  After assigning F13 to Save on the Write tab and accepting, fresh
+  registries using the two real app names gave `save disk xfe=F13 xfw=Ctrl-S`.
+- **Impact**: Restarting as prompted cannot apply that edit in Write.
+  The same split affects global shortcuts and the Restore button.
+- **Suggested fix**: Define a common binding source for both programs,
+  with explicit override/migration rules. Read it in Write before creating
+  menus. Keep unrelated per-application settings separate.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-027, S9-035; S12 should check the other `reg_xfe` reads.
+
+### S9-027 - The conflict checker treats file-manager Undo and Redo as Write-only
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:3929-3931,4176-4200`;
+  `src/KeyBindings.cpp:120-122,914-958,1026-1070`;
+  `src/XFileExplorer.cpp:2063-2067,2144-2154`
+- **Evidence**: Undo and Redo appear only in the Write dictionary. The
+  main window actually reads those same keys for **file operations**.
+  Swordfish-specific edits check only Global and Swordfish. The editor
+  accepted `edited refresh=Ctrl-Z result=1` while file Undo still had
+  Ctrl-Z. Both end up in the same accelerator table. Conversely the
+  defaults themselves give both Global `new_file` and Write `new` Ctrl-N,
+  a pairing the editor's global-vs-Write rule prohibits recreating.
+- **Impact**: An edit described as Write-only changes the file manager;
+  two distinct actions can claim one shortcut, or a legitimate pairing
+  in distinct windows can be refused.
+- **Suggested fix**: Describe bindings by the windows in which they are
+  registered. Put Undo/Redo in the shared model if intended to be shared;
+  detect conflicts where those contexts actually overlap.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-026, S9-030; history 3.149; `src/FileDialog.cpp:329-331`.
+
+### S9-028 - A cached key editor can silently reverse Restore default key bindings
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:3908-3915,4177-4188,4223-4228,4321-4339`;
+  `src/KeyBindings.cpp:160-205,224-251,1095-1121`
+- **Evidence**: Preferences allocates dictionaries only once and uses
+  `insert` each opening, which does not replace existing entries. Restore
+  updates the registry but not the dictionaries. With Save set to F13,
+  restoring defaults and postponing restart produced
+  `restore registry=Ctrl-S row=F13`. Accepting a change to another
+  shortcut rewrote every entry, including `save=F13`.
+- **Impact**: The next edit can undo the whole reset, or overwrite changes
+  made elsewhere since the first opening.
+- **Suggested fix**: Rebuild a fresh dictionary from the registry each
+  opening, snapshot that state and write only changed bindings.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-020, S9-029.
+
+### S9-029 - Escape or Close bypasses the key editor's rollback
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/KeyBindings.h:30-31`; `src/KeyBindings.cpp:29-30,224-254,269-297,854-856,1095-1121`;
+  `src/DialogBox.cpp:179,201-213,491-493`
+- **Evidence**: Only the derived Cancel selector restores the dictionary
+  snapshots and clears `changed`. Escape and window close instead target
+  the inherited Cancel selector. The reused editor then snapshots the
+  discarded values. After changing Open to F14 and pressing Escape:
+  `escaped registry=Ctrl-O row=F14`. Reopen and Accept without another
+  edit: `later accept open=F14 save=F13`. The actual Cancel button after
+  a trial change to Refresh gave `cancelled refresh=Ctrl-R`.
+- **Impact**: An apparently cancelled shortcut can become permanent.
+- **Suggested fix**: Handle both selectors via one rollback path and
+  initialize each edit session from committed values with `changed=false`.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-018, S9-028. This is the outer editor, not its
+  single-keystroke capture dialog.
+
+### S9-030 - Comparing binding labels accepts duplicate keys and rejects unchanged ones
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/KeyBindings.cpp:781-846,913-958,1025-1070`;
+  `src/xfeutils.cpp:270-309,368-370,675-677`;
+  `src/Preferences.cpp:3913-3923,4160-4162`
+- **Evidence**: All conflict loops use string equality including the row
+  being edited. Accepting Go up unchanged produced `conflict go_up`.
+  Pressing Backspace for Compare produced `edited compare=Back result=1`
+  despite Go up being `Backspace`. The actual parser yielded
+  `Back==Backspace 1`. Modifier order is also significant to the string
+  comparison but not the parser (`swordfishrc.in:41,107`).
+- **Impact**: A single physical shortcut can be assigned twice in the
+  same window. Merely accepting the current label reports a conflict.
+- **Suggested fix**: Compare parsed nonzero hotkeys, excluding the current
+  action. Treat an unchanged result as a no-op.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-027; `src/XFileExplorer.cpp:1766-1770,2477-2479`.
+
+### S9-031 - Both key-binding save paths prompt for restart without checking persistence
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/KeyBindings.cpp:250-263`; `src/Preferences.cpp:4332-4342`;
+  `src/foxhacks.cpp:979-985,1006-1029`
+- **Evidence**: Accept and Restore both discard the boolean result of
+  `reg().write()` and proceed to the same restart question. Accept also
+  clears `changed` and closes. Failures include a non-directory settings
+  location and a failed rename. In contrast, the theme editor checks the
+  result and restores the prior keys (`src/Preferences.cpp:2484-2499`).
+- **Impact**: A failed save can appear complete and the user can be
+  prompted to restart into the old bindings. A later flush may retry it.
+- **Suggested fix**: Share a checked commit path, restore the registry
+  snapshot on failure, preserve the draft and offer restart only on success.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-016, S8-002.
+
+### S9-032 - Nine list rebuilds duplicate sorting but edits leave the sort out of date
+
+- **Severity**: Low
+- **Category**: Simplify
+- **Location**: `src/KeyBindings.cpp:160-205,361-555,559-735,850-856,962-968,1074-1080`;
+  `src/IconList.cpp:2784-2798`
+- **Evidence**: Each of three columns in each of three lists has a
+  separate clear/format/append/sort loop. The three edit handlers change
+  the row text and dictionary without sorting. After sorting the Write
+  tab in ascending shortcut order and assigning F13, the next row was
+  still `after F13 next=Ctrl-Shift-U`.
+- **Impact**: The sort arrow can be wrong until the next rebuild. The
+  three copies of the conflict and edit flow also need parallel changes.
+- **Suggested fix**: Sort existing rows on a header change, share one
+  formatter and one edit handler parameterized by scope. Re-sort on a
+  key edit if needed, keeping selection by registry key.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-030; S0 `gcc-warnings-extra.txt:320-338`.
+
+### S9-033 - No owner releases the three live binding dictionaries
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/Preferences.h:348-351`; `src/Preferences.cpp:811-819,3908-3911,4026-4029,4177-4180,4223-4228`;
+  `src/KeyBindings.cpp:59-62,150-152,209-217`
+- **Evidence**: Preferences allocates three `FXStringDict` objects and
+  passes raw pointers to the child. That destructor deletes only its
+  three `_prev` dictionaries; the Preferences destructor releases icons
+  and timers only. Whole-tree reference checks find no other release.
+  These dictionaries are not FOX child widgets.
+- **Impact**: Bounded retention of three dictionaries per Preferences
+  instance that opened the editor, not a new leak on every opening.
+- **Suggested fix**: Give the edit session value-owned dictionaries and
+  limit the child dialog's lifetime to that session.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-028.
+
+### S9-034 - Old shortcut defaults are still shipped and migrated on every launch
+
+- **Severity**: Medium
+- **Category**: Stale
+- **Location**: `swordfishrc.in:51,57,72,79`; `src/XFileExplorer.cpp:909-926`;
+  `src/Preferences.cpp:3957-3959,3973-3975,4096-4098,4112-4114,4136-4138`
+- **Evidence**: The template retains Ctrl-Z and Ctrl-Y for Deselect All
+  and Synchronize Panels. The constructor intentionally remaps these to
+  Ctrl-Shift-A/Y before building menus. But this is not a one-time
+  migration: even a **new** explicit choice of e.g. Ctrl-F1 for One
+  panel is rewritten to Alt-Shift-1 on the next launch. Tree-wide searches
+  also find `full_file_list` and `clear_location` only in the template;
+  actual readers use `detailed_file_list` and `clear_address`.
+- **Impact**: An accepted binding can revert on the very restart requested
+  by the editor. The supplied customization examples include unused keys.
+- **Suggested fix**: Update the template and perform the old-default
+  migration once per existing profile, without rewriting later choices.
+  Derive Restore and editor defaults from the same action definitions.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: History 3.149-3.150; `tests/custom-actions-ui-regression.cpp:3241-3245,3704-3708`
+  exercises old values but not a later deliberate reassignment.
