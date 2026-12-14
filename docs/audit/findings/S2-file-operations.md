@@ -4,15 +4,15 @@ Baseline: `69b03c20`.
 
 ### S2-001 — Regular-file copies can write into special destinations
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/File.cpp:1225-1230,1352-1353,1903-1924`; `src/OverwriteBox.cpp:44-78`
 - **Evidence**: For a regular source, `copyrec` treats every non-directory destination as compatible and does not remove it. `copyfile` stages symlinks, but otherwise defaults `copy_intermediate` to `COPY_INTERMEDIATE_NEVER` and opens the destination with `O_WRONLY | O_CREAT | O_NOFOLLOW | O_TRUNC` without checking that it is a regular file. The overwrite dialog offers Replace for a destination identified as a special file.
-- **Impact**: Replacing a character or block device can write file bytes to the device; replacing a FIFO can block while opening it. This is especially dangerous when running with permissions to write to the special node.
+- **Impact**: After the user explicitly chooses Replace, writing to a character or block device can corrupt that device's data; opening a FIFO can block. The operation also requires existing permission to write to the destination node.
 - **Suggested fix**: Reject special-file destinations or safely replace the node itself; never pass them to the regular-file write path.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by independent rubber-duck reviewer; model identifier unavailable from task runtime: serious data-integrity hazard, but requires explicit Replace and existing permission, so Critical is not supported)
 
 ### S2-002 — Cross-filesystem directory copies can silently skip subtrees
 
@@ -24,7 +24,7 @@ Baseline: `69b03c20`.
 - **Suggested fix**: Track source directory identities as `(st_dev, st_ino)` pairs and compare those pairs when detecting recursion.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by independent rubber-duck reviewer; model identifier unavailable from task runtime)
 
 ### S2-003 — Copying a directory leaves an added owner-write permission
 
@@ -48,7 +48,7 @@ Baseline: `69b03c20`.
 - **Suggested fix**: Clear and check `errno` around enumeration, treat read/close failures as operation errors, and avoid returning success for a partial copy.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by independent rubber-duck reviewer; model identifier unavailable from task runtime)
 
 ### S2-005 — Symlink replacement deletes the old destination before creating the link
 
@@ -144,7 +144,7 @@ Baseline: `69b03c20`.
 - **Suggested fix**: Preserve atomic no-replace semantics on the fallback path, or fail safely and route the item through the normal conflict handling.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by independent rubber-duck reviewer; model identifier unavailable from task runtime)
 - **Related**: `PROJECT-HISTORY.md` §3.172 documents exclusive publication and normal conflict handling.
 
 ### S2-013 — Archive freshness checks miss same-size rewrites with restored mtime
@@ -169,7 +169,7 @@ Baseline: `69b03c20`.
 - **Suggested fix**: Catch thread-start failures, restore the archive state or remove the staging directory, and report the failure through the existing UI error path.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by independent rubber-duck reviewer; model identifier unavailable from task runtime)
 
 ### S2-015 — Cancellation does not stop archive publication or conflict handling
 
