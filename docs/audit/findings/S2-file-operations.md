@@ -97,3 +97,15 @@ Baseline: `69b03c20`.
 - **Effort**: S
 - **Confidence**: High
 - **Verification**: Unverified
+
+### S2-009 — Transfer request size is checked after serialization
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/Transfer.cpp:43-44,349-399,1208-1232`
+- **Evidence**: `TransferManager::start` creates and unlinks a temporary request file before calling `writeRequest`. `writeRequest` serializes every item and setting before checking the final file size against `maxRequestSize` (64 MiB).
+- **Impact**: A large selection can write substantially more than the configured request limit to an unlinked temporary file before it is rejected, potentially exhausting the temporary filesystem.
+- **Suggested fix**: Track the serialized size and reject before each write that would exceed the limit, or preflight the complete request size before writing it.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
