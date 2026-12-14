@@ -6465,6 +6465,24 @@ window layouts. All passed.
 - S4 is complete. Resume S5 at `src/XFileExplorer.cpp:1` in a fresh session;
   [STATUS.md](docs/audit/STATUS.md) is authoritative.
 
+### 3.191. Code audit S5: main window (14 December 2026)
+
+- Reviewed `src/XFileExplorer.cpp` (8,221 lines), `XFileExplorer.h`,
+  `DirHistBox.*` and `BookmarkDialog.*` against the `69b03c20` freeze. The
+  stage record is [S5-main-window.md](docs/audit/findings/S5-main-window.md).
+- Final: 28 findings, 1 High, 9 Medium, 18 Low. The High finding is that the
+  Run dialog history copy uses the source length as capacity, overflowing the
+  256-byte `RunHistory` rows for commands of 256 characters or more; an
+  independent rubber-duck review confirmed it. Other themes: toolbar start-up
+  null dereference, Back/Forward dropdown index mismatch, `;` accepted in
+  bookmark names, a never-called trash-size update handler and a blocking
+  automounter start. The S0 `MainToolBar::onCommand` null-object lead was a
+  false positive.
+- One tiny probe confirmed `FXPath::name("/")` is empty. No build, suite run,
+  application or test change. Generated Autotools and translation changes were
+  left unstaged. S5 is complete; resume S6 at `src/DirPanel.cpp:1`
+  ([STATUS.md](docs/audit/STATUS.md) is authoritative).
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
