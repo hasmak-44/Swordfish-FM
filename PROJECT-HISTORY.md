@@ -6483,6 +6483,25 @@ window layouts. All passed.
   left unstaged. S5 is complete; resume S6 at `src/DirPanel.cpp:1`
   ([STATUS.md](docs/audit/STATUS.md) is authoritative).
 
+### 3.192. Code audit S6: directory panel and tree (14 December 2026)
+
+- Reviewed `src/DirPanel.cpp` (6,737 lines), `DirPanel.h`, `src/DirList.cpp`
+  (2,951 lines) and `DirList.h` against the `69b03c20` freeze. The stage
+  record is [S6-tree.md](docs/audit/findings/S6-tree.md).
+- Final: 25 findings, 0 Critical, 4 High, 16 Medium, 5 Low. High: unquoted
+  shell path in Places/Devices New Window (S6-001), Restore passing its flag
+  as the byte count (S6-010), null dereference in the drag-hover timer
+  (S6-017) and Expand Tree following symlink cycles without limit (S6-025).
+- An independent rubber-duck review confirmed four, downgraded three to
+  Medium and disputed the drafted Critical (S6-016): collapse notifications
+  never reach `DirList::onCollapsed`, so the freed-cache use-after-free direct-call probes reproduced is dormant (now Low). A second probe through
+  a real `DirPanel` confirmed no fault in the application path.
+- Probes used a clean ASan build of the frozen source in `/tmp`; no suite
+  rerun and no application, test, build or packaging change. Generated
+  Autotools and translation changes were left unstaged. S6 is complete;
+  resume S7 at `src/IconList.cpp:1` ([STATUS.md](docs/audit/STATUS.md) is
+  authoritative).
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

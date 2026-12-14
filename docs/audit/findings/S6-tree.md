@@ -18,6 +18,22 @@ Audit only: no application, test, build or packaging changes.
   `-O0 -g1 -fsanitize=address -fno-omit-frame-pointer`, built with
   `make -j2 -C src swordfish`, and used for isolated probes. No compiler
   warnings/errors; no regression suite rerun or worktree build changes.
+- Probes were focused callback/helper runs, not end-to-end GUI drives:
+  URI decoding, mount-dictionary removal (64 keys, 52 removed, 12 left),
+  popup retention, panel destruction, empty-folder refresh, null hover timer,
+  symlink-cycle growth (2^depth nodes) and collapse through a real
+  `DirPanel`. Direct `onCollapsed` calls were later found unreachable
+  (S6-016).
+- Independent review (rubber-duck subagent, model identifier unavailable)
+  covered S6-001, 008, 009, 010, 016, 017, 024 and 025: confirmed 001, 010,
+  017, 025; downgraded 008, 009, 024 to Medium; downgraded 016 from Critical
+  to Low.
+- **Final totals: 25 findings: 0 Critical, 4 High (001, 010, 017, 025),
+  16 Medium, 5 Low.**
+- Unconfirmed leads, not findings: sidebar item freed while a modal
+  navigation error dialog is open (`DirPanel.cpp:1200`), retained tree state
+  discarded when readdir order changes, DND icon not restored, per-item DND
+  cancel leaks.
 
 ## Findings
 
@@ -41,7 +57,12 @@ Audit only: no application, test, build or packaging changes.
   interpolate a filesystem path into shell syntax.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by independent reviewer, model identifier
+  unavailable). Reachable from the sidebar menu (`1240`) and legacy menus
+  (`3127`, `3184`). Trigger: an attacker-influenced place or mount path (for
+  example a removable disk's label, decoded from `/proc/mounts` by
+  `getmntent`, `Places.cpp:1384`) plus the user choosing New Window; High,
+  not Critical, because of that user action.
 - **Related**: S17 root-mode review.
 
 ### S6-002 - Explicit panel destruction deletes the status label twice
@@ -61,7 +82,9 @@ Audit only: no application, test, build or packaging changes.
   owned resources, and remove all panel timeouts before destruction.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Unverified (runtime reproduced: deleting an initialized
+  panel in the isolated ASan build reported `heap-use-after-free` at
+  `DirPanel.cpp:1535`, freed by `FXComposite::~FXComposite` from `1553`).
 - **Related**: S4-002; S5 main-window teardown review.
 
 ### S6-003 - A 250 ms sidebar refresh synchronously probes every bookmark
@@ -106,7 +129,10 @@ Audit only: no application, test, build or packaging changes.
   or reuse one owned set of menus.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Unverified (runtime counted: with the real
+  `appendTreeIconSizeMenu` and a stack main menu destroyed each pass, the
+  application's window count went 50, 54, 58, 62: four retained windows per
+  popup).
 - **Related**: S0 popup ownership leads; S18 repeated popup implementations.
 
 ### S6-005 - Cancelling Create Archive leaves the process working directory changed
@@ -170,7 +196,7 @@ Audit only: no application, test, build or packaging changes.
 
 ### S6-008 - Headerless tree Paste inherits a stale Cut operation
 
-- **Severity**: High
+- **Severity**: Medium (initially High; downgraded after review)
 - **Category**: Broken
 - **Location**: `src/DirPanel.cpp:3887` (`onCmdPaste`)
 - **Evidence**: The accepted headerless-GNOME fallback adds the first path but
@@ -180,20 +206,25 @@ Audit only: no application, test, build or packaging changes.
 - **Impact**: A headerless list can move files after an earlier Cut when a
   copy was intended. The non-transfer-type case can redispatch Paste, although
   the normal Copy Path update state disables the menu. S6-006 can itself
-  produce headerless data; this is not limited to hostile external input.
+  produce headerless data only for another Swordfish process; the stale value
+  matters only when another process owns the clipboard (when Swordfish owns
+  it, `clipboard_type` is current). With the default `ask_before_copy=true`
+  (`4056`, `4249`) a confirmation dialog appears first.
 - **Suggested fix**: Parse into a local operation with a validated header or
   an explicit Copy default; dispatch only a validated transfer selector.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by independent reviewer, model identifier
+  unavailable: High to Medium; narrow cross-process trigger and default
+  confirmation dialog).
 - **Related**: S4-004; S6-006; S17.
 
 ### S6-009 - Tree Trash moves the payload even if its restore metadata failed
 
-- **Severity**: High
+- **Severity**: Medium (initially High; downgraded after review)
 - **Category**: Broken
-- **Location**: `src/DirPanel.cpp:4968`, `src/DirPanel.cpp:5000`
-  (`onCmdDirTrash`)
+- **Location**: `src/DirPanel.cpp:4963`, `src/DirPanel.cpp:4998`
+  (`onCmdDirTrash`; `fmove` follows at `4966`, `5001`)
 - **Evidence**: Both branches ignore the return from `xf_create_trashinfo`
   and immediately call `fmove`. The shared writer can return an error creating
   the sidecar and does not check writes or close (`src/xfeutils.cpp:825`).
@@ -207,7 +238,9 @@ Audit only: no application, test, build or packaging changes.
   move. Share the transactional path with the other Trash entry points.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by independent reviewer, model identifier
+  unavailable: High to Medium; failure-path only, and the folder still reaches
+  Trash so it can be recovered by hand).
 - **Related**: S4-010; S3-013; S17.
 
 ### S6-010 - Tree Restore passes its restore flag as the source byte count
@@ -228,7 +261,9 @@ Audit only: no application, test, build or packaging changes.
   restore entry point to prevent a boolean binding to a byte count.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by independent reviewer, model identifier
+  unavailable). Common trigger: a folder recreated at the original path, such
+  as a configuration directory.
 - **Related**: S4-011; S17.
 
 ### S6-011 - A previous Copy Path keeps tree Paste disabled for another owner
@@ -333,9 +368,9 @@ Audit only: no application, test, build or packaging changes.
 - **Verification**: Unverified
 - **Related**: S0 sanitizer lead; S18 type/ownership cleanup.
 
-### S6-016 - Collapsing a populated tree node leaves a freed child cache
+### S6-016 - The dormant collapse handler leaves a freed child cache
 
-- **Severity**: Critical
+- **Severity**: Low (initially drafted as Critical; downgraded after review)
 - **Category**: Stability
 - **Location**: `src/DirList.cpp:1551`, `src/DirList.cpp:1925`,
   `src/DirList.cpp:1980` (`collapseDirTree`, `rescaleItems`, `listChildItems`)
@@ -347,15 +382,27 @@ Audit only: no application, test, build or packaging changes.
   `heap-use-after-free` at `DirList.cpp:2041` on re-expansion and at
   `DirList.cpp:1925` on zoom, immediately after
   `after-collapse-child=(none)`.
-- **Impact**: Collapsing a populated directory followed by re-expansion or a
-  tree icon-size/zoom change can crash the application in a normal tree
-  workflow.
-- **Suggested fix**: Keep the filesystem child cache and FOX item ownership
-  synchronized: clear the parent cache when deleting its children, and
-  invalidate any other borrowed pointers to deleted descendants.
+  **Reachability correction**: those probes called `onCollapsed` directly.
+  In the application, `FXTreeList::collapseTree(item, true)` notifies the
+  tree's target, `DirPanel`, which maps only `SEL_EXPANDED` for
+  `ID_FILELIST` (`DirPanel.cpp:594`) and forwards that to `DirList`
+  (`1621`, `1655`); no `SEL_COLLAPSED` is forwarded. `collapseDirTree` has no
+  other caller, and Expand/Collapse Tree use the non-virtual FOX
+  `collapseTree` (`DirPanel.cpp:3312`, `3344`, `3360`). A second probe through
+  a real `DirPanel` (`expandTree`, `collapseTree(item, true)`, `expandTree`,
+  `setIconSize(24)`) kept the child (`after-collapse-child=empty`) and
+  completed with no sanitizer report.
+- **Impact**: None in the current build: the handler is never reached.
+  The memory-saving collapse design is dead, and it would become a
+  use-after-free on re-expansion or zoom as soon as collapse forwarding is
+  added.
+- **Suggested fix**: Remove the dead handler and `collapseDirTree`, or clear
+  the parent cache when deleting its children before wiring them up.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (runtime reproduced; independent review pending)
+- **Verification**: Downgraded (by independent reviewer, model identifier
+  unavailable: collapse notification never reaches `DirList::onCollapsed`;
+  Critical to Low). Auditor's second probe through the real panel agrees.
 - **Related**: S0 missed by the existing expansion-only regressions; S16.
 
 ### S6-017 - Drag-hover timeout dereferences an absent row
@@ -376,8 +423,13 @@ Audit only: no application, test, build or packaging changes.
   the expansion timer when no eligible directory remains.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (runtime reproduced; independent review pending)
-- **Related**: S6-016 item lifetime; S16 missing hover/refresh coverage.
+- **Verification**: Confirmed (by independent reviewer, model identifier
+  unavailable). Narrowed trigger: the timer fires only when the pointer is held
+  still over a row for 500 ms and the tree changes during that hover (for
+  example a refresh removes the hovered folder or rows above it); every
+  motion, leave and drop cancels the timer (`547`, `524`, `666`). Not
+  reproduced end-to-end.
+- **Related**: S6-016 (dormant); S16 missing hover/refresh coverage.
 
 ### S6-018 - A previously empty collapsed folder never regains its expand marker
 
@@ -398,7 +450,9 @@ Audit only: no application, test, build or packaging changes.
   current; mark it expandable/unknown when its metadata changes.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (runtime reproduced)
+- **Verification**: Unverified (runtime reproduced). Note: the probe collapsed
+  via `onCollapsed` (see S6-016), but the defect depends only on the reused
+  item keeping `HASITEMS` cleared, not on children being deleted.
 - **Related**: S16 empty-to-populated tree regression gap.
 
 ### S6-019 - Removing mount dictionary entries during iteration skips stale keys
@@ -514,7 +568,7 @@ Audit only: no application, test, build or packaging changes.
 
 ### S6-024 - Renaming a top-level trashed folder discards its restore metadata
 
-- **Severity**: High
+- **Severity**: Medium (initially High; downgraded after review)
 - **Category**: Broken
 - **Location**: `src/DirPanel.cpp:4452` (`onCmdDirMan`, Rename branch)
 - **Evidence**: Tree Rename is offered in Trash and its update handler does
@@ -529,16 +583,23 @@ Audit only: no application, test, build or packaging changes.
   original path.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by independent reviewer, model identifier
+  unavailable: High to Medium; renaming items inside Trash is an uncommon
+  workflow and the folder stays in Trash). Reviewer also noted that
+  `onCmdDirMan` itself calls `xf_cleanuptrashinfo(source)` after a successful
+  Trash rename (`4454-4460`), in addition to `File::rename`
+  (`File.cpp:2272`); removing the sidecar is deliberate, the defect is that it
+  is never moved to the new name.
 - **Related**: S4-023; S17.
 
 ### S6-025 - Expand Tree follows symlink cycles with no visited-set or limit
 
 - **Severity**: High
 - **Category**: Stability
-- **Location**: `src/DirPanel.cpp:3301`, `src/DirPanel.cpp:3329`, `src/DirPanel.cpp:3367`
-  (`exploreUp`, `exploreDown`, `onExpandTree`); `src/DirList.cpp:2022-2029`
-  (`listChildItems` symlink handling)
+- **Location**: `src/DirPanel.cpp:3302`, `src/DirPanel.cpp:3329`, `src/DirPanel.cpp:3376`
+  (`exploreUp`, `exploreDown`, `onExpandTree`); `src/DirList.cpp:2022-2032`,
+  `2069-2073` (`listChildItems` symlink and folder-flag handling);
+  `src/DirList.h:64` (new items default to `HASITEMS`)
 - **Evidence**: Expand Tree recursively expands every child on the GUI thread
   with only a wait cursor. `listChildItems` follows a folder symlink to its
   target and lists it as a folder. Nothing records visited devices/inodes or
@@ -546,14 +607,20 @@ Audit only: no application, test, build or packaging changes.
   containing two symlinks to `.` (`a -> .`, `b -> .`), manually expanded
   breadth-first, gave `depth=1..10 nodes=2,4,8,16,32,64,128,256,512,1024`.
   `onExpandTree` on the same folder had not returned after 12 s (timeout; no
-  crash). Growth is exponential until the kernel's symlink-resolution limit.
-- **Impact**: Expand Tree on a folder containing self-referencing or mutually
-  referencing links freezes the whole application and exhausts memory.
+  crash). The walk is bounded only by the kernel's limit of about 40 link
+  traversals per path (`xf_stat` then fails, `2029-2031`), which is
+  effectively unbounded with two or more cyclic links, or one link to a large
+  ancestor (for example a Wine `dosdevices/z: -> /`). A single `a -> .` link
+  is linear and finishes. `exploreUp`/`exploreDown` also call each other per
+  node, so stack depth grows with nodes visited (not verified).
+- **Impact**: Expand Tree on a folder whose subtree contains such links
+  freezes the whole application and exhausts memory.
   Reachable only through the explicit Expand Tree command.
 - **Suggested fix**: Track visited `st_dev/st_ino` pairs (or skip symlinked
-  folders) in the recursive expand, cap depth, and make the walk cancellable
-  or incremental.
+  folders), cap depth, and make the walk an explicit-worklist, cancellable or
+  incremental operation.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by independent reviewer, model identifier
+  unavailable).
 - **Related**: S6-016 (expand/collapse model); S18 synchronous GUI-thread work.
