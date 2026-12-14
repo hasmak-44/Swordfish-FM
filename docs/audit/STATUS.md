@@ -6,9 +6,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 - **Active stage**: S2 (file operations core), started 14 December 2026
   at 11:11 UTC on a 2-core machine.
-- **Resume point**: continue the detailed S2 review at `src/OverwriteBox.cpp:1`.
+- **Resume point**: continue the detailed S2 review at `src/ExtractProgress.cpp:1`.
   `File.cpp`/`.h`, `Transfer.cpp`/`.h`, `FileDict.cpp`/`.h`, and
-  `Execution.cpp`/`.h` were reviewed in detail; see S2-001–S2-010.
+  `Execution.cpp`/`.h` and `OverwriteBox.cpp`/`.h` were reviewed in detail;
+  see S2-001–S2-010.
 - **Open verification**: S1 is closed. S2-001 (Critical) and S2-002/S2-004
   (High) require independent second review at stage end.
 - **Last session**: 13 December 2026, S0 complete: builds, warnings,
@@ -66,4 +67,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-13 | Setup | laughing-spoon | claude-opus-5.5 | 20:18–20:33 | Protocol, stage plan | (this commit) |
 | 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37–21:50 | All S0 tooling; every runnable test passes on the baseline | `bc8552f8`–(this commit) |
 | 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–11:11 | Detailed review of all scoped files; S1-001–S1-026; independent second review of the four initially High findings (three retained High, S1-013 downgraded to Medium) | `26e561b1`–(this commit) |
-| 2026-12-14 | S2 | Codespace (2-core) | — | 11:11–in progress | Detailed review of `File.cpp`/`.h`, `Transfer.cpp`/`.h`, `FileDict.cpp`/`.h`, and `Execution.cpp`/`.h`; S2-001–S2-010; resume at `src/OverwriteBox.cpp:1` | (in progress) |
+| 2026-12-14 | S2 | Codespace (2-core) | — | 11:11–in progress | Detailed review of `File.cpp`/`.h`, `Transfer.cpp`/`.h`, `FileDict.cpp`/`.h`, `Execution.cpp`/`.h`, and `OverwriteBox.cpp`/`.h`; S2-001–S2-010; resume at `src/ExtractProgress.cpp:1` | (in progress) |
