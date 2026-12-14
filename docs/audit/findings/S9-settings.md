@@ -5,7 +5,8 @@ Audit only; no application, build, packaging or test changes.
 
 ## Coverage
 
-- `src/Preferences.cpp` (6106 lines): top-to-bottom read, selector and
+- `src/Preferences.cpp` (6106 lines) and `src/Preferences.h` (537):
+  top-to-bottom read, selector and
   registry comparisons, main-window, panel, execution and theme call sites.
   The main window constructs this dialog lazily and **reuses** it for both
   Preferences and System Integration (`src/XFileExplorer.cpp:6302-6320`).
@@ -20,6 +21,13 @@ Audit only; no application, build, packaging or test changes.
   No separate failure proved from shadowing. The duplicated column setup,
   unused association editor and interleaved persistence below are more
   concrete simplification targets than the scores alone.
+- Focused check: linked a temporary driver against the S7 ASan/UBSan
+  objects after verifying the tracked C/C++ inputs against `69b03c20`.
+  FOX 1.6.57, private Xvfb, disposable home/config/data and copies of
+  synthetic user themes in `/tmp`. Used the regression fixture's friend
+  access, FOX commands and modal callbacks; neither the user's settings
+  nor the installed themes were modified. The driver exited 0. Probe
+  results are primary evidence, not rule 4 independent verification.
 
 ## Findings
 
@@ -36,6 +44,11 @@ Audit only; no application, build, packaging or test changes.
   the fixed `NUM_DEFAULT_THEMES` (26). That file therefore has no entry
   in `savedFiles`; the removal loop rechecks its name, then **unlinks it**.
   OK and Apply both run the save even with no changes to Appearance.
+  With only Porcelain Blue omitted from the test installation and two
+  valid user themes, the driver printed `incomplete first-row=25 boundary=26`,
+  `before-apply first=1 second=1 alpha-preserved=1` and
+  `after-apply first=0 second=1 alpha-preserved=0`. With all bundled
+  themes back, a fresh dialog reported `full first-row=-1 second-row=26`.
 - **Impact**: An incomplete installation can silently delete real user
   themes without a Remove command. The corresponding skipped legacy
   rows can also be lost when the `THEMES` section is cleared.
@@ -59,6 +72,8 @@ Audit only; no application, build, packaging or test changes.
   `#RRGGBBAA`; the writer calls `themeColorText` without `alpha=true`,
   producing `#RRGGBB`. Comments and unrecognized fields are also dropped.
   One unreadable asset in any saved theme aborts the whole Preferences save.
+  The surviving file in S9-001 lost the alpha from `base=#11223344` on
+  Apply; the reloaded base was `#112233`.
 - **Impact**: Changing a general option can modify the contents of every
   theme in the library, discard alpha and incur synchronous image I/O
   even when the user never opened Appearance.
@@ -102,6 +117,8 @@ Audit only; no application, build, packaging or test changes.
   the row and sets the preceding row current without notifying the selection
   handler or replacing `currTheme`. Apply checks the names only to rebase
   the asset folder, not before writing and applying `currTheme`.
+  Probe: `remove row=Warm Parchment pending=S9 B`, then
+  `remove-apply active-base=#112233 file=0`.
 - **Impact**: Select an inactive custom theme, remove it, then Apply.
   The list shows a different theme but the removed one's appearance can
   be activated. If the preceding row is custom its presence also causes
@@ -142,7 +159,9 @@ Audit only; no application, build, packaging or test changes.
   preferred `theme.swordfish-theme` path needs only a successful `lstat`
   and a negative link test. A named pipe satisfies both. `loadThemeFile`
   opens it for reading with ordinary blocking `fopen` in the constructor,
-  before the dialog can process events.
+  before the dialog can process events. In a private library with a FIFO
+  at that name, a writer delayed by 800 ms connected to the reader; the
+  constructor returned after 816-819 ms, only once the writer closed.
 - **Impact**: A special entry in a copied theme folder can hang the GUI
   even when opening System Integration, without selecting that theme.
 - **Suggested fix**: Require a regular file for the canonical path and
@@ -161,7 +180,8 @@ Audit only; no application, build, packaging or test changes.
 - **Evidence**: Whole-baseline `git grep` for `ID_BROWSE_FILECOMP` finds
   the button, the `onCmdBrowse` switch arm and `src/Preferences.h:372`,
   but no message-map entry. The surrounding program buttons each map
-  their `SEL_COMMAND` explicitly.
+  their `SEL_COMMAND` explicitly. Dispatch through the real dialog
+  returned `comparator handled=0`.
 - **Impact**: The file/folder comparator's Select file button cannot open
   the picker. Typing a command still works.
 - **Suggested fix**: Map that selector to `onCmdBrowse` and exercise the
@@ -201,7 +221,8 @@ Audit only; no application, build, packaging or test changes.
   editable controls with defaults. Apply then deletes the program keys
   **instead of** reading those fields; terminal saving is gated too.
   `rememberPreferences` clears the flag and treats the displayed values
-  as the new baseline.
+  as the new baseline. After confirming Restore, changing the text editor
+  and applying, the driver observed `editor=S9-test-editor stored-editor=(absent)`.
 - **Impact**: Restore, choose a different text editor and click Apply.
   The dialog can still display that editor while no override was saved.
   A subsequent unchanged OK does not correct it.
@@ -266,7 +287,8 @@ Audit only; no application, build, packaging or test changes.
   handler overwrites it with `script_action == 1`. The checkbox is enabled
   for both Ask and Always run. Whole-tree checks show execution consults
   `script_action`, not this checkbox; only Preferences reads the legacy
-  `confirm_execute` and `no_script` options.
+  `confirm_execute` and `no_script` options. With Ask selected, the
+  driver observed `check=0 stored=1` after Apply.
 - **Impact**: Unchecking the box while Ask is selected has no effect;
   checking it while Always run is selected does not enable a prompt.
 - **Suggested fix**: Present one script choice, deriving any compatibility
@@ -305,6 +327,8 @@ Audit only; no application, build, packaging or test changes.
   during construction. Apply calls `rememberPreferences`, which captures
   neither. Cancel restores both from those original values. Reopening the
   cached dialog does not reread them; acceptance writes both unconditionally.
+  Probe: `applied start=1 newtab=2`, `after-cancel start=0 newtab=0`,
+  `reapply start=0 newtab=0` (enum values in `src/xfeutils.h:95-106`).
 - **Impact**: Apply a new directory choice, Cancel, reopen, then accept
   another option. The original directory choice replaces the applied one.
 - **Suggested fix**: Snapshot both modes with the other settings on every
@@ -323,7 +347,8 @@ Audit only; no application, build, packaging or test changes.
 - **Evidence**: On Linux the spinner's command writes `mount_timeout`
   and flushes the registry immediately. The snapshot and Cancel handlers
   cover the warning checkbox but not this value or spinner. Cancel itself
-  writes the registry again at `:5119`.
+  writes the registry again at `:5119`. The driver set the spinner to 93;
+  `mount_timeout=93` remained on disk after Cancel.
 - **Impact**: A trial delay can remain effective in subsequent mount checks
   and future sessions even though the user declined the change.
 - **Suggested fix**: Keep a pointer to the spinner, save only on Apply/OK
@@ -343,7 +368,10 @@ Audit only; no application, build, packaging or test changes.
   `preferences-saved` at `:4733` and unconditionally calls `write` at
   `:4768` before attempting to save the theme library. Failure there
   returns with the dialog open. Cancel restores controls but does not
-  reverse those persisted options. Only the final write is checked.
+  reverse those persisted options. Only the final write is checked. With
+  one tracked theme temporarily unavailable, changing copy verification,
+  applying, acknowledging the save error and cancelling produced
+  `failed-apply-cancel verify=0 on-disk=1` on a fresh read of `xferc`.
 - **Impact**: For example, a missing theme asset can produce a failed
   Apply while a changed verification or deletion preference remains saved.
   Retrying can also repeat expensive full-profile writes.
@@ -377,3 +405,170 @@ Audit only; no application, build, packaging or test changes.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S3-030; S0 `PreferencesBox` constructor complexity 110.
+
+### S9-018 - Escape or window close leaves a theme deletion pending for a later Apply
+
+- **Severity**: Critical
+- **Category**: Conflict
+- **Location**: `src/Preferences.h:360-361`, `src/Preferences.cpp:907-909`,
+  `:3014`, `:4985-4992`, `:5218-5235`, `:5419`; `src/DialogBox.h:53-62`,
+  `src/DialogBox.cpp:20-24,167-180,201-213,491-493`
+- **Evidence**: The Cancel button targets `PreferencesBox::ID_CANCEL`.
+  Escape and window close dispatch **`DialogBox::ID_CANCEL`**, a different
+  selector. The inherited nonvirtual handler just hides the dialog.
+  `onCmdCancel` in Preferences never restores the theme vector. Reopening
+  snapshots the reduced vector. In a complete installation the driver
+  selected a synthetic custom theme, clicked Remove, then dispatched Escape:
+  `remove-escape on-disk=1`, `remove-reopen row=-1 on-disk=1`.
+  Changing just the copy suffix and applying then produced
+  `remove-unrelated-apply on-disk=0`. A separate suffix edit reverted
+  via the Cancel button but survived both `SEL_CLOSE` and Escape.
+- **Impact**: Dismissing Preferences without accepting can cause permanent
+  removal of a previously saved theme during a later unrelated save. Even
+  the next Cancel now restores the wrong baseline.
+- **Suggested fix**: Route the inherited cancel selector to the same
+  rollback as the button. Test all three dismissal routes followed by
+  reopen and Apply, including explicitly saved editor changes which must
+  survive cancellation.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-001, S9-014; `docs/manual/index.html:675-677`;
+  `tests/theme-workflow-regression.cpp:1793,1803` calls the derived handler directly.
+
+### S9-019 - An immediate restart can undo Restore tabs on startup
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:4768,4825,4835,4868,4946-4960`;
+  `src/XFileExplorer.cpp:3365-3375,3421,5194-5199`
+- **Evidence**: The last unconditional early flush precedes `restore_tabs`.
+  If neither the address mode nor DPI changes, the new value may still
+  be in memory when Restart dispatches. `saveConfig(true)` rereads
+  `restore_tabs` from disk, overwrites the live choice and saves it.
+  With a saved 0, the driver enabled restore and toggled smooth scrolling.
+  At the restart prompt it exercised the restart flag and `saveConfig(true)`
+  without starting another process: `at-restart restore-tabs=1`,
+  `after-saveConfig restore-tabs=0`.
+- **Impact**: The immediate restart still restores the current session
+  because `restarting` is true, masking the wrong choice for the next launch.
+- **Suggested fix**: Commit all Preferences changes before requesting
+  restart and avoid replacing a just-committed local preference with a
+  separate stale read.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-010, S9-016; `src/XFileExplorer.cpp:4066-4073`.
+
+### S9-020 - A cached dialog can overwrite newly synchronized preferences
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Preferences.cpp:1368,1428,4706,4714,5218,5252-5266,5291-5294`;
+  `src/foxhacks.cpp:83-99,176-208,780`; `src/XFileExplorer.cpp:4604-4625,6312-6319`
+- **Evidence**: The portable watcher merges changed preferences into
+  the live registry. Not all controls reread it when reopening: e.g.
+  verification and delete confirmation are initialized in the constructor,
+  snapshotted from widgets and always written on Apply. In contrast,
+  backup settings are reloaded. With a registry update between opens,
+  the driver observed `refreshed registry verify=1 shown=0` followed by
+  `reapply verify=0`. The probe exercised the post-merge state directly,
+  not a second process.
+- **Impact**: Applying unrelated changes in an older window can silently
+  undo another window's settings, including whether to verify copies.
+- **Suggested fix**: Refresh the edit model from committed state on
+  entry, track fields the user actually changed and merge only those.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: History 3.137; S8-001; `src/File.cpp:1183`.
+
+### S9-021 - Reopening after an empty search shows a page with no matching category
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/Preferences.cpp:706-712,751-788,802-808,5225-5226`
+- **Evidence**: For no matches, `onFilter` hides all category buttons
+  and the pages. `show` reapplies the retained query, then `execute`
+  calls `selectCategory` unconditionally, showing the pages and resetting
+  the title. Probe: `filter before-close shown=0`, then
+  `filter reopened shown=1 query=no-such-setting-here`.
+- **Impact**: The reopened dialog has an apparently matching page but
+  no visible category button until the filter is edited.
+- **Suggested fix**: Let `onFilter` make the final selection decision.
+  Skip recursive label collection for empty queries.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `tests/theme-workflow-regression.cpp:1099-1103` clears the
+  filter before closing.
+
+### S9-022 - Theme writer can report success for a library file its reader rejects
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/Preferences.cpp:182-189,207-219,270,5393-5403`;
+  `src/Theme.cpp:247-255,272`; `src/ColorTools.cpp:553-563,647-669`
+- **Evidence**: Theme palettes can be saved individually in the draft.
+  The decoder permits 32768 bytes **per** palette or gradient. All entries
+  are escaped and written on **one** `theme_details` line with no aggregate
+  check. The file reader rejects any line longer than 65536 bytes. With
+  three generated 900-colour palettes in the editor's entry format the
+  driver reported `palette value=25089 encoded=96901 decoded=1`,
+  `palette library-save=1`, then `palette fresh-index=-1`. This used the
+  library save directly, not a registry round trip.
+- **Impact**: A successful library save or export can produce an unusable
+  theme. Overwriting a tracked file replaces the last readable version.
+  The data is still in the file, but recovery requires manual intervention.
+- **Suggested fix**: Share validation of the serialized representation
+  across save/export/load. Reject unrepresentable drafts before replacing
+  any file or support a compatible bounded multiline representation.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-003; S10 palette and gradient editing; history 3.82.
+
+### S9-023 - An unavailable translation or failed language save looks like a user choice
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/Preferences.cpp:3235-3273,4603-4610`;
+  `src/xfeutils.cpp:1531-1572`
+- **Evidence**: If the saved language is absent from the discovered
+  catalogues, `current` remains 0 (System default), while `oldlanguage`
+  retains the saved code. Apply sees a difference and asks
+  `xf_writelanguage` to unlink the language file, even without a user
+  selection. That void helper checks neither deletion nor write/close
+  success; Preferences logs the change and advances `oldlanguage` regardless.
+- **Impact**: Temporarily missing translations can clear a preference on
+  an unrelated save. A failed save can prompt a restart for a change
+  that never reached disk.
+- **Suggested fix**: Represent the unavailable saved code explicitly,
+  persist only intentional changes and report failure before updating
+  the snapshot or requesting restart.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/xfeutils.cpp:1601`.
+
+### S9-024 - Obsolete selectors, data targets and test access obscure the live controls
+
+- **Severity**: Low
+- **Category**: Prune
+- **Location**: `src/Preferences.h:93-94,120,230-235,244,412`;
+  `src/Preferences.cpp:1249,1456,1704,5026-5027,5269,5725-5755`
+- **Evidence**: Baseline-wide symbol searches find `ID_SHOW_PATHLINK`,
+  `associationapply`, `associationreset` and `ProgramSettingsSmokeTest`
+  only in this header. `old_script_action` is assigned but not read;
+  rollback uses `script_action_prev`. `startdirtarget` and `newtabdirtarget`
+  are connected but never targeted: the radio buttons use the dialog's
+  command and update handlers instead. The other regression friends have
+  real callers in `tests/`.
+- **Impact**: Several misleading apparent rollback and dispatch paths
+  remain next to controls that really do rely on `FXDataTarget`.
+- **Suggested fix**: Remove just the unreferenced declarations, assignments
+  and connections; retain the command handlers and live regression friends.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-011, S9-012, S9-014.
