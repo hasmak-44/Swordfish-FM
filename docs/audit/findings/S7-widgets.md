@@ -221,7 +221,9 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   preserving the replacement's ownership bits.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source/caller search only).
+- **Verification**: Source and whole-tree caller search reconfirmed; the
+  only `IconList::setItem` references are its own overload and definition,
+  with no production or test caller.
 - **Related**: S0 unused-section inventory.
 
 ### S7-010 - Unused moveItem double-adjusts adjacent tracked indices
@@ -240,7 +242,11 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   from its original value with mutually exclusive cases.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; identity probe pending).
+- **Verification**: Confirmed by isolated identity probe: with `[alpha,
+  bravo]` and current/anchor at `alpha` (index 0), `moveItem(0, 1)` moved
+  `bravo` to index 0 but left current/anchor there, losing the tracked
+  `alpha` identity. Whole-tree search found no caller outside this method;
+  `ComboBox` delegates to FOX's `FXList::moveItem`.
 - **Related**: S0 unused-section inventory; S7-007 is a separate live
   sorting path.
 

@@ -4,18 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: S7 (custom widgets: `IconList`, `TextLabel`, `TabButtons`).
-  First top-to-bottom read of all six scoped files is complete. Continue
-  caller checks and focused probes, then independent verification.
-  Findings: [S7-widgets.md](findings/S7-widgets.md) (S7-001-S7-013).
-  Isolated frozen-source sanitizer build: `/tmp/swordfish-audit-s7.eCng2v`.
-- **S7 session**: 14 December 2026, started 17:38 UTC.
-- **Open verification**: Focused probes confirmed S7-001-S7-008 and
-  S7-011-S7-013; independent review downgraded S7-004 and S7-012 to Medium.
-  Continue remaining TabButtons caller checks and review the source-only
-  S7-009/S7-010 observations.
-- **Last completed stage**: S6: 25 findings (0 Critical, 4 High, 16 Medium,
-  5 Low); independent verification complete.
+- **Next stage**: S8 (FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox`).
+  Not started; begin in a fresh session as required by the audit protocol.
+  Resume at `src/foxhacks.cpp:1`.
+- **Last completed stage**: S7 (custom widgets: `IconList`, `TextLabel`,
+  `TabButtons`). First top-to-bottom read of all six scoped files, caller
+  checks, focused probes and required independent reviews are complete.
+  Findings: [S7-widgets.md](findings/S7-widgets.md) (13 findings: 0 Critical,
+  0 High, 9 Medium, 4 Low). The two initially High findings were downgraded
+  to Medium by independent reviewers; their model identifiers were
+  unavailable. Frozen-source probe build: `/tmp/swordfish-audit-s7.eCng2v`.
 
 ## Stage plan
 
@@ -31,7 +29,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S4 | `FilePanel` | 11.2k | Done; second review complete |
 | S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Done; second review complete |
 | S6 | Tree: `DirPanel`, `DirList` | 10.5k | Done; second review complete |
-| S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | In progress |
+| S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Done; second review complete |
 | S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Not started |
 | S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Not started |
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Not started |
@@ -73,4 +71,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S4 | Codespace | — | 12:21–12:38 | Both files; S4-001–S4-035; one isolated gzip/gunzip probe. Independent review of all 16 initially High/Critical: 12 original ratings confirmed, four downgraded; reviewer model identifier unavailable | `4dcd42ff`, `3d983eba`, `0c5e9241`, `366a593d`, (this commit) |
 | 2026-12-14 | S5 | Codespace | — | 12:41–12:50 | All of `XFileExplorer.cpp/.h`, `DirHistBox`, `BookmarkDialog`; S5-001–S5-028; one tiny `FXPath::name` probe. Independent review of the one High finding: confirmed; reviewer model identifier unavailable | `e073990d`, (this commit) |
 | 2026-12-14 | S6 | Codespace | — | 13:09-14:12 | All four files; S6-001-S6-025. Isolated frozen-source ASan probes (teardown UAF, null hover timer, popup retention, empty-folder marker, dictionary removal, symlink-cycle growth). Independent review of 8 initially High/Critical findings: 4 confirmed, 3 downgraded to Medium, the Critical downgraded to Low (collapse handler unreachable); reviewer model identifier unavailable | `8744c58e`, `6f2ad880`, `8c595df7`, `334d68bb`, (this commit) |
-| 2026-12-14 | S7 | Codespace | — | 17:38-ongoing | Read all scoped widgets; focused probes confirmed drawing, UTF-8, selection, sorting, badge, clipboard, arrangement, tab restoration, and theme-font behavior. Independent reviews downgraded S7-004 and S7-012 to Medium. Preserving existing generated build/catalog changes. | (this commit) |
+| 2026-12-14 | S7 | Codespace | — | 17:38-18:20 | Read all six scoped files; completed caller searches and focused frozen-source probes. Recorded 13 findings (0 Critical, 0 High, 9 Medium, 4 Low). Independent review downgraded S7-004 and S7-012 from High to Medium. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | (this commit) |

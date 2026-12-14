@@ -6502,6 +6502,26 @@ window layouts. All passed.
   resume S7 at `src/IconList.cpp:1` ([STATUS.md](docs/audit/STATUS.md) is
   authoritative).
 
+### 3.193. Code audit S7: custom widgets (14 December 2026)
+
+- Reviewed `IconList.cpp/.h`, `TextLabel.cpp/.h`, and `TabButtons.cpp/.h`
+  against frozen baseline `69b03c20`; completed caller searches and focused
+  probes. Thirteen findings are recorded in
+  [S7-widgets.md](docs/audit/findings/S7-widgets.md): 0 Critical, 0 High,
+  9 Medium, 4 Low.
+- The two initially High findings (empty-list bulk selection and FIFO tile
+  validation) were downgraded to Medium by independent code reviewers; model
+  identifiers were unavailable. Focused probes also confirmed the theme
+  refresh font-weight toggle in TabButtons. No full test suite rerun.
+- The isolated probe needed the expected executable-relative
+  `share/swordfish/icons` layout and an initialized test home. Deleting its
+  XFileExplorer test window triggered the already-recorded S5 destructor
+  use-after-free; no source changes were made to work around that code defect.
+- The S7 audit checkpoint was pushed to `portable-layout`; generated
+  Autotools and `.gmo` changes were preserved unstaged. S7 is complete; begin
+  S8 in a fresh session at `src/foxhacks.cpp:1`. [STATUS.md](docs/audit/STATUS.md)
+  remains authoritative.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
