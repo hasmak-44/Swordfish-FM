@@ -5,12 +5,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Active stage**: S4 (`FilePanel`), started 14 December 2026 at 12:21 UTC.
-- **Resume point**: `src/FilePanel.cpp:1`.
-  S3 is complete: `FileList.cpp`/`.h` were reviewed in detail; see
-  S3-001–S3-030 in [findings/S3-file-list.md](findings/S3-file-list.md).
-- **Open verification**: none. The independent S3 second review confirmed both
-  High findings, S3-006 and S3-007 (rubber-duck agent; the runtime did not
-  expose its model identifier). S1 and S2 are closed.
+- **Resume point**: `src/FilePanel.h:1`; `FilePanel.cpp` read through line
+  10425. See [the S4 findings](findings/S4-file-panel.md).
+- **Open verification**: S4 High/Critical findings await independent review.
 - **Last session**: 14 December 2026, S3 complete: detailed `FileList` review
   and independent second review of all High findings.
 
@@ -67,4 +64,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–11:11 | Detailed review of all scoped files; S1-001–S1-026; independent second review of the four initially High findings (three retained High, S1-013 downgraded to Medium) | `26e561b1`–(this commit) |
 | 2026-12-14 | S2 | Codespace (2-core) | — | 11:11–11:37 | Detailed review through `ArchiveDirectory.cpp`/`.h`; S2-001–S2-018; independent reviewer downgraded S2-001 to High and confirmed S2-002/S2-004/S2-012/S2-014; reviewer model identifier unavailable | `c76b2bc3`, `6ee0b74e` |
 | 2026-12-14 | S3 | Codespace (2-core) | — | 11:38–12:05 | Detailed review of `FileList.cpp`/`.h`; S3-001–S3-030; independent reviewer confirmed S3-006/S3-007; reviewer model identifier unavailable | `8b6881bc`, `9351dd5b`, `e6bcb685`, (this commit) |
-| 2026-12-14 | S4 | Codespace | — | 12:21– | Started at `src/FilePanel.cpp:1`; both scoped files match the freeze | (start checkpoint) |
+| 2026-12-14 | S4 | Codespace | — | 12:21– | Reviewed `FilePanel.cpp`; S4-001–S4-028; one isolated gzip/gunzip command probe, no build or suite rerun | `4dcd42ff`, (this checkpoint) |
