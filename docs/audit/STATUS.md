@@ -7,10 +7,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **In progress**: S9 (settings: `Preferences`, `KeyBindings`,
   `KeyBindingsDialog`, `ProfileBackup`, `FontDialog`). Started 14 December
   2026, 19:45 UTC. All ten files (9608 lines) read against `69b03c20`;
-  caller checks and focused probes complete. Findings in
-  [S9-settings.md](findings/S9-settings.md) through S9-070. Resume with
-  rule 4 for S9-001, S9-006, S9-018, S9-022 and S9-038-S9-048, then
-  verify totals and close the stage.
+  caller checks and focused probes complete. Rule 4 complete for all 15
+  initially Critical or High findings (5 ratings confirmed, 10 downgraded,
+  none disputed). Resume with final checks on
+  [S9-settings.md](findings/S9-settings.md) and the history handoff.
 - **Last completed stage**: S8 (FOX overrides: `foxhacks`, `moderncontrols`,
   `ComboBox`). Top-to-bottom read of all four scoped files, caller checks,
   focused probes and required independent reviews are complete. Findings:
@@ -78,4 +78,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S6 | Codespace | — | 13:09-14:12 | All four files; S6-001-S6-025. Isolated frozen-source ASan probes (teardown UAF, null hover timer, popup retention, empty-folder marker, dictionary removal, symlink-cycle growth). Independent review of 8 initially High/Critical findings: 4 confirmed, 3 downgraded to Medium, the Critical downgraded to Low (collapse handler unreachable); reviewer model identifier unavailable | `8744c58e`, `6f2ad880`, `8c595df7`, `334d68bb`, (this commit) |
 | 2026-12-14 | S7 | Codespace | — | 17:38-18:20 | Read all six scoped files; completed caller searches and focused frozen-source probes. Recorded 13 findings (0 Critical, 0 High, 9 Medium, 4 Low). Independent review downgraded S7-004 and S7-012 from High to Medium. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | (this commit) |
 | 2026-12-14 | S8 | Codespace | — | 18:26-19:42 | Read all four scoped files (`foxhacks.cpp`, `moderncontrols.cpp`, `ComboBox.cpp/.h`); caller checks and isolated frozen-source Xvfb probes. Recorded 28 findings (0 Critical, 4 High, 15 Medium, 9 Low); independent review confirmed S8-003, S8-011, S8-019 and S8-023 as High. At 18:38 the provider blocked an Auto-selected OpenAI model as "possible cybersecurity risk" (also in S7 at 17:50). The cause was traced to probe techniques, and prevention was added to the protocol; work continued on Claude. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | `2dadc9d2`, `75b57ac2`, `dc09ea6f`, `3e5920e5`, (this commit) |
-| 2026-12-14 | S9 | Codespace | — | 19:45- | All ten settings files, caller checks and focused probes; S9-001-S9-070. Independent review pending. | `264b57e3`, `1f9ef60d`, `deae061d`, `aad38c75`, `72b67440`, `c1f8b471`, `044b86ae`, `9250c453`, (this commit) |
+| 2026-12-14 | S9 | Codespace | — | 19:45- | All ten settings files, caller checks and focused probes; S9-001-S9-070. Independent review complete for all 15 initially Critical or High findings. | `264b57e3`, `1f9ef60d`, `deae061d`, `aad38c75`, `72b67440`, `c1f8b471`, `044b86ae`, `9250c453`, `9fa011bf`, (this commit) |

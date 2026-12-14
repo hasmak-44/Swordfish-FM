@@ -3,11 +3,29 @@
 Baseline: `69b03c20` (0.0.5 RC1). Started 14 December 2026, 19:45 UTC.
 Audit only; no application, build, packaging or test changes.
 
+## Results
+
+All ten files (9,608 lines) reviewed. **70 findings: 3 Critical, 5 High,
+47 Medium, 15 Low.**
+
+| Final severity | Findings requiring follow-up first |
+|---|---|
+| Critical | S9-001 and S9-018: unintended deletion of custom themes. S9-038: lossy registry writes for palettes and active themes. |
+| High | S9-006: blocking theme read. S9-022: unreadable saved theme. S9-042: incomplete backups. S9-043: installed scripts lost on restore. S9-048: pruning to an uncommitted count. |
+
+Rule 4: an independent rubber-duck reviewer (model identifier unavailable)
+checked all 15 initially Critical or High findings against the frozen code.
+Five original ratings were confirmed (S9-001, S9-006, S9-018, S9-022,
+S9-038); ten were downgraded (S9-039 through S9-048), none disputed.
+The reviewer assessed the reported observations without rerunning the
+probes. `Unverified` means no separate review was required, not that the
+primary evidence was untested.
+
 ## Coverage
 
-- `src/Preferences.cpp` (6106 lines) and `src/Preferences.h` (537):
-  top-to-bottom read, selector and
-  registry comparisons, main-window, panel, execution and theme call sites.
+- `src/Preferences.cpp` (6,106 lines) and `src/Preferences.h` (537):
+  top-to-bottom read, selector and registry comparisons, main-window,
+  panel, execution and theme call sites.
   The main window constructs this dialog lazily and **reuses** it for both
   Preferences and System Integration (`src/XFileExplorer.cpp:6302-6320`).
 - S0 null calls: neither is established on the shipped path. At `:745`,
@@ -28,7 +46,7 @@ Audit only; no application, build, packaging or test changes.
   access, FOX commands and modal callbacks; neither the user's settings
   nor the installed themes were modified. The driver exited 0. Probe
   results are primary evidence, not rule 4 independent verification.
-- `src/KeyBindings.cpp` (1122 lines) and `src/KeyBindings.h` (80):
+- `src/KeyBindings.cpp` (1,122 lines) and `src/KeyBindings.h` (80):
   read in full. On Linux the editor and Restore have the same 74 keys
   and fallback strings (28 global, 36 Swordfish, 10 Write). Compared
   literal readers across the baseline and checked the variable-key
@@ -140,7 +158,10 @@ Audit only; no application, build, packaging or test changes.
   marked for removal. Test an incomplete bundle with a populated library.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable).
+  The normal bundle lists all 16 files (`Makefile.am:60-69`). A missing
+  or unreadable one can expose the next custom theme to the same loss
+  on each fresh launch followed by Apply.
 - **Related**: History 3.82, 3.84; `src/ThemeEditor.cpp:3518,3961-3970`;
   `tests/theme-workflow-regression.cpp:1056,1777-1778` uses a complete bundle.
 
@@ -252,7 +273,10 @@ Audit only; no application, build, packaging or test changes.
   opened file's type before reading. Log and skip unsuitable entries.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable).
+  A nonregular entry in a manually placed theme folder is uncommon. The
+  probe measured a bounded wait; indefinite blocking without a writer
+  follows from the open mode.
 - **Related**: `src/XFileExplorer.cpp:6302-6319`; history 3.85.
 
 ### S9-007 - The comparator's file picker has no command mapping
@@ -498,8 +522,8 @@ Audit only; no application, build, packaging or test changes.
   `src/DialogBox.cpp:20-24,167-180,201-213,491-493`
 - **Evidence**: The Cancel button targets `PreferencesBox::ID_CANCEL`.
   Escape and window close dispatch **`DialogBox::ID_CANCEL`**, a different
-  selector. The inherited nonvirtual handler just hides the dialog.
-  `onCmdCancel` in Preferences never restores the theme vector. Reopening
+  selector. The inherited nonvirtual handler just hides the dialog,
+  bypassing the theme rollback in `PreferencesBox::onCmdCancel`. Reopening
   snapshots the reduced vector. In a complete installation the driver
   selected a synthetic custom theme, clicked Remove, then dispatched Escape:
   `remove-escape on-disk=1`, `remove-reopen row=-1 on-disk=1`.
@@ -515,7 +539,9 @@ Audit only; no application, build, packaging or test changes.
   survive cancellation.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable).
+  A prior Remove is necessary. Restarting before another Apply would
+  reload the still-present file; reopening the cached dialog does not.
 - **Related**: S9-001, S9-014; `docs/manual/index.html:675-677`;
   `tests/theme-workflow-regression.cpp:1793,1803` calls the derived handler directly.
 
@@ -608,7 +634,10 @@ Audit only; no application, build, packaging or test changes.
   any file or support a compatible bounded multiline representation.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable).
+  Large palettes are reachable from the UI (`src/ColorTools.cpp:669,783-785`).
+  Export and import use the same mismatched formats
+  (`src/Preferences.cpp:2793,2879`). The content is recoverable manually.
 - **Related**: S9-003; S10 palette and gradient editing; history 3.82.
 
 ### S9-023 - An unavailable translation or failed language save looks like a user choice
@@ -967,13 +996,16 @@ Audit only; no application, build, packaging or test changes.
   Test colour values, names and count after restart, not just save status.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (rubber-duck; model identifier unavailable).
+  The reviewer also checked the installed FOX 1.6.57 write and read
+  limits. The writer loses bytes before the next read; the shared
+  palette's only saved copy can be affected.
 - **Related**: S9-022, S10; `tests/theme-workflow-regression.cpp:1873-1891`
   saves a single colour and checks shared count/name.
 
 ### S9-039 - Retention can immediately delete the backup just reported as created
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/ProfileBackup.cpp:279-287,348-365,391-403,497-511`;
   `src/ProfileBackup.h:14-18`; `src/Preferences.cpp:2295-2301`
@@ -992,13 +1024,16 @@ Audit only; no application, build, packaging or test changes.
   its exact name. Exercise reuse after an earlier prune.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High (rubber-duck; model identifier
+  unavailable). Distinct copies in the same second are unusual through
+  the busy-gated UI (`src/Preferences.cpp:2272-2276`). The live profile
+  is unaffected and the safety copy bypasses the normal retention limit.
 - **Related**: `tests/portable-profile-guard-regression.cpp:677-680` stops
   after three saves at keep=2, before reusing a pruned name.
 
 ### S9-040 - Retention deletes backups that this installation refuses to restore
 
-- **Severity**: Critical
+- **Severity**: Medium
 - **Category**: Conflict
 - **Location**: `src/ProfileBackup.cpp:308-326,348-352,402,497-511,526-540`
 - **Evidence**: Listing treats **any** nonempty marker as a backup. Prune
@@ -1015,13 +1050,16 @@ Audit only; no application, build, packaging or test changes.
   copies; show their status separately if they are listed.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from Critical (rubber-duck; model identifier
+  unavailable). This needs a foreign copy in the app-managed folder.
+  It is listed and counted against the documented limit, but the count
+  overstates how many recovery points this installation can use.
 - **Related**: S9-041; `tests/portable-profile-guard-regression.cpp:701-704`
   checks the restore rejection, not later pruning.
 
 ### S9-041 - Stale-work cleanup removes unrelated entries on a name prefix alone
 
-- **Severity**: Critical
+- **Severity**: Low
 - **Category**: Broken
 - **Location**: `src/ProfileBackup.cpp:28-30,83-116,290-305,359-366,410-413`
 - **Evidence**: Before creating a backup, `removeStalePartials` accepts
@@ -1039,12 +1077,16 @@ Audit only; no application, build, packaging or test changes.
   ambiguous entries and any unrecovered old tree for manual resolution.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from Critical (rubber-duck; model identifier
+  unavailable). The deletion is real but requires unrelated content
+  with a hidden internal prefix in a fixed app-managed backup folder
+  (`src/ProfileBackup.cpp:490-495`). Interrupted restore recovery is
+  addressed separately in S9-045.
 - **Related**: S9-040, S9-045; `tests/portable-profile-guard-regression.cpp:667-681`.
 
 ### S9-042 - A missing or incompletely read source can be published and restored as a complete backup
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/ProfileBackup.cpp:165-172,187-204,229-246,265-276,382-403,420-465,526-551`
 - **Evidence**: A missing root is a successful empty `entries` result;
@@ -1065,13 +1107,18 @@ Audit only; no application, build, packaging or test changes.
   intentional first-run emptiness from a missing or interrupted source.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from Critical (rubber-duck; model identifier
+  unavailable). The demonstrated loss of the last good copy required
+  keep=1, not the default five. A successful flush of a modified registry
+  can recreate a missing directory (`src/foxhacks.cpp:956-977`), and the
+  restore check retained its safety copy. The reported file operation
+  still gave a wrong result.
 - **Related**: S9-039; `src/foxhacks.cpp:351-360,385-391` checks enumeration
   errors; `src/Preferences.cpp:2331-2334` makes the safety copy.
 
-### S9-043 - A nested settings-name filter can lose installed user scripts on restore
+### S9-043 - Applying housekeeping exclusions inside installed scripts can lose files on restore
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/ProfileBackup.cpp:46-63,188-194,238-245,431-465`;
   `src/xfeutils.cpp:1508-1517`; `src/xfedefs.h:263`; `src/Preferences.cpp:2332-2333`
@@ -1092,12 +1139,15 @@ Audit only; no application, build, packaging or test changes.
   explicitly document and test complete backup and restore of that subtree.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from Critical (rubber-duck; model identifier
+  unavailable). The loss is permanent and silent, but needs an installed
+  file whose name collides with a housekeeping rule. The manual's exclusion
+  of other user data does not describe what happens to installed scripts.
 - **Related**: `src/foxhacks.cpp:362-365`; `docs/manual/index.html:669-670,753`.
 
 ### S9-044 - The backup list opens every marker synchronously while Preferences is opening
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Stability
 - **Location**: `src/ProfileBackup.cpp:308-321,497-511,528-529`;
   `src/Preferences.cpp:1593,2243-2255,5264`
@@ -1114,12 +1164,15 @@ Audit only; no application, build, packaging or test changes.
   needed, with one refresh on entry to Backup.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High (rubber-duck; model identifier
+  unavailable). Unlike a user-supplied theme, the marker is normally a
+  regular file created by the app in its own folder. An externally
+  introduced special marker is required (`src/ProfileBackup.cpp:62,224-225,385`).
 - **Related**: S9-006; `src/XFileExplorer.cpp:6302-6319`.
 
 ### S9-045 - Restore does not check whether rollback put the old settings back
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Stability
 - **Location**: `src/ProfileBackup.cpp:408-417,431-465`; `src/Preferences.cpp:2335-2344`
 - **Evidence**: Forward renames are checked. If one fails, both rollback
@@ -1136,12 +1189,15 @@ Audit only; no application, build, packaging or test changes.
   Do not resume ordinary saves against a partially restored profile.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High (rubber-duck; model identifier
+  unavailable). Incomplete rollback requires a second failure after
+  the forward failure. The UI makes and names a separate safety copy
+  before starting replacement.
 - **Related**: S9-041, S9-042.
 
 ### S9-046 - A failed manual backup can display "Backup created."
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Conflict
 - **Location**: `src/ProfileBackup.h:23-30`; `src/ProfileBackup.cpp:329-340,473-483,560-592`;
   `src/Preferences.cpp:2262-2308`; `src/XFileExplorer.cpp:4137-4140,4217-4229`
@@ -1161,12 +1217,15 @@ Audit only; no application, build, packaging or test changes.
   idleness, and do not overwrite an uncollected result.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High (rubber-duck; model identifier
+  unavailable). This needs failure plus a particular timer ordering
+  or a narrow interval between queries. The refreshed list lacks the
+  new entry and a result consumed by the main window is logged.
 - **Related**: S9-047, S9-053.
 
 ### S9-047 - Manual and pre-restore backups can miss current settings
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/Preferences.cpp:2258-2268,2317-2334`;
   `src/ProfileBackup.cpp:265-276,371-380`; `src/foxhacks.cpp:1002-1029`
@@ -1179,20 +1238,25 @@ Audit only; no application, build, packaging or test changes.
   `pre-restore dirty=1 live=1 safety=0`. The test used `verify_copy` as
   a marker; real unflushed writes include the tree icon size and toolbar
   zoom (`src/DirPanel.cpp:5688-5694`, `src/XFileExplorer.cpp:506-512`).
-- **Impact**: A successful copy may lack the very changes the user is
-  trying to preserve. The pre-restore copy is the recovery route when
-  the app subsequently restarts without saving.
+- **Impact**: A successful copy may contain older settings. In-memory
+  changes missing from the safety copy are not saved on the subsequent
+  restore restart.
 - **Suggested fix**: Commit already-applied registry changes and check
   the result before either copy, without accepting Preferences drafts.
   On failure, report it and do not prune or replace the live profile.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High (rubber-duck; model identifier
+  unavailable). The routine unflushed examples concern appearance;
+  `verify_copy` normally goes through Apply. Bookmark and tab-group
+  changes normally flush immediately (`src/Places.cpp:1833`,
+  `src/XFileExplorer.cpp:7796,7941,7962`). The manual-copy check forced
+  a failed flush; it does not show loss of normally saved bookmarks.
 - **Related**: S9-016, S9-046; `docs/manual/index.html:669-670`.
 
 ### S9-048 - Back Up Now permanently prunes to an unapplied retention count
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Conflict
 - **Location**: `src/Preferences.cpp:1570-1585,2262,4708-4709,5262-5264`;
   `src/ProfileBackup.cpp:348-352,402,471-476,594-597`
@@ -1210,7 +1274,10 @@ Audit only; no application, build, packaging or test changes.
   reduction and pending removals before performing them.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from Critical (rubber-duck; model identifier
+  unavailable). Pruning is irreversible but follows a visible count
+  reduction and an explicit Back Up Now. The live profile and new copy
+  survived this check; the defect is applying a draft limit to old copies.
 - **Related**: S9-039; `docs/manual/index.html:669,674-675`.
 
 ### S9-049 - A failed safety copy can be named as a saved recovery point
