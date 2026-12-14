@@ -235,3 +235,29 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `src/XFileExplorer.cpp:6682`; `src/Preferences.cpp:4588`
+
+### S1-019 — Captured command stderr can consume unbounded temporary storage
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/startupnotification.cpp:54-71,109-114`
+- **Evidence**: Every `runcmd` launch creates and immediately unlinks a temporary file under `/tmp`, then redirects the child's standard error to it. The parent does not read the file until the child exits, and then reads at most 8 KiB. No limit is placed on the child's writes; a long-running command or a background descendant can keep the unlinked file open and continue growing it. If temporary-file creation fails, the external command is not launched.
+- **Impact**: A noisy or long-running child can exhaust the temporary filesystem; subsequent launches and unrelated programs can fail for lack of space.
+- **Suggested fix**: Capture stderr through a bounded, actively drained channel and discard or truncate output beyond the diagnostic limit; provide an explicit fallback if capture setup fails.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `tests/launch-error-regression.cpp:49-60`
+
+### S1-020 — Launch-error capture loses stderr when the parent starts without it
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/startupnotification.cpp:54,66-71`
+- **Evidence**: `mkstemp` can return descriptor 2 when the application starts with standard error closed. In the child, `dup2(fd, STDERR_FILENO)` is then a no-op, immediately followed by `close(fd)`, so the launched command has no standard error and its diagnostics cannot be captured.
+- **Impact**: Launch-failure dialogs omit command diagnostics when Swordfish was started with file descriptor 2 closed.
+- **Suggested fix**: Ensure the temporary descriptor is distinct from `STDERR_FILENO` before forking and redirecting.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `tests/launch-error-regression.cpp`
