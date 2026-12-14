@@ -4,12 +4,13 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: none. S5 is complete; S6 has not started.
-- **Resume point**: `src/DirPanel.cpp:1` (S6, directory panel) in a fresh session.
-- **Open verification**: none required. The independent reviewer confirmed the
-  one High finding (S5-001); see [S5 findings](findings/S5-main-window.md).
-- **Last session**: 14 December 2026, S5 complete: 28 findings (1 High,
-  9 Medium, 18 Low), headed by the Run-history buffer overflow.
+- **Active stage**: S6, directory panel and tree.
+- **Session start**: 14 December 2026, 13:09 UTC.
+- **Resume point**: `src/DirPanel.cpp:1`; then `DirPanel.h`, `DirList.cpp`
+  and `DirList.h`, all at the frozen baseline.
+- **Open verification**: no S6 findings recorded yet.
+- **Last completed stage**: S5: 28 findings (1 High, 9 Medium, 18 Low);
+  independent verification complete.
 
 ## Stage plan
 
@@ -24,7 +25,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S3 | `FileList` | 9.7k | Done; second review complete |
 | S4 | `FilePanel` | 11.2k | Done; second review complete |
 | S5 | Main window: `XFileExplorer`, `DirHistBox`, `BookmarkDialog` | 9.3k | Done; second review complete |
-| S6 | Tree: `DirPanel`, `DirList` | 10.5k | Not started |
+| S6 | Tree: `DirPanel`, `DirList` | 10.5k | In progress |
 | S7 | Custom widgets: `IconList`, `TextLabel`, `TabButtons` | 11.2k | Not started |
 | S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Not started |
 | S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Not started |
@@ -66,3 +67,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S3 | Codespace (2-core) | — | 11:38–12:05 | Detailed review of `FileList.cpp`/`.h`; S3-001–S3-030; independent reviewer confirmed S3-006/S3-007; reviewer model identifier unavailable | `8b6881bc`, `9351dd5b`, `e6bcb685`, (this commit) |
 | 2026-12-14 | S4 | Codespace | — | 12:21–12:38 | Both files; S4-001–S4-035; one isolated gzip/gunzip probe. Independent review of all 16 initially High/Critical: 12 original ratings confirmed, four downgraded; reviewer model identifier unavailable | `4dcd42ff`, `3d983eba`, `0c5e9241`, `366a593d`, (this commit) |
 | 2026-12-14 | S5 | Codespace | — | 12:41–12:50 | All of `XFileExplorer.cpp/.h`, `DirHistBox`, `BookmarkDialog`; S5-001–S5-028; one tiny `FXPath::name` probe. Independent review of the one High finding: confirmed; reviewer model identifier unavailable | `e073990d`, (this commit) |
+| 2026-12-14 | S6 | Codespace | — | 13:09– | Started directory-panel/tree review; frozen scoped sources verified, existing generated build/translation changes preserved | (this commit) |
