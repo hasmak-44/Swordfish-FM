@@ -7,11 +7,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Active stage**: S1 (startup and core utilities), started 14 December 2026
   at 10:30 UTC on a 2-core machine.
 - **Resume point**: continue the detailed S1 review at
-  `src/swordfish-command-link.cpp:1`.
+  `src/PathLinker.cpp:1`.
   Initial source reads of all scoped files are complete. `StringList.cpp` and
   `.h`, `main.cpp`, `xfedefs.h`, `xfeutils.cpp`/`.h`, `AppLogger.cpp`/`.h`,
-  `startupnotification.cpp`/`.h`, `help.h`, and `icons.cpp`/`.h` were reviewed
-  in detail; see findings S1-001–S1-024.
+  `startupnotification.cpp`/`.h`, `help.h`, `icons.cpp`/`.h`, and
+  `swordfish-command-link.cpp` were reviewed in detail; see findings
+  S1-001–S1-025.
 - **Open verification**: four High findings (S1-011–S1-013 and S1-019)
   require an independent second review at stage end.
 - **Last session**: 13 December 2026, S0 complete: builds, warnings,

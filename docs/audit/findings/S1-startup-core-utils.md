@@ -313,3 +313,16 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `src/Places.cpp:414`; `src/XFileExplorer.cpp:4245-4278`
+
+### S1-025 — Interrupted command-link updates can strand ownership state
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/swordfish-command-link.cpp:91-111` (`saveRecord`); `src/swordfish-command-link.cpp:162-207` (record and link updates)
+- **Evidence**: `saveRecord` truncates the ownership record in place before writing its replacement, so interruption or a write error can leave a partial record. `readRecord` accepts arbitrary record contents, after which create/remove rejects any nonempty value different from the expected record and has no recovery path. Also, creating a record with `openat(... O_CREAT ...)` is not followed by `fsync(state)`, while the final `fsync(destination)` result is ignored.
+- **Impact**: An interrupted or failed update can leave the helper unable to create or remove the link without manual root cleanup. A crash can also preserve the system-wide symlink but lose its ownership-record directory entry, leaving an orphan that the helper refuses to manage.
+- **Suggested fix**: Make ownership-record updates crash-safe and recoverable (for example, atomic replacement with a separate stable lock), sync the state and destination directories, and report sync failures.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `tests/run-command-link-regression.sh` exercises normal create/remove and conflict handling, but not interrupted record writes or directory-sync failures.
