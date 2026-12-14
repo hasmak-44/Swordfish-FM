@@ -531,3 +531,29 @@ Audit only: no application, test, build or packaging changes.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S4-023; S17.
+
+### S6-025 - Expand Tree follows symlink cycles with no visited-set or limit
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/DirPanel.cpp:3301`, `src/DirPanel.cpp:3329`, `src/DirPanel.cpp:3367`
+  (`exploreUp`, `exploreDown`, `onExpandTree`); `src/DirList.cpp:2022-2029`
+  (`listChildItems` symlink handling)
+- **Evidence**: Expand Tree recursively expands every child on the GUI thread
+  with only a wait cursor. `listChildItems` follows a folder symlink to its
+  target and lists it as a folder. Nothing records visited devices/inodes or
+  caps depth. Probe on the clean ASan build of the frozen source: a folder
+  containing two symlinks to `.` (`a -> .`, `b -> .`), manually expanded
+  breadth-first, gave `depth=1..10 nodes=2,4,8,16,32,64,128,256,512,1024`.
+  `onExpandTree` on the same folder had not returned after 12 s (timeout; no
+  crash). Growth is exponential until the kernel's symlink-resolution limit.
+- **Impact**: Expand Tree on a folder containing self-referencing or mutually
+  referencing links freezes the whole application and exhausts memory.
+  Reachable only through the explicit Expand Tree command.
+- **Suggested fix**: Track visited `st_dev/st_ino` pairs (or skip symlinked
+  folders) in the recursive expand, cap depth, and make the walk cancellable
+  or incremental.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S6-016 (expand/collapse model); S18 synchronous GUI-thread work.

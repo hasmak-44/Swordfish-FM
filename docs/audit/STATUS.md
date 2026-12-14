@@ -9,7 +9,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Resume point**: all four scoped files have been read in full. Finish
   targeted confirmation/triage, then independent High/Critical verification.
 - **Open verification**: S6-016 (Critical); S6-001, S6-008, S6-009,
-  S6-010, S6-017 and S6-024 (High);
+  S6-010, S6-017, S6-024 and S6-025 (High);
   see [S6 findings](findings/S6-tree.md).
 - **Last completed stage**: S5: 28 findings (1 High, 9 Medium, 18 Low);
   independent verification complete.
