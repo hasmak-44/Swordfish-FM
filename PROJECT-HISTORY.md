@@ -1,6 +1,6 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 9 December 2026, through the 0.0.5 RC1 release (section 3.186).
+Last updated: 14 December 2026; the latest release remains 0.0.5 RC1 (section 3.186).
 Latest release (marked Latest on GitHub): `swordfish-0.0.5-rc1`, a release candidate.
 Latest stable release: `swordfish-0.0.4`.
 Previous stable release: `swordfish-0.0.3`.
@@ -6402,6 +6402,22 @@ window layouts. All passed.
   runners are deliberately skipped for the audit (user decision; see docs/audit/README.md).
 - Audit build trees live in `/tmp/audit-s0` and are lost on machine change;
   nothing there is needed, as the results are in `docs/audit/tools/`.
+
+### 3.188. Code audit S2 completed (14 December 2026)
+
+- S2 reviewed `File.cpp`/`.h`, `Transfer.cpp`/`.h`, `FileDict.cpp`/`.h`,
+  `Execution.cpp`/`.h`, `OverwriteBox.cpp`/`.h`, `ExtractProgress.cpp`/`.h`,
+  and `ArchiveDirectory.cpp`/`.h`. Findings S2-001–S2-018 are recorded in
+  `docs/audit/findings/S2-file-operations.md`.
+- The independent second review downgraded S2-001 from Critical to High and
+  confirmed S2-002, S2-004, S2-012 and S2-014. The reviewer was a rubber-duck
+  agent; the runtime did not expose its model identifier.
+- The audit remains frozen at `69b03c20`; no source changes, builds or tests
+  were made. The findings and status checkpoints were pushed to
+  `portable-layout` as `c76b2bc3` and `6ee0b74e`.
+- Generated Autotools files and `.gmo` catalogs changed by earlier audit
+  setup work remain untouched and unstaged. Continue with S3 in a fresh
+  session at `src/FileList.cpp:1`; `docs/audit/STATUS.md` is authoritative.
 
 ## 4. The archive-command / false idle-timeout bug
 
