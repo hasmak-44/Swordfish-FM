@@ -326,3 +326,16 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `tests/run-command-link-regression.sh` exercises normal create/remove and conflict handling, but not interrupted record writes or directory-sync failures.
+
+### S1-026 — The SMB scheme breadcrumb navigates to local root
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/PathLinker.cpp:106-171` (`PathLinker::setPath`); `src/PathLinker.cpp:263-287` (`PathLinker::onCmdLinkButton`)
+- **Evidence**: `FileList::setDirectory` preserves a valid SMB server URI such as `smb://host` (`src/FileList.cpp:6039`; recognized by `RemoteDirectory::isServer` at `src/RemoteDirectory.cpp:677-688`). `PathLinker::setPath` splits that URI at `/` and creates the first button from `smb:/`. `onCmdLinkButton` unconditionally maps the first button (`ID_START_LINK`) to `/`.
+- **Impact**: In breadcrumb mode at an SMB server location, clicking the visible `smb:/` button switches the file list to the local root instead of navigating to an SMB root.
+- **Suggested fix**: Treat URI scheme/authority roots separately from local `/` when constructing and activating breadcrumbs, or render the scheme prefix as non-interactive text.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/FilePanel.cpp:1193` constructs the path linker from the live `FileList`; `src/RemoteDirectory.cpp:664-675` recognizes SMB server roots.
