@@ -73,13 +73,13 @@ Baseline: `69b03c20`. Scope: `src/FileList.cpp` (8869 lines) and
 
 - **Severity**: High
 - **Category**: Broken
-- **Location**: `src/FileList.cpp:8757-8766` (`FileList::listItems` label build), `src/FileList.cpp:6686` (`getItemFilename`), `src/FileList.cpp:6711` (`getItemPathname`), `src/FileList.cpp:6593-6606` (`fileequal`), `src/FileList.cpp:8193-8200` (old-item match); consumers such as `src/FilePanel.cpp:4872,5345` (trash/delete)
-- **Evidence**: An item label is the tab-joined column texts, with the name as field 0 and the full path as the last field. `listItems` passes `relname` straight into `setItemLabels` and `item->label.format("%s\t%s…")` without replacing tabs; only the search-list path in `updateItems` does `labels[i].substitute('\t', ' ')` (line 7754), and `appendSearchResults` keeps the exact path separately because "a filename can itself contain a tab" (lines 7806-7809). Outside Trash and search lists, `getItemFilename` returns `label.section('\t', 0)` and `getItemPathname` returns `FXPath::absolute(directory, label.section('\t', 0))`, so for a file named `notes<TAB>x` both return `notes`. `fileequal` stops at the first tab in either string, so `notes` and `notes<TAB>x` also match the same old item during a rescan. A repository-wide search finds no other tab sanitising in `FileList`.
-- **Impact**: With `notes` and `notes<TAB>x` in one folder, selecting `notes<TAB>x` and choosing Delete or Move to Trash acts on `notes` (data loss on the wrong file); without a `notes` file, the operation fails on a non-existent path. The other columns are shifted one place right. Tabs in names are rare but legal and can come from archives, downloads or other tools.
+- **Location**: `src/FileList.cpp:8757-8766` (`FileList::listItems` label build), `src/FileList.cpp:6686` (`getItemFilename`), `src/FileList.cpp:6711` (`getItemPathname`), `src/FileList.cpp:6593-6606` (`fileequal`), `src/FileList.cpp:8193-8200` (old-item match); consumers such as `src/FilePanel.cpp:4934-4935,5039` (move to Trash) and `src/FilePanel.cpp:5407-5408,5550` (delete); the confirmation dialogs at `src/FilePanel.cpp:4872,5345` show the same resolved path
+- **Evidence**: An item label is the tab-joined column texts, with the name as field 0 and the full path as the last field. `listItems` passes `relname` straight into `setItemLabels` and `item->label.format("%s\t%s…")` without replacing tabs; only the search-list path in `updateItems` does `labels[i].substitute('\t', ' ')` (line 7754), and `appendSearchResults` keeps the exact path separately because "a filename can itself contain a tab" (lines 7806-7809). Outside Trash and search lists, `getItemFilename` returns `label.section('\t', 0)` and `getItemPathname` returns `FXPath::absolute(directory, label.section('\t', 0))`, so for a file named `notes<TAB>x` they return `notes` and `<directory>/notes`. `fileequal` stops at the first tab in either string, so `notes` and `notes<TAB>x` also match the same old item during a rescan. A repository-wide search finds no other tab sanitising in `FileList`.
+- **Impact**: With `notes` and `notes<TAB>x` in one folder, selecting `notes<TAB>x` and choosing Delete or Move to Trash acts on `notes` (data loss on the wrong file). The confirmation dialog, on by default, shows the wrong path but does not prevent the operation once accepted; without a `notes` file, the operation fails on a non-existent path. The other columns are shifted one place right. Tabs in names are rare but legal and can come from archives, downloads or other tools.
 - **Suggested fix**: Keep the real name (or path) in a `FileItem` member, as search results already do with `searchPath`, and use it in `getItemFilename`/`getItemPathname`/matching; also replace tabs in the displayed label.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by an independent rubber-duck reviewer; model identifier unavailable from task runtime). The reviewer corrected the `getItemPathname` result and the FilePanel line citations; both corrections are applied above.
 - **Related**: S3-007 (other `listItems` defect)
 
 ### S3-007 — Thumbnails view leaks the FileItems it hides
@@ -87,12 +87,12 @@ Baseline: `69b03c20`. Scope: `src/FileList.cpp` (8869 lines) and
 - **Severity**: High
 - **Category**: Stability
 - **Location**: `src/FileList.cpp:8807-8826` (`FileList::listItems` thumbnail filter), `src/FileList.cpp:6081-6082` (`setDirectory`), `src/FileList.cpp:1281-1282` (destructor); `src/IconList.cpp:6022-6038` (`IconList::clearItems`)
-- **Evidence**: `FileList` keeps every item in its own `list` chain (`item->link`) as well as in `items[]`. When the Thumbnails view hides files without a preview (`keepFilesWithoutThumbnails` is false, the default at `FileList.h:191`, and the main panel's `setViewMode(VIEW_THUMBNAILS)` path at `src/FilePanel.cpp:8718` never sets it), `listItems` removes them only from `items[]` with `items.erase(i)`; they stay in `newlist`, which becomes `list` (line 8850). Inside one folder they are reused by the next `listItems`, but `setDirectory` runs `clearItems(); list = NULL;`, and `IconList::clearItems` deletes only `items[]`. The destructor likewise ends with `list = (FileItem*)-1L` without walking the chain. Each hidden item already has owned scaled icons (`scaleItemIcons`, line 8775) and, once the list is created, X server pixmaps (`item->create()`, lines 8779-8782).
+- **Evidence**: `FileList` keeps every item in its own `list` chain (`item->link`) as well as in `items[]`. When the Thumbnails view hides files without a preview (`keepFilesWithoutThumbnails` is false, the default at `FileList.h:191`, and the main panel's `setViewMode(VIEW_THUMBNAILS)` path at `src/FilePanel.cpp:8718` never sets it), `listItems` removes them only from `items[]` with `items.erase(i)`; they stay in `newlist`, which becomes `list` (line 8850). Inside one folder they are reused by the next `listItems`, but `setDirectory` runs `clearItems(); list = NULL;`, and `IconList::clearItems` deletes only `items[]`. The destructor likewise ends with `list = (FileItem*)-1L` without walking the chain. A hidden item usually also owns scaled icon copies (`scaleItemIcons`, line 8775; `sizedIcon`, lines 363-389, returns NULL when the icon already has the right size) and, once the list is created, their X server pixmaps (`item->create()`, lines 8779-8782).
 - **Impact**: In the Thumbnails view, every directory change leaks every hidden (non-previewable) file's item, icon copies and X pixmaps. Browsing large folders of non-image files in that view grows client and X server memory without limit until the app exits. Not measured.
 - **Suggested fix**: Delete chain items that are not in `items[]` before `clearItems()` in `setDirectory` and in the destructor (or keep hidden items in a separate owned list).
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by an independent rubber-duck reviewer; model identifier unavailable from task runtime). The reviewer noted that owned icon copies and pixmaps are conditional; the evidence above reflects this.
 - **Related**: S3-006
 
 ### S3-008 — Minimise/restore detection uses function statics shared by every file list
@@ -295,7 +295,7 @@ Baseline: `69b03c20`. Scope: `src/FileList.cpp` (8869 lines) and
 - **Severity**: Low
 - **Category**: Simplify
 - **Location**: `src/FileList.cpp:420-431` (statics), `src/FileList.cpp:6446-6460` (`prepareSortColumns`), `src/FileList.cpp:1014-1024` (`setColumnLayout`)
-- **Evidence**: The comparators are static functions, so the column positions (`name_index`, `size_index`, …) are file statics shared by every `FileList`. Today this is safe only because `sortItems` and `onSearchSortTimer` call `prepareSortColumns()` immediately before sorting.
+- **Evidence**: The comparators are static functions, so the column positions (`name_index`, `size_index`, …) are file statics shared by every `FileList`. Every `onCmdSortBy*`/`onUpdSortBy*` handler also writes them for whichever list it serves (e.g. lines 2814, 2847, 2910). Today this is safe only because `sortItems` and `onSearchSortTimer` call `prepareSortColumns()` immediately before sorting.
 - **Impact**: A maintenance trap: any new sort call that forgets `prepareSortColumns()` sorts one list using another list's column layout.
 - **Suggested fix**: Pass the column index to the comparator (e.g. via a per-sort context or a comparator object).
 - **Effort**: M
@@ -381,12 +381,25 @@ Baseline: `69b03c20`. Scope: `src/FileList.cpp` (8869 lines) and
 - **Verification**: Unverified
 - **Related**: S3-009
 
+### S3-030 — Sort menu enable state follows frozen legacy column keys, not the list's columns
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/FileList.cpp:2937,2982,3027,3173,3218,3263,3308,3368` (`onUpdSortByType` … `onUpdSortByLink`); `src/XFileExplorer.cpp:1330-1336,2590-2600` (baseline)
+- **Evidence**: Each `onUpdSortBy*` handler enables or disables its menu item from the global registry key `SETTINGS/view_col_<column>`. These handlers serve every "Sort by" menu: the main window's (`src/XFileExplorer.cpp:2306-2340`), the panel context menu (`src/FilePanel.cpp:7094-7097`) and the file dialog's (`src/FileDialog.cpp:1841-1844`). The columns a list actually shows come from its own layout (`setColumnLayout`, saved per pane as `column_layout`, lines 1034-1042; set from the header menu, Preferences `src/Preferences.cpp:4909-4910` and tabs `src/TabButtons.cpp:1085`). The `view_col_*` keys are written only by `XFileExplorer::saveConfig` from `colShown`, which is filled once at startup from `loadLegacyColumnLayout` (line 1335, its only assignment) and never updated, so they keep their legacy values. The `onCmdSortBy*` handlers don't check that the column exists either.
+- **Impact**: "Sort by User" (etc.) can be disabled while that column is shown in the pane, or enabled while it is hidden; choosing it then sorts by a column that isn't displayed (index -1, see S3-020) with no header arrow. Search lists and file dialogs use the same global keys although they have their own columns.
+- **Suggested fix**: Enable each item when `getHeaderIndex(ID_COL_…) >= 0` for this list, and retire the `view_col_*` writes once migration no longer needs them.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S3-020, S9 (`Preferences.cpp:1739-1802` reads the same frozen keys)
+
 ## Leads checked, no finding
 
 - `loadLegacyColumnLayout` bounds: `keys[]` has 9 entries and `NMAX_COLS` is 9 (`src/xfedefs.h:152`).
 - S0 lead `FileList.cpp:1516` (`info.dirs + info.files` summed as unsigned before widening): overflow needs more than 4 billion entries; impractical.
 - Constructor mount probe (line 753): already covered by S1-006/S1-007/S1-008.
-- Sort-by handlers (2810-3370): consistent; each "sort by X" item is disabled when column X is hidden (e.g. 2929-2948), and `setColumnLayout` resets a sort whose column is hidden (1025-1026).
+- Sort-by command handlers (2810-3384): the ascending/descending toggles are consistent for every column (their enable state is S3-030), and `setColumnLayout` resets a sort whose column is hidden (1025-1026).
 - Zoom: `getZoomStep` clamps (6366-6369) and every `zoomLevel` caller (2681, 2694, 6375) is in range; the S0 `+ 0.5` rounding leads (6379-6383) only see positive values.
 - `labels[NMAX_COLS + 2]` is in bounds (`FileList.h:481` declares `labels[NMAX_COLS + 3]`).
 - `onCmdRefresh` deletes and recreates `associations` (5767-5770), freeing its icons: safe, because `scan(true)` → `listItems(true)` synchronously resets every reused item's icons or deletes it, and `sizedIcon` keeps no pointer cache. `createdicons` in `updateItems` (7325) is a local set.

@@ -6419,6 +6419,27 @@ window layouts. All passed.
   setup work remain untouched and unstaged. Continue with S3 in a fresh
   session at `src/FileList.cpp:1`; `docs/audit/STATUS.md` is authoritative.
 
+### 3.189. Code audit S3 completed (14 December 2026)
+
+- S3 reviewed `src/FileList.cpp` and `src/FileList.h` top to bottom.
+  Findings S3-001–S3-030 are recorded in `docs/audit/findings/S3-file-list.md`.
+- The two High findings were confirmed by the independent second review:
+  S3-006 (a tab in a file name makes delete/trash act on a different file)
+  and S3-007 (the Thumbnails view leaks the items it hides on every
+  directory change). The reviewer was a rubber-duck agent; the runtime did
+  not expose its model identifier. Its line-citation corrections were applied.
+- Medium findings: S3-001 (Trash header column menu edits the normal layout),
+  S3-008 (shared static minimise state stops auto-refresh in other lists),
+  S3-009 (drag-and-drop restore adds duplicate history entries) and S3-010
+  (right-click adds to the selection the context menu acts on; intentional per
+  §3.74, needs a user decision).
+- The audit remains frozen at `69b03c20`; no source changes, builds or tests
+  were made. Checkpoints were pushed to `portable-layout` as `8b6881bc`,
+  `9351dd5b`, `e6bcb685` and the handoff commit.
+- Generated Autotools files and `.gmo` catalogs remain modified and unstaged.
+  Continue with S4 (`FilePanel`) in a fresh session at `src/FilePanel.cpp:1`;
+  `docs/audit/STATUS.md` is authoritative.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
