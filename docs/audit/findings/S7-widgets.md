@@ -31,7 +31,8 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   row-height parameter for clipping and vertical placement.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; no rendering probe yet).
+- **Verification**: Confirmed by isolated paint probe: `row_y=50`,
+  `row_height=40`, `icon_height=16`, but `icon_y=50` and `clip_height=16`.
 - **Related**: S0 `-Wshadow` lead at `src/IconList.cpp:593`.
 
 ### S7-002 - Detailed-column ellipsizing splits UTF-8 characters
@@ -50,8 +51,8 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   to `tbeg`, and keep measurement and drawing on the same valid prefix.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; renderer output not yet
-  exercised).
+- **Verification**: Confirmed by isolated paint probe: at header width 32,
+  the UTF-8 test label produced one truncated prefix (`split_prefixes=1`).
 - **Related**: Big/mini icon label trimming in the same file.
 
 ### S7-003 - Every detailed-row repaint re-renders its icon
@@ -71,13 +72,13 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   duplicated branch and skip rendering when the existing variant matches.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed work in the paint path;
-  performance impact not benchmarked).
+- **Verification**: Confirmed by isolated paint probe: three row paints
+  called `FXIcon::render()` three times. No latency benchmark was run.
 - **Related**: S7-001; theme/icon invalidation must be checked in S10.
 
 ### S7-004 - Bulk selection assumes row zero is always a parent folder
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/IconList.cpp:4254` (`onCmdselectAll`), `:4280`
   (`onCmdSelectInverse`), `:3474` (`deselectItem`)
@@ -97,8 +98,12 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   position or list type.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (focused reproduction and independent
-  review pending).
+- **Verification**: Confirmed: isolated Select All and Invert Selection
+  probes on zero-row FileLists both printed
+  `FileList::deselectItem: index out of range.` and exited with status 1.
+  Independent code review downgraded the severity to Medium because the
+  crash requires an unreadable listing and explicit selection command;
+  reviewer model identifier unavailable.
 - **Related**: S0 fatal-index lead; the specific reachable failure here
   is in `deselectItem`, not merely a hypothetical invalid API call.
 
@@ -121,8 +126,10 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   nested-row basename behavior.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; key-event probe pending).
-- **Related**: PROJECT-HISTORY section 3.21's type-to-find extension is
+- **Verification**: Confirmed by isolated key-event probe:
+  UTF-8 type-to-find returned `handled=0`, left the current row unchanged,
+  and case-insensitive lookup of `ÉCLAIR` returned `-1` for `éclair`.
+- **Related**: PROJECT-HISTORY section 3.14's type-to-find extension is
   intentional; this finding does not propose reverting nested-row support.
 
 ### S7-006 - File-dialog Columns arrangement performs the Rows action
@@ -143,7 +150,9 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   intentionally fixed grid arrangement in the main panes.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; selector probe pending).
+- **Verification**: Confirmed by isolated selector probe:
+  both commands left `ICONLIST_COLUMNS` set
+  (`columns_command_flag=1 rows_command_flag=1`).
 - **Related**: File-dialog menu review in S11.
 
 ### S7-007 - Sorting moves the current item but not the selection anchor
@@ -163,7 +172,10 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   synchronous sort, as the sliced search sorter already does.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; identity probe pending).
+- **Verification**: Confirmed by isolated identity probe: after sorting,
+  current remained `bravo` at index 1 but anchor stayed at index 0
+  (`alpha`); moving that anchored item from 0 to 1 then left current at 0
+  (`bravo`) instead of following the moved item.
 - **Related**: S3 search-sort implementation; no duplicate of S3's
   comparator-ordering findings.
 
@@ -185,7 +197,8 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   when preservation is intended (`src/FileList.cpp:6405`).
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; setter probe pending).
+- **Verification**: Confirmed by isolated setter probe:
+  `cleared_badge still_present=1` after passing a null badge.
 - **Related**: S3-028 covers separate search-list icon scaling drift.
 
 ### S7-009 - Unused item replacement copies ownership flags
@@ -250,6 +263,56 @@ Baseline: `69b03c20` (0.0.5 RC1). Audit started 14 December 2026,
   variant) to `ID_COPY_SEL`, matching the existing text-field behavior.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (source-confirmed; clipboard probe pending).
+- **Verification**: Confirmed by isolated key-event probe:
+  Ctrl+C returned `handled=0` with no clipboard; directly invoking the
+  mapped copy command placed `selected message` on the clipboard.
 - **Related**: The BrowseInputDialog comment at line 63 explicitly states
   the copy/paste purpose.
+
+### S7-012 - Theme tile validation can block indefinitely on a FIFO
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/IconList.cpp:1993` (`validTileHeader`), `:2046`
+  (`BackgroundEffect::validateTexture`); `src/Preferences.cpp:2862-2863`
+  (`importThemeTiles`)
+- **Evidence**: `validTileHeader` calls blocking `fopen(path, "rb")` and
+  reads 24 bytes before checking `stat`/`S_ISREG`. Importing a theme pack
+  validates a referenced texture through this function. A FIFO path with
+  no writer blocks at the open before the later non-regular-file check.
+  In a bounded isolated probe, output stopped at
+  `tile_fifo_before_validation`; `timeout` returned status 124.
+- **Impact**: Importing a theme that references a FIFO asset can hang the
+  GUI thread indefinitely instead of rejecting the invalid asset.
+- **Suggested fix**: Open without blocking special files, then use
+  `fstat` on the opened descriptor to require a regular file before reading.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Confirmed by bounded FIFO probe. Independent review
+  confirmed the hang but downgraded severity to Medium because it requires
+  importing a specially prepared theme pack; reviewer model identifier
+  unavailable.
+- **Related**: S10 theme asset loading and import paths.
+
+### S7-013 - Theme refresh alternates tab font weights when tab zero is active
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/TabButtons.cpp:1442` (`TabButtons::onTheme`),
+  `:1432` (`showTabStates`)
+- **Evidence**: `onTheme` derives `normalFont` from `tabButtons[0]->getFont()`
+  before replacing `highlightFont`. When tab zero is active, that button
+  currently has the highlight font, so the subsequent weight toggle uses
+  the old active font as the new normal font. Repeatedly applying the same
+  theme to an active tab zero alternated its weight in the isolated probe:
+  `current=0 active0_weight_before=40 after1=70 after2=40`.
+- **Impact**: Reapplying a theme while the first tab is selected flips the
+  bold/normal emphasis on every other refresh, making active and inactive
+  tabs visually inconsistent.
+- **Suggested fix**: Derive `normalFont` from the application's normal font
+  or retain a stable normal-font reference independent of current tab state.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Confirmed by isolated Xvfb probe with two available tabs
+  and repeated calls to `onTheme`.
+- **Related**: Theme refresh path; no S10 finding yet.
