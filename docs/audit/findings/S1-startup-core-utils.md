@@ -131,3 +131,94 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `src/FileList.cpp:4545`; `src/DirList.cpp:347`
+
+### S1-011 — Recursive path sizing can overrun caller buffers
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/xfeutils.cpp:1162` (`xf_pathsize`); callers at `src/Properties.cpp:2227,2259` and `src/XFileExplorer.cpp:6724,6728`
+- **Evidence**: `xf_pathsize` appends `/` to the caller's mutable path and then copies each directory-entry name into the remaining suffix with `xf_strlcpy(ptr, dirp->d_name, strlen(dirp->d_name) + 1)`. It has no buffer-capacity argument or bounds check. The callers provide stack buffers of `MAXPATHLEN + 1` bytes; a valid directory path near `MAXPATHLEN` can need more space for a child name and terminator, and deeper recursion extends it further.
+- **Impact**: Sizing or copying a deeply nested directory can write past the stack buffer and corrupt memory.
+- **Suggested fix**: Replace the mutable fixed buffer with a dynamically sized path, or pass and enforce its capacity through every recursive call.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: None
+
+### S1-012 — Case-insensitive replacement can overwrite FXString storage
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/xfeutils.cpp:3371` (`xf_replacestring`) and `src/xfeutils.cpp:3413` (`xf_substitutecase`)
+- **Evidence**: `xf_substitutecase` casts the `const char*` returned by `str.text()` to a writable pointer. When replacement text is longer than the match, `xf_replacestring` shifts and copies bytes in place and updates only the separate length variable; it does not allocate or resize the FXString storage. `RenameDialog` passes the user's replacement text to this function.
+- **Impact**: A longer replacement during case-insensitive bulk rename can write beyond the string's allocation, corrupting the heap or crashing the application.
+- **Suggested fix**: Build the result in a mutable, resizable string and perform each replacement through an operation that maintains its capacity.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/RenameDialog.cpp:576,587,616`
+
+### S1-013 — Save-time free-space checks can block indefinitely on remote mounts
+
+- **Severity**: High
+- **Category**: Speed
+- **Location**: `src/xfeutils.cpp:122` (`xf_getavailablespace`); caller at `src/WriteWindow.cpp:1264`
+- **Evidence**: `xf_getavailablespace` calls `statvfs` synchronously on the target directory. `WriteWindow::saveFile` calls it directly before saving, on the GUI thread. Unlike the mount-probe helper, this call has no timeout or asynchronous execution.
+- **Impact**: Saving to an unresponsive network or user-space mount can leave the editor window blocked without a bound.
+- **Suggested fix**: Perform the space check with a bounded, non-GUI-thread probe, or avoid a separate probe and report errors from the actual save operation.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S1-006; `src/xfeutils.h:507` (`xf_statvfs_timeout`)
+
+### S1-014 — Trash deletion dates are adjusted by a fixed hour
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/xfeutils.cpp:845` (`xf_create_trashinfo`) and `src/xfeutils.cpp:2122` (`xf_deltime`)
+- **Evidence**: The writer formats the current timestamp with `FXSystem::time("%FT%T", ...)`, while the reader subtracts one from the parsed hour and forces `tm_isdst` to zero before calling `mktime`. This fixed adjustment does not round-trip the stored date in UTC/standard-time zones and cannot correctly account for differing time zones or daylight-saving rules.
+- **Impact**: Trash deletion times shown in the file list and Properties can be wrong, commonly by one hour.
+- **Suggested fix**: Parse the stored local timestamp without a fixed-hour adjustment and let the platform apply the correct daylight-saving rule.
+- **Effort**: S
+- **Confidence**: Medium
+- **Verification**: Unverified
+- **Related**: `src/FileList.cpp:8307`; `src/Properties.cpp:875`
+
+### S1-015 — Unreferenced core utility helpers remain
+
+- **Severity**: Low
+- **Category**: Orphaned
+- **Location**: `src/xfeutils.cpp:1084` (`xf_strlcat`), `src/xfeutils.cpp:2175` (`xf_hassubdirs`), `src/xfeutils.cpp:2259` (`xf_isgroupmember`), and `src/xfeutils.cpp:2344` (`xf_isreadable`)
+- **Evidence**: The S0 unused-function report lists these helpers. Whole-repository search finds no active callers; the only `xf_hassubdirs` mention outside its declaration and definition is a commented-out call in `DirList.cpp`.
+- **Impact**: Dead APIs increase the maintenance surface and obscure which utility functions are actually supported.
+- **Suggested fix**: Remove the unused declarations and definitions if no external consumer is intended.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/audit/tools/gc-unused-functions.txt:204-208`
+
+### S1-016 — Non-Linux executable-path lookup assumes `argv[0]` contains a slash
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/xfeutils.cpp:1663` (`xf_execpath`)
+- **Evidence**: In the non-Linux branch, if `argv[0]` contains no `/`, the function returns the current working directory from `getcwd` as the executable directory. Launching the application by a bare name found through `PATH` therefore resolves its resource directory relative to the caller's working directory. The function is called with `argv[0]` in `main.cpp` and the companion application.
+- **Impact**: On non-Linux builds, launching from `PATH` while in another directory can make bundled icons and other executable-relative resources fail to resolve.
+- **Suggested fix**: Resolve the executable name through `PATH` when `argv[0]` has no slash, and check the `getcwd` result.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/main.cpp:615`; `src/XFileWrite.cpp:303`
+
+### S1-017 — Empty paths are indexed before their first character
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/xfeutils.cpp:1306` (`xf_cleanpath`) and `src/xfeutils.cpp:1330,1364` (`xf_filepath`)
+- **Evidence**: Each helper evaluates `in[in.length() - 1]` before checking whether the string is empty. `FXString::operator[]` does not bounds-check. Empty values can reach these helpers, including an empty command-line argument through `main.cpp:534` and a failed `xf_readlink` result through `FileList.cpp:7361`.
+- **Impact**: Empty-path handling performs an out-of-bounds string access, invoking undefined behavior on those paths.
+- **Suggested fix**: Return or handle empty strings before indexing.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: None
