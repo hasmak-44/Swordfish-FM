@@ -58,6 +58,20 @@ Audit only; no application, build, packaging or test changes.
   reloaded values with the same disposable FOX setup. Both the shortcut
   and palette checks completed with exit 0; the latter emitted FOX parse
   warnings, detailed in S9-038.
+- `src/ProfileBackup.cpp` (597 lines): full read through `keepCount`,
+  including lock and worker lifetimes, both root layouts, all three
+  directory walkers, retention, staging, replacement and recovery. Read
+  `tests/portable-profile-guard-regression.cpp:619-704` without rerunning
+  the suite. History 3.143 confirms **settings-only** backups by design.
+  `portable/AppRun:70-73`, `src/xfeutils.cpp:1496-1517` and
+  `portable/README.md:707-721` distinguish the portable content folders
+  from the installed scripts directory inside the configuration tree.
+- The isolated backup check exited 0. It used fresh private settings and
+  backup folders, real synchronous and background calls, synthetic files,
+  and a bounded delayed writer. Restore checks called the API and the
+  same before-restore copy sequence without launching a replacement app.
+  Timer order was controlled explicitly; this tests possible interleavings,
+  not their frequency.
 
 ## Findings
 
@@ -917,3 +931,170 @@ Audit only; no application, build, packaging or test changes.
 - **Verification**: Unverified
 - **Related**: S9-022, S10; `tests/theme-workflow-regression.cpp:1873-1891`
   saves a single colour and checks shared count/name.
+
+### S9-039 - Retention can immediately delete the backup just reported as created
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/ProfileBackup.cpp:279-287,348-365,391-403,497-511`;
+  `src/ProfileBackup.h:14-18`; `src/Preferences.cpp:2295-2301`
+- **Evidence**: Backup names use local time to the second and the first
+  unused suffix. Retention sorts the **names** in reverse byte order.
+  With keep=1 the second save gets `(2)` and removes the plain name.
+  A third save in that second reuses the plain name, sorts behind `(2)`
+  and removes itself. With three different settings versions the driver
+  printed `sequence=2 create=1 present=1 same-second=1 retained-version=2`,
+  then `sequence=3 create=1 present=0 same-second=1 retained-version=2`.
+  `(10)` also sorts behind `(9)`; a clock rollback can reverse whole dates.
+- **Impact**: The API returns success with a nonexistent destination and
+  Preferences selects an older copy as though it were the new backup.
+- **Suggested fix**: Keep a reliable creation order independent of display
+  names, never prune the just-published copy, and select the result by
+  its exact name. Exercise reuse after an earlier prune.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `tests/portable-profile-guard-regression.cpp:677-680` stops
+  after three saves at keep=2, before reusing a pruned name.
+
+### S9-040 - Retention deletes backups that this installation refuses to restore
+
+- **Severity**: Critical
+- **Category**: Conflict
+- **Location**: `src/ProfileBackup.cpp:308-326,348-352,402,497-511,526-540`
+- **Evidence**: Listing treats **any** nonempty marker as a backup. Prune
+  uses that same list, whereas restore requires the current profile kind.
+  With two old synthetic snapshots marked `portable` and `unknown` in an
+  installed backup directory, `incompatible-list=2`. After an installed
+  keep=1 backup: `cleanup unmarked=1 partial-notes=0 portable=0 unknown=0`.
+  Both older settings copies had been removed.
+- **Impact**: A copied backup from another installation, or one with an
+  unrecognized format, can be deleted automatically despite being unusable
+  for recovery in this installation. It can also displace a usable copy.
+- **Suggested fix**: Restrict automatic pruning to positively identified
+  snapshots of the active profile kind. Preserve unknown and foreign
+  copies; show their status separately if they are listed.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-041; `tests/portable-profile-guard-regression.cpp:701-704`
+  checks the restore rejection, not later pruning.
+
+### S9-041 - Stale-work cleanup removes unrelated entries on a name prefix alone
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/ProfileBackup.cpp:28-30,83-116,290-305,359-366,410-413`
+- **Evidence**: Before creating a backup, `removeStalePartials` accepts
+  every `.partial-` prefix. It does not check where `strtol` stopped or
+  whether this is an app-created workspace. A nonnumeric suffix yields
+  zero, classified as stale. The probe's unmarked `.partial-notes/text`
+  disappeared while `unmarked/text` survived. This runs **before** the
+  new backup succeeds, independently of retention. Restore also removes
+  any existing `.restore-<current PID>` before staging.
+- **Impact**: Even a backup with unlimited retention can recursively
+  delete unrelated notes or work in progress. PID reuse can also affect
+  the remains of an earlier restore.
+- **Suggested fix**: Identify owned workspaces explicitly and check the
+  entire expected name and state. Use unique staging directories; preserve
+  ambiguous entries and any unrecovered old tree for manual resolution.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-040, S9-045; `tests/portable-profile-guard-regression.cpp:667-681`.
+
+### S9-042 - A missing or incompletely read source can be published and restored as a complete backup
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/ProfileBackup.cpp:165-172,187-204,229-246,265-276,382-403,420-465,526-551`
+- **Evidence**: A missing root is a successful empty `entries` result;
+  a disappearing entry is success in `copyTree`. Both directory reads
+  also treat a `readdir` error as end of input. There is no completeness
+  check beyond the kind marker. With an existing good backup and a
+  temporarily absent configuration folder, the probe got
+  `missing-root create=1 old=0 marker=1 has-settings=0` at keep=1.
+  With the live folder returned, making a safety copy and restoring the
+  empty snapshot gave `marker-only restore=1 live-settings=0 safety-settings=1`.
+- **Impact**: An empty snapshot can displace the last real one. Restore
+  can clear a populated profile and report success. In the second check
+  the separate safety copy was recoverable; it was not a validation step.
+- **Suggested fix**: Fail closed on a missing expected root, incomplete
+  enumeration or missing members. Verify a complete snapshot before
+  publishing/pruning and before displacing live entries. Distinguish
+  intentional first-run emptiness from a missing or interrupted source.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-039; `src/foxhacks.cpp:351-360,385-391` checks enumeration
+  errors; `src/Preferences.cpp:2331-2334` makes the safety copy.
+
+### S9-043 - A nested settings-name filter can lose installed user scripts on restore
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/ProfileBackup.cpp:46-63,188-194,238-245,431-465`;
+  `src/xfeutils.cpp:1508-1517`; `src/xfedefs.h:263`; `src/Preferences.cpp:2332-2333`
+- **Evidence**: The installed scripts folder is
+  `$XDG_CONFIG_HOME/swordfish/scripts` (normally `~/.config/swordfish/scripts`).
+  `skipped` ignores its relative-path parameter. Top-level housekeeping
+  rules such as **any** `xferc_` prefix apply even to ordinary nested
+  files. Restore moves the whole live scripts directory aside and deletes
+  it after placing the saved version. Using two inert files and a real
+  before-restore copy: `installed scripts live=1 safety-regular=1 safety-prefixed=0`;
+  after restoring the first backup: `installed after-restore regular=old prefixed=0`.
+- **Impact**: The ordinary script's new version was in the safety copy.
+  The file named `scripts/xferc_report` was missing from both backups
+  and the restored folder, with no warning. Portable scripts live elsewhere.
+- **Suggested fix**: Limit housekeeping exclusions to actual top-level
+  working files, including a numeric suffix check where applicable.
+  Either preserve installed scripts outside the replacement set or
+  explicitly document and test complete backup and restore of that subtree.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/foxhacks.cpp:362-365`; `docs/manual/index.html:669-670,753`.
+
+### S9-044 - The backup list opens every marker synchronously while Preferences is opening
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/ProfileBackup.cpp:308-321,497-511,528-529`;
+  `src/Preferences.cpp:1593,2243-2255,5264`
+- **Evidence**: `backupKind` does an ordinary blocking open and read of
+  `.swordfish-backup` without requiring a regular file. Preferences calls
+  `list` in its constructor and again on each execution even for another
+  category. With a FIFO marker and a writer delayed by 700 ms, the
+  constructor returned only after the writer: `marker constructor-ms=710 rows=1`.
+- **Impact**: With no writer this can block the GUI indefinitely. Even
+  ordinary large or slow backup collections are scanned twice on first
+  entry. A failed directory open looks exactly like an empty list.
+- **Suggested fix**: Open and verify regular markers without waiting on
+  special files. Report enumeration failures and defer listing until
+  needed, with one refresh on entry to Backup.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-006; `src/XFileExplorer.cpp:6302-6319`.
+
+### S9-045 - Restore does not check whether rollback put the old settings back
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/ProfileBackup.cpp:408-417,431-465`; `src/Preferences.cpp:2335-2344`
+- **Evidence**: Forward renames are checked. If one fails, both rollback
+  loops ignore **every** rename result, remove `new` without checking,
+  and return just the original error. The old directory can still hold
+  live entries. A retry in the same process starts by removing that same
+  staging tree. Partial staging setup can also return without cleanup.
+  Static failure-path check; no second filesystem failure was forced.
+- **Impact**: A failed restore can leave a mixed or incomplete live
+  profile without identifying what still needs recovery or where it is.
+  The separate pre-restore backup reduces but does not remove this risk.
+- **Suggested fix**: Check each reversal, keep any incomplete recovery
+  tree under a unique name, and report both errors and recovery paths.
+  Do not resume ordinary saves against a partially restored profile.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-041, S9-042.
