@@ -66,3 +66,68 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: None
+
+### S1-006 — Mount-timeout polling busy-spins on the GUI thread
+
+- **Severity**: Medium
+- **Category**: Speed
+- **Location**: `src/xfeutils.h:507` (`xf_statvfs_timeout`); callers at `src/DirList.cpp:230,1653` and `src/FileList.cpp:753`
+- **Evidence**: While the child is running, the parent repeatedly calls `waitpid(..., WNOHANG)` and checks the clock without sleeping or yielding. The helper is called from the `DirList` and `FileList` constructors and `DirList::onUpdevicesRefresh`, all on the GUI thread.
+- **Impact**: An unresponsive mount blocks startup or event processing for up to the configured timeout per mount while consuming a CPU core. With the default 30-second timeout, one mount can make the window unresponsive for roughly that long.
+- **Suggested fix**: Run mount probes outside the GUI thread and deliver results through the event loop; avoid a tight polling loop.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/xfedefs.h:240-241` (`MOUNT_TIMEOUT`)
+
+### S1-007 — A successful mount probe is repeated without a timeout
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/xfeutils.h:559` (`xf_statvfs_timeout`)
+- **Evidence**: After the child reports a successful `statvfs`, the parent calls `statvfs(filename, &buf)` again and returns that result. The second call is not in the child and has no timeout; its result data is not otherwise used.
+- **Impact**: If the mount stops responding between the child probe and the redundant parent call, the caller can block indefinitely despite using the timeout helper.
+- **Suggested fix**: Return success based on the reaped child status instead of repeating `statvfs` in the parent.
+- **Effort**: S
+- **Confidence**: Medium
+- **Verification**: Unverified
+- **Related**: S1-006
+
+### S1-008 — A startup timeout can leave a mount-probe child unreaped
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/xfeutils.h:544-550` (`xf_statvfs_timeout`)
+- **Evidence**: On timeout, the parent sends `SIGKILL`, calls `waitpid(pid, NULL, WNOHANG)` once, and returns even if that call returns 0 (the child is still running). Initial probes run in the `DirList`/`FileList` constructors, before `main` registers the application's `SIGCHLD` reaper at `src/main.cpp:647`; if the child exits in that gap, no later wait is guaranteed.
+- **Impact**: A timed-out child that exits before the application reaper is installed can remain a zombie for the process lifetime. The later refresh path is covered by the registered application reaper.
+- **Suggested fix**: Ensure startup probes' children are reaped even before the application's `SIGCHLD` handler is registered, without making the GUI thread wait indefinitely.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S1-006
+
+### S1-009 — Cached-down stat wrappers leave `errno` stale
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/xfeutils.h:584-585` (`xf_stat`) and `src/xfeutils.h:617-618` (`xf_lstat`)
+- **Evidence**: Both wrappers return `-1` immediately when `updevices` marks a mount as down, without setting `errno`. `FileList::setDirectory` clears `errno` before calling `xf_stat` in diagnostic mode, captures it, and later reports it for a failed root stat; this path can therefore report `errno=0` for failure. `File.cpp:1294` also uses `errno == ENOENT` after `xf_lstat` to decide whether a destination is absent.
+- **Impact**: Error diagnostics can report success for a failed stat, and callers that inspect `errno` can make decisions from an unrelated stale error.
+- **Suggested fix**: Set an appropriate error such as `EIO` before returning `-1` for a cached-down mount.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: Project-history item A5 (mount-state cache behavior)
+
+### S1-010 — Natural sorting passes signed filename bytes to ctype
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/xfeutils.h:217-228` (`xf_comparenat`)
+- **Evidence**: The comparator stores filename bytes in `char` variables and passes them directly to `isspace` and `isdigit`. Non-ASCII UTF-8 bytes can be negative when `char` is signed. The comparator is used for file and directory names, including `FileList` and `DirList` sorting.
+- **Impact**: The ctype calls have undefined behavior for negative values other than `EOF`; sorting names containing non-ASCII bytes can behave differently across C libraries.
+- **Suggested fix**: Convert each byte to `unsigned char` before calling the ctype functions.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/FileList.cpp:4545`; `src/DirList.cpp:347`
