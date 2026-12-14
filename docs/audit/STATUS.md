@@ -4,13 +4,13 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: none. S0 (baseline and tooling) is **done**; next is
-  **S1** (startup and core utilities) in a fresh session on a 2-core machine.
-- **Resume point**: start S1 from the beginning. Read the S1 leads in
-  `tools/S0-summary.md` (search for "S1") and the S1 files' lines in
-  `tools/gcc-warnings-extra.txt`, `tools/cppcheck-filtered.txt`,
-  `tools/clang-tidy-filtered.txt` and `tools/gc-unused-functions.txt`
-  **after** the first read of each file (code before history and tools).
+- **Active stage**: S1 (startup and core utilities), started 14 December 2026
+  at 10:30 UTC on a 2-core machine.
+- **Resume point**: read `src/main.cpp` from the beginning. Form an initial
+  view of each source file before consulting `PROJECT-HISTORY.md` or the S0
+  leads in `tools/S0-summary.md`, `tools/gcc-warnings-extra.txt`,
+  `tools/cppcheck-filtered.txt`, `tools/clang-tidy-filtered.txt` and
+  `tools/gc-unused-functions.txt`.
 - **Open verification**: none (S0 produced leads, not findings).
 - **Last session**: 13 December 2026, S0 complete: builds, warnings,
   inventory, cppcheck, sanitizer test runs, clang-tidy, linker unused-function
@@ -24,7 +24,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | Stage | Scope | Lines | Status |
 |---|---|---:|---|
 | S0 | Baseline and tooling: regenerate Autotools, warnings-max build (`-Wall -Wextra -Wshadow` etc.), cppcheck, clang-tidy, ASan/UBSan build with all regression runners, linker unused-section report, inventory of files nothing builds/installs/documents. Write summaries to `tools/`. | — | Done |
-| S1 | Startup and core utilities: `main`, `xfedefs`, `xfeutils`, `AppLogger`, `startupnotification`, `help`, `icons`, `swordfish-command-link`, `PathLinker`, `StringList` | 9.5k | Not started |
+| S1 | Startup and core utilities: `main`, `xfedefs`, `xfeutils`, `AppLogger`, `startupnotification`, `help`, `icons`, `swordfish-command-link`, `PathLinker`, `StringList` | 9.5k | In progress |
 | S2 | File operations core (data-loss risk): `File`, `Transfer`, `FileDict`, `Execution`, `OverwriteBox`, `ExtractProgress`, `ArchiveDirectory` | 10.1k | Not started |
 | S3 | `FileList` | 9.7k | Not started |
 | S4 | `FilePanel` | 11.2k | Not started |
@@ -66,3 +66,4 @@ After S19: agree an action plan with the user. No fixes before then.
 |---|---|---|---|---|---|---|
 | 2026-12-13 | Setup | laughing-spoon | claude-opus-5.5 | 20:18–20:33 | Protocol, stage plan | (this commit) |
 | 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37–21:50 | All S0 tooling; every runnable test passes on the baseline | `bc8552f8`–(this commit) |
+| 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–in progress | Stage started; source review not yet begun | pending |
