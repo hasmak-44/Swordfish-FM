@@ -53,3 +53,16 @@ Baseline: `69b03c20`.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: None
+
+### S1-005 — Unused startup-simulation macro remains
+
+- **Severity**: Low
+- **Category**: Stale
+- **Location**: `src/xfedefs.h:234-235`
+- **Evidence**: `SIMULATED_STARTUP_TIME` is defined as `1`, with a comment saying it simulates startup time when startup notification is disabled. A whole-repository search finds no use of the macro outside its definition; the startup path only uses `STARTUP_TIMEOUT` when startup notification is enabled.
+- **Impact**: The stale definition and comment imply a fallback startup behavior that is not implemented, making startup configuration harder to understand.
+- **Suggested fix**: Remove the unused macro and its stale comment, or implement the fallback if it is still intended.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: None
