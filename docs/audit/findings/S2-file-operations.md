@@ -121,3 +121,15 @@ Baseline: `69b03c20`.
 - **Effort**: M
 - **Confidence**: High
 - **Verification**: Unverified
+
+### S2-011 — Archive progress parsing truncates filenames ending in OK
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/ExtractProgress.cpp:73-77` (`itemName`)
+- **Evidence**: After removing a recognized tool prefix, `itemName` unconditionally removes the final two characters whenever a line ends in uppercase `OK`; it does not check whether `OK` is a separate status token.
+- **Impact**: During extraction or archive creation, an item named `BOOK` or `reportOK` is displayed as `BO` or `report` in the progress window.
+- **Suggested fix**: Remove `OK` only when parsing a known extractor status suffix, rather than whenever the item text has those final characters.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
