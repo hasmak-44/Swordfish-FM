@@ -6,10 +6,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 - **Active stage**: S6, directory panel and tree.
 - **Session start**: 14 December 2026, 13:09 UTC.
-- **Resume point**: `src/DirList.cpp:1`, then `DirList.h`. `DirPanel.cpp`
-  and `DirPanel.h` have been read in full; targeted confirmation and the
-  independent review remain.
-- **Open verification**: S6-001, S6-008, S6-009 and S6-010 (High);
+- **Resume point**: all four scoped files have been read in full. Finish
+  targeted confirmation/triage, then independent High/Critical verification.
+- **Open verification**: S6-016 (Critical); S6-001, S6-008, S6-009,
+  S6-010, S6-017 and S6-024 (High);
   see [S6 findings](findings/S6-tree.md).
 - **Last completed stage**: S5: 28 findings (1 High, 9 Medium, 18 Low);
   independent verification complete.
@@ -69,4 +69,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S3 | Codespace (2-core) | — | 11:38–12:05 | Detailed review of `FileList.cpp`/`.h`; S3-001–S3-030; independent reviewer confirmed S3-006/S3-007; reviewer model identifier unavailable | `8b6881bc`, `9351dd5b`, `e6bcb685`, (this commit) |
 | 2026-12-14 | S4 | Codespace | — | 12:21–12:38 | Both files; S4-001–S4-035; one isolated gzip/gunzip probe. Independent review of all 16 initially High/Critical: 12 original ratings confirmed, four downgraded; reviewer model identifier unavailable | `4dcd42ff`, `3d983eba`, `0c5e9241`, `366a593d`, (this commit) |
 | 2026-12-14 | S5 | Codespace | — | 12:41–12:50 | All of `XFileExplorer.cpp/.h`, `DirHistBox`, `BookmarkDialog`; S5-001–S5-028; one tiny `FXPath::name` probe. Independent review of the one High finding: confirmed; reviewer model identifier unavailable | `e073990d`, (this commit) |
-| 2026-12-14 | S6 | Codespace | — | 13:09– | Directory panel and header read; S6-001–S6-014 recorded; tree implementation next, targeted confirmation and independent verification pending | `8744c58e`, (this commit) |
+| 2026-12-14 | S6 | Codespace | — | 13:09– | All four files read; S6-001–S6-024 recorded. Isolated frozen-source ASan probes confirm collapse/re-expansion/zoom UAF, teardown UAF and null hover callback; also menu retention, empty-folder marker and dictionary-removal behavior. Independent verification pending | `8744c58e`, `6f2ad880`, (this commit) |
