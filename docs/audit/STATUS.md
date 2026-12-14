@@ -5,7 +5,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **In progress**: S8 (FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox`).
-  Started 14 December 2026, 18:26 UTC. Resume at `src/foxhacks.cpp:1`.
+  Started 14 December 2026, 18:26 UTC. First read of `src/foxhacks.cpp`
+  complete. [S8 findings](findings/S8-fox-overrides.md) S8-001-S8-009;
+  finish the focused FOX checks and resume at `src/moderncontrols.cpp:1`.
+  S8-003 awaits independent review.
 - **Last completed stage**: S7 (custom widgets: `IconList`, `TextLabel`,
   `TabButtons`). First top-to-bottom read of all six scoped files, caller
   checks, focused probes and required independent reviews are complete.
@@ -71,4 +74,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S5 | Codespace | — | 12:41–12:50 | All of `XFileExplorer.cpp/.h`, `DirHistBox`, `BookmarkDialog`; S5-001–S5-028; one tiny `FXPath::name` probe. Independent review of the one High finding: confirmed; reviewer model identifier unavailable | `e073990d`, (this commit) |
 | 2026-12-14 | S6 | Codespace | — | 13:09-14:12 | All four files; S6-001-S6-025. Isolated frozen-source ASan probes (teardown UAF, null hover timer, popup retention, empty-folder marker, dictionary removal, symlink-cycle growth). Independent review of 8 initially High/Critical findings: 4 confirmed, 3 downgraded to Medium, the Critical downgraded to Low (collapse handler unreachable); reviewer model identifier unavailable | `8744c58e`, `6f2ad880`, `8c595df7`, `334d68bb`, (this commit) |
 | 2026-12-14 | S7 | Codespace | — | 17:38-18:20 | Read all six scoped files; completed caller searches and focused frozen-source probes. Recorded 13 findings (0 Critical, 0 High, 9 Medium, 4 Low). Independent review downgraded S7-004 and S7-012 from High to Medium. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | (this commit) |
-| 2026-12-14 | S8 | Codespace | — | 18:26- | Started FOX overrides; all four scoped files match `69b03c20`. | (this commit) |
+| 2026-12-14 | S8 | Codespace | — | 18:26- | First read of `foxhacks.cpp` and caller checks; S8-001-S8-009. | `2dadc9d2`-(this commit) |
