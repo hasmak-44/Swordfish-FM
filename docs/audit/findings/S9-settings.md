@@ -48,6 +48,16 @@ Audit only; no application, build, packaging or test changes.
   `src/XFileExplorer.cpp:2063-2067,2364-2368` and `swordfishrc.in:69,75`.
   This does not change the S5 finding. S5-028 already covers shortcuts
   that rely on toolbar registration.
+- `src/KeyBindingsDialog.cpp` (84 lines) and `.h` (27): read in full,
+  including command delivery to all three lists. Unlike the outer editor
+  this dialog uses the inherited accept/cancel IDs and is explicitly
+  deleted. The `icon` argument at `:23` is for the prompt label (`:41`),
+  not an assignment to the inherited icon (S0 GCC warning 339).
+- Followed the theme-file size discrepancy into the **separate** active
+  and shared registry paths. Checked physical file lengths as well as
+  reloaded values with the same disposable FOX setup. Both the shortcut
+  and palette checks completed with exit 0; the latter emitted FOX parse
+  warnings, detailed in S9-038.
 
 ## Findings
 
@@ -810,3 +820,100 @@ Audit only; no application, build, packaging or test changes.
 - **Verification**: Unverified
 - **Related**: History 3.149-3.150; `tests/custom-actions-ui-regression.cpp:3241-3245,3704-3708`
   exercises old values but not a later deliberate reassignment.
+
+### S9-035 - Write registers the Cut and Paste accelerators against Copy
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/Preferences.cpp:3937-3947`; `src/WriteWindow.cpp:880-896`;
+  `src/foxhacks.cpp:4047-4058`; `src/xfedefs.h:407`
+- **Evidence**: The menu constructor registers the shortcut from its
+  tab-separated label. The subsequent explicit `addAccel` for each of
+  Cut and Paste uses `mc`, still the Copy item, instead of `cutmc` and
+  `pastemc`. In an isolated FOX menu following those registrations,
+  `targetOfAccel` for Ctrl-X gave `Write pattern initial-cut=1` and then
+  `Write pattern registration-copy=1`.
+- **Impact**: The window accelerator route can dispatch Copy instead of
+  Cut or Paste. This does not mean every keystroke follows that route:
+  focused text widgets may handle standard keys themselves.
+- **Suggested fix**: Register each command once with its own target and
+  the common parser. Test a nonstandard binding as well as the defaults.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-026, S12 `WriteWindow`; the check isolated the menu
+  registration sequence, not the entire Write application.
+
+### S9-036 - A modifier press or an unrepresentable key can disable a shortcut
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/KeyBindingsDialog.cpp:44-49,60-81`, `src/KeyBindingsDialog.h:22-25`;
+  `src/KeyBindings.cpp:775-783,907-915,1019-1027`;
+  `src/xfeutils.cpp:394-398,722-734`
+- **Evidence**: The label doubles as the model. An unsupported key returns
+  an empty string, overwriting the old label; only the literal `Space` is
+  documented as disabling a binding. Pressing just Control then Return
+  gave `capture new_window=[]` and `edited new_window= result=1`.
+  Reopening the disabled action and accepting its layout placeholder
+  returned a single space. Separately, `edited view=Shift-# result=1`
+  parsed as `Shift-# keysym=0` because `#` begins a hex key code.
+- **Impact**: An incomplete combination can clear a working binding;
+  some apparently valid combinations cannot fire.
+- **Suggested fix**: Keep a validated hotkey separate from the label,
+  ignore modifier-only events, require a round-trippable key code before
+  accepting and reserve a distinct action for disabling.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-030; S8-010 is a separate Caps Lock issue.
+
+### S9-037 - The key capture dialog retains a redundant override and unused declaration
+
+- **Severity**: Low
+- **Category**: Prune
+- **Location**: `src/KeyBindingsDialog.h:6,19`; `src/KeyBindingsDialog.cpp:53-56,83`
+- **Evidence**: `create()` only calls `DialogBox::create()`. Every case
+  including `default` returns from `onCmdKeyPress` before its final
+  `return 0`. A whole-baseline search for `XComApp` found only six
+  forward declarations, no definition or use.
+- **Impact**: Unnecessary code suggests special construction or a second
+  key handling path where there is none.
+- **Suggested fix**: Inherit `create`, drop the unused declaration and
+  the unreachable return.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0 `docs/audit/tools/cppcheck-filtered.txt:74`; S11 for
+  the other header declarations.
+
+### S9-038 - A successful registry save truncates the active theme and shared palettes
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/Preferences.cpp:2484-2499,4855-4861`;
+  `src/Theme.cpp:247-255,272,358-359,373`; `src/ColorTools.cpp:553-580,610-612,645-650,687-707`;
+  `src/foxhacks.cpp:928-938,1006-1021,1041,1064,1112-1128`
+- **Evidence**: All active properties go into one `theme_details` entry;
+  all colours of each shared palette go into one `N.colors` entry. The
+  registry writes `enquote` output via a 2000-byte line array without
+  checking round-trip completeness. With 90 named colours added and
+  saved via the shared picker, a fresh registry produced
+  `shared orig=2419 reload=1991 decode=0`. The **physical** value after
+  `0.colors=` was only 1994 bytes. Putting the same palette in a theme
+  and using `writeActive` produced a 1994-byte value on disk and
+  `active save=1 load=1 encoded=3185 read=1986 decoded=1 palette-original=2419 palette-read=1494`.
+  FOX printed `expected '=' to follow key.` but returned success.
+- **Impact**: The end of the shared palette is already missing from the
+  saved file; without an export there need not be another copy. Reload
+  can reject it or accept incomplete active properties. A separate named
+  library theme may still be intact; this is not the library line limit.
+- **Suggested fix**: Provide a lossless representation compatible with
+  both the writer and reader (e.g. versioned, bounded chunks), and reject
+  a save before replacement if a complete round trip cannot be guaranteed.
+  Test colour values, names and count after restart, not just save status.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-022, S10; `tests/theme-workflow-regression.cpp:1873-1891`
+  saves a single colour and checks shared count/name.
