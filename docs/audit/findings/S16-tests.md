@@ -208,16 +208,28 @@ Probes ran on a clean `git archive 69b03c20` extraction in
     the built helper as its first argument and is documented only in
     `PROJECT-HISTORY.md:6536`; the network diagnostic and portable
     launcher tests are documented in `portable/README.md:522,555`.
+  - The tests and fake helpers read 78 `SWORDFISH_TEST_*` variables (none
+    is read by `src/`). 19 are `*_ONLY` switches that run one part of the
+    three largest GUI programs (9 in custom-actions-ui, 9 in
+    search-window, 2 in theme-workflow, `DIALOG_LAYOUT_ONLY` in two), and
+    9 turn on screenshots or captures. Only 5 of the 19 appear in any
+    document, each in a `PROJECT-HISTORY.md` narrative entry (for example
+    `OVERFLOW_ONLY` at line 4293 and `WHEEL_ONLY` at line 6245); no
+    runner or README lists them.
 - **Impact**: New contributors and agents can't tell how to run the suite,
   hung GUI tests in the untimed runners block until killed, and
-  interrupted runs litter the worktree.
+  interrupted runs litter the worktree. Re-running only the failing part
+  of a large GUI program (runner limits 90-240 s) means finding its
+  switch in the source.
 - **Suggested fix**: Make all runners executable with one shell, one
   argument convention (`[build-dir]`), `/tmp` scratch, a
   `SWORDFISH_TEST_TIMEOUT_SCALE` factor, and add `tests/run-all.sh` (or
-  `make check`) that runs the runnable set and prints a summary.
+  `make check`) that runs the runnable set and prints a summary. List the
+  `*_ONLY` and screenshot switches in a short `tests/README.md`.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: `git ls-tree 69b03c20 tests/` modes and code reading.
+- **Verification**: `git ls-tree 69b03c20 tests/` modes and code reading;
+  `git grep` of `SWORDFISH_TEST_` in `tests/`, `src/` and the documents.
 - **Related**: S14-039 (docs say there is no test harness); S0 "S16 leads".
 
 ### S16-006 - The search-window libselinux fixture tests a `find` launch that no longer exists and needs a specific host `find`
@@ -296,6 +308,7 @@ Probes ran on a clean `git archive 69b03c20` extraction in
 - **Location**: `tests/preview-regression.cpp:149-151`;
   `tests/search-engine-regression.cpp:107-108,246-249,264-267,333-338,371-376,389-391,401`;
   `tests/run-search-engine-regression.sh:9`;
+  `tests/search-window-regression.cpp:504-508`;
   `tests/run-network-discovery-regression.sh:9`;
   `tests/portable-profile-ui-regression.py:404,409,437,467,485,489,493,533`;
   `src/XFileExplorer.cpp:4625`
@@ -308,7 +321,10 @@ Probes ran on a clean `git archive 69b03c20` extraction in
   - Waits without a deadline: four `while (!...finished)` loops in the
     search-engine test (lines 246, 264, 338, 376) poll forever, and its
     runner has no `timeout`, so an engine that never finishes hangs the
-    run instead of failing.
+    run instead of failing. The search-window scan hook
+    `blockSearchScanEnd` (`search-window-regression.cpp:504-508`) also
+    spins on a flag with no deadline; only the runner's 180 s limit ends
+    it.
   - The search-engine test hard-codes `/tmp/sf-search-XXXXXX` and doesn't
     check `mkdtemp` (line 107-108; a `NULL` result goes into a
     `std::string`). It ignores `TMPDIR` and the runner's own `run_dir`,
@@ -353,7 +369,10 @@ Probes ran on a clean `git archive 69b03c20` extraction in
   itself and needs `xauth`, `mcookie`, `xdpyinfo` and, with
   `SWORDFISH_TEST_WM=1`, `fluxbox`), `objcopy` (eight), `python3`,
   `openbox`, `xprop`, `xdotool`, `zip`, `ffmpegthumbnailer` (S16-007),
-  `pkg-config` and `fox-config`, plus Docker for two runners. Only
+  `pkg-config` and `fox-config`, plus Docker for two runners. The
+  folder-expansion test also runs the real host `lsblk` from
+  `/usr/bin:/bin` and asserts that it succeeds
+  (`folder-expansion-regression.cpp:1024-1029`). Only
   `run-command-link-regression.sh:14` (the Docker image) and the
   search-window `find` fixture (S16-006) check a prerequisite before
   starting. Everywhere else a missing tool shows up as an `assert`
@@ -406,3 +425,66 @@ Probes ran on a clean `git archive 69b03c20` extraction in
 - **Verification**: Ran Xvfb with the runner's options and listed the
   listening sockets with `ss -ltn`; the server was stopped afterwards.
 - **Related**: S16-005, S16-009.
+
+### S16-011 - The text editor, package commands, settings backup and several dialogs have no tests, including every area with a Critical finding in S12
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `tests/` as a whole; the link recipe that leaves the
+  editor out (for example `tests/run-launch-error-regression.sh:14`);
+  `.github/workflows/portable-release.yml:140`
+- **Evidence**: A `grep` of `tests/` for each module's class name, header,
+  message IDs and handlers found:
+  - **swfw editor** (`src/WriteWindow.cpp`, `src/XFileWrite.cpp`, 2,855
+    lines): no reference. All eight runners that link `src/*.o` exclude
+    `WriteWindow.o` and `XFileWrite.o`. The two `swfw` hits are a fake
+    launch target (`tests/custom-actions-ui-regression.cpp:145-154`) and
+    a launcher symlink (`tests/portable-launcher-regression.py:64-65`).
+    S12-002 to S12-006 (Critical: failed save closes the document, save
+    truncates first, silent truncation on load, both Replace bugs) and
+    S12-007 (High: printing, `ID_PRINT` at `src/WriteWindow.h:302`) sit
+    here.
+  - **Package query/install/uninstall** (`ID_PKG_QUERY`,
+    `ID_PKG_INSTALL`, `ID_PKG_UNINSTALL`, `src/FilePanel.h:243-245`): no
+    reference to the IDs, handlers, `dpkg` or `rpm`. S4-017 (Critical)
+    is in this path.
+  - **Settings backup and restore** (`ID_BACKUP_NOW`, `ID_BACKUP_RESTORE`,
+    `ID_BACKUP_CHECK`, `src/Preferences.h:439-441`): no reference. S9-042,
+    S9-043 and S9-048 (High) are in this path.
+  - **Theme removal**: the one call,
+    `tests/theme-workflow-regression.cpp:1076`, checks that a bundled
+    theme is refused. Removing a custom theme followed by Apply, Escape or
+    window close, where S9-001 and S9-018 (Critical) occur, is not tested.
+  - **Properties**: `tests/folder-expansion-regression.cpp:1622-1630`
+    opens it for one volume item to check the path. Applying changes to a
+    multi-file selection (S11-003, High) is not tested.
+  - **Dialogs with no reference at all**: `BookmarkDialog`,
+    `ConnectDialog`, `KeyBindingsDialog`. Key bindings appear only as
+    registry values for the Undo/Redo migration
+    (`tests/custom-actions-ui-regression.cpp:3241-3245,3704-3706`).
+  - **Custom Actions edge cases** named in S14 are missing from both
+    Custom Actions tests: no `$` before a placeholder (S14-001), no
+    folder with more than 256 entries (S14-003), no new action named
+    after a skipped folder (S14-002).
+  - **No automatic run**: CI runs only the portable-deb test, in the
+    release workflow (`.github/workflows/portable-release.yml:140`);
+    everything else depends on someone running the runners by hand
+    (see S16-005).
+- **Impact**: The audit's most serious data-loss defects are in code that
+  no test executes, so fixing them has no safety net, and a future change
+  can break the editor, package removal or backup restore without any
+  test failing. The large GUI programs cover the file panels, transfers,
+  Trash, mounts, themes and Custom Actions in depth, which can give a
+  false sense that the whole application is covered.
+- **Suggested fix**: When the Critical and High fixes from S4, S9, S11
+  and S12 are made, add a regression case for each (the editor needs a
+  runner that links `WriteWindow.o` and `XFileWrite.o` into an isolated
+  `swfw`-style app). Run the runnable set in a CI job on pull requests
+  (S16-005's `run-all.sh`).
+- **Effort**: L
+- **Confidence**: High
+- **Verification**: `grep` of `tests/` for each class, header, message ID
+  and handler named above; runner exclusion lists read in all eight
+  linking runners.
+- **Related**: S4-017, S9-001, S9-018, S9-042, S9-043, S9-048, S11-003,
+  S12-002 to S12-007, S14-001 to S14-003, S16-005.
