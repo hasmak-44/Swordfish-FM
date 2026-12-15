@@ -11,7 +11,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **WP-01**: editor retirement is pushed at `f23ca6e2`. The [fix log](FIX-LOG.md)
   records the 22 issues, independent review corrections, baseline failures,
   successful focused checks and outstanding whole-suite verification.
-  **WP-02** is addressing the verification blockers. No release or tag.
+  **WP-02**: the tracked configure repair `71562678` is pushed. Clean
+  direct-configure debug and release builds and staged installs passed;
+  runner verification and CI are in progress. No release or tag.
 - **Fix plan agreed (15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).** It
   assigns all 470 issues to 23 work packages in seven phases, and sets the
   rules every fix follows (a test that fails on the baseline and passes on the

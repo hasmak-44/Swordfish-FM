@@ -89,6 +89,16 @@ apply to RC1, not to the new build.
   normal Ctrl-Q exit, all three retired command names and preservation of
   an unrelated editor. Superseded by the review corrections below; not a
   candidate for delivery. No upload, tag or release.
+- **Reviewed portable test build**, same platform, source `f23ca6e2`:
+  `Swordfish-0.0.5-rc1+test.20261215-1757.tar.gz`,
+  SHA-256 `bea1ea46a7a400cb641d1712cede8c1de480631e3a44d4a31bfb1e5ffccdcc34`.
+  The checksum, extracted launcher, version and surviving programs matched.
+  No editor payload or user files in the empty portable-data subdirectories.
+  Both migration tests passed against copies of this extracted bundle:
+  initialized profiles with and without defaults, all four command sections,
+  an unrelated editor unchanged and a live peer update. Verified visible
+  windows under Xvfb/Openbox and normal Ctrl-Q exit. Local test only;
+  the source-built library notice follow-up below is still open.
 
 ### Independent review (R6/R7)
 
@@ -131,6 +141,30 @@ H-38, M-043, L-169 and M-108 remain assigned to WP-10, WP-09, WP-15 and
 WP-15 respectively. M-205 is incremental: this removes the editor gap and
 adds a real key-binding dialog test, not the remaining coverage.
 
+## WP-02 - Verification foundation
+
+**Build-input checkpoint `71562678` pushed and verified. Package open.**
+
+| ID | Package | Class | Check | Baseline | Checkpoint | Commit | Independent review |
+|----|---------|-------|-------|----------|------------|--------|--------------------|
+| M-211 | WP-02 | B | Direct configure, build and stage-install | Missing `swfa.desktop.in.in`, exit 1 | Clean debug and release passed | 71562678 | Pending |
+
+The baseline tracked configure claimed 0.0.4-beta2 and referenced removed
+desktop files. The reviewed application sources were exported to a private
+tree for normal Autotools regeneration. This is the agreed M-211 repair
+to the distributed inputs, not a commit of the developer's build output.
+Checked version, templates, conditional objects, archive linkage, installed
+programs and desktop data. Stopped tracking the four configured icon
+Makefiles without deleting the local copies (checksums unchanged). Removed
+unused `ltmain.sh` and the obsolete desktop ignore exception.
+
+Fresh exports of the checkpoint tree ran `./configure --enable-debug` or
+`./configure --enable-release` **without** first running `autogen.sh`,
+then `make`, `swordfish --version` (0.0.5-rc1) and staged installation.
+Neither shipped the editor. A separate `--enable-minimalflags` build
+compiled the native programs outside the source tree. This does not claim
+to fix the top-level out-of-tree polkit rule (L-189, WP-23).
+
 ## Supplemental observations (outside the 470)
 
 - **S19-FU-001, WP-16**: see the [layout evidence](findings/S19-post-report.md).
@@ -139,3 +173,12 @@ adds a real key-binding dialog test, not the remaining coverage.
   The script installs the Swordfish and LibRaw notices separately. The
   portable check found no equivalent libarchive notice in `usr/share/doc`.
   Verify and include the pinned source-build notices before distribution.
+- **S19-FU-003, WP-02**: removing the configured Makefiles from Git did not
+  remove them from `make distdir`. The root manifest copied `config.h` and
+  the entire icon tree, including five configured Makefiles with absolute
+  build paths. Check the distribution manifest alongside the new runners.
+- **S19-FU-004, WP-03**: including `<chrono>` before FOX in a GCC 13
+  `-Wall` syntax check of `ThemeEditor.cpp` exposed `ThemeEditor::save(FXbool)`
+  hiding `FXTopWindow::save(FXStream&) const`. The application does not
+  normally include the headers in this order. Review the private method
+  name with the theme writer, not by disabling compiler diagnostics.

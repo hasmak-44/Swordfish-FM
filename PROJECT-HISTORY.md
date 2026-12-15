@@ -7026,6 +7026,24 @@ window layouts. All passed.
   runners. WP-16 retains the key column clipping, including after widening.
   No tag, release or broader Xfe rename.
 
+### 3.212. Reviewed portable build and tracked configure (15 December 2026)
+
+- Pushed WP-01 evidence `830a6329` and WP-02 build repair `71562678`.
+  Verified both on `origin/portable-layout`. The [fix log](docs/audit/FIX-LOG.md)
+  records the reviewed 17:57 UTC test tarball and its checksum. The
+  extracted launcher passed both upgrade regressions including the
+  previously missed bootstrap reread and synchronized peer update.
+- The original configure failed on a removed desktop input. Regenerated
+  controlled templates from the reviewed source and untracked the local
+  configured icon Makefiles without changing their contents. Fresh debug
+  and release exports built and staged successfully with the tracked
+  configure. An independent minimal-flags native build also passed.
+- Neither package is closed. The first unified debug attempt caught a
+  wrapped cancellation message, a 174 ms folder event against the 150 ms
+  limit and an as-yet-unposted Scripts submenu. Keep the actual failure
+  results and verify corrected runners on both builds before closing.
+  No tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
