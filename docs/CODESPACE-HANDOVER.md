@@ -105,8 +105,9 @@ The independent review found no blockers for H-17, M-013 and M-015,
 but identified compatibility and verification follow-ups; assess those
 recorded in the log before counting the three. `0f469de8` is the reviewed
 [format selection checkpoint](audit/FIX-LOG.md#add-to-archive-format-selection).
-Inspect both later CI runs linked from the log. Do not transfer the
-earlier CI result to later commits.
+Both later CI runs linked from the log passed 18/18 in debug and release;
+their complete logs were checked. WP-04 still needs its outstanding fixes,
+review follow-ups and package-closure verification.
 
 Next: [ordinary extraction and streams](audit/FIX-LOG.md#ordinary-extraction-and-single-streams---baseline-only)
 (C-07, H-12), package identity (C-11 and M-205 coverage), legacy

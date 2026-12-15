@@ -521,9 +521,13 @@ assess those findings before accepting the checkpoint.
   and unsupported publication. The byte bar measures staging and can
   reach 100% before the last conflict is settled.
 - [Hosted run at 10d59468](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49638581958)
-  was still running in both configurations at 20:32 UTC; verify its
-  complete logs separately. The combined source at `0f469de8` also
-  passed 31 archive checks in each local build.
+  passed all 18 groups in both configurations at scale 1. Complete logs
+  have 13 assertion-enabled compiles, ten GUI invocations and the same
+  31 archive results as the local focused runs, with no warnings.
+  Folder-event peaks were 57/53 ms (debug/release; limit 150 ms).
+  The attended root-window check and optional Debian install fixture
+  were unavailable. The combined source at `0f469de8` also passed
+  31 archive checks in each local build.
 - Independent review of `7805fbfa` found no blockers for H-17, M-013
   or M-015 and inspected both screenshot sheets. It noted that new
   folders fail safely where exclusive rename is unsupported, and files
@@ -580,7 +584,12 @@ the light file-manager window behind the fixed-colour dialog.
   were pixel-identical to the independently reviewed set. The additional
   host captures establish the distinct backgrounds behind the dialog.
   [Hosted run at 0f469de8](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49639188815)
-  started; not yet counted as a pass.
+  passed all 18 groups in each configuration at scale 1, including the
+  format selector check and the same 31 archive results as locally.
+  Full logs show 13 assertion-enabled compiles, ten GUI invocations,
+  no warnings and folder-event peaks of 36/43 ms (debug/release; limit
+  150 ms). The attended root-window check and optional Debian install
+  fixture were unavailable.
 
 ### Ordinary extraction and single streams - baseline only
 

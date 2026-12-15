@@ -7133,6 +7133,18 @@ window layouts. All passed.
   at 20:32 UTC; inspect their complete logs when available. WP-04 remains
   open. No tag or release.
 
+### 3.219. Archive checkpoint CI results (15 December 2026)
+
+- The publication `10d59468` and selector `0f469de8` matrices each
+  passed all 18 groups in debug and release. Complete logs were checked:
+  all 31 archive results match local focused runs, and the selector
+  check ran in both selector jobs. Folder-event peaks were 57/53 ms and
+  36/43 ms respectively (debug/release; limit 150 ms). The attended
+  root-window and optional Debian install fixtures were unavailable.
+- [Evidence and review follow-ups](docs/audit/FIX-LOG.md#archive-publication-and-edit-a-copy).
+  The three publication issues remain uncounted pending assessment of
+  those follow-ups. WP-04 remains open; no tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
