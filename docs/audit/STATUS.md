@@ -4,8 +4,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S17 (independent second read of data-loss code by a
-  different model), **not started**. Baseline `69b03c20`.
+- **Current stage**: S17 (independent second read of data-loss code),
+  **in progress** from 2026-12-15 12:53 UTC. Baseline `69b03c20`.
+  Start at `src/File.cpp:1`. Record the independent observations before
+  comparing with prior findings. Include the editor paths noted below.
 - **Last completed stage**: S16 (tests). All 15 runners, the nine smaller
   C++ programs and the Python scripts were read in full, and the four
   large GUI programs by structure. Test coverage was compared with the
@@ -55,7 +57,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Done; High findings reviewed |
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Done; High finding reviewed |
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Done |
-| S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode | ~8k | Not started |
+| S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode and editor | ~8k | In progress |
 | S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Not started |
 | S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
 
@@ -82,6 +84,7 @@ After S19: agree an action plan with the user. No fixes before then.
 
 | Date (UTC) | Stage | Codespace | Model | Start–end | Covered | Commit |
 |---|---|---|---|---|---|---|
+| 2026-12-15 | S17 | Codespace | gpt-6.3-astra | 12:53– | Opening checkpoint; frozen C++ sources match `69b03c20` | (this commit) |
 | 2026-12-13 | Setup | laughing-spoon | claude-opus-5.5 | 20:18–20:33 | Protocol, stage plan | (this commit) |
 | 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37–21:50 | All S0 tooling; every runnable test passes on the baseline | `bc8552f8`–(this commit) |
 | 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–11:11 | Detailed review of all scoped files; S1-001–S1-026; independent second review of the four initially High findings (three retained High, S1-013 downgraded to Medium) | `26e561b1`–(this commit) |
