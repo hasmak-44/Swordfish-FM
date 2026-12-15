@@ -4,8 +4,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Next stage**: S18 (cross-cutting review), **not started**. Begin in a
-  fresh session at baseline `69b03c20` using the protocol above.
+- **Active stage**: S18 (cross-cutting review), started 2026-12-15 13:20 UTC
+  at baseline `69b03c20`. First pass: compare repeated operations, settings
+  and ownership across consumers; check orphan and performance leads against
+  the frozen tree.
 - **Last completed stage**: S17 (independent second read of data-loss code).
   [S17-data-loss.md](findings/S17-data-loss.md) records **24 findings:
   3 Critical, 8 High, 13 Medium**. Independent review of all 22 initial
@@ -45,7 +47,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Done; High finding reviewed |
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Done |
 | S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode and editor | ~8k | Done; High/Critical findings reviewed |
-| S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Not started |
+| S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | In progress |
 | S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
 
 After S19: agree an action plan with the user. No fixes before then.
@@ -90,3 +92,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S15 | Codespace | — | 11:45–12:03 | Vendored `st/` (6,459 lines) and `libsn/` (4,212 lines): upstream diffs, caller and build tracing, warning comparison; S15-001 through S15-009. Final: 0 Critical, 0 High, 3 Medium, 4 Low, 2 Info. Independent review lowered S15-001 from High to Medium; reviewer model identifier unavailable. Frozen-source `st` probe under Xvfb (inherited `atexit` in the child, SIGHUP to root sudo); documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `af96f1c8`, `019bb1ab`, `ad918696`, (this commit) |
 | 2026-12-15 | S16 | Codespace | — | 12:14–12:55 | `tests/` (35 files, 24,011 lines): all runners, smaller C++ programs and Python scripts in full, the four large GUI programs by structure, and coverage against `src/` and S1-S15 Critical/High findings; S16-001 through S16-013. Final: 0 Critical, 0 High, 5 Medium, 8 Low; no review needed. Release-configure, Xvfb TCP and network-runner probes; on a clean debug build, the theme-workflow, search-window and folder-expansion runners passed with no warnings and their PASS output was compared with the source. Documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `613d70cf`, `27a7fadd`, `737838bb`, `de02d626`, `1a229e64`, (this commit) |
 | 2026-12-15 | S17 | Codespace | gpt-6.3-astra | 12:53–13:05 | Independent data-loss review including swfw; S17-001 through S17-024. Final: 3 Critical, 8 High, 13 Medium. `claude-opus-5.5` reviewed all 22 initially Critical/High: four ratings confirmed, 18 downgraded, none disputed. Prior reports compared after the independent pass; isolated FOX filter check, scratch removed. Documentation only. | `b32d56d6`, `571c2d07`, `0560a19a`, `84f0de07`, `c585b069`, `e6fb70a9`, (this commit) |
+| 2026-12-15 | S18 | Codespace | — | 13:20– | Cross-cutting review started; baseline verified. | (start checkpoint) |
