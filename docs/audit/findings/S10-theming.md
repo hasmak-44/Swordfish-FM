@@ -235,3 +235,81 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S10-013.
+
+### S10-018 - Failed palette export can destroy the previous contents of the destination
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/ColorTools.cpp:725-736` (`onPaletteFile`, export).
+- **Evidence**: After overwrite confirmation the exporter opens the final path with `std::ofstream` (truncate), writes the header/entries, closes it, and only then tests the stream. There is no staged output or backup.
+- **Impact**: If the disk fills or a write/close fails, the error is reported but the previously valid palette has already been replaced with an empty or partial file.
+- **Suggested fix**: Write a temporary sibling, verify the stream including close, then rename it over the destination. On failure leave the original in place, as the theme-file writer already does.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/Preferences.cpp:250-279`. Distinct from S9-038 (registry truncation on a *successful* settings write).
+
+### S10-019 - Palette export and import disagree on format and valid output
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/ColorTools.cpp:646-656,719-736,780-814`.
+- **Evidence**: The chooser offers Swordfish/GIMP extensions in both directions. Export always writes Swordfish `name=` / `color=` records, even to a `.gpl` file. Export also accepts an empty list that the same program's importer rejects (`!imported.empty()`). Editing/export have no entry cap; import tests `imported.size() > 1024` *before* processing the next line, so even the read boundary depends on whether another line follows.
+- **Impact**: An apparently successful export can be unusable in GIMP or impossible to import back into Swordfish.
+- **Suggested fix**: Advertise only supported output formats (or implement a real GPL writer); define shared read/write constraints and enforce them before touching the destination.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-018 concerns write failure rather than format compatibility.
+
+### S10-020 - Taking brightness down to black loses the colour's hue and saturation
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ColorTools.cpp:177-182,425-435,492-506`; `src/ColorSelector.cpp:1748-1769`.
+- **Evidence**: Each brightness event derives hue and saturation afresh from the last quantised RGB value, then publishes RGB again. At zero brightness, all input hues become `(0,0,0)`; converting that back yields zero saturation. The plane also overwrites its stored HSV on that round trip.
+- **Impact**: Moving only the brightness slider down to zero and back up turns a saturated colour grey. Selecting hue/saturation while brightness is zero cannot recover the choice.
+- **Suggested fix**: Retain the picker's continuous HSV state for slider and plane edits; convert to RGB for output, not as the sole input for the next HSV edit.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/ColorTools.cpp:219-234` (plane edits).
+
+### S10-021 - Near a screen edge the magnifier outlines a different pixel from the one it reports
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/ColorTools.cpp:26,40,58-90`.
+- **Evidence**: The sampling square is clamped to the screen. The text correctly indexes `(x-left,y-top)`, but the outline stays at the default `(4,4)`. Its only assignments to the adjusted coordinates are in the unsupported-visual branch immediately before a failure return.
+- **Impact**: On a valid visual, at the top-left corner the text describes cell `(0,0)` while the outline highlights `(4,4)`.
+- **Suggested fix**: Set the selected cell coordinates on every successful sample before painting the popup.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: This does not imply the accepted screen colour itself is wrong.
+
+### S10-022 - An unreadable palette index leaves Save able to replace it with an incomplete index
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ColorTools.cpp:590-617,659-698`.
+- **Evidence**: An invalid stored shared-palette count clears the in-memory map and the chooser and returns; it neither disables Save nor clears previously displayed editable entries. The next Save inserts only the edited palette into that empty map, rewrites slot zero, and sets the count to one.
+- **Impact**: After a corrupt count, an otherwise ordinary save can overwrite the first palette and hide the remaining recoverable slots. The invalid count is a prerequisite; this is not a normal-profile loss claim.
+- **Suggested fix**: Mark the shared index unavailable for writing until successfully loaded or explicitly recovered. Clear stale fields on scope changes.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-038 concerns well-formed indexes with oversized individual values.
+
+### S10-023 - Palette decoding repeatedly scans the complete entry string on the UI thread
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `src/ColorTools.cpp:564-580,619-634`.
+- **Evidence**: Each iteration recounts all `|` separators in the same string, then uses `section('|', i)` to find the ith entry from the start. Loading a palette with many short names therefore takes quadratic work in the entry count before populating the list.
+- **Impact**: The picker spends avoidable time parsing longer saved palettes when opened or switched.
+- **Suggested fix**: Advance a single delimiter cursor; keep the existing all-or-nothing swap on successful parsing.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: The S0 `onPlane` dead-store lead at `src/ColorTools.cpp:495-505` is also genuine but cosmetic: every branch overwrites the initial `current` value.
