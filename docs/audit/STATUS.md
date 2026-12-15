@@ -5,8 +5,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Active stage**: S10 (theming), started 2026-12-15 09:19 UTC.
-  Baseline `69b03c20`; `ThemeEditor.cpp` reviewed. Resume at
-  `src/ThemeEditor.h:1`. [S10 findings](findings/S10-theming.md);
+  Baseline `69b03c20`; `ThemeEditor.cpp` and `.h` reviewed, including
+  the selector ranges and draft/undo state. Resume at `src/ColorSelector.cpp:1`.
+  [S10 findings](findings/S10-theming.md);
   S10-001 awaits a focused save check and independent severity review.
 - **Last completed stage**: S9 (settings: `Preferences`, `KeyBindings`,
   `KeyBindingsDialog`, `ProfileBackup`, `FontDialog`). All ten files
