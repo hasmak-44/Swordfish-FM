@@ -6702,6 +6702,35 @@ window layouts. All passed.
   [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
   report and an agreed action plan.
 
+### 3.201. Code audit S15: vendored code (15 December 2026)
+
+- Reviewed the vendored `st/` (suckless st 0.9.2 as modified by Xfe) and
+  `libsn/` (startup-notification 0.12) at `69b03c20`. Both were diffed
+  against their upstream releases and later history, and their callers and
+  build integration were traced.
+  [S15-vendored-code.md](docs/audit/findings/S15-vendored-code.md)
+  records **9 findings: 0 Critical, 0 High, 3 Medium, 4 Low, 2 Info**.
+- Independent review lowered S15-001 from High to Medium. `xf_runst` forks
+  and calls `st()` without exec, so closing the sudo/su password terminal or
+  failing authentication runs the inherited `atexit(removeOwnCache)` and
+  deletes the running Swordfish's archive cache. The deleted copies are
+  read-only snapshots, so no edits are lost. Reviewer model identifier
+  unavailable.
+- Other findings: the portable sudo command lacks `-b`, so closing the
+  terminal hangs up root Swordfish (S15-002). The dialog root button
+  ignores portable mode (S15-003). Upstream st fixes since 0.9.2 are
+  missing (S15-004). `TERM=Xfe` has no terminfo entry (S15-005). Others
+  cover `getdpi()` (S15-006), `selclear_` (S15-007), libsn replaceable by
+  the system library (S15-008) and `st` needed only for a password prompt
+  (S15-009).
+- All audit checkpoints were committed and pushed to `origin/portable-layout`;
+  no application, test, build or packaging source changed. Existing generated
+  Autotools/translation changes remain unstaged. The S15 scratch tree was
+  removed. No package, tag or release was created.
+- Next: **S16** (tests), fresh session, per
+  [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
+  report and an agreed action plan.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

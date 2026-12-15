@@ -1,11 +1,16 @@
 # S15 - Vendored code (`st/`, `libsn/`)
 
-Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, from 11:45 UTC.
+Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, 11:45-12:03 UTC.
 Audit only: no application, test, build or packaging changes.
+Final: **9 findings: 0 Critical, 0 High, 3 Medium, 4 Low, 2 Info**.
 
 ## Coverage
 
-In progress.
+Complete. Both vendored trees were compared line by line with their upstream
+releases and upstream history, every Xfe/Swordfish change was reviewed, the
+callers and build integration were traced, and all S0 leads tagged S15 were
+resolved. The one initially High finding (S15-001) was reviewed
+independently and lowered to Medium.
 
 - Provenance: `st/` is suckless st 0.9.2 as modified by Xfe (ChangeLog:
   "upgrade st terminal to version 0.9.2", Xfe 2.0 era). `libsn/` is
@@ -51,7 +56,7 @@ In progress.
 
 ### S15-001 - The password terminal runs Swordfish's exit cleanup and deletes the live archive cache
 
-- **Severity**: High
+- **Severity**: Medium (reported High; lowered by independent review)
 - **Category**: Broken
 - **Location**: `src/xfeutils.cpp:3008-3017` (`xf_runst`); `st/x.c:2353-2356`
   (`cmessage`); `st/st.c:768-776` (`die`), `:845-869` (`sigchld`),
@@ -62,14 +67,19 @@ In progress.
   paths: the window is closed (`cmessage`: `ttyhangup(); exit(0);`), the
   command exits non-zero or on a signal (`sigchld` calls `die`, which calls
   `exit(1)`), and the pty reads EOF or fails (`ttyread`). Argument errors,
-  display and font failures go through `die` or `exit` too. Only a clean
-  zero exit uses `_exit(0)`. `exit()` runs every `atexit` handler and static
-  destructor inherited from the parent. After the user opens a file or a
-  nested archive from inside an archive, `cacheDirectory()` sets `cacheRoot`
-  to `~/.cache/swordfish/archives/<parent pid>` and calls
-  `atexit(removeOwnCache)`. The child inherits both and removes the parent's
-  live folder. Probe output (frozen `st` with an `atexit` marker, fork, then
-  `st()`):
+  display and font failures go through `die` or `exit` too, and so does the
+  unreachable `exit(EXIT_SUCCESS)` after `st()` in `xf_runst`. Only the
+  `sigchld` branch for a clean zero exit uses `_exit(0)`. If the pty EOF is
+  seen first, `ttyread` calls `exit(0)` even then. `exit()` runs every
+  `atexit` handler and static destructor inherited from the parent. After
+  the user opens a file or a nested archive from inside an archive,
+  `cacheDirectory()` sets `cacheRoot` to
+  `<user cache>/swordfish/archives/<parent pid>` (`g_get_user_cache_dir()`,
+  normally `~/.cache`, `:734`) and calls `atexit(removeOwnCache)`. The child inherits both, and `removeOwnCache`
+  doesn't check the PID, so the child removes the parent's live folder. The
+  recursive removal restores owner permissions before it descends
+  (`:691-712`), so the read-only snapshot modes don't protect it. Probe
+  output (frozen `st` with an `atexit` marker, fork, then `st()`):
   - Command `exit 1`, as su or sudo after a failed password:
     `child exited with status 1`,
     `parent=997050 child=997051 exited=1 code=1`, marker
@@ -81,23 +91,31 @@ In progress.
     `atexit-ran pid=997108`.
 - **Impact**: In sudo or su root mode, cancelling the password window or
   failing authentication deletes the running Swordfish's "Open from Archive"
-  copies (`open-XXXXXX/`) and nested-archive files (`nested-XXXXXX`). Edits
-  the user saved into an opened copy are lost, editors can't save again, and
-  further work in a nested archive fails. The su launch from the dialog
-  button (`MessageBox::onCmdSu`) always exits non-zero (S11-009), so it
-  takes this path every time. Other
-  inherited exit handlers also run in the child, and unflushed parent
-  `stdout` data is written a second time. The pkexec default is not
-  affected.
+  copies (`open-XXXXXX/`) and nested-archive files (`nested-XXXXXX`). Files
+  still open in a viewer or editor disappear from under it, and further work
+  in a nested archive fails until it is reopened. The copies are read-only
+  snapshots (`0444`/`0500`, `:2236-2238`), and the UI directs editing to Edit
+  a Copy, which saves elsewhere (`FilePanel.cpp:2858-2860`). The archives
+  themselves and normal edited copies are therefore not lost, and the
+  deleted copies can be recreated. With the default su command, the dialog's
+  su launch (`MessageBox::onCmdSu`) exits non-zero for ordinary folders
+  (S11-009), so it takes this path every time. Other inherited exit handlers
+  also run in the child, and any `stdout` data the parent had buffered at
+  the fork is written a second time. The pkexec default is not affected.
 - **Suggested fix**: Don't run parent exit-time code in the child. Either
-  end the vendored `st` with `_exit()` in `die`, `cmessage` and `ttyread`
-  (flushing `stderr` first), or exec a separate helper (for example
-  `swordfish --st ...` or a small `swordfish-st` program) rather than calling
-  `st()` in a fork. As a safeguard, record the creating PID and make
+  exec a separate helper (for example `swordfish --st ...` or a small
+  `swordfish-st` program) rather than calling `st()` in a fork, or end every
+  child exit path with `_exit()`: `die`, `cmessage`, `ttyread`, `EARGF` and
+  the argument-error default (flushing `stderr` first), plus the fallback in
+  `xf_runst`. In either case, record the creating PID and make
   `removeOwnCache` do nothing in any other process.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Reproduced (exit-handler probe). Downgraded to Medium by
+  independent review (rubber-duck; model identifier unavailable). The review
+  confirmed the fork without exec, the `exit()` paths and the inherited
+  cache removal from baseline code. It found the original "saved edits are
+  lost" impact overstated because opened copies are read-only snapshots.
 - **Related**: S15-002, S15-004 (upstream `sigchld` fix), S11-009, S2
   (archive cache).
 
@@ -262,7 +280,8 @@ In progress.
   fall-through warnings, and the cppcheck `st/` items, are identical in
   upstream 0.9.2. In libsn, the cppcheck item at `sn-xmessages.c:713` is
   upstream design (`unescape_string_inplace` always returns TRUE), and the
-  42 unused libsn functions are normal library API.
+  42 unused libsn functions are normal library API. Trimming them is not
+  worth diverging from upstream; S15-008 removes them from the tree instead.
 - **Impact**: Maintenance noise only.
 - **Suggested fix**: Delete `selclear_` or restore `static`, and correct
   the note. Compile vendored C with per-file warning suppression, or accept
