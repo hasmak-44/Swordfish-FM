@@ -16,6 +16,7 @@
 #include "FileDict.h"
 #include "FontDialog.h"
 #include "InputDialog.h"
+#include "ArchInputDialog.h"
 #include "MessageBox.h"
 #include "icons.h"
 #include "lib/TestDeadline.h"
@@ -556,8 +557,86 @@ static void exerciseDialog(FXTopWindow& dialog, const char* primary, const char*
     dialog.hide();
 }
 
+static void checkArchiveFormats(FXApp& app, FXWindow* owner)
+{
+    ArchInputDialog dialog(owner, "document.tar.gz");
+    dialog.create();
+    dialog.show(PLACEMENT_SCREEN);
+    pump(app);
+    FXOptionMenu* menu = dynamic_cast<FXOptionMenu*>(findClass(&dialog, "FXOptionMenu"));
+    assert(menu && menu->getMenu());
+    screenshot(owner, "archive-host");
+    bool passed = true;
+    auto choose = [&](const char* before, const char* format, const char* expected, const char* capture = NULL)
+    {
+        dialog.setText(before);
+        FXOption* choice = dynamic_cast<FXOption*>(menu->getMenu()->getFirst());
+        while (choice && choice->getText() != format) choice = dynamic_cast<FXOption*>(choice->getNext());
+        assert(choice && choice->getTarget() == &dialog);
+        assert(dialog.handle(choice, FXSEL(SEL_COMMAND, choice->getSelector()), NULL));
+        assert(dialog.handle(choice, FXSEL(SEL_UPDATE, choice->getSelector()), NULL));
+        if (dialog.getText() != expected || menu->getCurrent() != choice)
+        {
+            fprintf(stderr, "Archive format %s -> %s: expected %s, got %s (menu: %s)\n", before, format,
+                    expected, dialog.getText().text(), menu->getCurrent() ? menu->getCurrent()->getText().text() : "-");
+            passed = false;
+        }
+        // FXOptionMenu::onPaint derives its gradient from the frame's base colour.
+        const double contrast = themeContrast(menu->getTextColor(), menu->getBaseColor());
+        if (contrast < 4.5 || themeContrast(choice->getTextColor(), choice->getBackColor()) < 4.5 ||
+            themeContrast(choice->getSelTextColor(), choice->getSelBackColor()) < 4.5)
+        {
+            fprintf(stderr, "Archive format %s has low contrast (selector %.2f)\n", format, contrast);
+            passed = false;
+        }
+        if (capture && getenv("SWORDFISH_THEME_SCREENSHOTS"))
+        {
+            dialog.resize(dialog.getDefaultWidth(), dialog.getDefaultHeight());
+            pump(app);
+            checkActionRow(dialog, "Accept", "Cancel");
+            screenshot(&dialog, (FXString(capture) + "-default").text());
+            dialog.resize(360, dialog.getDefaultHeight() + 50);
+            pump(app);
+            checkActionRow(dialog, "Accept", "Cancel");
+            screenshot(&dialog, (FXString(capture) + "-narrow").text());
+        }
+    };
+    choose("document.bz2", "bz2", "document.bz2", "archive-bz2");
+    choose("document.zst", "zst", "document.zst", "archive-zst");
+    choose("document.tar.xz", "tar.zst", "document.tar.zst", "archive-tar-zst");
+    choose("a.7z", "rar", "a.rar", "archive-rar");
+    choose("a.TBZ", "tar.bz2", "a.TBZ", "archive-tar-bz2");
+    choose("a.tar.bz2", "bz2", "a.bz2");
+    choose("a.tar.Z", "zip", "a.zip");
+    choose("a.txt", "7z", "a.txt.7z", "archive-7z");
+    choose("folder.tar.gz/report", "gz", "folder.tar.gz/report.gz", "archive-gz");
+    choose("folder.v1/.report.TZST", "tar.xz", "folder.v1/.report.tar.xz", "archive-tar-xz");
+    choose("folder/.tar.gz", "zip", "folder/.zip", "archive-zip");
+    choose("folder/.zip", "tar", "folder/.tar", "archive-tar");
+    choose("report.txz", "xz", "report.xz", "archive-xz");
+    choose("a very long folder name with spaces & punctuation/report.v2.TAR.XZ", "tar.gz",
+           "a very long folder name with spaces & punctuation/report.v2.tar.gz", "archive-long");
+    assert(passed);
+    if (getenv("SWORDFISH_THEME_SCREENSHOTS"))
+    {
+        FXScrollWindow* area = dynamic_cast<FXScrollWindow*>(findClass(&dialog, "DialogScroller"));
+        assert(area);
+        area->setPosition(-area->getContentWidth(), 0);
+        pump(app);
+        screenshot(&dialog, "archive-long-right");
+        menu->onCmdPost(NULL, 0, NULL);
+        pump(app);
+        assert(menu->isPopped());
+        screenshot(menu->getMenu(), "archive-popup");
+        menu->onCmdUnpost(NULL, 0, NULL);
+    }
+    dialog.hide();
+    puts("PASS: Add to Archive preserves basenames, recognises aliases and replaces only the complete format suffix");
+}
+
 static void checkDialogLayout(FXApp& app, XFileExplorer& owner)
 {
+    checkArchiveFormats(app, &owner);
     InputDialog dialog(&owner, "", "A long folder name and explanatory text must remain accessible without hiding the actions.",
                        "Dialog layout regression", "", NULL, true, "Apply to matching files");
     findButton(&dialog, "Accept")->setText("Save");

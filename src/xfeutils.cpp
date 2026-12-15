@@ -4016,6 +4016,11 @@ void xf_widgetcolors(FXWindow* window, FXColor base, FXColor field, FXColor text
         list->setSelTextColor(selectedText);
     }
     if (FXHeader* header = dynamic_cast<FXHeader*>(window)) header->setTextColor(text);
+    if (FXOption* option = dynamic_cast<FXOption*>(window))
+    {
+        option->setSelBackColor(selection);
+        option->setSelTextColor(selectedText);
+    }
     if (FXMenuCaption* menu = dynamic_cast<FXMenuCaption*>(window))
     {
         menu->setTextColor(text);
@@ -4133,6 +4138,8 @@ void xf_dialogcolors(FXWindow* window)
     }
     xf_equalizecontrols(window);
     FXPopup* popup = NULL;
+    // FXOptionMenu copies the selected option's text colour when the selection changes.
+    if (FXOptionMenu* options = dynamic_cast<FXOptionMenu*>(window)) popup = options->getMenu();
     if (FXMenuButton* button = dynamic_cast<FXMenuButton*>(window)) popup = button->getMenu();
     if (FXMenuTitle* title = dynamic_cast<FXMenuTitle*>(window)) popup = title->getMenu();
     if (FXMenuCascade* cascade = dynamic_cast<FXMenuCascade*>(window)) popup = cascade->getMenu();

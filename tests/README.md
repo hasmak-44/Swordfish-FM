@@ -116,6 +116,11 @@ For screenshots, set an existing output directory in
 checks; `SWORDFISH_TEST_LIGHT_PROGRESS` and `SWORDFISH_TEST_COLUMNS_DARK`
 select alternate transfer/column palettes.
 
+The theme dialog-layout case also sends Add to Archive's format commands
+and checks the resulting path, selection and label contrast. With
+`SWORDFISH_THEME_SCREENSHOTS` it captures all twelve formats at default
+and narrow widths, a long path, a multi-file suggestion and the popup.
+
 ## Adding a regression
 
 Use the shared build fragment and `TestDeadline` for bounded condition
