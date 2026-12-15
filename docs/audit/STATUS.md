@@ -6,8 +6,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 - **Active stage**: S18 (cross-cutting review), started 2026-12-15 13:20 UTC
   at baseline `69b03c20`. [S18-cross-cutting.md](findings/S18-cross-cutting.md)
-  records the bookmark, preview and mount-refresh traces (001-003).
-  Next: finish shared-state conflicts, orphan checks and overlap dispositions.
+  records 001-012 (refresh costs, shared icon loading, conflicting state
+  and orphaned APIs/settings). Next: finish the non-additive S19 handoff,
+  check references and close the stage.
 - **Last completed stage**: S17 (independent second read of data-loss code).
   [S17-data-loss.md](findings/S17-data-loss.md) records **24 findings:
   3 Critical, 8 High, 13 Medium**. Independent review of all 22 initial
