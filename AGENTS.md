@@ -7,10 +7,13 @@ and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md). The ha
 file explains how to recover current branch state, build and test safely, preserve
 worktree changes, and leave the next session a useful update.
 
-**A complete code audit is in progress** (see [docs/audit/README.md](docs/audit/README.md)
-and [docs/audit/STATUS.md](docs/audit/STATUS.md)). Until its final report and an
-agreed action plan, record defects as audit findings instead of fixing them; the
-user has set this exception to the policy below.
+**The code audit is complete and its fix plan is agreed** (see
+[docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md), [docs/audit/REPORT.md](docs/audit/REPORT.md)
+and [docs/audit/STATUS.md](docs/audit/STATUS.md)). Fix the report's issues in the
+plan's order, one work package at a time, each with a check-in with the user; do
+not fix them out of order. A new defect that is not in the report goes into the fix
+log and is fixed with the package for the same file, unless it blocks the current
+package. The user has set this exception to the policy below.
 
 ## Zero error tolerance policy
 

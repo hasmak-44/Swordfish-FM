@@ -8,13 +8,35 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
-- **Next step**: agree an action plan with the user, starting from the
-  proposed order in REPORT.md section 8. No fixes until it is agreed. Code
-  remains frozen at baseline `69b03c20`.
+- **Approved work**: retire `swfw`, as recorded in REPORT.md section 8.
+  The retirement implementation and focused validation are complete locally;
+  the retirement source is not included in the plan checkpoint. WP-01 covers
+  22 issues and still needs final cleanup and review.
+- **Fix plan agreed (15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).** It
+  assigns all 470 issues to 23 work packages in seven phases, and sets the
+  rules every fix follows (a test that fails on the baseline and passes on the
+  fix, failure injection, debug and release builds, independent review, a
+  check-in per package). Decisions: order as written; keep the tracked
+  `configure` and make it work (M-211); add a CI job running the suite on
+  debug and release builds. Keep `portable-layout` for audit fixes and push
+  ready checkpoints to `origin/portable-layout` without separate approval.
+  Verify each push. Fixes proceed one package at a time, each started when
+  the user says so.
+- **Deferred by the user (15 December 2026): retiring the remaining Xfe
+  traces** (names, files, identifiers, wording). The user does not want it to
+  disturb the audit or its review, so it starts only after the review fixes
+  are done. Nothing has been changed; the inventory and agreed names are in
+  [PROJECT-HISTORY.md](../../PROJECT-HISTORY.md) section 3.208. Renaming files
+  will change paths cited in REPORT.md, so an old-to-new path map must be added
+  here when that work is done.
 - A root-window editing test on a fresh RC1 install (FeatherPad, Pluma, Mousepad, Geany)
-  is recorded in [S19-root-edit-test.md](S19-root-edit-test.md). It meets
-  the condition for retiring `swfw`; the decision is open for the action
-  plan.
+  is recorded in [S19-root-edit-test.md](S19-root-edit-test.md). The user
+  also confirmed that `x-terminal-emulator -e nano` opens the selected file.
+- Screenshot validation recorded supplemental finding
+  [S19-FU-001](findings/S19-post-report.md): the resizable Key Bindings dialog
+  clips its shortcut column when narrowed. It is deferred with other findings;
+  it is not part of the approved `swfw` retirement work or the 470 baseline
+  totals.
 - S19 recorded the missing S1 review verdicts (S1-011, S1-012, S1-019, all
   confirmed High). It also settled ten duplicate groups with conflicting
   ratings (REPORT.md section 6), keeping the higher rating in each.
@@ -47,7 +69,8 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Done |
 | S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Done |
 
-After S19: agree an action plan with the user. No fixes before then.
+After S19: follow the [agreed fix plan](FIX-PLAN.md). The report continues
+to describe `69b03c20` regardless of which checkpoints have been pushed.
 
 ## Leads noted during setup (to confirm in the named stage)
 
@@ -92,3 +115,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S18 | Codespace | — | 13:20–13:28 | Cross-file clones, settings and mount conflicts, test vs production reachability, icon loading, preview and sidebar work. S18-001 through S18-012: 4 Medium, 8 Low; no second review required. Isolated bookmark getter count; no suite rerun. Documentation only; generated changes preserved. | `bc03ff71`, `159ac74b`, `d7b48465`, (this commit) |
 | 2026-12-15 | S19 | Codespace | — | 13:33–13:50 | Parsed all 501 findings (every required field present) and merged 55 into 24 groups using the S17 comparison and S18 handoff; screened cross-stage location overlaps. Result: 470 issues (11 Critical, 46 High, 213 Medium, 195 Low, 5 Info). Independent reviews confirmed S1-011/012/019 as High (verdicts had not been recorded) and settled ten rating conflicts, keeping the higher rating in each; reviewer model identifiers unavailable. Wrote [REPORT.md](REPORT.md). Documentation only; generated changes preserved unstaged. | `3d483e94`, `db961d9b`, `cc294deb`, `bceabff4` |
 | 2026-12-15 | S19 follow-up | Codespace | — | — | On a fresh RC1 install, the project owner confirmed that the file remained root-owned after saves with FeatherPad, Pluma, Mousepad and Geany. Pluma and Mousepad both offered to reload after Geany saved edit 6. Recorded in [S19-root-edit-test.md](S19-root-edit-test.md). Documentation only. | `8da08a35`, `2923c9bb`, `6fece236`, `7291ea63`, `ac52210a`, (this commit) |
+| 2026-12-15 | Retire `swfw` | Codespace | — | — | Removed the editor from source, build, portable launch, icons, desktop/man metadata and keybindings UI; migrated saved `swfw`/`xfw` commands. Clean build, theme migration, custom-actions UI, portable launcher, staged install and source-distribution checks passed. Supplemental narrow-dialog finding S19-FU-001 deferred. No commit or push. | (uncommitted) |

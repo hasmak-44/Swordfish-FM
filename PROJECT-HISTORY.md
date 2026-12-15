@@ -6883,6 +6883,130 @@ window layouts. All passed.
   Documentation only; code remains frozen at `69b03c20`. Retiring or fixing
   `swfw` is a decision for the action plan.
 
+### 3.207. Retire Swordfish Write (15 December 2026)
+
+- The project owner approved retiring `swfw` after confirming root-owned file
+  saves with FeatherPad, Pluma, Mousepad and Geany, and confirming that
+  `x-terminal-emulator -e nano` opens the selected file. Nano saving and
+  ownership were not tested.
+- The change removes the `swfw` executable, source, desktop
+  entry, man page, Swordfish Write icons and keybindings UI. Portable launcher
+  and packaging references are removed. Saved `swfw` and legacy `xfw`
+  commands migrate to `swordfish-open`; the XDG desktop default is not
+  rewritten.
+- `PATH=/usr/bin:$PATH ./configure` and `make -C src clean && make -j2`
+  passed without compiler warnings. The theme-workflow regression passed
+  after confirming associations migrate and empty legacy command overrides
+  are removed. The custom-actions UI regression and all 10
+  `tests/portable-launcher-regression.py` tests passed. A staged install and
+  generated source distribution contained no retired executable, sources,
+  desktop/man entries or app icons.
+- The audit findings and rating remain tied to baseline `69b03c20`; the
+  broader action plan is still open. Narrow Key Bindings screenshot clipping
+  was recorded separately as S19-FU-001 and deferred. No commit, push or
+  release has been made.
+- Xvfb screenshots confirmed the Preferences page and both remaining
+  keybinding tabs. Narrowing the resizable Key Bindings dialog to 620x460
+  clips the shortcut column; recorded separately as supplemental finding
+  S19-FU-001 and deferred because the approved scope is editor retirement.
+
+### 3.208. Deferred: retire the remaining Xfe traces (15 December 2026)
+
+- The user asked to retire every remaining Xfe trace that can be retired
+  safely, then decided to delay it until after the review fixes so the code
+  audit and review are not disturbed. No source, build or data file was
+  changed; this section is the inventory for later. Nothing is committed
+  for it, and the uncommitted `swfw` retirement has not been committed
+  either.
+- **Names agreed:** short prefix `swf` (`swfutils.h`, `swfdefs.h`,
+  `swf_hostcommand()`), matching `swf-automount`, `swfa` and `swfp`; main
+  window class `SwordfishWindow` instead of `XFileExplorer`.
+- **Keep as attribution (GPL credit, not traces):** `AUTHORS`,
+  `debian/copyright` (Expat notice for the automount helper), `ChangeLog`,
+  historical entries in `CHANGELOG.md`, `PROJECT-HISTORY.md` and the audit
+  files, source licence headers, and "Based on Xfe by Roland Baudin" in the
+  About dialog and `src/help.h`. Statements that Swordfish is a fork of Xfe
+  in `README.md`, `debian/control` and the packaging control file stay.
+- **Retire without behaviour change:**
+  - Wording: comments and messages that say "Xfe", for example in
+    `DirPanel.cpp`, `FilePanel.cpp`, `KeyBindings.cpp`, `Preferences.cpp`,
+    `XFileExplorer.cpp`, `main.cpp`, `RenameDialog.*` and the
+    `swordfishrc.in` description "Xfe Configuration".
+  - Unused definitions: `XFEAPPNAME` and `XFEVDRNAME` in `src/xfedefs.h`, the
+    `xfwrc` file type left by the retired editor, and `po/xfe.pot` (nothing
+    references it).
+  - Macros and variables: `XFE_AUTOMOUNTER` (`configure.ac`, `Preferences.*`,
+    `XFileExplorer.cpp`), `XFECONFIGPATH`, `XFECONFIGNAME`, `xfelistType`
+    (`DirPanel.*`, `FilePanel.*`, `RenameDialog.*`), `ID_XFE_*` and
+    `xfeBindingsList` in `KeyBindings.*`, the `xfeicon`, `xfedockicon`,
+    `minixfeicon` and `minixferooticon` globals.
+  - Files: `src/xfeutils.{h,cpp}`, `src/xfedefs.h`,
+    `automount/xfe-automount.cpp` (the binary is already `swf-automount`).
+  - Larger mechanical renames: the `xf_` function prefix (145 functions,
+    about 2,570 uses in `src/`, `tests/` and `automount/`) and
+    `XFileExplorer` (about 670 uses in 30 files). Both are compile-checked
+    but touch almost every source file.
+- **Needs its own decision before changing (user data or theme layout):**
+  - Settings file `xferc` (also `xferc.lock`, `xferc.saved*`, `xferc_*`,
+    `xferc.guard-*`) and the FOX application name `"xfe"` in
+    `src/main.cpp`, `src/Transfer.cpp`, `src/foxhacks.cpp`,
+    `src/ProfileBackup.cpp`, `automount/xfe-automount.cpp`, the portable
+    documentation and the profile tests. Renaming needs a one-time migration
+    of normal and portable profiles and care with the peer-sync and guard
+    files.
+  - Theme icon file names `minixfe*.png`, `minixferoot*.png`, `xfe.png`,
+    `xfe-dock.png`; `xfw.png` is kept for saved association icons. A custom
+    icon theme that supplies the old names would stop matching.
+  - Refreshing `po/*.po` and `po/swordfish.pot`, which still hold stale
+    "X File Explorer", "X File Write" and "for Xfe" strings, would be a large
+    generated diff in 25 languages.
+- **Affects the audit:** renaming files changes paths cited in
+  `docs/audit/REPORT.md`, the stage findings and the tool outputs. Add an
+  old-to-new path and symbol map to `docs/audit/` when the renames are done,
+  and run `make -C src clean` after the header renames.
+- **Affects saved memory:** several remembered facts cite `src/xfeutils.cpp`
+  and `xf_*` names; update them after the renames.
+
+### 3.209. Audit fix plan, agreed (15 December 2026)
+
+- The user agreed that the `swfw` retirement is part of the audit fixes
+  (it closes 22 of the 470 issues, including six of the eleven Critical
+  ones), and asked for a fix plan.
+- [docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md) assigns every issue to one of
+  23 work packages: WP-01 retire `swfw`, WP-02 verification foundation,
+  WP-03 to WP-04 the remaining Critical issues, WP-05 to WP-07 High
+  file-operation issues, WP-08 to WP-10 High safety issues, WP-11 backups,
+  WP-12 blocking work, and WP-13 to WP-23 Medium/Low/Info sweeps by file
+  group. The totals are checked mechanically: 470 issues, each in one package.
+- The rules for every fix: the test must fail on a baseline build of
+  `69b03c20` and pass on the fix; failure injection (`/dev/full`,
+  `RLIMIT_FSIZE`, read-only directories) without `LD_PRELOAD`; suite on both
+  debug and `--enable-release` builds; no stale objects or hidden checks in the
+  runners; independent review; screenshots for UI changes; a check-in with the
+  user after each package.
+- The user agreed the plan as written. Decisions: keep the tracked
+  `configure` and make it work (M-211); add a CI job running the suite on
+  debug and release builds; closing a Medium or Low issue as "by design" needs
+  approval each time; the branch practice is to be decided before the first
+  commit. `AGENTS.md` and `.github/copilot-instructions.md` now point to the
+  plan instead of the "record defects, do not fix them" exception. No fix
+  other than the already implemented `swfw` retirement has started, and
+  nothing has been committed or pushed.
+
+### 3.210. Audit checkpoints on portable-layout (15 December 2026)
+
+- The user chose to keep `portable-layout` for audit fixes only. For
+  Swordfish FM, push ready checkpoints promptly to `origin/portable-layout`
+  without asking each time, then verify the remote commit. This avoids
+  relying on a single Codespace for recovery. Report any push failure and
+  what remains local. Ask before changing the destination, reconciling
+  divergent history or publishing tags or releases.
+- This documentation checkpoint records the [agreed plan](docs/audit/FIX-PLAN.md)
+  and the branch decision. Checked the 23 package lists: 470 distinct issue
+  IDs, with matching severity, phase and effort totals. The WP-01 retirement
+  source changes remain local pending cleanup and review. No package was
+  closed, and no tag or release was created.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

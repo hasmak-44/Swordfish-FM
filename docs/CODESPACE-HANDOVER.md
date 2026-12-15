@@ -15,9 +15,15 @@ latest dated entry in `PROJECT-HISTORY.md`.
    checkout/revert commands to discard work. Generated autotools files,
    translation catalogs, and untracked binaries may be present after builds;
    identify their origin and stage only intentional source, test, and docs files.
-4. Do not create, move, or publish tags/releases unless the user explicitly
+4. During audit fixes, keep `portable-layout` for that work only. Push each
+   ready checkpoint to `origin/portable-layout` without asking each time.
+   Check the outgoing commits first, use a normal fast-forward push and verify
+   the remote commit. Report any work still local if blocked. Ask before
+   changing the destination or dealing with divergent history; never force
+   a routine push.
+5. Do not create, move, or publish tags/releases unless the user explicitly
    asks. A test build is not a release.
-5. Before ending a work session, update `PROJECT-HISTORY.md` with decisions,
+6. Before ending a work session, update `PROJECT-HISTORY.md` with decisions,
    verified tests, unresolved issues, and commit/push/release status. Update this
    file only when the continuation procedure or active handoff state changes.
 
@@ -86,12 +92,28 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Active: complete code audit (started 13 December 2026).** All stages,
-including the final report [docs/audit/REPORT.md](audit/REPORT.md), are
-done (15 December 2026). Next is agreeing an action plan with the user; see
-[docs/audit/STATUS.md](audit/STATUS.md). Code is frozen at `69b03c20`
-(0.0.5 RC1); no source changes until that plan is agreed. Select a Claude model for audit sessions rather than Auto: see
-"Provider cybersecurity risk blocks" in the protocol before writing probes.
+**Approved: retire `swfw` (15 December 2026).** The editor sources,
+desktop/man entries, portable launcher integration, Swordfish Write icons
+and keybindings UI have been removed locally. Saved `swfw`/`xfw` associations
+migrate to `swordfish-open`. Clean native build, focused regressions, staged
+install and source-distribution checks passed. The plan checkpoint does not
+include the retirement source changes. Check the worktree before resuming
+WP-01, especially in a new Codespace. Preserve generated Autotools and `.gmo`
+changes outside the retirement commit. The audit report still describes
+baseline `69b03c20`; supplemental finding S19-FU-001 (narrow Key Bindings
+clipping) is assigned to WP-16. See [docs/audit/STATUS.md](audit/STATUS.md).
+
+**Fix plan agreed (15 December 2026):** [docs/audit/FIX-PLAN.md](audit/FIX-PLAN.md)
+groups the 470 issues into 23 work packages and sets the test and review rules
+for every fix. The `swfw` retirement is its first package. Fixes proceed one
+package at a time, each started when the user says so. Pushing a checkpoint
+does not authorise starting the next package.
+
+**Deferred: retire the remaining Xfe traces.** The user asked for it on
+15 December 2026, then chose to wait until after the review fixes so the audit
+and review are not disturbed. Do not start it earlier. The inventory, the
+agreed names (`swf` prefix, `SwordfishWindow`) and the items that need a
+separate decision are in `PROJECT-HISTORY.md` section 3.208.
 
 The 8 December 2026 feedback batch is documented in the latest dated history
 section. It covers saved GVFS-tab restore probes, Mount/Unmount target

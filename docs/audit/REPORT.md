@@ -4,9 +4,8 @@ Stage S19 of the [audit protocol](README.md). Baseline commit **`69b03c20`**
 (Swordfish FM 0.0.5 RC1, branch `portable-layout`); every `path:line` refers
 to that commit. Report date: 15 December 2026.
 
-**Status: final report for agreement.** No fixes have been made. The next
-step is an action plan agreed with the user (see section 8 for a proposed
-order, not a decision).
+**Status: final baseline report.** The [agreed fix plan](FIX-PLAN.md)
+records the decisions following the proposal in section 8.
 
 ## 1. Summary
 
@@ -864,8 +863,8 @@ Each step should follow the existing project rules: surgical changes,
 `make -C src clean` after header changes, a focused regression for each
 fixed defect, and screenshot review for UI changes.
 
-**Open decision for step 1: fix or retire the editor.** The retirement
-condition in `PROJECT-HISTORY.md` (root-mode editing through
+**Decision approved: retire the editor.** The retirement condition in
+`PROJECT-HISTORY.md` (root-mode editing through
 `swordfish-open` tested first) was met on the tested RC1 system with
 FeatherPad as the default. Pluma, Mousepad and Geany also saved the file
 when selected explicitly. The file remained owned by `root` after saves
@@ -873,10 +872,11 @@ with each graphical editor. Duplicate-tab and reload behaviour belonged
 to the editors, not Swordfish FM. The **Edit With** custom command
 `x-terminal-emulator -e nano` also opened the file in nano; a save was not
 reported for that test. See the [root-edit results](S19-root-edit-test.md#results).
-Retiring `swfw` would
-remove C-01 to C-06, H-26, H-35, H-36 and its Medium and Low issues by
-deletion, at the cost of the migration and clean-up work listed there.
-The decision is the project owner's.
+Retiring `swfw` removes C-01 to C-06, H-26, H-35, H-36 and its Medium and
+Low issues by deleting the audited editor code. The required saved-setting
+migration and build, UI and documentation cleanup are part of the approved
+retirement work. This report continues to rate the frozen audit baseline;
+the findings remain accurate for that revision.
 
 ## 9. Corrections to earlier reports
 
@@ -912,6 +912,10 @@ The decision is the project owner's.
   costs as operation counts or code paths.
 - Line references are to `69b03c20`; some findings' reviewers corrected
   line numbers, recorded in the finding text.
+- A supplemental Low finding, [S19-FU-001](findings/S19-post-report.md),
+  was recorded after consolidation from narrow-window screenshot testing.
+  It is separate from the 470 baseline-issue totals and assigned to WP-16
+  in the [fix plan](FIX-PLAN.md).
 
 ## 11. Medium issues (213)
 

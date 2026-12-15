@@ -116,27 +116,30 @@ stand-in terminals recorded `xterm -e vim FILE` from GIO and
 These checks did not open Vim for editing. Swordfish filters `Terminal=true`
 entries out of the application picker (`src/HistInputDialog.cpp:248,730`).
 
-For the retirement plan, document the manual command tested in case 8:
+For the retirement, retain the manual command tested in case 8:
 `x-terminal-emulator -e nano`. It requires nano and a compatible terminal
 emulator; it does not depend on nano being the desktop default. Swordfish
 does not use its internal `st` terminal for Edit (`src/MessageBox.cpp:483`,
 `src/XFileExplorer.cpp:6613`).
 
-## Effect on the retirement question
+## Effect of the retirement
 
 - [REPORT.md](REPORT.md) lists 16 editor-area issues: 6 Critical (C-01 to
   C-06), 2 High (H-26, H-36), 5 Medium, 3 Low. H-35 (NULL main window in the
   `swfw` file chooser) is listed under Dialogs but only affects `swfw`.
-  Retiring `swfw` removes these by deleting their code instead of fixing
-  it.
-- Retiring still needs: extend `FileDict::migrateRetiredHelpers` for saved
-  `swfw` choices (note that `tests/theme-workflow-regression.cpp` currently
-  asserts they are kept), the Write key-bindings tab, the `swfw` launcher,
-  man page, desktop file (`MimeType=text/plain`), build rules and
-  tests, and user-facing guidance that root windows need a default editor
-  for root's own profile.
-- Decision belongs to the project owner as part of the action plan; see
-  REPORT.md section 8.
+  Retiring `swfw` removes these by deleting their code instead of fixing it.
+- The approved change migrates saved `swfw` and `xfw` associations to
+  `swordfish-open`, removes the editor-only keybindings UI, launcher, man
+  page, desktop entry and icons, and removes the editor sources from the
+  build. Validation passed: clean native build, theme-workflow migration
+  regression, custom-actions UI regression, 10 portable-launcher tests,
+  staged install without retired artifacts, and source-distribution
+  generation without editor sources or icons.
+- The migration covers Swordfish's own saved associations. It does not
+  rewrite the desktop environment's `text/plain` default; if `swfw.desktop`
+  was explicitly selected there, the user may need to select an installed
+  editor after upgrading.
+- The project owner approved retiring `swfw`; see REPORT.md section 8.
 
 ## Cleanup
 
