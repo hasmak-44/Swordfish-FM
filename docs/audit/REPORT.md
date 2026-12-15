@@ -867,8 +867,9 @@ fixed defect, and screenshot review for UI changes.
 **Open decision for step 1: fix or retire the editor.** The retirement
 condition in `PROJECT-HISTORY.md` (root-mode editing through
 `swordfish-open` tested first) was met on the tested RC1 system with
-FeatherPad as the default. Pluma, Mousepad and Geany also saved the root-owned
-file when selected explicitly. Duplicate-tab and reload behaviour belonged
+FeatherPad as the default. Pluma, Mousepad and Geany also saved the file
+when selected explicitly. The file remained owned by `root` after saves
+with each editor. Duplicate-tab and reload behaviour belonged
 to the editors, not Swordfish FM. See the [root-edit results](S19-root-edit-test.md#results).
 Retiring `swfw` would
 remove C-01 to C-06, H-26, H-35, H-36 and its Medium and Low issues by

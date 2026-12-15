@@ -6860,7 +6860,8 @@ window layouts. All passed.
   the root-owned test file. The tester saw a red root warning with Mousepad.
   After Mousepad saved, Pluma offered to reload and showed the new text.
   Geany (Edit With) saved edit 6 while both Pluma and Mousepad had the
-  file open; each detected the change and offered to reload.
+  file open; each detected the change and offered to reload. The tester
+  confirmed that all four editors preserved the file's `root` owner on save.
   This meets the §3.155/§3.156 condition for retiring `swfw`;
   `swfw` itself was not run and other editors were not tested.
 - FeatherPad opened a second Edit of the same file read-only. `ps` showed a

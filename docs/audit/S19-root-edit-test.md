@@ -53,10 +53,11 @@ only one window was open; the outcome is the same either way.
 
 ## Conclusions
 
-- All four editors saved the root-owned file from the RC1 root window on
-  this machine. **Edit** used the system default, FeatherPad; Pluma,
-  Mousepad and Geany were selected explicitly. The root-edit check for retiring
-  `swfw` passed without using the bundled editor.
+- The tester confirmed that the file was still owned by `root` after saving
+  with each of the four editors from the RC1 root window. **Edit** used the
+  system default, FeatherPad; Pluma, Mousepad and Geany were selected
+  explicitly. Group and mode after saving were recorded only for FeatherPad.
+  The root-edit check for retiring `swfw` passed without using the bundled editor.
 - The differences came from the editors, not Swordfish FM: FeatherPad made
   only the duplicate tab read-only; Pluma reused its editable window and,
   after Mousepad saved, offered to reload the new text from disk. After
