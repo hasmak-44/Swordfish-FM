@@ -1,13 +1,16 @@
 # S14 - Custom Actions, packaging and build system
 
-Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, from 11:12 UTC.
+Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, 11:12-11:41 UTC.
 Audit only: no application, test, build or packaging changes.
+Final: **40 findings: 1 High, 8 Medium, 30 Low, 1 Info**.
 
 ## Coverage
 
-In progress. Reading order: `src/CustomActions.*`, `src/CustomActionsUI.*`,
-`automount/`, `portable/`, `packaging/`, `debian/`, build system, desktop/man/
-policy files, `swordfish-open`, `.github/`, repository-root strays.
+Complete. Every scoped area was read: Custom Actions, `automount/`,
+`portable/`, both Debian packagings, the build system, desktop, man and policy
+files, `swordfish-open`, `.github/` and repository-root strays. The two
+initially High findings were reviewed independently: S14-025 was lowered to
+Medium and S14-030 was confirmed High.
 
 - Read in full: `src/CustomActions.h/.cpp` and `src/CustomActionsUI.h/.cpp`
   (3,645 lines). Caller checks covered the model API, `loadError` and
@@ -56,7 +59,7 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
 - Build system read in full: `configure.ac`, `Makefile.am`,
   `src/Makefile.am`, `automount/Makefile.am`, `autogen.sh`, `iconlinks.sh`,
   `install-swordfish-system.sh`, `po/POTFILES.in` and `po/Makevars`. Every
-  `src/st` and `src/libsn` source file is listed in `src/Makefile.am`.
+  `st/` and `libsn/` source file is listed in `src/Makefile.am`.
 - Also read: `swordfish.desktop.in.in`, `swfw.desktop.in.in`,
   `org.swordfish.root.policy.in.in`, the man pages, `swordfish-open`,
   `swordfishrc.in` (header and file types), `BUGS`, `TODO`, `NEWS`,
@@ -744,41 +747,63 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
 
 - **Severity**: High
 - **Category**: Security
-- **Location**: `packaging/deb-portable/debian/postinst:193-217`
-  (`install_copy`), `:31-54` (`as_user`, `detect_user`), `:106-136`
-  (`check_parent`), `:238-245` (upgrade path)
+- **Location**: `packaging/deb-portable/debian/postinst:193-227`
+  (`install_copy`, race at `:203-204`), `:31-54` (`as_user`,
+  `detect_user`), `:106-136` (`check_parent`), `:234-248` (upgrade path)
 - **Evidence**: `postinst` runs as root. For any folder outside `/opt`,
-  `check_parent` only accepts a parent folder that the install user can
-  write to. `install_copy` then runs, as root,
+  `check_parent` only accepts a location whose nearest existing folder the
+  install user can write to. `install_copy` then runs, as root,
   `mktemp -d "$parent/.Swordfish-Portable.installing.XXXXXX"` followed by
   a separate `chown "$INSTALL_USER:<group>" "$staging"`. GNU `chown`
   follows symbolic links by default (`chown --help`: "--dereference
   affect the referent of each symbolic link (this is the default)"). The
-  new folder is empty, and its parent belongs to the user, so the user
-  can remove it and put a symbolic link with the same name in its place
-  between the two commands. Root then gives that user ownership of
-  whatever the link points to. The install user is the `sudo` or `pkexec`
-  caller or, failing that, the owner of the active graphical session.
-  Upgrades and reinstalls reuse the recorded `OWNER` without asking. The
-  root fallback `mv -- "$old/portable-data" "$staging/portable-data"`
-  (`:213`) also writes through the same user-controlled path.
-- **Impact**: When the recorded owner is not already an administrator
-  (for example, an administrator installs from `su -` or a text console
-  while a standard user has the desktop session, or a standard user
-  authenticates with the root password in `pkexec`), that user can turn
-  any later install, upgrade or `dpkg-reconfigure` into ownership of a
-  root-owned file of their choice, for example `/etc/passwd`. Winning the
-  race needs only a file-change watch on a folder the user owns. When the
-  owner is already an administrator, nothing is gained.
-- **Suggested fix**: Create the staging folder as the user
-  (`as_user mktemp -d …`) so root never changes ownership in a
-  user-writable folder. Otherwise, use `chown -h` and check the result
-  with `stat` before relying on it. Keep root-only fallbacks out of
-  user-writable paths.
+  new folder is empty and its parent is writable by the user, so between
+  the two commands the user can `rmdir` or rename it and put a symbolic
+  link with the same name in its place. Root ownership and mode 0700 of the
+  staging folder do not prevent this, and `fs.protected_symlinks` only
+  covers sticky, world-writable folders. Root then gives that user
+  ownership of whatever the link points to. The install user is the `sudo`
+  or `pkexec` caller or, failing that, the owner of the active graphical
+  session. Upgrades and reinstalls reuse the recorded `OWNER` without
+  asking and without `check_parent`, when the recorded copy still carries
+  the marker, the account exists and no reconfiguration is requested.
+  `dpkg-reconfigure` detects the current user first and falls back to the
+  recorded owner. Under `/opt` the root-created parent is not writable by
+  the user, so this race needs a user-writable folder below it. The
+  README's statement that `/opt` is created and "hands to the user"
+  (`README.md:32-34`) is inaccurate: only the staging folder is given to
+  the user.
+- **Impact**: When the install user is not already an administrator (for
+  example, an administrator installs over root SSH or `su -` while a
+  standard user has the active desktop session, or an administrator
+  authenticates a narrowly authorised `pkexec` install), that user can
+  turn a fresh install, or a later upgrade or reinstall of the recorded
+  copy, into ownership of a root-owned file of their choice, for example
+  `/etc/passwd`. A file-change watch on a folder the user can write to is
+  enough to try; how often the race is won was not tested. When the owner
+  is already an administrator, nothing is gained.
+- **Suggested fix**: Create the staging folder and do every operation on
+  the user's tree as `INSTALL_USER` (`as_user mktemp -d …`), so root never
+  changes ownership in a user-writable folder. A separate `chown -h` plus
+  `stat` check is not a complete fix on its own. Privileged `/opt`
+  handling needs protected ancestor folders or descriptor-relative
+  operations that do not follow links. Correct the README's `/opt`
+  description.
 - **Effort**: S
 - **Confidence**: Medium
 - **Verification**: Code reading and the `chown` default shown above. No
-  race was exercised. Independent review pending.
+  race was exercised. Independent review: **confirmed with changes;
+  recommended High** (not Critical, because installing for a user who is
+  not root-equivalent is not shown to be a common workflow). The reviewer
+  corrected the upgrade and `dpkg-reconfigure` conditions, the `/opt`
+  assumption and the location range (`install_copy` ends at `:227`), and
+  rejected the partial `chown -h` fix. It found the other root operations
+  narrower: GNU `rm -rf` removes symbolic links rather than their
+  targets, so replacing `Swordfish-Portable` with a link to `/etc` does
+  not erase `/etc`. The root fallback `mv` (`:212-213`) and the final
+  `mv` (`:217`, no `-T`) act on user-controlled paths, but the review did
+  not show they can overwrite arbitrary files. `ln -sfn` (`:220`) does not
+  follow its destination link. Reviewer model identifier unavailable.
 - **Related**: S14-031.
 
 ### S14-031 - Smaller portable-deb issues: a foreign command link is replaced and the README shows a wrong version

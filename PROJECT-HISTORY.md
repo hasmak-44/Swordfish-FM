@@ -6673,6 +6673,35 @@ window layouts. All passed.
   [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
   report and an agreed action plan.
 
+### 3.200. Code audit S14: Custom Actions, packaging and build (15 December 2026)
+
+- Reviewed Custom Actions (`CustomActions`, `CustomActionsUI`; 3,645
+  lines), `automount/`, `portable/`, `packaging/deb-portable/`, `debian/`,
+  the build system, desktop, man and policy files, `swordfish-open`,
+  `.github/` and repository-root strays at `69b03c20`.
+  [S14-custom-actions-packaging-build.md](docs/audit/findings/S14-custom-actions-packaging-build.md)
+  records **40 findings: 1 High, 8 Medium, 30 Low, 1 Info**.
+- Independent review confirmed the High (S14-030: the portable deb's
+  `postinst` runs `mktemp -d` and then a separate, link-following `chown`
+  as root in a folder the install user can write to) with corrections to
+  the upgrade, `dpkg-reconfigure` and `/opt` conditions. It lowered S14-025
+  (end-of-life Debian 10 decoders in the portable bundle) from High to
+  Medium. Reviewer model identifier unavailable.
+- Probes on frozen copies reproduced the Custom Actions quoting, parsing
+  and 256-entry issues, the AppRun loader-cache stop and the network
+  diagnostic's port error. On a clean `git archive` extraction, the tracked
+  `configure` failed (`cannot find input file: 'swfa.desktop.in.in'`), the
+  out-of-tree policy build failed, and `xgettext` found 429 marked messages
+  missing from `po/swordfish.pot` because ten files are absent from
+  `POTFILES.in`.
+- All audit checkpoints were committed and pushed to `origin/portable-layout`;
+  no application, test, build or packaging source changed. Existing generated
+  Autotools/translation changes remain unstaged. The S14 scratch tree was
+  removed. No package, tag or release was created.
+- Next: **S15** (vendored `st/` and `libsn/`), fresh session, per
+  [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
+  report and an agreed action plan.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
