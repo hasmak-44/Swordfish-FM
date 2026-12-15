@@ -463,14 +463,16 @@ regressions and both screenshot sheets without blocking findings.
 
 Source `10d59468` pushed and verified on `origin/portable-layout`.
 The source, test and manual paths match review tree `7805fbfa`; its
-base did not yet include the worker evidence in `7a02f6d3`. **Awaiting
-independent sign-off; not counted as addressed.**
+base did not yet include the worker evidence in `7a02f6d3`. Independent
+review found no blockers for the three reported behaviours, but identified
+follow-ups and verification gaps below. **Not yet counted as addressed**:
+assess those findings before accepting the checkpoint.
 
 | ID | Package | Class | Check | Baseline | Checkpoint | Commit | Independent review |
 |----|---------|-------|-------|----------|------------|--------|--------------------|
-| H-17 | WP-04 | T | checkPublicationFallback | Competing file overwritten | Original retained, incoming bytes in numbered copy | 10d59468 | Pending |
-| M-013 | WP-04 | T | checkPublicationCancel, checkPartialArchiveRefresh | Later file published or question after Cancel | Stops, reports remaining output and refreshes both routes | 10d59468 | Pending |
-| M-015 | WP-04 | T | checkConflictResult, checkEditArchiveCopy | Cancel, Skip and Rename opened existing file | No incorrect launches; Rename opens numbered file | 10d59468 | Pending |
+| H-17 | WP-04 | T | checkPublicationFallback | Competing file overwritten | Original retained, incoming bytes in numbered copy | 10d59468 | Review: no blocker; filesystem follow-up pending |
+| M-013 | WP-04 | T | checkPublicationCancel, checkPartialArchiveRefresh | Later file published or question after Cancel | Stops, reports remaining output and refreshes both routes | 10d59468 | Review: no blocker; follow-ups pending |
+| M-015 | WP-04 | T | checkConflictResult, checkEditArchiveCopy | Cancel, Skip and Rename opened existing file | No incorrect launches; Rename opens numbered file | 10d59468 | Review: no blocker; follow-ups pending |
 
 - H-17: forced unsupported exclusive rename and created `race.txt`
   immediately before the final operation. On `69b03c20` the competing
@@ -519,7 +521,24 @@ independent sign-off; not counted as addressed.**
   and unsupported publication. The byte bar measures staging and can
   reach 100% before the last conflict is settled.
 - [Hosted run at 10d59468](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49638581958)
-  started; verify its complete logs separately.
+  was still running in both configurations at 20:32 UTC; verify its
+  complete logs separately. The combined source at `0f469de8` also
+  passed 31 archive checks in each local build.
+- Independent review of `7805fbfa` found no blockers for H-17, M-013
+  or M-015 and inspected both screenshot sheets. It noted that new
+  folders fail safely where exclusive rename is unsupported, and files
+  may fail where hard links are also unsupported. It questioned the
+  safety of the suggested Merge workaround. Actual NFS, FUSE and 9p
+  filesystems were not tested; assess compatibility and the workaround
+  before deciding on a remedy. Do not assume a proposed fallback is safe.
+- The reviewer also observed mid-name wrapping in long cancellation and
+  cleanup paths; suggested checking folder-merge change notifications,
+  error boxes on Skip/Cancel, the syscall test wrapper and Edit a Copy
+  refresh after late Cancel. The reviewer did not run the tests, did not
+  verify translations, and could not independently verify exit statuses
+  from the empty individual editor-control logs. Screenshot sheets did
+  not show the full light host, or the late-Cancel, conflict-Cancel,
+  Skip and Edit a Copy cases. Assess these limitations before acceptance.
 
 ### Add to Archive format selection
 

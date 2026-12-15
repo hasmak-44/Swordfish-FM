@@ -7121,6 +7121,18 @@ window layouts. All passed.
   is not yet verified. Six WP-04 issues counted; three more at `10d59468`
   await independent sign-off. No tag or release.
 
+### 3.218. Publication review handoff (15 December 2026)
+
+- The independent publication reviewer found no blockers on the three
+  reported behaviours, but raised filesystem compatibility, long-path
+  wrapping and verification follow-ups. These and the review's limits
+  are recorded in the [fix log](docs/audit/FIX-LOG.md#archive-publication-and-edit-a-copy).
+  They need assessment before counting the three issues as addressed.
+- The combined archive runner passed 31 checks in each local build. The
+  publication and selector GitHub matrices were both still in progress
+  at 20:32 UTC; inspect their complete logs when available. WP-04 remains
+  open. No tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

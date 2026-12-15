@@ -101,8 +101,9 @@ an untracked build artifact unless the user asks to store it elsewhere.
 [archive worker and index checkpoint](audit/FIX-LOG.md#archive-workers-and-indexes)
 (18/18 on both CI builds). `10d59468` is the
 [publication and Edit a Copy checkpoint](audit/FIX-LOG.md#archive-publication-and-edit-a-copy).
-Confirm independent code and screenshot sign-off for H-17, M-013,
-M-015 before counting them. `0f469de8` is the reviewed
+The independent review found no blockers for H-17, M-013 and M-015,
+but identified compatibility and verification follow-ups; assess those
+recorded in the log before counting the three. `0f469de8` is the reviewed
 [format selection checkpoint](audit/FIX-LOG.md#add-to-archive-format-selection).
 Inspect both later CI runs linked from the log. Do not transfer the
 earlier CI result to later commits.
