@@ -119,7 +119,7 @@ against the first candidate as well as checked against the baseline:
 The independent follow-up reviewed the corrections, tests and new captures
 and found no significant issues. The resize observation stays with WP-16.
 
-### Verification still required at the source checkpoint
+### Verification deferred at the source checkpoint
 
 The legacy runners were exercised in disposable build trees with assertions
 enabled for the test translation units, Unix-only Xvfb and expanded outer
@@ -132,8 +132,8 @@ timed out. The last overlapping debug run failed archive, theme and folder
 expansion. Release also failed Custom Actions UI and search-window. Both
 unchanged archive tests passed when rerun one at a time
 after compilation stopped. These failures are recorded for the WP-02 runner
-work (L-179); final R4/R8 results must come from
-complete, serial runs without bypassing assertions. The optional root-window
+work (L-179); the closing R4/R8 checks require complete, serial runs
+without bypassing assertions. The optional root-window
 test needs explicit opt-in. No portable `.deb` fixture was supplied; only a
 tarball is built for manual testing. The Docker command-link test did run.
 
@@ -144,7 +144,8 @@ adds a real key-binding dialog test, not the remaining coverage.
 ## WP-02 - Verification foundation
 
 **Checkpoints `71562678` (build), `0d511ec3` (runners), `85efbdd5`
-(CI) and `8d2b357e` (review corrections) pushed and verified. Package open.**
+(CI), `8d2b357e` (review corrections), `abbe83e1` (Openbox) and
+`f229a7cc` (toolbar rebuild) pushed and verified. Package open.**
 The [test guide](../../tests/README.md)
 lists the required host tools and individual commands.
 
@@ -153,15 +154,15 @@ lists the required host tools and individual commands.
 | M-203 | WP-02 | B | Stale source, header and leftover object controls | Passed with old object; extra object broke link | Rebuilt changed object; ignored unlisted object | 0d511ec3, 8d2b357e | Refresh generated header first |
 | M-204 | WP-02 | B | Configured compile/link and conditional objects | Eight separate link recipes | Shared recipe with configured flags and libraries | 0d511ec3 | Isolated compiler query |
 | M-205 | WP-02 | B | Compare S16-011 coverage inventory and CI | No suite job; untested areas | Editor removed, bindings tested, matrix added; **partial** | f23ca6e2, 85efbdd5, 8d2b357e | Restored actual positive helper coverage |
-| M-206 | WP-02 | B | Default GUI invocations and results | Six cases omitted | Six fresh-profile cases registered; both full runs required | 0d511ec3 | Dispatch confirmed |
+| M-206 | WP-02 | B | Default GUI invocations and results | Six cases omitted | All six fresh-profile cases completed in both CI configurations | 0d511ec3, f229a7cc | Dispatch and rebuild checks confirmed |
 | M-211 | WP-02 | B | Direct configure, build and stage-install | Missing `swfa.desktop.in.in`, exit 1 | Clean debug and release passed | 71562678 | No outstanding hold |
 | M-213 | WP-02 | B | Release preprocessing and deliberate `file-copy` setup failure | Zero assertion calls | Assertion active; existing folder aborts, exit 134 | 0d511ec3 | No outstanding hold |
 | L-175 | WP-02 | B | `folder-expansion` build command and prefix | Missing configured defines; installed icons | Native defines and temporary prefix with checkout icons | 0d511ec3 | No outstanding hold |
 | L-176 | WP-02 | B | Runner modes, usage and injected failures | Nine non-executable; no suite | 16 executable scripts including summary runner; failures propagated | 0d511ec3, 8d2b357e | Explicit unsuitable-fixture result |
 | L-177 | WP-02 | B | Search host dependencies and result paths | Required a host `find` loader warning | Removed obsolete precondition; native search and host checks retained | 0d511ec3 | No outstanding hold |
 | L-178 | WP-02 | B | Separate `preview` build with linker flag | In-source rebuild and hard-coded compiler | Selected worker, eight decodes, cache and timeout passed | 0d511ec3 | No outstanding hold |
-| L-179 | WP-02 | B | Deadlines, worker barrier, settings polls and process timeout | Unbounded waits and 1.2 s absence checks | Timed out deliberately (124); observed completed polls and blocked scan | 0d511ec3, 8d2b357e | Corrected queued removal and peer overlap |
-| L-180 | WP-02 | B | Withhold decoder, compiler, image or second device | Unchecked prerequisites | Explicit unavailable result (77); required skips fail suite | 0d511ec3, 8d2b357e | Added SVG and archive tools |
+| L-179 | WP-02 | B | Deadlines, worker barrier, settings polls and process timeout | Unbounded waits and 1.2 s absence checks | Timed out deliberately (124); observed completed polls, blocked scan and queued rebuild | 0d511ec3, 8d2b357e, abbe83e1, f229a7cc | Corrected queued removal and peer overlap; retained WM exit check |
+| L-180 | WP-02 | B | Withhold decoder, compiler, image or second device | Unchecked prerequisites | Explicit unavailable result (77); required skips fail suite | 0d511ec3, 8d2b357e, abbe83e1 | Required SVG and archive tools; one WM |
 | L-181 | WP-02 | B | Custom Actions UI display and connection | Explicit network listener | Authenticated local Xvfb, `-nolisten tcp` | 0d511ec3 | No outstanding hold |
 
 ### Build and distribution
@@ -186,6 +187,9 @@ After the runner changes, `make distdir` preserved all 43 test files,
 the diagnostic script, all icon resources and symlink targets. It contained
 neither `config.h` nor configured icon Makefiles. Configured a distributed
 tree with `--enable-release` and passed its Custom Actions model regression.
+Repeated at `abbe83e1`: all 21,913 files and links under `icons/`, `tests/`
+and the portable diagnostic matched the Git contents and executable bits,
+including 14,024 symlinks. No extra files in either directory.
 
 ### Verification controls and pattern sweep
 
@@ -290,9 +294,94 @@ The release Custom Actions UI run at `8d2b357e` passed the original
 scenario, including the toolbar choices, and the environment assertions.
 The new WM check then correctly **failed** the run: Fluxbox 1.3.7 aborted
 with "fluxbox took longer than expected to shutdown" (status 134). Only
-the first scenario completed cleanly. Keep the failure visible; verify the
-same maximization, pointer and menu checks with the Openbox window manager
-used by the other GUI runners.
+the first scenario completed cleanly.
+
+### Hosted runs and window-manager correction
+
+- [`85efbdd5`](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49616791546):
+  **17/18** in both configurations. Both built and reached all six extra
+  GUI cases. Only `portable-profile` failed: without `rsvg-convert`,
+  `test_freedesktop_icon_theme_is_used_in_place` did not find `folder.svg`
+  in the startup trace. The assertion printed the entire trace, obscuring
+  subsequent output in the CLI. Checked the complete job logs.
+- [`8d2b357e`](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49618532050):
+  **18/18** in both configurations, including the SVG, blocked peer save,
+  positive helper discovery and queued directory checks. Not a clean
+  install: both jobs still printed syntax errors from the `menu` package
+  triggers for `bc`, `dash` and `bash` during dependency installation.
+- `abbe83e1` uses Openbox for all managed checks instead of adding Fluxbox
+  and its `menu` dependency for just one runner. The focused release run
+  completed all five Custom Actions scenarios (65 PASS lines) including
+  maximization, nested Scripts, toolbar choices and teardown. Unexpected
+  window-manager exits still fail the run. The SVG check still requires
+  the path, rendered cache and unmodified theme directory. An absent path
+  in a 495,000-byte trace produced a 91-character assertion message; adding
+  the expected path passed. Final independent review of this delta found
+  **no significant issues**.
+- [`abbe83e1`](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49619885104):
+  **18/18** each. Checked both complete logs: no `menu` trigger errors,
+  compiler warnings or unexpected WM exits. Both used Openbox for the
+  five Custom Actions runs and the portable profile tests.
+
+### Second local run
+
+The second serial pair at scale 1 used tree `434520f9` (only the SVG
+failure message differed from `abbe83e1` in the test and native inputs).
+The hosted successes did **not** invalidate the local failures:
+
+- Debug **17/18**. The Custom Toolbar popup appeared, all six radio
+  choices were checked and the registry changed to Icons Only. The
+  subsequent folder-button assertion failed. `CustomActionsUI::handle`
+  intentionally schedules `ID_REBUILD` **after** the command to avoid
+  deleting the clicked widget during event dispatch. Waiting for the
+  command alone did not guarantee that replacement had occurred.
+- Release **16/18**. The next toolbar choice, Titles Only, exposed the
+  same ordering problem. The folder check also recorded **243 ms** against
+  the **150 ms** event limit after the already-mounted-share check. This is
+  a different part of the run from the first debug overrun. The adjacent
+  device refresh includes synchronous inventory work (M-191, WP-12); the
+  log alone cannot attribute this dispatch to a specific callback.
+
+Both runs returned 1. An isolated FOX check confirmed that nonblocking
+event dispatch can run chores. The revised test waits for the actual
+queued rebuild to finish at each step, including the reset, rather than
+removing the chore and invoking the handler itself. It requires exactly
+one folder button with the expected tooltip and checks the title and icon
+states. The folder test now prints the longest measured dispatch on
+success too; the unscaled threshold is unchanged. Independent review
+of both changes (`f229a7cc`, tree `df05e46b`) found no significant issues.
+The focused debug Custom Actions run completed all five modes (65 PASS
+lines). The focused release folder run measured **91 ms** at scale 1.
+These are checks of the test changes, not a production performance fix.
+
+### Verification at `f229a7cc`
+
+The [hosted matrix](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49625235578)
+passed **18/18 debug and 18/18 release**, scale 1. Longest measured folder
+events: **40 ms** and **36 ms** respectively (limit 150 ms). Both builds
+used the tracked configure. Neither log contained compiler warnings,
+installation errors, unexpected WM exits or timeouts.
+
+Checked the actual logs, not just the workflow conclusion. Each included:
+
+- 13 native test compiles with assertions active, ten GUI case invocations
+  including all six additional cases, 65 Custom Actions UI PASS lines and
+  both shortcut runs. The toolbar assertions checked the real icon, title
+  and size changes. The search reached 200,000 results and reset on the
+  next query.
+- Both editor migrations, the SVG lookup, blocked peer save, 34 settings
+  guard checks, 23 successful portable profile UI checks, real helper
+  discovery, queued-directory removal, second-device operations, copy/move
+  cancellation and the 750 ms success-close checks.
+- The Docker command-link check ran. Only two optional fixtures were
+  unavailable: the attended root-window check (one of the 24 portable UI
+  cases) and the separate Debian installation test (no `.deb` supplied).
+
+The third serial local pair uses the same inputs: 172 tracked native
+sources, headers, tests and build inputs compared byte-for-byte in each
+export. The application `.cpp` and `.h` files still match `f23ca6e2`.
+Local debug passed all 18 groups at scale 1, including the checks above;
+longest folder event **100 ms**. Local release verification is pending.
 
 ## Supplemental observations (outside the 470)
 
