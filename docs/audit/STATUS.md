@@ -8,7 +8,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   Session started **2026-12-15 10:20 UTC** against `69b03c20`.
   Read `FileSearch.cpp/.h` and `SearchEngine.cpp/.h` in full, with caller
   checks. Findings: [S12-search-text-commands.md](findings/S12-search-text-commands.md).
-  Reading `WriteWindow.cpp/.h`; resume at `WriteWindow.cpp:1491`.
+  All 20 scoped files (10,204 lines) read. Editor/archive probes reproduced
+  save-loss, large-file truncation, replacement corruption, undo accounting
+  and suffix-switch errors. Resume with remaining caller checks and findings;
+  independent High/Critical review is still pending.
   No application, build, test or packaging changes. Existing generated
   Autotools and translation changes are preserved unstaged.
 - **Last completed stage**: S11 (dialogs). All eight scoped `.cpp`/`.h`
