@@ -261,8 +261,10 @@ public:
 
     int copy(const FXString&, const FXString&, const FXString&, const FXulong, const FXulong,
              const FXbool confirm_dialog = true, const FXbool preserve_date = true);
+    // On a true result, resolvedTarget is empty for Skip and holds the chosen name otherwise.
     int fmove(const FXString&, const FXString&, const FXString& hsourcesize = "",
-              const FXulong sourcesize = 0, const FXulong tstart = 0, const FXbool restore = false);
+              const FXulong sourcesize = 0, const FXulong tstart = 0, const FXbool restore = false,
+              FXString* resolvedTarget = NULL);
     int rename(const FXString&, const FXString&);
     int symlink(const FXString&, const FXString&);
     int remove(const FXString&);

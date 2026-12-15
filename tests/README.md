@@ -132,3 +132,11 @@ user: the index and extraction checks need the kernel to refuse a new
 thread. The runner restores the limit before checking recovery. Its
 link-time fixtures can also return `ARCHIVE_RETRY` between two real
 headers and remove a staged folder just before timestamp restoration.
+
+For archive publication, the runner simulates unavailable exclusive
+rename support and creates a competing file immediately before the
+fallback. It also pauses publication at a real completed item so FOX can
+cancel before the next item or after the worker exits. Permission checks
+use private unwritable folders. The search-window runner checks the
+visible destination pane without its periodic refresh and records the
+actual editor argument after Edit a Copy.

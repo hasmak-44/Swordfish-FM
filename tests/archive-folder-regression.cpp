@@ -15,6 +15,7 @@
 #include <cassert>
 #include <atomic>
 #include <cerrno>
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
@@ -24,6 +25,7 @@
 #include <string>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <vector>
 
@@ -33,6 +35,10 @@ static std::atomic<int> blockMode{0};
 static std::atomic<int> retryHeader{0};
 static std::atomic<bool> readToEnd{false};
 static std::atomic<bool> removeBeforeTimestamp{false};
+static std::atomic<int> exclusiveRenameError{0};
+static std::atomic<bool> createCompetitor{false};
+enum class Publication { Normal, PauseAfterFirst, WaitingForCancel, Finish, Finished, CancelSent };
+static std::atomic<Publication> publication{Publication::Normal};
 static FXString openedSplitArchive;
 
 static FXbool openSplitArchive(FXWindow*, const FXString& archive)
@@ -90,6 +96,70 @@ extern "C" int __wrap_utimensat(int directory, const char* name, const struct ti
     return __real_utimensat(directory, name, times, flags);
 }
 
+extern "C" long __real_syscall(long, ...);
+extern "C" long __wrap_syscall(long number, ...)
+{
+    assert(number == SYS_renameat2);
+    va_list args;
+    va_start(args, number);
+    int fromDir = va_arg(args, int);
+    const char* from = va_arg(args, const char*);
+    int toDir = va_arg(args, int);
+    const char* to = va_arg(args, const char*);
+    unsigned flags = va_arg(args, unsigned);
+    va_end(args);
+    if (exclusiveRenameError && flags == RENAME_NOREPLACE)
+    {
+        errno = exclusiveRenameError;
+        return -1;
+    }
+    long result = __real_syscall(number, fromDir, from, toDir, to, flags);
+    if (result == 0 && publication == Publication::PauseAfterFirst)
+    {
+        struct OnExit
+        {
+            ~OnExit() { if (publication == Publication::Finish) publication = Publication::Finished; }
+        };
+        static thread_local OnExit workerExit;
+        publication = Publication::WaitingForCancel;
+        TestDeadline deadline(10000);
+        while (publication == Publication::WaitingForCancel)
+        {
+            deadline.check("Cancel during archive publication");
+            usleep(1000);
+        }
+    }
+    return result;
+}
+
+// Another writer takes the name at the last instant before either fallback operation.
+static void takeName(int directory, const char* name)
+{
+    if (!createCompetitor.exchange(false)) return;
+    assert(directory >= 0 && !strcmp(name, "race.txt"));
+    int file = openat(directory, name, O_CREAT | O_EXCL | O_WRONLY, 0600);
+    assert(file >= 0 && write(file, "mine", 4) == 4 && close(file) == 0);
+}
+
+extern "C" int __real_renameat(int, const char*, int, const char*);
+extern "C" int __wrap_renameat(int fromDir, const char* from, int toDir, const char* to)
+{
+    takeName(toDir, to);
+    return __real_renameat(fromDir, from, toDir, to);
+}
+
+extern "C" int __real_linkat(int, const char*, int, const char*, int);
+extern "C" int __wrap_linkat(int fromDir, const char* from, int toDir, const char* to, int flags)
+{
+    takeName(toDir, to);
+    if (exclusiveRenameError && !strcmp(to, "no-link.txt"))
+    {
+        errno = EOPNOTSUPP;
+        return -1;
+    }
+    return __real_linkat(fromDir, from, toDir, to, flags);
+}
+
 // Answers message boxes shown by the archive code and remembers their text
 class Answerer : public FXObject
 {
@@ -112,6 +182,8 @@ public:
     FXint conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
     size_t conflictIndex = 0;
     FXString conflictText;
+    std::string denyWrite;
+    bool cancelAfterWorker = false;
     explicit Answerer(FXApp& application) : app(application) {}
     static void labels(FXWindow* window, FXString& text)
     {
@@ -121,16 +193,41 @@ public:
     }
     long handle(FXObject*, FXSelector, void*) override
     {
-        if (OverwriteBox* box = dynamic_cast<OverwriteBox*>(app.getModalWindow()))
+        if (publication == Publication::WaitingForCancel && app.getModalWindow() && app.getModalWindow()->shown())
+        {
+            DialogBox* progress = dynamic_cast<DialogBox*>(app.getModalWindow());
+            assert(progress && (progress->getTitle() == "Extract Archive" || progress->getTitle() == "Copy from Archive"));
+            if (!denyWrite.empty()) assert(chmod(denyWrite.c_str(), 0500) == 0);
+            if (cancelAfterWorker)
+            {
+                // Cancel in the GUI after the worker exits, before the next completion poll.
+                publication = Publication::Finish;
+                TestDeadline deadline(5000);
+                while (publication != Publication::Finished)
+                {
+                    deadline.check("archive worker exit before Cancel");
+                    usleep(1000);
+                }
+            }
+            assert(progress->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_CANCEL), NULL));
+            publication = Publication::CancelSent;
+        }
+        else if (OverwriteBox* box = dynamic_cast<OverwriteBox*>(app.getModalWindow()))
         {
             labels(box, conflictText);
             const FXint answer = conflictIndex < conflictAnswers.size() ? conflictAnswers[conflictIndex] : conflictDefault;
             ++conflictIndex;
+            if (!denyWrite.empty()) assert(chmod(denyWrite.c_str(), 0500) == 0);
             box->handle(this, FXSEL(SEL_COMMAND, answer), NULL);
         }
         else if (MessageBox* box = dynamic_cast<MessageBox*>(app.getModalWindow()))
         {
             seen += box->getText() + "\n";
+            if (!denyWrite.empty() && box->getTitle() == "Error")
+            {
+                assert(chmod(denyWrite.c_str(), 0700) == 0);
+                denyWrite.clear();
+            }
             box->handle(this, FXSEL(SEL_COMMAND, answer), NULL);
         }
         else if (DialogBox* box = dynamic_cast<DialogBox*>(app.getModalWindow()))
@@ -457,6 +554,114 @@ static void checkDirectoryTimestamp(FXWindow* owner, Answerer& answerer, const s
     puts("PASS: a directory lost during date restoration is reported by its final name; normal dates survive");
 }
 
+static void checkPublicationFallback(FXWindow* owner, Answerer& answerer, const std::string& work, const std::string& out)
+{
+    const std::string path = work + "/fallback.tar", dest = out + "/fallback";
+    assert(mkdir(dest.c_str(), 0700) == 0);
+    writeArchive(path, archive_write_set_format_pax_restricted, NULL,
+                 {fileItem("race.txt", "incoming"), fileItem("normal.txt", "new"), linkItem("link", "normal.txt"),
+                  folderItem("folder"), fileItem("folder/child", "child"), fileItem("no-link.txt", "unsupported")});
+    exclusiveRenameError = EINVAL;
+    createCompetitor = true;
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_RENAME;
+    assert(ArchiveDirectory::extract(owner, {(path + "/race.txt").c_str()}, dest.c_str()));
+    assert(!createCompetitor && readArchiveFile(dest + "/race.txt") == "mine");
+    assert(answerer.conflictIndex == 1 && readArchiveFile(dest + "/race (1).txt") == "incoming" && !leftovers(dest));
+    answerer.conflictIndex = 0;
+    answerer.conflictText.clear();
+    exclusiveRenameError = ENOSYS;
+    assert(ArchiveDirectory::extract(owner, {(path + "/normal.txt").c_str(), (path + "/link").c_str()}, dest.c_str()));
+    assert(readArchiveFile(dest + "/normal.txt") == "new" && S_ISLNK(modeOf(dest + "/link")));
+    assert(readArchiveFile(dest + "/link") == "new" && answerer.seen.empty() && !leftovers(dest));
+    exclusiveRenameError = EOPNOTSUPP;
+    for (const char* name : {"folder", "no-link.txt"})
+    {
+        assert(!ArchiveDirectory::extract(owner, {(path + "/" + name).c_str()}, dest.c_str()));
+        answerer.seen.substitute("\n", "");
+        assert(!exists(dest + "/" + name) && !leftovers(dest) && answerer.seen.contains(name));
+        if (!strcmp(name, "folder")) assert(answerer.seen.contains("create the folder first and merge"));
+        else assert(answerer.seen.contains(strerror(EOPNOTSUPP)));
+        answerer.seen.clear();
+    }
+    assert(mkdir((dest + "/folder").c_str(), 0700) == 0);
+    writeText(dest + "/folder/existing", "keep");
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_OVERWRITE;
+    assert(ArchiveDirectory::extract(owner, {(path + "/folder").c_str()}, dest.c_str()));
+    exclusiveRenameError = 0;
+    assert(answerer.conflictIndex == 1 && readArchiveFile(dest + "/folder/child") == "child");
+    assert(readArchiveFile(dest + "/folder/existing") == "keep" && answerer.seen.empty() && !leftovers(dest));
+    answerer.conflictIndex = 0;
+    answerer.conflictText.clear();
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
+    puts("PASS: publication fallback preserves a competing name, handles links and merges, and fails safely otherwise");
+}
+
+enum class CancelCase { Copy, All, Late, DeniedCleanup };
+
+static void checkPublicationCancel(FXWindow* owner, Answerer& answerer, const std::string& work,
+                                   const std::string& out, CancelCase scenario)
+{
+    const bool late = scenario == CancelCase::Late, all = scenario != CancelCase::Copy;
+    const bool denied = scenario == CancelCase::DeniedCleanup;
+    const std::string suffix = denied ? "/stop-denied" : late ? "/stop-late" : all ? "/stop-all" : "/stop-copy";
+    const std::string dest = out + suffix, path = work + suffix + ".tar";
+    assert(mkdir(dest.c_str(), 0700) == 0);
+    writeText(dest + "/a", "mine");
+    std::vector<Item> items = {fileItem("a", "conflict"), fileItem("b", "published")};
+    if (!late) items.push_back(fileItem("c", "later"));
+    writeArchive(path, archive_write_set_format_pax_restricted, NULL, items);
+    answerer.cancelAfterWorker = late;
+    if (denied) answerer.denyWrite = dest;
+    publication = Publication::PauseAfterFirst;
+    FXbool result = all ? ArchiveDirectory::extractAll(owner, path.c_str(), dest.c_str()) :
+        ArchiveDirectory::extract(owner, {(path + "/a").c_str(), (path + "/b").c_str(), (path + "/c").c_str()},
+                                  dest.c_str());
+    assert(publication == Publication::CancelSent && !result);
+    publication = Publication::Normal;
+    answerer.cancelAfterWorker = false;
+    assert(readArchiveFile(dest + "/a") == "mine" && readArchiveFile(dest + "/b") == "published");
+    assert(!exists(dest + "/c") && answerer.conflictIndex == 0);
+    answerer.seen.substitute("\n", "");
+    if (denied)
+    {
+        assert(leftovers(dest) && answerer.denyWrite.empty());
+        assert(answerer.seen.contains("Can't remove the temporary extraction folder") &&
+               answerer.seen.contains((dest + "/.swordfish-extract-").c_str()));
+    }
+    else assert(!leftovers(dest));
+    assert(answerer.seen.contains("cancelled") && answerer.seen.contains(dest.c_str()));
+    answerer.seen.clear();
+    if (denied) puts("PASS: denied staging cleanup on cancellation reports both the remaining folder and partial output");
+    else if (late) puts("PASS: Cancel after worker exit still suppresses the pending overwrite and cleans staging");
+    else puts(all ? "PASS: cancelling Extract as Archive stops publication and suppresses pending conflicts" :
+                    "PASS: cancelling a member copy reports only partial output and suppresses pending conflicts");
+}
+
+static void checkConflictResult(FXWindow* owner, Answerer& answerer, const std::string& work,
+                                const std::string& out, FXint action)
+{
+    const std::string name = "choice-" + std::to_string(action);
+    const std::string path = work + "/" + name + ".tar", dest = out + "/" + name;
+    assert(mkdir(dest.c_str(), 0700) == 0);
+    writeText(dest + "/copy.txt", "mine");
+    writeArchive(path, archive_write_set_format_pax_restricted, NULL, {fileItem("copy.txt", "incoming")});
+    answerer.conflictDefault = action;
+    for (bool all : {false, true})
+    {
+        if (action == OverwriteBox::ID_CLICKED_OVERWRITE) answerer.denyWrite = dest;
+        FXbool result = all ? ArchiveDirectory::extractAll(owner, path.c_str(), dest.c_str()) :
+            ArchiveDirectory::extract(owner, {(path + "/copy.txt").c_str()}, dest.c_str());
+        assert(answerer.conflictIndex == 1 && readArchiveFile(dest + "/copy.txt") == "mine" && !leftovers(dest));
+        if (action == OverwriteBox::ID_CLICKED_OVERWRITE)
+            assert(answerer.denyWrite.empty() && answerer.seen.contains(strerror(EACCES)));
+        assert(!result);
+        answerer.conflictIndex = 0;
+        answerer.conflictText.clear();
+        answerer.seen.clear();
+    }
+    answerer.conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
+}
+
 int main(int argc, char* argv[])
 {
     umask(022);
@@ -493,6 +698,12 @@ int main(int argc, char* argv[])
     checkPendingIndex(app, work);
     checkHeaderRetry(app, work);
     checkDirectoryTimestamp(&owner, answerer, work, out);
+    checkPublicationFallback(&owner, answerer, work, out);
+    for (CancelCase scenario : {CancelCase::Copy, CancelCase::All, CancelCase::Late, CancelCase::DeniedCleanup})
+        checkPublicationCancel(&owner, answerer, work, out, scenario);
+    for (FXint action : {OverwriteBox::ID_CLICKED_CANCEL, OverwriteBox::ID_CLICKED_SKIP, OverwriteBox::ID_CLICKED_OVERWRITE})
+        checkConflictResult(&owner, answerer, work, out, action);
+    puts("PASS: Skip, Cancel and a denied replacement do not count as a saved copy on either extraction route");
 
     const std::string sfxPayload = work + "/sfx-payload.zip";
     const std::string sfx = work + "/setup.exe";
@@ -723,7 +934,7 @@ int main(int argc, char* argv[])
     const std::vector<FXString> docsSource(1, (tar + "/docs").c_str());
     writeText(out + "/docs/readme.txt", "mine");
     answerer.conflictAnswers = {OverwriteBox::ID_CLICKED_CANCEL};
-    ArchiveDirectory::extract(&owner, docsSource, out.c_str());
+    assert(!ArchiveDirectory::extract(&owner, docsSource, out.c_str()));
     assert(answerer.conflictIndex == 1 && readArchiveFile(out + "/docs/readme.txt") == "mine" && !leftovers(out));
     assert(answerer.conflictText.contains(("\n" + tar + "\n").c_str()) && !answerer.conflictText.contains(".swordfish-extract"));
     answerer.conflictIndex = 0;

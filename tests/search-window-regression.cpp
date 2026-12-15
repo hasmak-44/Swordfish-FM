@@ -19,6 +19,7 @@
 #include <unistd.h>
 #include "icons.h"
 #include "xfeutils.h"
+#include "AppLogger.h"
 #include "DragPreview.h"
 #include "FileList.h"
 #include "FileSearch.h"
@@ -1033,6 +1034,7 @@ class ConflictResponder : public FXObject
 public:
     FXuint answered = 0;
     FXString details;
+    FXString partialDestination;
     explicit ConflictResponder(FXApp& application) : app(application) {}
     ~ConflictResponder() { app.removeTimeout(this, 1); }
     void choose(FXuint command, bool all = false, bool merge = false)
@@ -1070,14 +1072,19 @@ public:
             checkbox->setCheck(choice.all);
             dialog->handle(this, FXSEL(SEL_COMMAND, choice.command), NULL);
         }
-        else
+        else if (MessageBox* message = dynamic_cast<MessageBox*>(app.getModalWindow()))
         {
-            assert(!dynamic_cast<MessageBox*>(app.getModalWindow()));
+            FXString text = message->getText();
+            text.substitute("\n", ""); // MessageBox can wrap inside the destination.
+            assert(!partialDestination.empty() && message->getTitle() == "Extraction cancelled");
+            assert(text.contains("Some items were already copied to:") && text.contains(partialDestination));
+            partialDestination.clear();
+            message->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
         }
         app.addTimeout(this, 1, 10);
         return 1;
     }
-    void done() { assert(answered == choices.size()); app.removeTimeout(this, 1); }
+    void done() { assert(answered == choices.size() && partialDestination.empty()); app.removeTimeout(this, 1); }
 };
 
 static void writeConflictFile(const FXString& path, const char* contents)
@@ -3587,23 +3594,124 @@ public:
     }
 };
 
-class SearchExtractDestinationAutomation : public FXObject
+class ArchiveDestinationAutomation : public FXObject
 {
     FXApp& app;
-    FXString folder;
+    FXString target;
+    FXString title;
 public:
     bool handled = false;
-    SearchExtractDestinationAutomation(FXApp& application, const FXString& path) : app(application), folder(path) {}
+    ArchiveDestinationAutomation(FXApp& application, const FXString& path, const FXString& caption) :
+        app(application), target(path), title(caption) {}
     long handle(FXObject*, FXSelector, void*) override
     {
         FileDialog* chooser = dynamic_cast<FileDialog*>(app.getModalWindow());
-        assert(chooser && chooser->getTitle() == "Select a Destination Folder");
-        chooser->setFilename(folder);
+        assert(chooser && chooser->getTitle() == title);
+        chooser->setFilename(target);
         chooser->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
         handled = true;
         return 1;
     }
 };
+
+static void checkEditArchiveCopy(FXApp& app, FilePanel* panel, const FXString& archive, const FXString& folder,
+                                 FXuint action)
+{
+    const FXString base = folder + "/edit copy " + FXStringVal(action);
+    const FXString target = base + ".txt", numbered = base + " (1).txt", log = base + ".args";
+    if (action) writeConflictFile(target, "mine");
+    assert(setenv("SWORDFISH_TEST_ACTION_LOG", log.text(), 1) == 0);
+    FileList* list = panel->getList();
+    list->killSelection();
+    TestDeadline listed(10000);
+    while (!list->getNumSelectedItems())
+    {
+        listed.check("Edit a Copy archive member");
+        app.runOneEvent(false);
+        for (int i = 0; i < list->getNumItems(); ++i)
+            if (list->getItemPathname(i) == archive + "/archive-content.txt") list->selectItem(i);
+        usleep(1000);
+    }
+    ArchiveDestinationAutomation save(app, target, "Save a Copy to Edit");
+    app.addTimeout(&save, 1, 10);
+    ConflictResponder conflict(app);
+    if (action) conflict.choose(action);
+    conflict.start();
+    panel->handle(panel, FXSEL(SEL_COMMAND, FilePanel::ID_EDIT_ARCHIVE_COPY), NULL);
+    conflict.done();
+    assert(save.handled);
+    const FXString saved = action == OverwriteBox::ID_CLICKED_RENAME ? numbered : target;
+    if (action && action != OverwriteBox::ID_CLICKED_OVERWRITE) assert(readConflictFile(target) == "mine");
+    // file-edit is logged synchronously before the editor is started; no sleep-based absence check.
+    const std::string events = readConflictFile(appLogDirectory() + "/file-operations.log");
+    const std::string launch = "event=file-edit " + std::string(base.text());
+    if (action == OverwriteBox::ID_CLICKED_CANCEL || action == OverwriteBox::ID_CLICKED_SKIP)
+    {
+        assert(events.find(launch) == std::string::npos && !xf_existfile(log) && !xf_existfile(numbered));
+        return;
+    }
+    assert(events.find(launch) != std::string::npos && readConflictFile(saved) == "archive content");
+    TestDeadline launched(5000);
+    std::string args;
+    while (args.find('\0') == std::string::npos)
+    {
+        launched.check("editor received the saved archive copy");
+        if (xf_existfile(log)) args = readConflictFile(log);
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    assert(args == std::string(saved.text()) + '\0');
+}
+
+static void checkPartialArchiveRefresh(FXApp& app, XFileExplorer* explorer, const FXString& fixture, bool all)
+{
+    const FXString root = fixture + (all ? "/partial-extract" : "/partial-copy");
+    const FXString archive = root + (all ? "/contents.data" : "/contents.tar"), destination = root + "/target";
+    assert(mkdir(root.text(), 0700) == 0 && mkdir(destination.text(), 0700) == 0);
+    writeConflictFile(root + "/a", "incoming");
+    writeConflictFile(root + "/b", "published");
+    assert(system(("tar -cf " + xf_quote(archive) + " -C " + xf_quote(root) + " a b").text()) == 0);
+    writeConflictFile(destination + "/a", "mine");
+    FilePanel* source = explorer->getCurrentPanel();
+    FilePanel* target = explorer->getNextPanel();
+    const FXString previous = source->getDirectory(), previousTarget = target->getDirectory();
+    assert(target->navigatePane(destination) && source->navigatePane(root));
+    FileList* shown = target->getList();
+    shown->setAllowRefresh(false);  // Only the operation's explicit rescan can reveal the new item.
+    auto visible = [&]()
+    {
+        for (int i = 0; i < shown->getNumItems(); ++i)
+            if (shown->getItemFilename(i) == "b") return true;
+        return false;
+    };
+    assert(!visible());
+    ConflictResponder conflict(app);
+    conflict.choose(OverwriteBox::ID_CLICKED_CANCEL);
+    conflict.partialDestination = destination;
+    conflict.start();
+    if (all)
+    {
+        FileList* list = source->getList();
+        list->killSelection();
+        for (int i = 0; i < list->getNumItems(); ++i)
+            if (list->getItemPathname(i) == archive) list->selectItem(i);
+        assert(list->getNumSelectedItems() == 1);
+        ArchiveDestinationAutomation select(app, destination, "Select a Destination Folder");
+        app.addTimeout(&select, 1, 10);
+        source->handle(source, FXSEL(SEL_COMMAND, FilePanel::ID_EXTRACT_AS_ARCHIVE), NULL);
+        assert(select.handled);
+    }
+    else
+    {
+        assert(!xf_startTransfer(source, COPY, {TransferItem(archive + "/a", destination),
+                                               TransferItem(archive + "/b", destination)}));
+    }
+    assert(visible() && readConflictFile(destination + "/a") == "mine");
+    assert(readConflictFile(destination + "/b") == "published");
+    conflict.done();
+    shown->setAllowRefresh(true);
+    assert(target->navigatePane(previousTarget) && source->navigatePane(previous));
+}
 
 static void checkSearchFileActions(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
 {
@@ -3890,7 +3998,7 @@ static void checkSearchFileActions(FXApp& app, XFileExplorer* explorer, const FX
     assert(readConflictFile(sourceA + "/archive-content.txt") == "archive content");
     search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_EXTRACT_FOLDER), NULL);
     assert(readConflictFile(sourceA + "/needle\tarchive/archive-content.txt") == "archive content");
-    SearchExtractDestinationAutomation extractDestination(app, copy);
+    ArchiveDestinationAutomation extractDestination(app, copy, "Select a Destination Folder");
     app.addTimeout(&extractDestination, 1, 10);
     search->handle(search, FXSEL(SEL_COMMAND, FileSearch::ID_EXTRACT), NULL);
     assert(extractDestination.handled);
@@ -3899,7 +4007,24 @@ static void checkSearchFileActions(FXApp& app, XFileExplorer* explorer, const FX
 
     search->onCmdClose(NULL, 0, NULL);
     delete search;
+    const FXString previous = panel->getDirectory();
+    const FXuint level = appLogLevel();
+    appLogSetLevel(APP_LOG_LEVEL_NORMAL);
+    app.reg().writeStringEntry("EDIT_ASSOCIATIONS", "txt", xf_quote(recorder).text());
+    assert(panel->navigatePane(zip));
+    const FXuint choices[] = {OverwriteBox::ID_CLICKED_CANCEL, OverwriteBox::ID_CLICKED_SKIP,
+                              OverwriteBox::ID_CLICKED_RENAME, OverwriteBox::ID_CLICKED_OVERWRITE, 0};
+    for (FXuint choice : choices) checkEditArchiveCopy(app, panel, zip, copy, choice);
+    assert(panel->navigatePane(previous));
+    unsetenv("SWORDFISH_TEST_ACTION_LOG");
+    if (hadEditAssociation) app.reg().writeStringEntry("EDIT_ASSOCIATIONS", "txt", oldEditAssociation.text());
+    else app.reg().deleteEntry("EDIT_ASSOCIATIONS", "txt");
+    appLogSetLevel(level);
     app.reg().writeUnsignedEntry("OPTIONS", "use_startup_notification", startupNotification);
+    puts("PASS: Edit a Copy launches only a saved file, including the actual numbered path after Rename");
+    checkPartialArchiveRefresh(app, explorer, fixture, false);
+    checkPartialArchiveRefresh(app, explorer, fixture, true);
+    puts("PASS: archive copy and Extract as Archive report and refresh partial output after conflict cancellation");
     puts("PASS: search file actions and archive operations use selected paths, not the active pane");
 }
 

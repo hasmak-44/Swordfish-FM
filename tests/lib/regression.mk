@@ -41,7 +41,8 @@ else
   test_libs = $(swordfish_LDADD) -ldl
   ifeq ($(TEST),archive-folder)
     test_ldflags = -Wl,--wrap=fstatvfs -Wl,--wrap=archive_read_data_block \
-                   -Wl,--wrap=archive_read_next_header -Wl,--wrap=utimensat
+                   -Wl,--wrap=archive_read_next_header -Wl,--wrap=utimensat \
+                   -Wl,--wrap=syscall -Wl,--wrap=renameat -Wl,--wrap=linkat
   else ifeq ($(TEST),portable-profile)
     test_source = $(TESTS)/portable-profile-guard-regression.cpp
     test_targets += swordfish-network$(EXEEXT)

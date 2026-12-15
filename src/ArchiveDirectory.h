@@ -74,7 +74,8 @@ void release(FXObject*, const FXString& subtree = FXString::null);
 
 // Copies archive members to a real folder with a progress window. Names that already exist get the
 // regular Replace/Rename/Skip/Merge question. A target that is not an existing folder names the single copied item.
-FXbool extract(FXWindow* owner, const std::vector<FXString>& sources, const FXString& target);
+// For one item, savedPath receives its actual destination on success (including a numbered Rename).
+FXbool extract(FXWindow* owner, const std::vector<FXString>& sources, const FXString& target, FXString* savedPath = NULL);
 // Extracts all top-level items from an explicitly selected archive file.
 FXbool extractAll(FXWindow* owner, const FXString& archive, const FXString& target);
 // Extracts one file into a private read-only cache and returns its path ("" on failure)

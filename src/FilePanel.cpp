@@ -8142,8 +8142,9 @@ long FilePanel::onCmdEditArchiveCopy(FXObject*, FXSelector, void*)
     browse.setSelectMode(SELECT_FILE_ANY);
     if (!browse.execute()) return 1;
 
-    const FXString target = browse.getFilename();
-    if (!ArchiveDirectory::extract(dialogOwner(), std::vector<FXString>(1, source), target)) return 1;
+    FXString target;
+    if (!ArchiveDirectory::extract(dialogOwner(), {source}, browse.getFilename(), &target)) return 1;
+    refreshPanelsShowing(FXPath::directory(target));
 
     vector_FXString paths;
     paths.push_back(target);
@@ -8306,7 +8307,8 @@ long FilePanel::onCmdExtractAsArchive(FXObject*, FXSelector, void*)
     browse.setSelectMode(SELECT_FILE_DIRECTORY);
     if (!browse.execute()) return 1;
     const FXString target = browse.getFilename();
-    if (ArchiveDirectory::extractAll(dialogOwner(), archive, target)) refreshPanelsShowing(target);
+    ArchiveDirectory::extractAll(dialogOwner(), archive, target);
+    refreshPanelsShowing(target);
     return 1;
 }
 

@@ -114,7 +114,13 @@ FXbool xf_startTransfer(FXWindow* owner, FXuint operation, const std::vector<Tra
                 sources.push_back(items[j].source);
                 done[j] = true;
             }
-        if (!ArchiveDirectory::extract(owner, sources, items[i].target)) return started;
+        const FXString& target = items[i].target;
+        const FXString folder = xf_isdirectory(target) ? target : FXPath::directory(target);
+        FXbool copied = ArchiveDirectory::extract(owner, sources, target);
+        // Archive copies run here, not in a transfer worker. Cancel can leave completed items.
+        if (XFileExplorer* explorer = dynamic_cast<XFileExplorer*>(mainWindow))
+            explorer->getCurrentPanel()->refreshPanelsShowing(folder);
+        if (!copied) return started;
         started = true;
     }
     return started;
@@ -2292,8 +2298,9 @@ int File::rename(const FXString& source, const FXString& target)
 // Return  0 to allow displaying an error message in the calling function
 // Return -1 to prevent displaying an error message in the calling function
 int File::fmove(const FXString& source, const FXString& target, const FXString& hsourcesize, const FXulong sourcesize,
-                const FXulong tstart, const FXbool restore)
+                const FXulong tstart, const FXbool restore, FXString* resolvedTarget)
 {
+    if (resolvedTarget) resolvedTarget->clear();
     // Source doesn't exist
     if (!xf_existfile(source))
     {
@@ -2367,6 +2374,7 @@ int File::fmove(const FXString& source, const FXString& target, const FXString& 
     int answer = resolveConflict(source, targetfile);
     if (answer == OVWBOX_CLICKED_SKIP) return true;
     if (answer != OVWBOX_CLICKED_OVERWRITE) return answer;
+    if (resolvedTarget) *resolvedTarget = targetfile;
 
     struct stat srcinfo, dstinfo;
     if (xf_lstat(source.text(), &srcinfo) != 0) return false;

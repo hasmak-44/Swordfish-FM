@@ -1133,6 +1133,7 @@ struct Extraction
     FXbool emptyStream = false;
     std::string passphrase;
     std::string staging;
+    FXString cleanupError;
     std::string destination;
     std::vector<std::pair<std::string, std::string>> tops;   // staged name, final name
     std::vector<std::pair<std::string, Member>> dirs;
@@ -1158,6 +1159,12 @@ struct Extraction
     {
         std::lock_guard<std::mutex> guard(lock);
         if (errors.size() < 200) errors.push_back(path + ": " + message.text());
+    }
+
+    void cleanup()
+    {
+        if (!removeTree(staging))
+            cleanupError.format(_("Can't remove the temporary extraction folder: %s\n"), staging.c_str());
     }
 };
 
@@ -1187,7 +1194,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
     }
     for (const auto& dir : x.dirs)
     {
-        if (safetyFailed) break;
+        if (safetyFailed || x.cancel) break;
         space = spaceError(staging, 0);
         if (!space.empty())
         {
@@ -1282,6 +1289,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
     {
         for (const auto& link : x.links)
         {
+            if (x.cancel) break;
             space = spaceError(staging, 0);
             if (!space.empty())
             {
@@ -1306,6 +1314,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
         // Deepest folders first, so their times are not changed by later work
         for (auto it = x.dirs.rbegin(); it != x.dirs.rend(); ++it)
         {
+            if (x.cancel) break;
             if (failedDirs.count(it->first)) continue;
             struct timespec times[2];
             times[0].tv_sec = times[1].tv_sec = it->second.mtime;
@@ -1319,28 +1328,37 @@ void runExtraction(std::shared_ptr<Extraction> job)
         if (destination < 0) x.fail(x.destination, strerror(errno));
         for (const auto& top : x.tops)
         {
-            if (destination < 0) break;
+            if (destination < 0 || x.cancel) break;
             struct stat info;
             if (fstatat(staging, top.first.c_str(), &info, AT_SYMLINK_NOFOLLOW) != 0) continue;
             int moved = (int)syscall(SYS_renameat2, staging, top.first.c_str(), destination, top.second.c_str(),
                                      RENAME_NOREPLACE);
-            if (moved != 0 && (errno == EINVAL || errno == ENOSYS))
+            if (moved != 0 && (errno == EINVAL || errno == ENOSYS || errno == EOPNOTSUPP))
             {
-                // Some filesystems (FUSE, network) have no exclusive rename
-                if (fstatat(destination, top.second.c_str(), &info, AT_SYMLINK_NOFOLLOW) == 0) errno = EEXIST;
-                else moved = renameat(staging, top.first.c_str(), destination, top.second.c_str());
+                // linkat cannot replace another writer's file. Cleanup removes the staged link.
+                struct stat existing;
+                if (fstatat(destination, top.second.c_str(), &existing, AT_SYMLINK_NOFOLLOW) == 0) errno = EEXIST;
+                else if (errno == ENOENT)
+                {
+                    if (x.cancel) break;
+                    if (S_ISDIR(info.st_mode))
+                    {
+                        x.fail(top.first, _("This file system cannot safely publish a new folder. "
+                                            "Choose another destination or create the folder first and merge."));
+                        continue;
+                    }
+                    moved = linkat(staging, top.first.c_str(), destination, top.second.c_str(), 0);
+                }
             }
-            std::lock_guard<std::mutex> guard(x.lock);
             if (moved == 0) x.placed.push_back(top.second);
-            else if (errno == EEXIST)
-                x.conflicts.push_back(top);
-            else if (x.errors.size() < 200)
-                x.errors.push_back(top.second + ": " + strerror(errno));
+            else if (errno == EEXIST) x.conflicts.push_back(top);
+            else x.fail(top.first, strerror(errno));
         }
         if (destination >= 0) ::close(destination);
     }
     ::close(staging);
-    if (x.conflicts.empty()) removeTree(x.staging);
+    if (x.cancel) x.conflicts.clear();
+    if (x.conflicts.empty()) x.cleanup();
     x.finished = true;
 }
 
@@ -1749,12 +1767,13 @@ long ArchiveProgress::onPoll(FXObject*, FXSelector, void*)
         getApp()->addTimeout(this, ID_POLL, 100);
         return 1;
     }
+    message = x.cleanupError;
     if (x.cancel)
     {
         stop(CANCELLED);
         return 1;
     }
-    if (x.badPassphrase)
+    if (x.badPassphrase && x.cleanupError.empty())
     {
         zipPassphrases.erase(passwordKey);
         hide();
@@ -1795,10 +1814,11 @@ long ArchiveProgress::onPoll(FXObject*, FXSelector, void*)
         text.format(_("%lu special files (devices, pipes) were not copied.\n"), (unsigned long)x.special);
         message += text;
     }
-    appLog(x.errors.empty() ? APP_LOG_FILE_OPERATIONS : APP_LOG_ERRORS, "archive-extract-finished",
+    const FXbool ok = x.errors.empty() && x.cleanupError.empty();
+    appLog(ok ? APP_LOG_FILE_OPERATIONS : APP_LOG_ERRORS, "archive-extract-finished",
            FXString(x.source.c_str()) + " -> " + destination + " placed=" + FXStringVal((FXlong)x.placed.size()) +
            " conflicts=" + FXStringVal((FXlong)x.conflicts.size()) + " errors=" + FXStringVal((FXlong)x.errors.size()));
-    stop(x.errors.empty() && (!x.placed.empty() || !x.conflicts.empty()) ? SUCCEEDED : FAILED);
+    stop(ok && (!x.placed.empty() || !x.conflicts.empty()) ? SUCCEEDED : FAILED);
     return 1;
 }
 
@@ -1816,11 +1836,14 @@ long ArchiveProgress::onCmdCancel(FXObject*, FXSelector, void*)
 }
 
 // Staged items whose names already exist go through the regular move engine, which offers
-// Replace, Rename, Skip and Merge like any other copy. The staging folder is removed afterwards.
-void moveConflicts(FXWindow* owner, Extraction& x)
+// Replace, Rename, Skip and Merge like any other copy.
+ArchiveProgress::Result moveConflicts(FXWindow* owner, Extraction& x, FXbool& changed)
 {
     File mover(owner, _("Copy from Archive"), MOVE, (FXuint)x.conflicts.size());
     mover.create();
+    // A cancelled folder merge can already have moved some children.
+    mover.setChangeCallback([](void* data, const FXString&) { *static_cast<FXbool*>(data) = true; }, &changed);
+    FXbool failed = false;
     for (size_t i = 0; i < x.conflicts.size(); ++i)
     {
         // Each item waits in its own folder under its final name, so the move keeps that name
@@ -1831,15 +1854,24 @@ void moveConflicts(FXWindow* owner, Extraction& x)
         {
             MessageBox::error(owner, BOX_OK, _("Error"), _("Can't copy %s: %s"), x.conflicts[i].second.c_str(),
                               strerror(errno));
+            failed = true;
             continue;
         }
         mover.setSourceDisplay(staged.c_str(), x.origins[x.conflicts[i].first].c_str());
         mover.showProgressDialog();
-        int result = mover.fmove(staged.c_str(), x.destination.c_str());
+        FXString resolved;
+        int result = mover.fmove(staged.c_str(), x.destination.c_str(), "", 0, 0, false, &resolved);
         mover.hideProgressDialog();
-        if (mover.isCancelled() || result == false) break;
+        if (mover.isCancelled()) return ArchiveProgress::CANCELLED;
+        if (result != true)
+        {
+            if (result == false)
+                MessageBox::error(owner, BOX_OK, _("Error"), _("Unable to copy %s"), x.conflicts[i].second.c_str());
+            failed = true;
+        }
+        else if (!resolved.empty()) x.placed.push_back(FXPath::name(resolved).text());
     }
-    removeTree(x.staging);
+    return failed || mover.hasWarnings() || x.placed.empty() ? ArchiveProgress::FAILED : ArchiveProgress::SUCCEEDED;
 }
 
 FXbool askOpenWithExternalArchiveManager(FXWindow* owner, const FXString& archive, const FXString& detail,
@@ -1860,6 +1892,44 @@ FXbool askOpenWithExternalArchiveManager(FXWindow* owner, const FXString& archiv
         return false;
     }
     return true;
+}
+
+FXbool runCopy(FXWindow* owner, ArchiveProgress& progress, FXString* savedPath = NULL)
+{
+    ArchiveProgress::Result result = progress.run();
+    if (progress.job && progress.job->finished)
+    {
+        Extraction& x = *progress.job;
+        FXbool changed = !x.placed.empty();
+        if (!x.conflicts.empty())
+        {
+            if (result != ArchiveProgress::CANCELLED)
+            {
+                ArchiveProgress::Result outcome = moveConflicts(owner, x, changed);
+                if (outcome != ArchiveProgress::SUCCEEDED) result = outcome;
+            }
+            x.cleanup();
+            if (!x.cleanupError.empty())
+            {
+                progress.message += x.cleanupError;
+                if (result != ArchiveProgress::CANCELLED) result = ArchiveProgress::FAILED;
+            }
+        }
+        if (result == ArchiveProgress::CANCELLED && changed)
+            MessageBox::information(owner, BOX_OK, _("Extraction cancelled"),
+                                    _("Extraction cancelled. Some items were already copied to:\n%s"), x.destination.c_str());
+        if (savedPath && result == ArchiveProgress::SUCCEEDED && x.placed.size() == 1)
+            *savedPath = FXPath::absolute(progress.destination, x.placed.front().c_str());
+    }
+    if (result != ArchiveProgress::SUCCEEDED && !progress.message.empty())
+    {
+        const FXString& source = progress.sources.front();
+        if (result == ArchiveProgress::FAILED && ArchiveDirectory::encryptionUnsupported(source))
+            askOpenWithExternalArchiveManager(owner, ArchiveDirectory::outerArchiveFile(source), progress.message);
+        else
+            MessageBox::error(owner, BOX_OK, _("Error"), "%s", progress.message.text());
+    }
+    return result == ArchiveProgress::SUCCEEDED;
 }
 
 // Longer suffixes come before the shorter ones they end with, so the first match picks the group
@@ -2215,8 +2285,10 @@ FXDragType ArchiveDirectory::dragType(FXApp* app)
     return app->registerDragType("application/x-swordfish-archive-members");
 }
 
-FXbool ArchiveDirectory::extract(FXWindow* owner, const std::vector<FXString>& sources, const FXString& target)
+FXbool ArchiveDirectory::extract(FXWindow* owner, const std::vector<FXString>& sources, const FXString& target,
+                                 FXString* savedPath)
 {
+    if (savedPath) savedPath->clear();
     if (sources.empty()) return false;
     for (const FXString& source : sources)
         if (!contains(source))
@@ -2231,16 +2303,7 @@ FXbool ArchiveDirectory::extract(FXWindow* owner, const std::vector<FXString>& s
            FXString("items=") + FXStringVal((FXlong)sources.size()) + " source=\"" + sources.front() +
            "\" target=\"" + target + "\"");
     ArchiveProgress progress(owner, _("Copy from Archive"), sources, target);
-    ArchiveProgress::Result result = progress.run();
-    if (progress.job && progress.job->finished && !progress.job->conflicts.empty()) moveConflicts(owner, *progress.job);
-    if (result == ArchiveProgress::FAILED && !progress.message.empty())
-    {
-        if (encryptionUnsupported(sources.front()))
-            askOpenWithExternalArchiveManager(owner, outerArchiveFile(sources.front()), progress.message);
-        else
-            MessageBox::error(owner, BOX_OK, _("Error"), "%s", progress.message.text());
-    }
-    return result == ArchiveProgress::SUCCEEDED;
+    return runCopy(owner, progress, savedPath);
 }
 
 FXbool ArchiveDirectory::extractAll(FXWindow* owner, const FXString& archive, const FXString& target)
@@ -2254,16 +2317,7 @@ FXbool ArchiveDirectory::extractAll(FXWindow* owner, const FXString& archive, co
     appLog(APP_LOG_FILE_OPERATIONS, "archive-extract-all-requested",
            FXString("archive=\"") + archive + "\" target=\"" + target + "\"");
     ArchiveProgress progress(owner, _("Extract Archive"), std::vector<FXString>(1, archive), target, true);
-    ArchiveProgress::Result result = progress.run();
-    if (progress.job && progress.job->finished && !progress.job->conflicts.empty()) moveConflicts(owner, *progress.job);
-    if (result == ArchiveProgress::FAILED && !progress.message.empty())
-    {
-        if (encryptionUnsupported(archive))
-            askOpenWithExternalArchiveManager(owner, archive, progress.message);
-        else
-            MessageBox::error(owner, BOX_OK, _("Error"), "%s", progress.message.text());
-    }
-    return result == ArchiveProgress::SUCCEEDED;
+    return runCopy(owner, progress);
 }
 
 FXString ArchiveDirectory::cacheCopy(FXWindow* owner, const FXString& path)
