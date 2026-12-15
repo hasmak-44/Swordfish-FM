@@ -6575,6 +6575,30 @@ window layouts. All passed.
   changes remain unstaged. S9 is complete. Start S10 in a fresh session
   at `src/ThemeEditor.cpp:1` per [STATUS.md](docs/audit/STATUS.md).
 
+### 3.196. Code audit S10: theming (15 December 2026)
+
+- Reviewed all 13 theming files (10,785 lines) at `69b03c20`, including
+  effect implementation and theme persistence callers.
+  [S10-theming.md](docs/audit/findings/S10-theming.md) records 51 findings:
+  **0 Critical, 3 High, 27 Medium, 21 Low**. Independent review of all
+  seven initially High findings confirmed three and downgraded four.
+- Two High findings were reproduced in a disposable theme library:
+  Edit current can overwrite a newly saved design with its old appearance
+  (S10-001), and an equals sign in a gradient name can make a successfully
+  saved theme disappear from the library, although its file remains on
+  disk (S10-025). The third High, an invalid release on native colour
+  paste (S10-011), was independently confirmed from source, not crash-tested.
+- Built frozen `swordfish` in `/tmp` and ran targeted Xvfb checks for
+  saves, locales, font ownership, icon resolution and live image replacement.
+  An early editor driver exited 139 after its readbacks; later runs closed
+  both dialogs and used the regression harness's explicit exit. Full
+  application teardown was not verified. No full-suite rerun or package.
+- S10 checkpoints were pushed to `portable-layout`. Only audit and
+  history documents changed; existing generated build/translation edits
+  remain unstaged. The S10 scratch directory was removed. Next: **S11**
+  in a fresh session at `src/FileDialog.cpp:1`, per
+  [STATUS.md](docs/audit/STATUS.md). The source freeze remains in effect.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

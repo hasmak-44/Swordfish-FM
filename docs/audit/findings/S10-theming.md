@@ -3,6 +3,49 @@
 Baseline: `69b03c20` (0.0.5 RC1). Locations below refer to that commit.
 Findings are recorded here, not fixed in the application.
 
+## Results
+
+**51 findings: 0 Critical, 3 High, 27 Medium, 21 Low.** The independent
+rubber-duck reviewer checked all seven initially High findings against the
+frozen code. Three remained High; S10-042 moved to Medium, and S10-012,
+S10-018 and S10-027 moved to Low. None disputed. The model identifier
+was unavailable. `Unverified` below means not independently re-reviewed;
+individual Evidence fields distinguish runtime results from code inspection.
+
+| High | Consequence | Evidence |
+|---|---|---|
+| S10-001 | Edit current can overwrite the newly saved design with its old appearance. | Reproduced by saving, editing again, overwriting and reading back the named file. |
+| S10-011 | Middle-button paste of a native colour can terminate the application. | Ownership error confirmed by source review; no crash or malformed-input probe. |
+| S10-025 | An equals sign in a gradient name can make the complete saved theme disappear from the library. | Overwrite succeeded; a fresh Preferences instance omitted the theme. The file remained on disk. |
+
+## Coverage and validation
+
+- Read all six `.cpp`/`.h` pairs (`ThemeEditor`, `ColorSelector`,
+  `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`) and
+  `BackgroundEffect.h`: **13 files, 10,785 lines**. Followed the effect
+  implementation in `IconList.cpp`, the editor/Preferences save and
+  readback paths, live widget and companion-binary users, tests and S0
+  leads. No separate `BackgroundEffect.cpp` is part of the baseline.
+- Built frozen `swordfish` with the native Autotools/FOX 1.6.57 toolchain
+  in a private scratch tree. Small Xvfb checks used disposable HOME/XDG
+  directories, the bundled resources and the existing GUI regression's
+  dialog-driving convention. Icon checks read the installed icon index
+  and used the system converter; test assets and the generated locale
+  stayed in scratch. The full regression suites were not rerun.
+- The first editor check printed all five expected save/cancel transitions,
+  then exited **139** on process teardown. The exact crash site was not
+  established; [S5-008](S5-main-window.md) is related context, not a
+  diagnosis. The final save/readback runs closed the editor and Preferences,
+  printed `save checks passed; editor and preferences closed`, and exited
+  **0** using the regression harness's explicit-exit convention. These
+  runs establish persistence behaviour, **not** clean application teardown.
+- The separate resource check initially exited 134 in its scratch PNG
+  writer before testing import. With valid one-pixel PNG fixtures it exited 0;
+  the isolated SVG check also exited 0. No user themes, icons or settings
+  were modified. The S10 scratch tree was removed at handoff.
+
+## Findings
+
 ### S10-001 - Edit current can reopen the old appearance under the newly saved theme's name
 
 - **Severity**: High
@@ -14,7 +57,7 @@ Findings are recorded here, not fixed in the application.
 - **Suggested fix**: Refresh the editor's current row from the successfully activated theme, or have Edit current request the current appearance directly from Preferences.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed High (rubber-duck; model identifier unavailable). Ordinary editor commands reach the stale row and the overwrite writes the wrong design. The confirmation prompt does not resynchronise it.
 - **Related**: `docs/manual/index.html:702,709`. Distinct from the library boundary issue S9-001.
 
 ### S10-002 - Cancelling Save silently applies pending edits to the mockup
@@ -155,12 +198,12 @@ than treating it as evidence of a negative index or crash.
 - **Suggested fix**: Release the returned buffer, preferably through the same validated decoder/owner as drag-and-drop.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed High (rubber-duck; model identifier unavailable). The ordinary native selection path is reachable; the release argument has the wrong type and ownership. No runtime crash test was required or performed.
 - **Related**: `src/ColorSelector.cpp:413-430,685-700` supplies and advertises the native selection; no fault-injection probe.
 
 ### S10-012 - Colour transfers do not check their lengths or allocation results
 
-- **Severity**: High
+- **Severity**: Low
 - **Category**: Stability
 - **Location**: `src/ColorSelector.cpp:327-342,365-382,413-435,608-620`.
 - **Evidence**: The receive paths decode a fixed record without checking the byte count returned by FOX. The text paths write a terminator after an unchecked resize; the outbound handlers also fill allocations without checking success.
@@ -168,7 +211,7 @@ than treating it as evidence of a negative index or crash.
 - **Suggested fix**: Require a complete native record, validate lengths before conversion, check allocations and leave the well unchanged on transfer failure.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High to Low (rubber-duck; model identifier unavailable). The checks are missing, but normal senders supply a complete record and the allocations are small. No harmful outcome on the conforming path was shown for this separate finding.
 - **Related**: S10-011. Source inspection only; no malformed transfer was generated.
 
 ### S10-013 - Dropping a colour into a custom well does not save that well
@@ -238,7 +281,7 @@ than treating it as evidence of a negative index or crash.
 
 ### S10-018 - Failed palette export can destroy the previous contents of the destination
 
-- **Severity**: High
+- **Severity**: Low
 - **Category**: Broken
 - **Location**: `src/ColorTools.cpp:725-736` (`onPaletteFile`, export).
 - **Evidence**: After overwrite confirmation the exporter opens the final path with `std::ofstream` (truncate), writes the header/entries, closes it, and only then tests the stream. There is no staged output or backup.
@@ -246,7 +289,7 @@ than treating it as evidence of a negative index or crash.
 - **Suggested fix**: Write a temporary sibling, verify the stream including close, then rename it over the destination. On failure leave the original in place, as the theme-file writer already does.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High to Low (rubber-duck; model identifier unavailable). The user has approved replacement, a failure after successful open is required, the error is reported and the in-memory palette can be exported again. The old destination contents are not thereby restored.
 - **Related**: `src/Preferences.cpp:250-279`. Distinct from S9-038 (registry truncation on a *successful* settings write).
 
 ### S10-019 - Palette export and import disagree on format and valid output
@@ -337,7 +380,7 @@ than treating it as evidence of a negative index or crash.
 - **Suggested fix**: Use the decoder's key rules when creating presets, and round-trip validate the whole candidate before overwriting or activating it. Report which name is invalid while the user can still change it.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed High (rubber-duck; model identifier unavailable). The normal save validates the old file, not the new representation. The overwritten file is manually repairable, but the library and active-property reader reject it.
 - **Related**: S9-003 is about **theme/folder names**; S9-022 requires an oversized aggregate line. Neither prerequisite applies here.
 
 ### S10-026 - Resetting main shading appears to work until the active theme is read again
@@ -355,7 +398,7 @@ than treating it as evidence of a negative index or crash.
 
 ### S10-027 - Applying the same imported font can repeatedly allocate it and lose ownership
 
-- **Severity**: High
+- **Severity**: Low
 - **Category**: Stability
 - **Location**: `src/Theme.cpp:106-118,288,497-504`; `src/XFileExplorer.cpp:4278,4306-4309,4354`.
 - **Evidence**: New fonts are keyed by the theme's input text. The next apply reconstructs the map using FOX's normalised `font->getFont()`. On one label, `DejaVu Sans,100` was reused; `DejaVu Sans,100,40` normalised to `DejaVu Sans,100,normal`. Three consecutive applies of that same numeric spelling produced three distinct objects. Across the six applies, the final result was `font input=DejaVu Sans,100,40 list=4 distinct=5 normalized=DejaVu Sans,100,normal`. The old duplicate-key pointer is dropped when the owner vector is rebuilt.
@@ -363,7 +406,7 @@ than treating it as evidence of a negative index or crash.
 - **Suggested fix**: Keep one owning entry per canonical descriptor, normalise before both insertion and lookup, and preserve ownership when applying partial subtrees. Release unused fonts only once no widget references them.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High to Low (rubber-duck; model identifier unavailable). The leak is real but requires a noncanonical imported spelling and repeated theming; defaults and picker-produced descriptors are canonical. Lost wrappers are not a measured severe resource exhaustion or a use-after-free.
 - **Related**: S5-024 concerns the Help window; S7-013 concerns tab font weight. Neither accounts for this owner-list loss.
 
 ### S10-028 - Shared widget theming introduces a file-manager-only dependency in the Write binary
@@ -550,7 +593,7 @@ than treating it as evidence of a negative index or crash.
 
 ### S10-042 - Replacing an individual library graphic discards the old file before the copy completes
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/BackgroundImage.cpp:274-295`; `src/IconList.cpp:2084-2109`; `src/ThemeEditor.cpp:987-991,1022-1029,1059-1066,1091-1096,2889-2892,3293-3295`.
 - **Evidence**: Direct image, pattern and texture replacements use `FXFile::copyFiles(..., true)` against the live destination. The source is checked first and the UI skips the same inode, but neither stages the write. Tracing a **successful** replacement of two different one-pixel PNGs in a disposable library showed FOX unlinking `S10-probe.png`, then opening that same name with `O_CREAT|O_TRUNC`.
@@ -558,7 +601,7 @@ than treating it as evidence of a negative index or crash.
 - **Suggested fix**: Stage and fully close a replacement beside its destination, then rename it into place. Preserve folder-import rollback for cancellation and keep the existing same-file and protected-asset checks.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded from High to Medium (rubber-duck; model identifier unavailable). The direct-copy ordering is confirmed. Loss requires an I/O failure following an approved replacement; the source remains available to retry, but a saved theme can lose its working library graphic in the meantime.
 - **Related**: Folder imports explicitly supply `FolderImportChanges` and keep backups (`ThemeEditor.cpp:897-959,1074,1094-1095`); individual and multiple **file** imports do not. History 3.100 and 3.111.
 
 ### S10-043 - Reapplying a live background can keep the old pixels after a successful replacement
