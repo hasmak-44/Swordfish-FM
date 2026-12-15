@@ -3,9 +3,35 @@
 Baseline: `69b03c20` (0.0.5 RC1). Locations below refer to that commit.
 Findings are recorded here, not fixed in the application.
 
+## Results
+
+**27 findings: 0 Critical, 2 High, 19 Medium, 6 Low.** The independent
+rubber-duck reviewer received the four initially High findings as text only.
+It confirmed S11-001 and S11-003 as High and moved S11-002 and S11-004 to
+Medium. None was disputed as a defect. The model identifier was unavailable.
+
+| High | Consequence | Evidence |
+|---|---|---|
+| S11-001 | The root button in a Swordfish Write file chooser error crashes the editor. | Reproduced under gdb. |
+| S11-003 | Accept on a multi-file Properties dialog resets every file to the first file's mode and owner without any change. | Mode reproduced; owner by code. |
+
+## Coverage and validation
+
+- Read all eight `.cpp`/`.h` pairs in full and followed callers.
+- Built the frozen baseline in a scratch tree and drove it under Xvfb with
+  disposable HOME/XDG directories, using only ordinary tools (`xdotool`,
+  gdb). Reproduced S11-001, S11-002, S11-003, S11-004 and S11-006.
+  Small standalone probes covered `su -c ... /path`, `FXSystem::userName` for
+  an unnamed id and the `FXString` `before`/`after`/`substitute` cases.
+- Not probed: S11-005, S11-007 to S11-021 (code evidence only), the Return
+  handling with Cancel focused (S11-024) and the window-manager close path
+  of Properties (S11-011).
+- No source, build, test or packaging file was changed; the scratch tree was
+  removed at handoff.
+
 ## Progress
 
-Started 2026-12-15 09:57 UTC. Scope: `FileDialog`, `Properties`,
+Started 2026-12-15 09:57 UTC; completed 10:20 UTC. Scope: `FileDialog`, `Properties`,
 `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`,
 `BrowseInputDialog`, `ExecuteBox` (`.cpp` + `.h`).
 
@@ -26,11 +52,11 @@ Files read: all eight pairs, every line (`DialogBox`, `MessageBox`,
 - **Suggested fix**: In swfw, do not offer the root button (use `BOX_OK` when no `XFileExplorer` exists), or make `onCmdSu` fall back to the current directory when `mainWindow` is NULL.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Reproduced (gdb backtrace above).
+- **Verification**: Reproduced (gdb backtrace). Confirmed High (rubber-duck; model identifier unavailable).
 
 ### S11-002 - Pressing Enter in the multi-file Properties dialog crashes the whole application
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/Properties.cpp:2404-2420` (`onCmdKeyPress`), `1187` (`onCmdAcceptSingle`), `166` (key map).
 - **Evidence**: `PropertiesBox::onCmdKeyPress` maps Return and keypad Enter to `ID_ACCEPT_SINGLE` regardless of mode. The multi-file constructor never creates the single-file widgets (`input`, `open`, `ext` and so on, which stay NULL), so `onCmdAcceptSingle` reads them. Frozen build under gdb: select two files, F9, press Return. Result: `SIGSEGV` in `FX::FXString::FXString(FXString const&)` called from `PropertiesBox::onCmdAcceptSingle` called from `PropertiesBox::onCmdKeyPress`. Without gdb the process simply disappeared.
@@ -38,7 +64,7 @@ Files read: all eight pairs, every line (`DialogBox`, `MessageBox`,
 - **Suggested fix**: Route Return to `ID_ACCEPT_MULT` when the dialog was built for several files (for example test `input == NULL`).
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Reproduced.
+- **Verification**: Reproduced. Reviewer (rubber-duck; model identifier unavailable) confirmed the defect and downgraded it from High to Medium (needs a multi-selection, Properties and Enter; no data is changed, but it terminates the application).
 
 ### S11-003 - Multi-file Properties applies the first file's mode and owner to every selected file even if nothing was changed
 
@@ -50,11 +76,11 @@ Files read: all eight pairs, every line (`DialogBox`, `MessageBox`,
 - **Suggested fix**: Track which permission and owner controls the user changed and apply only those (as `ID_ADD`/`ID_CLEAR` semantics), or show a mixed state for the check boxes and skip chmod and chown when nothing changed.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Reproduced (mode). The owner part is by code.
+- **Verification**: Reproduced (mode). The owner part is by code. Confirmed High (rubber-duck; model identifier unavailable).
 
 ### S11-004 - Bulk rename accepts target names containing `/`, `.`/`..` or colliding names
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/RenameDialog.cpp:504-1130` (`doReplace`, `doInsert`, `doRemove`, `doChangeCase`), `onCmdAccept`; `src/FilePanel.cpp:3688-3730` (`bulkRename`).
 - **Evidence**: No stage validates the generated names. Frozen build: three files in `fx/dir`, bulk Rename, search `aaa`, replace `../zz`. The preview showed `../zz.txt` and the dialog accepted it. After Accept, `aaa.txt` had been moved to the parent folder as `zz.txt`. The same applies to `.`/`..`, an empty replacement of the whole name (guarded only by `target != ""`) and two sources mapping to one name (the second rename relies on the overwrite prompt). `bulkRename` stops at the first error, leaving a half-done batch with no rollback or summary.
@@ -62,7 +88,7 @@ Files read: all eight pairs, every line (`DialogBox`, `MessageBox`,
 - **Suggested fix**: Validate every target before enabling Accept: reject `/`, `.`, `..` and empty names, detect duplicate targets and targets that already exist (but are not themselves being renamed), and highlight them in the list.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Reproduced (move out of folder). Collisions by code.
+- **Verification**: Reproduced (move out of folder). Collisions by code. Reviewer (rubber-duck; model identifier unavailable) confirmed the defect and downgraded it from High to Medium: the preview shows the target, collisions prompt before overwrite in `File::rename`, and `.`/`..` targets fail at execution as existing directories.
 
 ### S11-005 - Properties single-file Accept ignores the result of the rename and then changes the owner and mode of whatever is at the target name
 

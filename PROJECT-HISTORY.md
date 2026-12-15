@@ -6599,6 +6599,24 @@ window layouts. All passed.
   in a fresh session at `src/FileDialog.cpp:1`, per
   [STATUS.md](docs/audit/STATUS.md). The source freeze remains in effect.
 
+### 3.197. Code audit S11: dialogs (15 December 2026)
+
+- Reviewed all eight dialog files at `69b03c20`.
+  [S11-dialogs.md](docs/audit/findings/S11-dialogs.md) records 27 findings:
+  **0 Critical, 2 High, 19 Medium, 6 Low**. Independent review of the four
+  initially High findings confirmed two and downgraded two.
+- Reproduced on a frozen build: the root button in a Swordfish Write file
+  chooser error crashes the editor (NULL `mainWindow`, S11-001); Accept on a
+  multi-file Properties dialog resets all files to the first file's mode
+  (S11-003); Enter in that dialog terminates the application (S11-002); a
+  bulk-rename replacement of `../zz` moves a file out of its folder
+  (S11-004); Properties refuses to rename a read-only file in a writable
+  folder (S11-006).
+- Documentation only; generated build/translation edits remain unstaged and
+  the scratch tree was removed. Next: **S12** in a fresh session at
+  `src/FileSearch.cpp:1`, per [STATUS.md](docs/audit/STATUS.md). The source
+  freeze remains in effect.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

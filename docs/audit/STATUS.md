@@ -4,18 +4,17 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S11 (dialogs), **in progress**. Session started
-  2026-12-15 09:57 UTC (2-core Codespace). Next file to read:
-  `src/FileDialog.cpp:1` against `69b03c20`; follow the [protocol](README.md).
-  Findings go in [S11-dialogs.md](findings/S11-dialogs.md).
-- **Last completed stage**: S10 (theming). All 13 scoped files (10,785
-  lines) reviewed; the effect implementation was also traced in `IconList.cpp`.
-  [S10-theming.md](findings/S10-theming.md) records 51 findings:
-  **0 Critical, 3 High, 27 Medium, 21 Low**. Independent review of all
-  seven initially High findings confirmed S10-001, S10-011 and S10-025,
-  downgraded four and disputed none. Reviewer model identifier unavailable.
-  The frozen native build and focused private Xvfb checks are documented
-  with their teardown limits. The S10 scratch directory was removed.
+- **Current stage**: S12 (search, text and commands), **not started**.
+  Start in a fresh session at `src/FileSearch.cpp:1` against `69b03c20`;
+  follow the [protocol](README.md).
+- **Last completed stage**: S11 (dialogs). All eight scoped `.cpp`/`.h`
+  pairs reviewed in full, with caller checks.
+  [S11-dialogs.md](findings/S11-dialogs.md) records 27 findings:
+  **0 Critical, 2 High, 19 Medium, 6 Low**. Independent review of the four
+  initially High findings confirmed S11-001 and S11-003, downgraded S11-002
+  and S11-004 to Medium and disputed none. Reviewer model identifier
+  unavailable. S11-001 to S11-004 and S11-006 were reproduced on a frozen
+  build under Xvfb. The S11 scratch directory was removed.
 
 ## Stage plan
 
@@ -35,7 +34,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S8 | FOX overrides: `foxhacks`, `moderncontrols`, `ComboBox` | 11.0k | Done; second review complete |
 | S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Done; second review complete |
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Done; second review complete |
-| S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Not started |
+| S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Done; High findings reviewed |
 | S12 | Search, text and commands: `FileSearch`, `SearchEngine`, `WriteWindow`, `XFileWrite`, `TextWindow`, `CommandWindow`, `HistInputDialog`, `ArchInputDialog`, `Preview`, `PreviewWorker`, `DragPreview` | 10.2k | Not started |
 | S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Not started |
 | S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Not started |
@@ -77,3 +76,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S8 | Codespace | — | 18:26-19:42 | Read all four scoped files (`foxhacks.cpp`, `moderncontrols.cpp`, `ComboBox.cpp/.h`); caller checks and isolated frozen-source Xvfb probes. Recorded 28 findings (0 Critical, 4 High, 15 Medium, 9 Low); independent review confirmed S8-003, S8-011, S8-019 and S8-023 as High. At 18:38 the provider blocked an Auto-selected OpenAI model as "possible cybersecurity risk" (also in S7 at 17:50). The cause was traced to probe techniques, and prevention was added to the protocol; work continued on Claude. No application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged. | `2dadc9d2`, `75b57ac2`, `dc09ea6f`, `3e5920e5`, (this commit) |
 | 2026-12-14 | S9 | Codespace | — | 19:45-20:39 | All ten settings files (9,608 lines), caller checks and isolated Xvfb probes. S9-001 through S9-070: 3 Critical, 5 High, 47 Medium, 15 Low. Independent review: 5 ratings confirmed, 10 downgraded, none disputed. Documentation only; generated changes preserved unstaged. | `264b57e3`, `1f9ef60d`, `deae061d`, `aad38c75`, `72b67440`, `c1f8b471`, `044b86ae`, `9250c453`, `9fa011bf`, `61d98563`, (this commit) |
 | 2026-12-15 | S10 | Codespace | — | 09:19–09:54 | All 13 files (10,785 lines); S10-001 through S10-051. Final: 0 Critical, 3 High, 27 Medium, 21 Low. All seven initial Highs independently reviewed: three confirmed, four downgraded, none disputed. Frozen build and isolated readbacks; documentation only. | `c821e0b2` through `02dcef95`, (this commit) |
+| 2026-12-15 | S11 | Codespace | — | 09:57–10:20 | All eight files (9,950 lines); S11-001 through S11-027. Final: 0 Critical, 2 High, 19 Medium, 6 Low. Four initial Highs independently reviewed: two confirmed, two downgraded, none disputed. Reproduced the swfw root-button crash, multi-file Properties Enter crash, unconditional mode change and bulk-rename `/` move on a frozen build; documentation only. | `c8f3d271`, `4d06301f`, (this commit) |
