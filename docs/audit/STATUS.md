@@ -6,7 +6,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 - **Current stage**: S17 (independent second read of data-loss code),
   **in progress** from 2026-12-15 12:53 UTC. Baseline `69b03c20`.
-  Start at `src/File.cpp:1`. Record the independent observations before
+  [S17-data-loss.md](findings/S17-data-loss.md): S17-001–009 pending review.
+  Read the core file operations, conflict dialog and transfer worker, and
+  traced restore, permission and undo callers. Resume `src/FilePanel.cpp:1645`
+  (clipboard and operation paths). Complete the independent pass before
   comparing with prior findings. Include the editor paths noted below.
 - **Last completed stage**: S16 (tests). All 15 runners, the nine smaller
   C++ programs and the Python scripts were read in full, and the four
