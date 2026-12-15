@@ -107,8 +107,7 @@ am__CONFIG_DISTCLEAN_FILES = config.status config.cache config.log \
  configure.lineno config.status.lineno
 mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = config.h
-CONFIG_CLEAN_FILES = swordfishrc swordfish.desktop.in swfa.desktop.in \
-	swfi.desktop.in swfp.desktop.in swfw.desktop.in
+CONFIG_CLEAN_FILES = swordfishrc swordfish.desktop.in
 CONFIG_CLEAN_VPATH_FILES =
 am__vpath_adj_setup = srcdirstrip=`echo "$(srcdir)" | sed 's|.|.|g'`;
 am__vpath_adj = case $$p in \
@@ -178,7 +177,7 @@ am__can_run_installinfo = \
   esac
 man1dir = $(mandir)/man1
 NROFF = nroff
-MANS = $(man_MANS)
+MANS = $(dist_man_MANS)
 DATA = $(desktop_DATA) $(dist_appicon_DATA) $(dist_manual_DATA) \
 	$(dist_manualimages_DATA) $(dist_patternfabric_DATA) \
 	$(dist_patternmasonry_DATA) $(dist_patternparquet_DATA) \
@@ -213,13 +212,11 @@ am__define_uniq_tagged_files = \
   unique=`for i in $$list; do \
     if test -f "$$i"; then echo $$i; else echo $(srcdir)/$$i; fi; \
   done | $(am__uniquify_input)`
-am__DIST_COMMON = $(srcdir)/Makefile.in $(srcdir)/config.h.in \
-	$(srcdir)/swfa.desktop.in.in $(srcdir)/swfi.desktop.in.in \
-	$(srcdir)/swfp.desktop.in.in $(srcdir)/swfw.desktop.in.in \
-	$(srcdir)/swordfish.desktop.in.in $(srcdir)/swordfishrc.in \
-	ABOUT-NLS AUTHORS COPYING ChangeLog INSTALL NEWS README TODO \
-	compile config.guess config.rpath config.sub depcomp \
-	install-sh ltmain.sh missing
+am__DIST_COMMON = $(dist_man_MANS) $(srcdir)/Makefile.in \
+	$(srcdir)/config.h.in $(srcdir)/swordfish.desktop.in.in \
+	$(srcdir)/swordfishrc.in ABOUT-NLS AUTHORS COPYING ChangeLog \
+	INSTALL NEWS README TODO compile config.guess config.rpath \
+	config.sub depcomp install-sh missing
 DISTFILES = $(DIST_COMMON) $(DIST_SOURCES) $(TEXINFOS) $(EXTRA_DIST)
 distdir = $(PACKAGE)-$(VERSION)
 top_distdir = $(distdir)
@@ -268,6 +265,8 @@ ACLOCAL = @ACLOCAL@
 ALLOCA = @ALLOCA@
 AMTAR = @AMTAR@
 AM_DEFAULT_VERBOSITY = @AM_DEFAULT_VERBOSITY@
+ARCHIVE_CFLAGS = @ARCHIVE_CFLAGS@
+ARCHIVE_LIBS = @ARCHIVE_LIBS@
 AUTOCONF = @AUTOCONF@
 AUTOHEADER = @AUTOHEADER@
 AUTOMAKE = @AUTOMAKE@
@@ -366,7 +365,10 @@ ac_ct_CXX = @ac_ct_CXX@
 am__include = @am__include@
 am__leading_dot = @am__leading_dot@
 am__quote = @am__quote@
-am__tar = @am__tar@
+
+# Automake's dist tar uses -h, which turns the icon themes' alias symlinks
+# into thousands of hardlinked copies; keep them as symlinks.
+am__tar = $${TAR-tar} --format=posix -cf - "$$tardir"
 am__untar = @am__untar@
 bindir = @bindir@
 build = @build@
@@ -418,7 +420,7 @@ xcb_aux_LIBS = @xcb_aux_LIBS@
 xcb_event_CFLAGS = @xcb_event_CFLAGS@
 xcb_event_LIBS = @xcb_event_LIBS@
 xft_config = @xft_config@
-man_MANS = swordfish.1 swordfish-archive.1 swordfish-image.1 swordfish-package.1 swordfish-write.1
+dist_man_MANS = swordfish.1 swordfish-open.1 swordfish-network.1 swordfish-preview.1
 @XFEAUTOMOUNTER_FALSE@SUBDIRS = po m4 src icons
 @XFEAUTOMOUNTER_TRUE@SUBDIRS = po m4 src automount icons
 DIST_SUBDIRS = po m4 src automount icons
@@ -508,7 +510,7 @@ dist_preferencesicon_DATA = icons/preferences/pref-general.svg icons/preferences
     icons/preferences/pref-system.png icons/preferences/pref-system-selected.png
 
 pkdir = $(prefix)/share/polkit-1/actions
-EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in swordfish.1 swordfish-archive.1 swordfish-image.1 swordfish-package.1 swordfish-write.1 \
+EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in \
              portable/AppRun portable/Dockerfile portable/build-portable-in-container portable/build-portable.sh portable/README.md \
              tests/preview-regression.cpp tests/run-preview-regression.sh \
              tests/network-discovery-regression.cpp tests/run-network-discovery-regression.sh \
@@ -522,13 +524,18 @@ EXTRA_DIST = autogen.sh install-swordfish-system.sh iconlinks.sh config.h i18n.h
              tests/portable-profile-guard-regression.cpp tests/portable-profile-ui-regression.py \
              tests/run-portable-profile-regression.sh \
              tests/run-command-link-regression.sh \
+             tests/archive-folder-regression.cpp tests/run-archive-folder-regression.sh \
+             tests/launch-error-regression.cpp tests/run-launch-error-regression.sh \
+             tests/file-copy-regression.cpp tests/run-file-copy-regression.sh \
+             tests/run-portable-deb-regression.sh tests/icon-links-regression.py \
+             tests/network-discovery-diagnostic-test.py \
              tests/fake-remote-directory.py tests/fake-swordfish-network.sh tests/native-directory-helper-regression.py \
              tests/portable-launcher-regression.py textures/generate-textures.py icons/preferences/render-icons.py \
              ABOUT-NLS TODO BUGS swordfishrc.in *.desktop.in.in \
                  $(top_srcdir)/icons/*
 
 desktopdir = $(prefix)/share/applications
-desktop_in_files = swordfish.desktop.in swfa.desktop.in swfi.desktop.in swfp.desktop.in swfw.desktop.in
+desktop_in_files = swordfish.desktop.in
 desktop_DATA = $(desktop_in_files:.desktop.in=.desktop)
 bin_SCRIPTS = swordfish-open
 polkit_action_in_in_FILES = org.swordfish.root.policy.in.in
@@ -594,14 +601,6 @@ swordfishrc: $(top_builddir)/config.status $(srcdir)/swordfishrc.in
 	cd $(top_builddir) && $(SHELL) ./config.status $@
 swordfish.desktop.in: $(top_builddir)/config.status $(srcdir)/swordfish.desktop.in.in
 	cd $(top_builddir) && $(SHELL) ./config.status $@
-swfa.desktop.in: $(top_builddir)/config.status $(srcdir)/swfa.desktop.in.in
-	cd $(top_builddir) && $(SHELL) ./config.status $@
-swfi.desktop.in: $(top_builddir)/config.status $(srcdir)/swfi.desktop.in.in
-	cd $(top_builddir) && $(SHELL) ./config.status $@
-swfp.desktop.in: $(top_builddir)/config.status $(srcdir)/swfp.desktop.in.in
-	cd $(top_builddir) && $(SHELL) ./config.status $@
-swfw.desktop.in: $(top_builddir)/config.status $(srcdir)/swfw.desktop.in.in
-	cd $(top_builddir) && $(SHELL) ./config.status $@
 install-binSCRIPTS: $(bin_SCRIPTS)
 	@$(NORMAL_INSTALL)
 	@list='$(bin_SCRIPTS)'; test -n "$(bindir)" || list=; \
@@ -637,10 +636,10 @@ uninstall-binSCRIPTS:
 	files=`for p in $$list; do echo "$$p"; done | \
 	       sed -e 's,.*/,,;$(transform)'`; \
 	dir='$(DESTDIR)$(bindir)'; $(am__uninstall_files_from_dir)
-install-man1: $(man_MANS)
+install-man1: $(dist_man_MANS)
 	@$(NORMAL_INSTALL)
 	@list1=''; \
-	list2='$(man_MANS)'; \
+	list2='$(dist_man_MANS)'; \
 	test -n "$(man1dir)" \
 	  && test -n "`echo $$list1$$list2`" \
 	  || exit 0; \
@@ -675,7 +674,7 @@ uninstall-man1:
 	@$(NORMAL_UNINSTALL)
 	@list=''; test -n "$(man1dir)" || exit 0; \
 	files=`{ for i in $$list; do echo "$$i"; done; \
-	l2='$(man_MANS)'; for i in $$l2; do echo "$$i"; done | \
+	l2='$(dist_man_MANS)'; for i in $$l2; do echo "$$i"; done | \
 	  sed -n '/\.1[a-z]*$$/p'; \
 	} | sed -e 's,.*/,,;h;s,.*\.,,;s,^[^1][0-9a-z]*$$,1,;x' \
 	      -e 's,\.[0-9a-z]*$$,,;$(transform);G;s,\n,.,'`; \
@@ -1522,14 +1521,6 @@ uninstall-man: uninstall-man1
 
 swordfish.desktop: swordfish.desktop.in Makefile
 	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfa.desktop: swfa.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfi.desktop: swfi.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfp.desktop: swfp.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfw.desktop: swfw.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
 
 org.swordfish.root.policy: org.swordfish.root.policy.in Makefile
 	$(AM_V_GEN)$(MSGFMT) --xml -d $(top_srcdir)/po --template $< -o $@
@@ -1545,15 +1536,7 @@ dist-hook:
 install-data-hook:
 	$(MKDIR_P) $(DESTDIR)$(rcdir)
 	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/default-theme
-	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/gnome-theme
-	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/kde-theme
-	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/xfce-theme
 	test -f $(DESTDIR)$(rcdir)/swordfishrc || touch $(DESTDIR)$(rcdir)/swordfishrc
-	test -f $(DESTDIR)$(rcdir)/swfbrc || touch $(DESTDIR)$(rcdir)/swfbrc
-	test -f $(DESTDIR)$(rcdir)/swfarc || touch $(DESTDIR)$(rcdir)/swfarc
-	test -f $(DESTDIR)$(rcdir)/swfirc || touch $(DESTDIR)$(rcdir)/swfirc
-	test -f $(DESTDIR)$(rcdir)/swfprc || touch $(DESTDIR)$(rcdir)/swfprc
-	test -f $(DESTDIR)$(rcdir)/swfwrc || touch $(DESTDIR)$(rcdir)/swfwrc
 	bash $(top_srcdir)/iconlinks.sh $(top_srcdir) $(DESTDIR)$(rcdir)
 @INSTALL_POLKIT_ACTIONS_TRUE@	$(MKDIR_P) $(DESTDIR)$(pkdir)
 @INSTALL_POLKIT_ACTIONS_TRUE@	cp org.swordfish.root.policy $(DESTDIR)$(pkdir)

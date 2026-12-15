@@ -21,7 +21,6 @@ tests/.custom-actions-ui-run-*/
 swordfishrc
 *.desktop
 *.desktop.in
-!src/*.desktop.in.orig
 !packaging/deb-portable/swordfish-portable.desktop
 po/Makefile
 po/POTFILES

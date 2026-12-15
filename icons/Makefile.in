@@ -93,8 +93,7 @@ ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/configure.ac
 am__configure_deps = $(am__aclocal_m4_deps) $(CONFIGURE_DEPENDENCIES) \
 	$(ACLOCAL_M4)
-DIST_COMMON = $(srcdir)/Makefile.am $(nobase_dist_icon_DATA) \
-	$(am__DIST_COMMON)
+DIST_COMMON = $(srcdir)/Makefile.am $(am__DIST_COMMON)
 mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES =
@@ -153,8 +152,8 @@ am__uninstall_files_from_dir = { \
     || { echo " ( cd '$$dir' && rm -f" $$files ")"; \
          $(am__cd) "$$dir" && rm -f $$files; }; \
   }
-am__installdirs = "$(DESTDIR)$(icondir)" "$(DESTDIR)$(icondir)"
-DATA = $(icon_DATA) $(nobase_dist_icon_DATA)
+am__installdirs = "$(DESTDIR)$(icondir)"
+DATA = $(icon_DATA)
 RECURSIVE_CLEAN_TARGETS = mostlyclean-recursive clean-recursive	\
   distclean-recursive maintainer-clean-recursive
 am__recursive_targets = \
@@ -212,6 +211,8 @@ ACLOCAL = @ACLOCAL@
 ALLOCA = @ALLOCA@
 AMTAR = @AMTAR@
 AM_DEFAULT_VERBOSITY = @AM_DEFAULT_VERBOSITY@
+ARCHIVE_CFLAGS = @ARCHIVE_CFLAGS@
+ARCHIVE_LIBS = @ARCHIVE_LIBS@
 AUTOCONF = @AUTOCONF@
 AUTOHEADER = @AUTOHEADER@
 AUTOMAKE = @AUTOMAKE@
@@ -364,12 +365,14 @@ xcb_event_LIBS = @xcb_event_LIBS@
 xft_config = @xft_config@
 icondir = $(datadir)/swordfish/icons
 icon_DATA = system-icon-map.txt
-nobase_dist_icon_DATA = Adwaita/*.png Faba/*.png HighContrast/*.png Human/*.png Moka/*.png \
-                       Numix-Circle/*.png Numix/*.png Obsidian-Amber/*.png Obsidian-Aqua/*.png \
-                       Obsidian-Green/*.png Papirus/*.png Tango/*.png ePapirus-Dark/*.png \
-                       ePapirus/*.png gnome-brave/*.png gnome-dust/*.png gnome-human/*.png
 
-SUBDIRS = branding apps apps-scalable default-theme gnome-theme kde-theme xfce-theme
+# Freedesktop themes are copied as whole trees so their alias symlinks stay
+# links; listing the files as DATA would install every alias as a full copy.
+ICON_THEMES = GNOME-Human GNOME-Brave GNOME-Wise GNOME-Wine GNOME-Dust \
+              gnome-colors-common gnome elementary-xfce
+
+EXTRA_DIST = $(ICON_THEMES)
+SUBDIRS = branding apps apps-scalable default-theme
 all: all-recursive
 
 .SUFFIXES:
@@ -422,30 +425,6 @@ uninstall-iconDATA:
 	@$(NORMAL_UNINSTALL)
 	@list='$(icon_DATA)'; test -n "$(icondir)" || list=; \
 	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
-	dir='$(DESTDIR)$(icondir)'; $(am__uninstall_files_from_dir)
-install-nobase_dist_iconDATA: $(nobase_dist_icon_DATA)
-	@$(NORMAL_INSTALL)
-	@list='$(nobase_dist_icon_DATA)'; test -n "$(icondir)" || list=; \
-	if test -n "$$list"; then \
-	  echo " $(MKDIR_P) '$(DESTDIR)$(icondir)'"; \
-	  $(MKDIR_P) "$(DESTDIR)$(icondir)" || exit 1; \
-	fi; \
-	$(am__nobase_list) | while read dir files; do \
-	  xfiles=; for file in $$files; do \
-	    if test -f "$$file"; then xfiles="$$xfiles $$file"; \
-	    else xfiles="$$xfiles $(srcdir)/$$file"; fi; done; \
-	  test -z "$$xfiles" || { \
-	    test "x$$dir" = x. || { \
-	      echo " $(MKDIR_P) '$(DESTDIR)$(icondir)/$$dir'"; \
-	      $(MKDIR_P) "$(DESTDIR)$(icondir)/$$dir"; }; \
-	    echo " $(INSTALL_DATA) $$xfiles '$(DESTDIR)$(icondir)/$$dir'"; \
-	    $(INSTALL_DATA) $$xfiles "$(DESTDIR)$(icondir)/$$dir" || exit $$?; }; \
-	done
-
-uninstall-nobase_dist_iconDATA:
-	@$(NORMAL_UNINSTALL)
-	@list='$(nobase_dist_icon_DATA)'; test -n "$(icondir)" || list=; \
-	$(am__nobase_strip_setup); files=`$(am__nobase_strip)`; \
 	dir='$(DESTDIR)$(icondir)'; $(am__uninstall_files_from_dir)
 
 # This directory's subdirectories are mostly independent; you can cd
@@ -609,7 +588,7 @@ check: check-recursive
 all-am: Makefile $(DATA)
 installdirs: installdirs-recursive
 installdirs-am:
-	for dir in "$(DESTDIR)$(icondir)" "$(DESTDIR)$(icondir)"; do \
+	for dir in "$(DESTDIR)$(icondir)"; do \
 	  test -z "$$dir" || $(MKDIR_P) "$$dir"; \
 	done
 install: install-recursive
@@ -662,7 +641,7 @@ info: info-recursive
 
 info-am:
 
-install-data-am: install-iconDATA install-nobase_dist_iconDATA
+install-data-am: install-data-local install-iconDATA
 
 install-dvi: install-dvi-recursive
 
@@ -706,7 +685,7 @@ ps: ps-recursive
 
 ps-am:
 
-uninstall-am: uninstall-iconDATA uninstall-nobase_dist_iconDATA
+uninstall-am: uninstall-iconDATA uninstall-local
 
 .MAKE: $(am__recursive_targets) install-am install-strip
 
@@ -714,18 +693,30 @@ uninstall-am: uninstall-iconDATA uninstall-nobase_dist_iconDATA
 	check-am clean clean-generic cscopelist-am ctags ctags-am \
 	distclean distclean-generic distclean-tags distdir dvi dvi-am \
 	html html-am info info-am install install-am install-data \
-	install-data-am install-dvi install-dvi-am install-exec \
-	install-exec-am install-html install-html-am install-iconDATA \
-	install-info install-info-am install-man \
-	install-nobase_dist_iconDATA install-pdf install-pdf-am \
-	install-ps install-ps-am install-strip installcheck \
-	installcheck-am installdirs installdirs-am maintainer-clean \
-	maintainer-clean-generic mostlyclean mostlyclean-generic pdf \
-	pdf-am ps ps-am tags tags-am uninstall uninstall-am \
-	uninstall-iconDATA uninstall-nobase_dist_iconDATA
+	install-data-am install-data-local install-dvi install-dvi-am \
+	install-exec install-exec-am install-html install-html-am \
+	install-iconDATA install-info install-info-am install-man \
+	install-pdf install-pdf-am install-ps install-ps-am \
+	install-strip installcheck installcheck-am installdirs \
+	installdirs-am maintainer-clean maintainer-clean-generic \
+	mostlyclean mostlyclean-generic pdf pdf-am ps ps-am tags \
+	tags-am uninstall uninstall-am uninstall-iconDATA \
+	uninstall-local
 
 .PRECIOUS: Makefile
 
+
+install-data-local:
+	$(MKDIR_P) $(DESTDIR)$(icondir)
+	for theme in $(ICON_THEMES); do \
+	    rm -rf "$(DESTDIR)$(icondir)/$$theme" || exit 1; \
+	    (cd $(srcdir) && tar -cf - "$$theme") | \
+	        (cd "$(DESTDIR)$(icondir)" && tar -xf - --no-same-owner --no-same-permissions) || exit 1; \
+	    chmod -R u+rwX,go+rX,go-w "$(DESTDIR)$(icondir)/$$theme" || exit 1; \
+	done
+
+uninstall-local:
+	for theme in $(ICON_THEMES); do rm -rf "$(DESTDIR)$(icondir)/$$theme"; done
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
