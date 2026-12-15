@@ -7,8 +7,9 @@ T = behavioural test, B = build/static check, R = review only.
 
 ## WP-01 - Retire Swordfish Write
 
-**Source checkpoint `f23ca6e2` pushed and verified on `origin/portable-layout`.
-Package open for the full debug and release suite.**
+**Closed, 15 December 2026.** Source `f23ca6e2` pushed and verified on
+`origin/portable-layout`. The [complete verification](#verification-at-f229a7cc)
+passed on the reviewed application code: 21 issues retired, M-103 corrected.
 
 The editor was removed, not repaired. B checks verify that its code and
 entry points are no longer shipped. They do **not** claim a successful save,
@@ -145,7 +146,8 @@ adds a real key-binding dialog test, not the remaining coverage.
 
 **Checkpoints `71562678` (build), `0d511ec3` (runners), `85efbdd5`
 (CI), `8d2b357e` (review corrections), `abbe83e1` (Openbox) and
-`f229a7cc` (toolbar rebuild) pushed and verified. Package open.**
+`f229a7cc` (toolbar rebuild) pushed and verified. Foundation complete,
+15 December 2026: 12 issues addressed; M-205 remains open.**
 The [test guide](../../tests/README.md)
 lists the required host tools and individual commands.
 
@@ -380,8 +382,22 @@ Checked the actual logs, not just the workflow conclusion. Each included:
 The third serial local pair uses the same inputs: 172 tracked native
 sources, headers, tests and build inputs compared byte-for-byte in each
 export. The application `.cpp` and `.h` files still match `f23ca6e2`.
-Local debug passed all 18 groups at scale 1, including the checks above;
-longest folder event **100 ms**. Local release verification is pending.
+Both local runs passed all the checks above, without competing builds
+or retries. Collected the exit codes and checked the group order, executed
+scenarios, compile flags, actual behavioural markers and unavailable
+fixtures against the complete logs.
+
+| Local, 15 December 2026 UTC | Scale | Required groups | Exit | Longest folder event |
+| --- | ---: | ---: | ---: | ---: |
+| Debug, 19:16:26-19:29:20 | 1 | 18/18 | 0 | 100 ms |
+| Release, 19:29:20-19:40:47 | 1 | 18/18 | 0 | 94 ms |
+
+This closes R4/R8 for WP-01 and the WP-02 foundation, not the intermittent
+overruns observed earlier or the outstanding M-205 coverage. Keep the
+150 ms check and investigate any recurrence; the earlier slow callbacks
+were not identified. The independent reviews above have no remaining
+holds. Of the 35 Phase 0 issues, **34 are addressed**; 436 of 470 remain
+open across the plan, counting M-205 once.
 
 ## Supplemental observations (outside the 470)
 

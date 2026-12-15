@@ -7058,6 +7058,25 @@ window layouts. All passed.
   Independent follow-up found no significant issues. Both packages
   remain open for complete verification. No tag or release.
 
+### 3.214. Editor retirement and verification foundation accepted (15 December 2026)
+
+- `abbe83e1` replaced the unstable Fluxbox test setup with Openbox and
+  bounded SVG failure output. The second serial pair still failed (17/18
+  debug, 16/18 release). `f229a7cc` waits for the real deferred toolbar
+  rebuild and prints the folder-event peak without raising the 150 ms
+  limit. Independent review found no significant issues after correction.
+- Pushed and verified through `479a04c6` on `origin/portable-layout`.
+  The final serial runs and [CI](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49625235578)
+  passed all 18 groups in debug and release at scale 1. Local peaks 100/94
+  ms, CI 40/36 ms. Only the attended root check and optional Debian
+  install fixture were unavailable. The earlier timing failures remain
+  recorded, not diagnosed as a production fix.
+- [Phase 0 evidence](docs/audit/FIX-LOG.md#verification-at-f229a7cc):
+  WP-01 closed (22), WP-02 foundation complete (12), M-205 incremental.
+  The user authorised continuing the agreed plan unattended for three
+  hours this session; this does not remove future package check-ins.
+  WP-04 precedes WP-03. No tag, release or public upload.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

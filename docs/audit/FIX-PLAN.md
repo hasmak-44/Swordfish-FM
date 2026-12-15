@@ -405,8 +405,8 @@ package. The effort letters are the report's; no time estimates are given.
 
 | Package | Status |
 |---------|--------|
-| WP-01 | Reviewed source `f23ca6e2` pushed; [focused checks passed](FIX-LOG.md); full debug and release verification pending WP-02 |
-| WP-02 | Verification foundation pushed through `8d2b357e`; [independent review and controls](FIX-LOG.md#wp-02---verification-foundation) complete; full runs pending. M-205 incremental |
+| WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
+| WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-03 to WP-23 | Not started |
 
 ## 11. Decisions (15 December 2026)

@@ -8,15 +8,14 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
-- **WP-01**: editor retirement is pushed at `f23ca6e2`. The [fix log](FIX-LOG.md)
-  records the 22 issues, independent review corrections, baseline failures,
-  successful focused checks and whole-suite verification.
-  **WP-02**: the tracked configure repair, shared suite, debug/release
-  workflow and reviewed corrections are pushed through `f229a7cc`.
-  Both [hosted jobs](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49625235578)
-  passed 18/18. The first two local pairs caught additional failures.
-  Corrected local debug passed 18/18; local release is still pending.
-  M-205 is incremental. No release or tag.
+- **WP-01 closed, WP-02 foundation complete** (15 December 2026):
+  21 editor issues retired and M-103 fixed at `f23ca6e2`; 12 verification
+  issues addressed through `f229a7cc`. Independent reviews passed after
+  corrections. Both debug and release passed 18/18 locally and in
+  [CI](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49625235578).
+  The [fix log](FIX-LOG.md#verification-at-f229a7cc) preserves the earlier
+  failures and lists the two optional unavailable fixtures. **34 of 470
+  addressed; M-205 remains incremental.** No release or tag.
 - **Fix plan agreed (15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).** It
   assigns all 470 issues to 23 work packages in seven phases, and sets the
   rules every fix follows (a test that fails on the baseline and passes on the

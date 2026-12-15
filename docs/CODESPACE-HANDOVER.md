@@ -97,21 +97,16 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-02 verification checkpoint (15 December 2026).** The tracked configure,
-shared suite, CI and independent review corrections are pushed through
-`8d2b357e`. Use the commands above; the first suite snapshot failed on both
-builds. Check the [fix log](audit/FIX-LOG.md) for the corrected results
-before closing either package. Do not confuse a successful push, passing
-focused test or review verdict with a passing suite. M-205 remains
-incremental across the affected packages.
-
-**WP-01 source checkpoint (15 December 2026).** `f23ca6e2` retired `swfw`,
-migrated saved editor commands on registry reads and peer updates and
-protected Undo/Redo. Pushed and verified. See the [fix log](audit/FIX-LOG.md)
-for independent review and baseline evidence. Do not close WP-01 until the
-WP-02 verification work allows complete debug and release runs. The report
-still describes `69b03c20`. S19-FU-001 (shortcut clipping) is in WP-16;
-S19-FU-002 (library notices) in WP-23.
+**Phase 0 check-in (15 December 2026).** WP-01 closed: `f23ca6e2` retired
+`swfw`, migrated saved editor commands on registry reads and peer updates
+and protected Undo/Redo. WP-02 foundation complete through `f229a7cc`:
+18/18 debug and release both locally and in CI. See the
+[fix log](audit/FIX-LOG.md#verification-at-f229a7cc) for the earlier
+failures, timings, unavailable fixtures and independent review. Keep the
+unscaled 150 ms folder-event check. M-205 remains incremental. The next
+package is WP-04, **before** WP-03. S19-FU-001 (shortcut clipping) is in
+WP-16; S19-FU-002 (library notices) in WP-23. Do not distribute the
+portable test archive publicly.
 
 **Fix plan agreed (15 December 2026):** [docs/audit/FIX-PLAN.md](audit/FIX-PLAN.md)
 groups the 470 issues into 23 work packages and sets the test and review rules
