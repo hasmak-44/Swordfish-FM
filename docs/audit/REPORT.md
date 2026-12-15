@@ -869,8 +869,10 @@ condition in `PROJECT-HISTORY.md` (root-mode editing through
 `swordfish-open` tested first) was met on the tested RC1 system with
 FeatherPad as the default. Pluma, Mousepad and Geany also saved the file
 when selected explicitly. The file remained owned by `root` after saves
-with each editor. Duplicate-tab and reload behaviour belonged
-to the editors, not Swordfish FM. See the [root-edit results](S19-root-edit-test.md#results).
+with each graphical editor. Duplicate-tab and reload behaviour belonged
+to the editors, not Swordfish FM. The **Edit With** custom command
+`x-terminal-emulator -e nano` also opened the file in nano; a save was not
+reported for that test. See the [root-edit results](S19-root-edit-test.md#results).
 Retiring `swfw` would
 remove C-01 to C-06, H-26, H-35, H-36 and its Medium and Low issues by
 deletion, at the cost of the migration and clean-up work listed there.

@@ -6863,7 +6863,7 @@ window layouts. All passed.
   file open; each detected the change and offered to reload. The tester
   confirmed that all four editors preserved the file's `root` owner on save.
   This meets the §3.155/§3.156 condition for retiring `swfw`;
-  `swfw` itself was not run and other editors were not tested.
+  `swfw` itself was not run.
 - FeatherPad opened a second Edit of the same file read-only. `ps` showed a
   single root FeatherPad process, and FeatherPad's source marks a second
   copy of an already-open file read-only, so this is the editor's own
@@ -6871,7 +6871,9 @@ window layouts. All passed.
 - In the root window Preferences > Programs showed "Not configured" while
   Edit still found an editor. Recorded as a candidate Low issue pending a
   check of root's `xdg-mime` defaults.
-- In the Codespace, nano saved in a terminal, but launching bare `nano`
+- On the owner's RC1 system, `x-terminal-emulator -e nano` in Edit With
+  opened the selected file in nano. Only opening was confirmed for this test.
+  In the Codespace, nano saved in a terminal, but launching bare `nano`
   from Edit With under Xvfb failed without a terminal. With no saved edit
   command for `.txt`, F4 required `xdg-mime` and fell back to Edit With
   after a file-type error, even though GIO reported `vim.desktop` as the

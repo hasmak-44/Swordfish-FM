@@ -26,6 +26,7 @@ first. Code is unchanged (`69b03c20`); this file records evidence only.
 | 5 | **Open With…** → Pluma again while its window was open | Pluma reused the existing window; the file was **editable**. |
 | 6 | **Edit With…** → Mousepad while Pluma still had the file open | The tester saw a red root warning and saved edit 5 in Mousepad. Pluma then asked "The file /etc/swordfish-root-test.txt changed on disk. Do you want to drop your changes and reload the file?"; choosing reload showed edit 5. |
 | 7 | **Edit With…** → Geany while Pluma and Mousepad both had the file open | Geany saved edit 6. On switching back to each editor, both Pluma and Mousepad detected the change and offered to reload. |
+| 8 | **Edit With…** → **Custom command...** → `x-terminal-emulator -e nano` | The selected file opened in nano. No save or subsequent ownership check was reported for nano. |
 
 `ps -eo user,pid,args | grep -i [f]eatherpad` during case 3 showed **one**
 FeatherPad process, owned by `root` (PID 172198), started through
@@ -54,7 +55,7 @@ only one window was open; the outcome is the same either way.
 ## Conclusions
 
 - The tester confirmed that the file was still owned by `root` after saving
-  with each of the four editors from the RC1 root window. **Edit** used the
+  with each of the four graphical editors from the RC1 root window. **Edit** used the
   system default, FeatherPad; Pluma, Mousepad and Geany were selected
   explicitly. Group and mode after saving were recorded only for FeatherPad.
   The root-edit check for retiring `swfw` passed without using the bundled editor.
@@ -92,8 +93,8 @@ that check before it is rated.
 In an existing terminal, run `nano "my file.txt"`; Ctrl+O, Enter saves and
 Ctrl+X exits. This worked in a Codespace pseudo-terminal. Having nano installed
 does not automatically make it a desktop editor. The installed nano package
-here supplied no `.desktop` file. These checks were separate from the owner's
-four root-window tests.
+here supplied no `.desktop` file. These Codespace checks were separate from
+the owner's RC1 tests.
 
 | Path | RC1 behaviour |
 |---|---|
@@ -115,9 +116,9 @@ stand-in terminals recorded `xterm -e vim FILE` from GIO and
 These checks did not open Vim for editing. Swordfish filters `Terminal=true`
 entries out of the application picker (`src/HistInputDialog.cpp:248,730`).
 
-For the retirement plan, document the existing terminal route or, where
-supported, **Edit With** > **Custom command...** > `x-terminal-emulator -e nano`.
-The latter requires a compatible emulator and was not tested here. Swordfish
+For the retirement plan, document the manual command tested in case 8:
+`x-terminal-emulator -e nano`. It requires nano and a compatible terminal
+emulator; it does not depend on nano being the desktop default. Swordfish
 does not use its internal `st` terminal for Edit (`src/MessageBox.cpp:483`,
 `src/XFileExplorer.cpp:6613`).
 
