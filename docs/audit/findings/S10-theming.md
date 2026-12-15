@@ -9,6 +9,7 @@ Findings are recorded here, not fixed in the application.
 - **Category**: Conflict
 - **Location**: `src/ThemeEditor.cpp:3398-3401,3496-3528,3995-4003`; `src/Preferences.cpp:2501-2510`.
 - **Evidence**: The editor copies `themes` into `choices`. Save updates the named row in both lists and Preferences also updates its special current row (`Themes[0]`). The editor does not update `choices[0]`. Its next Edit current resolves row zero, then takes the *name and overwrite index* from the newly active registry entry.
+  An isolated frozen-source save/readback reported `after save: disk-marker=1 active-marker=1`, `edit current: saved-name=1 original-effect=1 saved-marker=0` and `after overwrite: disk-marker=0 disk-original-effect=1`. The overwrite changed a different property; the previously saved effect was lost from the named file.
 - **Impact**: In the same editor session, a user can save a theme, choose Edit current to make one further change, and overwrite that very theme with the pre-save appearance plus the new change. Reopening the entire editor first avoids it. No loss is alleged on merely opening Edit current.
 - **Suggested fix**: Refresh the editor's current row from the successfully activated theme, or have Edit current request the current appearance directly from Preferences.
 - **Effort**: S
@@ -22,6 +23,7 @@ Findings are recorded here, not fixed in the application.
 - **Category**: Broken
 - **Location**: `src/ThemeEditor.cpp:3564-3573,3864-3870,3958-3995,4027-4035`.
 - **Evidence**: `save()` calls `applyDraft()` before the overwrite/copy question, name dialog, validation or persistence. It clears the pending and redo steps and copies draft to applied even if the user subsequently cancels. Discard pending then has equal draft/applied states to work with.
+  The isolated editor reported `before cancel: pending=1` and `after cancel: pending=0 applied-marker=1`.
 - **Impact**: Cancelling a save writes nothing to disk but changes the editor's undo/redo history and removes the documented Discard pending option.
 - **Suggested fix**: Stage the candidate and retained history without mutating editor state; commit the state transition only after a successful save.
 - **Effort**: S
@@ -207,3 +209,29 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: The comment at `src/ColorSelector.cpp:1104-1105` identifies this as transitional. This is not a request to bring the old pages back.
+
+### S10-016 - The shared colour table is compiled separately into both of its consumers
+
+- **Severity**: Low
+- **Category**: Prune
+- **Location**: `src/ColorSelector.h:13-710`; `src/ColorSelector.cpp:1280-1282,1680`; `src/ColorTools.cpp:279-280`.
+- **Evidence**: The large namespace-scope `const` array is defined in a header with internal linkage. Baseline-wide search found the two implementation files reading it. `nm -S` on their freshly built objects shows a local `fxcolornames` data symbol of size `0x2a80` (10,880 bytes) in **each**.
+- **Impact**: There are two copies of the pointer/colour table, and consumers unrelated to named-colour lookup include hundreds of table entries through the widget header.
+- **Suggested fix**: Define the table once and share its lookup/enumeration interface. Preserve the existing X11 names and values.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0's separate `ColorDialog::isOpaqueOnly` lead also holds: all baseline call sites of `isOpaqueOnly()` target the selector or the well, not the dialog wrapper (`src/ColorSelector.cpp:1969-1972`).
+
+### S10-017 - The custom-well selector range has one more ID than there are wells
+
+- **Severity**: Low
+- **Category**: Conflict
+- **Location**: `src/ColorSelector.h:904-910,956-958`; `src/ColorSelector.cpp:979-982,1033-1085,1703-1710`.
+- **Evidence**: The map uses an inclusive range ending at `ID_CUSTOM_FIRST + 24`. The 24 controls use offsets 0 through 23; the changed handler asserts `which < 24` and indexes a 24-entry name table.
+- **Impact**: The last mapped slot cannot denote a well. No shipped widget was found sending that slot; this is a maintenance trap, not an observed out-of-bounds event.
+- **Suggested fix**: Express the inclusive end as first plus count minus one, and use that same count for the controls, keys and bounds check.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-013.
