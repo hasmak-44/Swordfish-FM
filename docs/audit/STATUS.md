@@ -4,9 +4,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S15 (vendored code: `st/`, `libsn/`), **not
-  started**. Start in a fresh session at `st/` provenance (`st/x.c:1`),
-  per the stage plan below. Baseline `69b03c20`.
+- **Current stage**: S15 (vendored code: `st/`, `libsn/`), **in
+  progress**; session started 2026-12-15 11:45 UTC. Resume point:
+  `st/` provenance (`st/x.c:1`). Baseline `69b03c20`.
 - **Last completed stage**: S14 (Custom Actions, `automount/`,
   `portable/`, packaging, `debian/`, build system, desktop/man/policy
   files, `swordfish-open`, `.github/` and repository-root strays). Every
