@@ -6,9 +6,11 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 - **Current stage**: S14 (Custom Actions, `automount/`, `portable/`,
   packaging, `debian/`, build system, desktop/man/policy files,
-  `swordfish-open`, `.github/` and repository-root strays), **not started**.
-  Start at `src/CustomActions.cpp:1`; findings go to a new
-  `findings/S14-*.md` file. Baseline `69b03c20`.
+  `swordfish-open`, `.github/` and repository-root strays), **in progress**
+  (session started 2026-12-15 11:12 UTC). Reading `src/CustomActions.cpp`
+  from line 1. Findings:
+  [S14-custom-actions-packaging-build.md](findings/S14-custom-actions-packaging-build.md).
+  Baseline `69b03c20`.
 - **Last completed stage**: S13 (places, network and desktop integration).
   All scoped files (`Places`, `NetworkDiscovery`, `RemoteDirectory`,
   `ConnectDialog`, `SystemIntegration`; 8,957 lines) reviewed in full, with
@@ -46,7 +48,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Done; High findings reviewed |
 | S12 | Search, text and commands: `FileSearch`, `SearchEngine`, `WriteWindow`, `XFileWrite`, `TextWindow`, `CommandWindow`, `HistInputDialog`, `ArchInputDialog`, `Preview`, `PreviewWorker`, `DragPreview` | 10.2k | Done; High/Critical findings reviewed |
 | S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Done; High findings reviewed |
-| S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Not started |
+| S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | In progress |
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Not started |
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Not started |
 | S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode | ~8k | Not started |
