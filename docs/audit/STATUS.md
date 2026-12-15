@@ -4,9 +4,11 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S12 (search, text and commands), **not started**.
-  Start in a fresh session at `src/FileSearch.cpp:1` against `69b03c20`;
-  follow the [protocol](README.md).
+- **Current stage**: S12 (search, text and commands), **in progress**.
+  Session started **2026-12-15 10:20 UTC** against `69b03c20`.
+  Reading `src/FileSearch.cpp`/`.h`; resume at `FileSearch.cpp:407`.
+  No application, build, test or packaging changes. Existing generated
+  Autotools and translation changes are preserved unstaged.
 - **Last completed stage**: S11 (dialogs). All eight scoped `.cpp`/`.h`
   pairs reviewed in full, with caller checks.
   [S11-dialogs.md](findings/S11-dialogs.md) records 27 findings:
@@ -77,3 +79,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S9 | Codespace | — | 19:45-20:39 | All ten settings files (9,608 lines), caller checks and isolated Xvfb probes. S9-001 through S9-070: 3 Critical, 5 High, 47 Medium, 15 Low. Independent review: 5 ratings confirmed, 10 downgraded, none disputed. Documentation only; generated changes preserved unstaged. | `264b57e3`, `1f9ef60d`, `deae061d`, `aad38c75`, `72b67440`, `c1f8b471`, `044b86ae`, `9250c453`, `9fa011bf`, `61d98563`, (this commit) |
 | 2026-12-15 | S10 | Codespace | — | 09:19–09:54 | All 13 files (10,785 lines); S10-001 through S10-051. Final: 0 Critical, 3 High, 27 Medium, 21 Low. All seven initial Highs independently reviewed: three confirmed, four downgraded, none disputed. Frozen build and isolated readbacks; documentation only. | `c821e0b2` through `02dcef95`, (this commit) |
 | 2026-12-15 | S11 | Codespace | — | 09:57–10:20 | All eight files (9,950 lines); S11-001 through S11-027. Final: 0 Critical, 2 High, 19 Medium, 6 Low. Four initial Highs independently reviewed: two confirmed, two downgraded, none disputed. Reproduced the swfw root-button crash, multi-file Properties Enter crash, unconditional mode change and bulk-rename `/` move on a frozen build; documentation only. | `c8f3d271`, `4d06301f`, (this commit) |
+| 2026-12-15 | S12 | Codespace | — | 10:20– | Started search, text and commands review; frozen baseline, documentation only. | (this commit) |
