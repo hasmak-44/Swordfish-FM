@@ -24,7 +24,7 @@ first. Code is unchanged (`69b03c20`); this file records evidence only.
 | 3 | **Edit** again while that FeatherPad window was open | The file opened in a new tab, **read-only**. Editing the first tab still worked; afterwards the read-only tab warned "file changed elsewhere" and could not be saved. |
 | 4 | **Open With…** → Pluma | Edit and save worked, file stayed root-owned and was saved in place. |
 | 5 | **Open With…** → Pluma again while its window was open | Pluma reused the existing window; the file was **editable**. |
-| 6 | **Open With…** → Mousepad while the Pluma window was still open; edit 5 saved in Mousepad | Edit and save worked. Back in Pluma it warned "The file /etc/swordfish-root-test.txt changed on disk. Do you want to drop your changes and reload the file?"; choosing reload showed edit 5. |
+| 6 | **Open With…** → Mousepad while the Pluma window was still open; edit 5 saved in Mousepad | Mousepad ran as root (the user confirmed Swordfish displayed its clear red root warning). Edit and save worked. Back in Pluma it warned "The file /etc/swordfish-root-test.txt changed on disk. Do you want to drop your changes and reload the file?"; choosing reload showed edit 5. |
 
 `ps -eo user,pid,args | grep -i [f]eatherpad` during case 3 showed **one**
 FeatherPad process, owned by `root` (PID 172198), started through
@@ -57,8 +57,8 @@ only one window was open; the outcome is the same either way.
   place and the owner and mode are kept. The retirement condition is met on
   this machine. Case 6 (two different editors on one file) shows the second
   editor's own changed-on-disk prompt; the user reloaded and saw the first
-  editor's edit, so nothing was lost. Whether Mousepad ran as root was not
-  checked with `ps`; the in-place save of a root-owned `/etc` file implies it.
+  editor's edit, so nothing was lost. Mousepad ran as root; Swordfish showed
+  its clear red root warning.
 - `swfw` was **not** run for comparison.
 - Other editors were not tested.
 - Not tested: a normal-user editor already running when the root window

@@ -6859,9 +6859,9 @@ window layouts. All passed.
   (FeatherPad), Pluma and Mousepad saved edits to a root-owned `/etc` test
   file in place with owner and mode kept. When Mousepad saved while Pluma
   had the file open, Pluma showed its own "changed on disk" prompt and
-  reloaded the new text. This meets the §3.155/§3.156 condition for
-  retiring `swfw`; `swfw` itself was not run and other editors were not
-  tested.
+  reloaded the new text. Swordfish displayed its clear red root warning for
+  Mousepad. This meets the §3.155/§3.156 condition for retiring `swfw`;
+  `swfw` itself was not run and other editors were not tested.
 - FeatherPad opened a second Edit of the same file read-only. `ps` showed a
   single root FeatherPad process, and FeatherPad's source marks a second
   copy of an already-open file read-only, so this is the editor's own
