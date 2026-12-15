@@ -194,3 +194,171 @@ the earlier reports. The examples describe ordinary file-manager operations.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `src/OverwriteBox.cpp:73-85` (“Rename keeps both”).
+
+### S17-010 — A duplicate Trash name can change the destination directory
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/xfeutils.cpp:794-820`
+- **Evidence**: The collision loop calls `rbefore('_')` on the full path,
+  not the basename. For an occupied `data_store/Trash/files/report`,
+  the first candidate becomes `data_1` beside `data_store`. The metadata
+  writer still uses the original info directory and the new basename
+  (`:848`). The direct Trash handlers pass that full candidate to `fmove`
+  (`src/FilePanel.cpp:5032-5039`, `src/DirPanel.cpp:4994-5001`).
+- **Impact**: With a writable parent the item can disappear from its original
+  location without appearing in Trash. With an unwritable parent the move
+  can fail instead. This does not establish that the bytes were deleted.
+- **Suggested fix**: Build each candidate from the immutable files directory,
+  original basename and counter. Never split the parent path.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-011
+
+### S17-011 — Trash proceeds without a usable restore record
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/xfeutils.cpp:825-873`, `src/FilePanel.cpp:5003-5010,5032-5039`, `src/DirPanel.cpp:4959-4966,4994-5001`
+- **Evidence**: The panels discard the status of `xf_create_trashinfo`
+  before moving. Even the worker, which checks the result
+  (`src/Transfer.cpp:888-898`), receives zero if opening succeeded but
+  writing or closing failed. A basename that fits in `files` may be too
+  long with `.trashinfo` appended. Restore requires a readable `Path=`
+  (`src/xfeutils.cpp:3795-3829`, `src/FilePanel.cpp:5190-5195`).
+- **Impact**: The item can move successfully but lose its original location.
+  Manual recovery of the contents may still be possible.
+- **Suggested fix**: Require successful creation, writes and close before
+  moving in every caller. Remove incomplete records and report the error.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-006, S17-010
+
+### S17-012 — A tab in a filename can redirect permanent deletion
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/FileList.cpp:8087,8113-8114,8757-8767,7246-7253,6691-6711`
+- **Evidence**: An ordinary row puts the stored name directly into the
+  tab-separated label. The operation path is rebuilt from field zero.
+  For distinct files `report` and `report<TAB>draft`, the latter row
+  therefore also yields `report`. Both the confirmation and deletion
+  use this reconstructed path (`src/FilePanel.cpp:5341-5354,5407-5408,5547-5550`).
+  The separate search path at `src/FileList.cpp:6737-6741` is not used
+  for these rows.
+- **Impact**: Selecting one file can delete its unselected sibling. The
+  confirmation repeats the truncated name rather than identifying the
+  original row.
+- **Suggested fix**: Keep a separate unmodified operation path for every
+  row and escape column delimiters for display only.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-013
+
+### S17-013 — Skip during inline rename retargets a search result
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/FileSearch.cpp:1827-1834`, `src/FilePanel.cpp:4724-4734,4759-4776`
+- **Evidence**: `File::rename` returns true on Skip, uses a local numbered
+  destination on Rename and returns -1 on error (`src/File.cpp:2206-2237,2270-2287`).
+  The caller takes any nonzero result as success and writes the requested
+  target, not the actual path, into `searchPath` (`src/FileList.cpp:6716-6725`).
+  The row subsequently resolves to that stored path (`:6699-6703,6737-6741`).
+- **Impact**: After skipping a conflict the result now acts on the
+  existing, unrelated destination. Choosing Rename instead can leave the
+  actual numbered file unrepresented.
+- **Suggested fix**: Return a distinct changed/skipped/error outcome and
+  final pathname. Update the row only after an actual rename.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-009
+
+### S17-014 — Adding a cut selection can turn a prior Copy into Move
+
+- **Severity**: High
+- **Category**: Conflict
+- **Location**: `src/XFileExplorer.cpp:1813-1834,6902-6928`, `src/FilePanel.cpp:1652-1696,1500-1517`
+- **Evidence**: Copy A, then add B with the additive Cut shortcut before
+  an unlocked clipboard request. The two URIs share one `clipboard_type`,
+  now Cut. The first request prepends `cut` to both. Paste dispatches
+  both to Move (`:1799-1843,4005-4023,4254-4258`). If a previous request
+  already inserted a `copy` header, that header instead survives the
+  type change. The tree shares this state (`src/DirPanel.cpp:3622-3633,3764-3790`).
+- **Impact**: A copied item may be removed from its original folder, or
+  a cut item copied instead. The result depends on when the list was read.
+- **Suggested fix**: Keep the operation separate from the URI list,
+  serialize without mutating it, and refuse or explicitly confirm a
+  change of operation when appending.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: The ordinary clipboard update locks serialization at
+  `src/FilePanel.cpp:9924,10017`.
+
+### S17-015 — External extraction overwrites existing files without asking
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/FilePanel.cpp:7866-7899,8227-8269,8348-8353,8404-8438,8508-8542`
+- **Evidence**: Drop, Extract To, Extract to Folder and Extract Here
+  request automatic replacement, for example `unzip -o`. Creating the
+  named folder accepts `EEXIST`. `File::extract` checks the directory,
+  then `ExtractProgress` runs the command there (`src/File.cpp:2997-3021`,
+  `src/ExtractProgress.cpp:166-195`). There is no File conflict dialog in
+  that path. Extract as Archive is a separate implementation (`:8310`
+  in `FilePanel.cpp`).
+- **Impact**: Extracting a ZIP again can silently replace local edits.
+  Failure or cancellation does not roll back files already replaced.
+- **Suggested fix**: Extract to staging and use the existing conflict
+  workflow before publishing, including when a proposed folder exists.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: Project history §3.164; S17-017
+
+### S17-016 — Single-stream archive commands use the input as the output template
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/FilePanel.cpp:7984-8017,8038-8070,8190-8225,8257-8269,8384-8403,8488-8507`
+- **Evidence**: For `.gz`, creation passes the selected input to gzip,
+  not the dialog's output name. Extraction passes the absolute archive
+  path to gunzip without requesting a separate output. Changing the
+  working directory (`src/ExtractProgress.cpp:187-195`) does not change
+  the absolute operand. `File::archive` only substitutes a staged name
+  when the requested name is present in the command (`src/File.cpp:3068-3077`).
+- **Impact**: The tool can replace its input with a compressed or
+  decompressed sibling while the user-selected output is absent. This
+  is not necessarily irreversible loss of the contents.
+- **Suggested fix**: Keep the original, send the single stream to the
+  explicitly chosen staged output, and reject multiple sources for one
+  stream. Verify the actual output before declaring success.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/ArchInputDialog.cpp:50` (“New archive name”).
+
+### S17-017 — Edit a Copy can open the pre-existing file after Cancel
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/ArchiveDirectory.cpp:1261-1278,1734,1753-1775,2162-2172`, `src/FilePanel.cpp:8146-8155`
+- **Evidence**: A conflict alone qualifies as extraction success before
+  the conflict is resolved. `moveConflicts` is void; cancelling the move
+  only breaks its loop, then staging is removed. `extract` returns the
+  original success. Edit a Copy opens the requested target, even after
+  Cancel, Skip or a successful move to a different numbered name.
+- **Impact**: The editor can present the user's previous file as the
+  extracted copy. Saving changes would modify the wrong document.
+- **Suggested fix**: Propagate the final conflict outcome and actual
+  destination. Open the editor only for a successfully placed copy.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: Project history §3.165; `extractAll` also ignores conflict
+  outcomes (`src/ArchiveDirectory.cpp:2185-2195`).
