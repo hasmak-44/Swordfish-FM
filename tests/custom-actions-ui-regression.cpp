@@ -4230,32 +4230,36 @@ int main(int argc, char** argv)
     assert(editorButton->getIcon() == miniprefsicon);
     assert(editorButton->getTarget() == actions && editorButton->getSelector() == CustomActionsUI::ID_EDIT);
     assert(editorButton->getX() + editorButton->getWidth() >= custom->getWidth() - 8);
+    auto rebuiltFolder = [&]()
+    {
+        // The menu command saves the setting before FOX replaces the clicked button at idle.
+        assert(waitFor(app, [&] { return !app.hasChore(actions, CustomActionsUI::ID_REBUILD); }));
+        const auto buttons = folderButtons(custom);
+        assert(buttons.size() == 1 && buttons.front()->getTipText() == "Utilities");
+        return buttons.front();
+    };
     ToolbarMenuAutomation iconsOnly(app, "Icons Only", "Icons and Titles", "Small Icons (16 px)");
     iconsOnly.choose(editorButton);
     for (FXMenuPane* menu : widgets<FXMenuPane>(app.getRootWindow())) { assert(!menu->shown()); }
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 1);
-    for (FXMenuButton* button : folderButtons(custom))
-    { assert(button->getText().empty() && button->getIcon() && button->getTipText() == "Utilities"); }
+    FXMenuButton* iconOnlyFolder = rebuiltFolder();
+    assert(iconOnlyFolder->getText().empty() && iconOnlyFolder->getIcon());
     // Right-clicking an action button reaches the same menu through the action menu target
-    FXMenuButton* iconOnlyFolder = folderButtons(custom)[0];
     ToolbarMenuAutomation titlesOnly(app, "Titles Only", "Icons Only", "Small Icons (16 px)");
     titlesOnly.choose(iconOnlyFolder);
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 2);
-    for (FXMenuButton* button : folderButtons(custom))
-    { assert(button->getText() == "Utilities" && !button->getIcon()); }
+    FXMenuButton* titleOnlyFolder = rebuiltFolder();
+    assert(titleOnlyFolder->getText() == "Utilities" && !titleOnlyFolder->getIcon());
     ToolbarMenuAutomation largeIcons(app, "Large Icons (32 px)", "Titles Only", "Small Icons (16 px)");
     largeIcons.choose(custom, custom->getWidth() / 2, custom->getHeight() - 2);
     assert(xf_toolbariconsize(&app, "customtoolbariconsize") == 32);
+    rebuiltFolder();
     actions->handle(NULL, FXSEL(SEL_COMMAND, CustomActionsUI::ID_STYLE_BOTH), NULL);
     actions->handle(NULL, FXSEL(SEL_COMMAND, CustomActionsUI::ID_SIZE_16), NULL);
-    // pump() never blocks, so FOX does not run chores; run the queued rebuild as the main loop would
-    app.removeChore(actions, CustomActionsUI::ID_REBUILD);
-    actions->handle(&app, FXSEL(SEL_CHORE, CustomActionsUI::ID_REBUILD), NULL);
-    pump(app, 100);
+    FXMenuButton* labeledFolder = rebuiltFolder();
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 1) == 0);
     assert(xf_toolbariconsize(&app, "customtoolbariconsize") == 16);
-    for (FXMenuButton* button : folderButtons(custom))
-    { assert(button->getText() == "Utilities" && button->getIcon()); }
+    assert(labeledFolder->getText() == "Utilities" && labeledFolder->getIcon());
     DismissDialog editFromToolbar(app, "Custom Actions", "Cancel");
     app.addTimeout(&editFromToolbar, 1, 200);
     click(custom, "Edit Custom Actions");

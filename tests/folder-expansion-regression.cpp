@@ -627,6 +627,8 @@ public:
     }
 };
 
+static std::chrono::milliseconds longestEvent(0);
+
 static int pump(FXApp& app, int milliseconds)
 {
     using Clock = std::chrono::steady_clock;
@@ -647,6 +649,7 @@ static int pump(FXApp& app, int milliseconds)
         const auto start = Clock::now();
         app.runOneEvent(false);
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start);
+        if (elapsed > longestEvent) longestEvent = elapsed;
         if (elapsed >= std::chrono::milliseconds(150))
             fprintf(stderr, "UI event took %lld ms (limit %lld ms)\n",
                     (long long)elapsed.count(), (long long)limit.count());
@@ -3304,6 +3307,7 @@ int main(int argc, char** argv)
     assert(hoverTabs->getPath(0) == secondPath && hoverTabs->getPath(1) == firstPath);
     assert(firstTab->getX() == firstHome);
     puts("PASS: dragged tab follows the pointer, neighbours slide aside, and the drop or cancel settles the strip");
+    printf("Folder expansion: longest measured GUI event %lld ms\n", (long long)longestEvent.count());
     XCloseDisplay(otherClient);
     std::fflush(stdout);
     // The application-global teardown is outside this focused widget test.
