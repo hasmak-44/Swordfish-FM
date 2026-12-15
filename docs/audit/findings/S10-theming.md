@@ -638,3 +638,42 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `src/FilePanel.h:551-554`, `src/TabButtons.cpp:622-628`. `BackgroundImage::composite` is **not** an orphan (`src/ThemeEditor.cpp:633`); the sole production `BackgroundImage::preview` size is 64.
+
+### S10-049 - Decimal-comma locales silently lose gradient stop positions and midpoints
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/BackgroundEffect.h:10-15,25-26`; `src/IconList.cpp:1649-1688,1835-1854,2217-2222,2282-2291`; `src/ThemeEditor.cpp:2127-2147`.
+- **Evidence**: The effect writer joins floating-point values with commas but also uses locale-dependent `%f`. The reader first splits on commas and only then parses each number. For the same three-colour gradient, actual serialize/parse returned `effect numeric=C stops=3 positions=3 midpoints=2` and `effect numeric=de_DE.UTF-8 stops=3 positions=0 midpoints=0`.
+- **Impact**: Colours survive, but the file-list renderer substitutes evenly spaced stops and loses the custom midpoints. A saved/shared gradient can change shape without a parse error.
+- **Suggested fix**: Use a locale-independent persisted number format and parser, including angles. Test the actual effect round trip, not just individual float conversions, in dot and comma locales.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-024 is a separate clipboard/display grammar: the picker rejects the text, whereas the effect reader accepts it with missing values.
+
+### S10-050 - Gradient rasterisation searches for the stop from the start for every pixel
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `src/IconList.cpp:1627-1643,2248-2256,2278-2291`; `src/ThemeEditor.cpp:2688-2694`.
+- **Evidence**: Inside the height-by-width loop each pixel starts at stop zero and scans until it reaches its interval. Even for a vertical gradient, all pixels in one row repeat the identical search, interpolation and midpoint calculation. The editor's Add button limits authored gradients to 16 stops; the specification reader does not impose that UI cap.
+- **Impact**: Rebuilding the effect can take work proportional to pixels times stops rather than pixels, especially on resize. It is not necessarily rebuilt on every paint.
+- **Suggested fix**: For axis-aligned gradients compute each row/column sample once. For other orientations use a sorted interval lookup or an appropriate ramp while preserving midpoint and alpha behaviour.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/IconList.cpp:2411-2424` caches the rendered layers.
+
+### S10-051 - Built-in pattern thumbnails construct a file-list widget just to obtain pixels
+
+- **Severity**: Low
+- **Category**: Simplify
+- **Location**: `src/BackgroundEffect.h:41-42`; `src/IconList.cpp:1184-1225,2394-2408`; `src/ThemeEditor.cpp:2317-2342`.
+- **Evidence**: Each `preview` attaches and hides a temporary `IconList`, sets the spec, builds the full effect, then duplicates its pixel buffer into an icon. Opening the top-level pattern gallery does this in a loop for the eight built-ins.
+- **Impact**: A small graphic preview depends on file-list construction, parent-child lifecycle and a redundant pixel copy, even though no list contents are needed.
+- **Suggested fix**: Separate effect rasterisation into a function writing pixels for a size/spec/source palette. Use it for both live lists and previews to keep their output identical.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: There is a second small duplication here: `parseEffectColor`/the effect writer (`IconList.cpp:1591-1609,1827-1833`) repeat the hex conversion in `Theme.cpp:385-406`. The tile FIFO validation finding is already S7-012; the independent file replacement risk is S10-042.

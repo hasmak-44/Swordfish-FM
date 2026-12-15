@@ -5,8 +5,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Active stage**: S10 (theming), started 2026-12-15 09:19 UTC.
-  Baseline `69b03c20`; reviewed through `BackgroundImage.h`.
-  Resume at `src/BackgroundEffect.h:1` and its `IconList.cpp` implementation. Live overlay replacement and single-file copy ordering verified.
+  Baseline `69b03c20`; all 13 files (10,785 lines) reviewed, including
+  `BackgroundEffect.h` and its `IconList.cpp` implementation. S10-001 through S10-051 recorded.
+  Next: independent severity review and stage handoff; S11 has not started.
   [S10 findings](findings/S10-theming.md);
   independent severity review pending for S10-001, S10-011, S10-012, S10-018, S10-025, S10-027 and S10-042.
 - **Last completed stage**: S9 (settings: `Preferences`, `KeyBindings`,
