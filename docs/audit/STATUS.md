@@ -4,22 +4,26 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S13 (places, network and desktop integration),
-  **in progress** (session started 2026-12-15 10:36 UTC). All scoped files
-  read (S13-001 to S13-027 recorded); independent review of S13-001 in
-  progress, then stage wrap-up. Baseline `69b03c20`; findings go to
-  [S13-places-network-integration.md](findings/S13-places-network-integration.md).
-- **Last completed stage**: S12 (search, text and commands). All 20 scoped
-  files (10,204 lines) reviewed in full, with caller checks.
-  [S12-search-text-commands.md](findings/S12-search-text-commands.md)
-  records **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
-  Independent review confirmed all seven initially High/Critical findings,
-  raising four from High to Critical; none disputed. Reviewer model identifier
-  unavailable. Frozen-object Xvfb probes reproduced editor save-loss,
-  large-file truncation, replacement corruption, SIGCHLD crash, command-window
-  polling/close defects and archive suffix errors. Scratch files were removed.
-  No application, build, test or packaging changes; existing generated
-  Autotools and translation changes remain preserved unstaged.
+- **Current stage**: S14 (Custom Actions, `automount/`, `portable/`,
+  packaging, `debian/`, build system, desktop/man/policy files,
+  `swordfish-open`, `.github/` and repository-root strays), **not started**.
+  Start at `src/CustomActions.cpp:1`; findings go to a new
+  `findings/S14-*.md` file. Baseline `69b03c20`.
+- **Last completed stage**: S13 (places, network and desktop integration).
+  All scoped files (`Places`, `NetworkDiscovery`, `RemoteDirectory`,
+  `ConnectDialog`, `SystemIntegration`; 8,957 lines) reviewed in full, with
+  caller checks.
+  [S13-places-network-integration.md](findings/S13-places-network-integration.md)
+  records **27 findings: 1 High, 6 Medium, 18 Low, 2 Info**. Independent
+  review confirmed the High (S13-001, hostile chunk size loops `dechunk`
+  forever) and confirmed S13-002 in part (64-bit out-of-bounds read
+  disputed; Medium kept for the shipped 32-bit builds). Reviewer model
+  identifier unavailable. Frozen-object probes reproduced the `dechunk`
+  loop, bogus XDG places, the bookmark-removal settings revert, the
+  ConnectDialog history overflow and the symlinked-config refusal. Scratch
+  files were removed. No application, build, test or packaging changes;
+  existing generated Autotools and translation changes remain preserved
+  unstaged.
 
 ## Stage plan
 
@@ -41,7 +45,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Done; second review complete |
 | S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Done; High findings reviewed |
 | S12 | Search, text and commands: `FileSearch`, `SearchEngine`, `WriteWindow`, `XFileWrite`, `TextWindow`, `CommandWindow`, `HistInputDialog`, `ArchInputDialog`, `Preview`, `PreviewWorker`, `DragPreview` | 10.2k | Done; High/Critical findings reviewed |
-| S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Not started |
+| S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Done; High findings reviewed |
 | S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Not started |
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Not started |
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Not started |
@@ -86,3 +90,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S10 | Codespace | — | 09:19–09:54 | All 13 files (10,785 lines); S10-001 through S10-051. Final: 0 Critical, 3 High, 27 Medium, 21 Low. All seven initial Highs independently reviewed: three confirmed, four downgraded, none disputed. Frozen build and isolated readbacks; documentation only. | `c821e0b2` through `02dcef95`, (this commit) |
 | 2026-12-15 | S11 | Codespace | — | 09:57–10:20 | All eight files (9,950 lines); S11-001 through S11-027. Final: 0 Critical, 2 High, 19 Medium, 6 Low. Four initial Highs independently reviewed: two confirmed, two downgraded, none disputed. Reproduced the swfw root-button crash, multi-file Properties Enter crash, unconditional mode change and bulk-rename `/` move on a frozen build; documentation only. | `c8f3d271`, `4d06301f`, (this commit) |
 | 2026-12-15 | S12 | Codespace | — | 10:20–10:33 | All 20 files (10,204 lines); S12-001 through S12-025. Final: 5 Critical, 2 High, 12 Medium, 6 Low. All seven initially High/Critical findings independently confirmed, four raised to Critical. Frozen editor build and focused Xvfb/CLI probes; documentation only, scratch removed. | `15a25eb1`, `199be97f`, `5124e144`, `3e0e4b3e`, (this commit) |
+| 2026-12-15 | S13 | Codespace | — | 10:36–11:05 | All scoped files (8,957 lines); S13-001 through S13-027. Final: 0 Critical, 1 High, 6 Medium, 18 Low, 2 Info. The High was independently confirmed; S13-002 (Medium) confirmed in part. Reproduced the `dechunk` loop, missing XDG keys, bookmark-removal settings revert, ConnectDialog history overflow and symlinked-config refusal on a frozen build; documentation only, scratch removed. | `a81cbe58`, `43e4b8fd`, `41d79952`, (this commit) |

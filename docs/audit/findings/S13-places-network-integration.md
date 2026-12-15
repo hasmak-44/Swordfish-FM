@@ -1,7 +1,8 @@
 # S13 - Places, network and desktop integration
 
-Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, from 10:36 UTC.
+Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, 10:36-11:05 UTC.
 Audit only: no application, test, build or packaging changes.
+Final: **27 findings: 1 High, 6 Medium, 18 Low, 2 Info**.
 
 ## Coverage
 
@@ -38,6 +39,12 @@ Audit only: no application, test, build or packaging changes.
   - The `applySelection` complexity (`1661`) is noted in S13-022 and
     S13-024.
   - The `Places.cpp:900-903` dead store is part of S13-003.
+- Independent review (`code-review` subagent, model identifier
+  unavailable; Claude family) received the finding text and the code only.
+  S13-001 was confirmed as High with line corrections. S13-002 was confirmed
+  in part: the 64-bit out-of-bounds read was disputed, and the 32-bit
+  over-read and unbounded buffering were confirmed. Medium was kept because
+  32-bit builds are shipped.
 - All locations refer to the frozen baseline. "Reproduced" means a
   frozen-object probe; "source evidence" means code reading only.
 
@@ -64,16 +71,25 @@ Audit only: no application, test, build or packaging changes.
   `  what():  std::bad_alloc`,
   `chunk 1 then size=ffffffffffffffec: child signal 6 after 0.55 s`.
   Reachability: `httpGet` fetches SSDP, Jellyfin and saved UPnP device
-  descriptions in `describeDevice` (`1715-1781`) and media pages in
-  `media::browse` (`2213-2260`). WSD metadata goes through `fetchMetadata`
-  (`1171-1225`). `locationHost` (`1683-1698`) accepts the announcing peer or
-  any host on the same IPv4 subnet, and the SSDP NOTIFY listener
-  (`1863-1890`) accepts unsolicited announcements. Discovery runs when the
+  descriptions in `describeDevice` (`1717-1782`, worker via `runThread`
+  `1735`). WSD metadata goes through `fetchMetadata` (`1168-1226`, started
+  from `handleProbeMatch` with the replying peer's XAddrs, `1513-1526`); any
+  LAN host can answer the multicast Probe. `locationHost` (`1685-1698`)
+  accepts the announcing peer or any host on the same IPv4 subnet, and the
+  SSDP UDP handler `serviceReadable` (`1806-1879`, call `1835`; NOTIFY
+  socket from `listenSsdpNotify` `1883`) accepts unsolicited announcements.
+  The separate `--media` helper (`3067`) also dechunks server replies:
+  `media::browse` (`2196-2239`) uses `httpExchange` plus `httpBody`
+  (`2216-2220`) and `media::list` uses `httpGet` (`2362`), both on the
+  helper's main thread. `httpGet` still dechunks after a "reply too large"
+  error (`771`); `MAX_REPLY` (`315`, `726`) bounds only the input, not the
+  loop. Discovery runs when the
   sidebar Network group is expanded or refreshed, or the network changes
   while it is expanded (`src/DirPanel.cpp:1090-1093,1143,2311,2319-2330`).
   Saved media servers are re-described on every search
-  (`describeKnownMedia` `2028-2035`). The work runs on a GTask worker thread
-  (`runThread` `1316-1342`), so `std::bad_alloc` aborts the whole helper.
+  (`describeKnownMedia` `2028-2035`). Discovery work runs on a GTask worker
+  thread (`runThread` `1312-1339`), so `std::bad_alloc` aborts the whole
+  helper. On 32-bit builds the same attack works with `ffffffec`.
 - **Impact**: Any host on the local subnet can make `swordfish-network`
   allocate memory until `bad_alloc` or the system OOM killer stops it.
   Discovery and media browsing then fail. The 12 s helper deadline
@@ -86,35 +102,58 @@ Audit only: no application, test, build or packaging changes.
   `tests/network-discovery-regression.cpp`.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified (reproduced)
+- **Verification**: Confirmed (by independent code-review, model identifier
+  unavailable; Claude family). The reviewer checked the wrap-around
+  arithmetic, confirmed reachability and High severity (an unauthenticated
+  LAN peer can crash the helper and exhaust memory; the GUI process
+  survives), and corrected the line ranges and the media paths above.
 - **Related**: S13-002; `tests/network-discovery-regression.cpp:376-449`
   covers only valid chunked bodies.
 
-### S13-002 - Media download trusts the chunk size: out-of-bounds read and unbounded buffering
+### S13-002 - Media download trusts the chunk size: heap over-read on 32-bit builds and unbounded buffering
 
 - **Severity**: Medium
 - **Category**: Stability / Security
-- **Location**: `src/NetworkDiscovery.cpp:2402-2513` (chunk loop `2492-2510`)
+- **Location**: `src/NetworkDiscovery.cpp:2402-2513` (`store` `2442-2459`,
+  chunk loop `2492-2510`)
 - **Evidence**: `chunk = static_cast<gint64>(strtoull(..., 16))` at `2498`
   is unchecked. For `ffffffffffffffff` it becomes −1, so `chunk + 2` at
-  `2506` is 1. For sizes near `INT64_MAX`, `chunk + 2` is signed overflow
-  (undefined; negative in practice). Either way the length check passes and
-  `store(buffer.data(), chunk)` at `2507` passes a huge `size_t` to
-  `write()`, which reads past `buffer` until it faults. Large but valid
-  sizes (for example 2^40) make `buffer` keep every received byte in memory
-  until the chunk completes or the connection closes, instead of streaming
-  to disk. Source evidence only; no runtime probe.
-- **Impact**: A hostile or broken media server that the user downloads from
-  can make the helper copy heap bytes into the `.part` file. The file is then
-  removed on the write error, so the bytes leak only locally. The same server
-  can also make the helper buffer an unbounded amount of memory. A large
-  legitimate single-chunk response is also held fully in RAM.
+  `2506` is 1. For sizes from `INT64_MAX - 1` up, `chunk + 2` is signed
+  overflow (undefined; negative in practice). Either way the length check
+  passes and `store(buffer.data(), chunk)` at `2507` converts `chunk` to
+  `size_t` and passes it to `write()` (`2446`). On 64-bit builds that count
+  is at least 2^63 − 2, so the kernel rejects it with `EFAULT` before
+  copying anything; the download fails and the `.part` file is removed
+  (`2532-2535`). On 32-bit builds `size_t` truncation can leave a small
+  count: for example `8000000000001000` gives a negative `chunk` that passes
+  `2506` and becomes a 4096-byte write from a shorter buffer, so heap bytes
+  past `buffer` go into the `.part` file. `erase` at `2508` then clamps and
+  the download can continue, so the file can be kept. i386 and armhf are
+  shipped release targets (`README.md:19`,
+  `.github/workflows/portable-release.yml:73-78`). Large but valid sizes
+  (for example `7ffffffffffffff0`) make `buffer` keep every received byte in
+  memory until the chunk completes or the connection closes, instead of
+  streaming to disk; the 60 s socket timeout (`2429`) is per operation, not
+  a total limit. Source evidence only; no runtime probe.
+- **Impact**: On 32-bit builds a hostile or broken media server that the
+  user downloads from can make the helper copy up to a few KiB of its own
+  heap into the downloaded file (the helper holds little sensitive data).
+  On all builds the same server can make the helper buffer an unbounded
+  amount of memory, although it can already fill the disk with an endless
+  unchunked reply (`2485-2490`). If the helper is then OOM-killed, the
+  `.part` file is left behind, because cleanup runs only on SIGTERM/SIGINT.
+  A large legitimate single-chunk response is also held fully in RAM.
 - **Suggested fix**: Parse the chunk size as unsigned with an explicit
   upper bound, stream partial chunk data to `store` as it arrives, and track
   the remaining chunk length separately from the buffer.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified (source evidence)
+- **Verification**: Confirmed in part (by independent code-review, model
+  identifier unavailable; Claude family). The reviewer disputed the
+  out-of-bounds read on 64-bit builds (`write` fails with `EFAULT` first),
+  confirmed the 32-bit over-read and the unbounded buffering, and rated it
+  Low, or Medium if 32-bit builds are in scope. They are shipped, so Medium
+  is kept; the text above is corrected.
 - **Related**: S13-001.
 
 ### S13-003 - Missing or commented XDG user-dir keys create bogus sidebar places
@@ -291,23 +330,26 @@ Audit only: no application, test, build or packaging changes.
 - **Verification**: Unverified (source evidence)
 - **Related**: S13-008.
 
-### S13-010 - USB monitor restarts forever when the helper is missing, and stop races PID reuse
+### S13-010 - USB monitor restarts every 10 seconds forever when the helper is missing
 
 - **Severity**: Low
 - **Category**: Stability
-- **Location**: `src/Places.cpp:1129-1197`
-- **Evidence**: `startUsbMonitor` schedules a retry every 10 s with no limit
-  when the helper cannot be started or exits, and logs each failure.
-  `stopUsbMonitor` sends SIGTERM and closes the pipe without waiting for the
-  child, which leaves a small window in which the PID can be reused before
-  the child is reaped. Source evidence only.
-- **Impact**: Endless 10 s respawn and log noise in installs without
-  `swordfish-network` (for example a partial package). The PID race is
-  theoretical.
-- **Suggested fix**: Back off and stop after repeated failures, and reap the
-  child (`waitpid` with a short timeout, or a SIGCHLD path) when stopping.
+- **Location**: `src/Places.cpp:1129-1172,1199-1240`
+- **Evidence**: `startUsbMonitor` runs `sh -c "exec <exe dir>/swordfish-network --usb-monitor"`.
+  If the helper is missing, the shell exits, `onUsbRead` sees end of output,
+  logs `usb-monitor-stopped` (`1227`) and schedules `ID_USB_RESTART` in 10 s
+  (`1230`). Start failures do the same (`1135-1137`, `1163-1166`). There is
+  no retry limit or back-off. `stopUsbMonitor` (`1174-1197`) sends SIGTERM
+  and leaves reaping to the global SIGCHLD harvester, which runs in the event
+  loop (`src/main.cpp:647`, `src/XFileExplorer.cpp:4564-4580`), so there is
+  no PID-reuse race. Source evidence only.
+- **Impact**: In installs without `swordfish-network` (for example a partial
+  package), the app forks a shell every 10 s and writes an error-log entry
+  each time, for as long as it runs.
+- **Suggested fix**: Back off exponentially and stop after repeated
+  immediate failures, showing one status message.
 - **Effort**: S
-- **Confidence**: Medium
+- **Confidence**: High
 - **Verification**: Unverified (source evidence)
 - **Related**: S13-006.
 
@@ -425,7 +467,7 @@ Audit only: no application, test, build or packaging changes.
 
 - **Severity**: Low
 - **Category**: Stability
-- **Location**: `src/NetworkDiscovery.cpp:2213-2260` (`2234-2237`)
+- **Location**: `src/NetworkDiscovery.cpp:2206-2239` (`2216-2218`, `2234-2237`; `BROWSE_TIMEOUT_S` `2062`)
 - **Evidence**: `browse` stops when `returned == 0`, `start >= total` or
   `MAX_OBJECTS` is reached. A server that reports `NumberReturned > 0` and a
   huge `TotalMatches` but returns no `DIDL` items never reaches

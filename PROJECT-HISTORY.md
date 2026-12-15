@@ -6644,6 +6644,35 @@ window layouts. All passed.
   data-loss paths. Fixes remain deferred until the final report and an agreed
   action plan.
 
+### 3.199. Code audit S13: places, network and integration (15 December 2026)
+
+- Reviewed all scoped files (`Places`, `NetworkDiscovery`, `RemoteDirectory`,
+  `ConnectDialog`, `SystemIntegration`; 8,957 lines) at `69b03c20`, with
+  callers in `DirPanel`, `XFileExplorer`, `foxhacks`, Preferences,
+  `swordfish-command-link` and `ComboBox`.
+  [S13-places-network-integration.md](docs/audit/findings/S13-places-network-integration.md)
+  records **27 findings: 1 High, 6 Medium, 18 Low, 2 Info**.
+- Independent review confirmed the High (S13-001: a hostile HTTP chunk size
+  from any LAN peer makes `swordfish-network`'s `dechunk` loop forever and
+  grow memory) with line corrections. It confirmed S13-002 in part: the
+  64-bit out-of-bounds read was disputed, and the 32-bit over-read and
+  unbounded buffering were confirmed. Medium was kept because i386 and armhf
+  are shipped. Reviewer model identifier unavailable.
+- Frozen-object probes reproduced the `dechunk` loop ending in `bad_alloc`
+  under a 512 MiB limit, and bogus sidebar places from missing XDG user-dir
+  keys. They also reproduced removing a bookmark reloading the registry and
+  reverting unsaved settings, and a ConnectDialog history overflow that
+  writes a 266-byte string into 256-byte rows. Finally, they reproduced
+  System Integration refusing a symlinked `~/.config/swordfish`. Network
+  discovery was not exercised against live hosts.
+- All audit checkpoints were committed and pushed to `origin/portable-layout`;
+  no application, test, build or packaging source changed. Existing generated
+  Autotools/translation changes remain unstaged. The S13 scratch tree was
+  removed. No package, tag or release was created.
+- Next: **S14**, fresh session at `src/CustomActions.cpp:1`, per
+  [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
+  report and an agreed action plan.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
