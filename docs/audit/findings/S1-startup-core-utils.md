@@ -142,7 +142,7 @@ Baseline: `69b03c20`.
 - **Suggested fix**: Replace the mutable fixed buffer with a dynamically sized path, or pass and enforce its capacity through every recursive call.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed High (S19 independent rubber-duck review; model identifier unavailable). The S1 review outcome was not recorded in this file, so S19 repeated it. The principal unchecked write is `src/xfeutils.cpp:1226`, before `lstat` can reject an overlong path; `src/Properties.cpp:2227,2259` and `src/XFileExplorer.cpp:6724-6728` declare the buffers and reach the function through Properties sizing and the Trash size calculation.
 - **Related**: None
 
 ### S1-012 — Case-insensitive replacement can overwrite FXString storage
@@ -155,7 +155,7 @@ Baseline: `69b03c20`.
 - **Suggested fix**: Build the result in a mutable, resizable string and perform each replacement through an operation that maintains its capacity.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed High (S19 independent rubber-duck review; model identifier unavailable). The S1 review outcome was not recorded in this file, so S19 repeated it. The unsafe writes are `src/xfeutils.cpp:3397-3408` on storage exposed at 3415; user text reaches them during the live rename preview (`src/RenameDialog.cpp:1796-1806`), before any rename is accepted.
 - **Related**: `src/RenameDialog.cpp:576,587,616`
 
 ### S1-013 — Save-time free-space checks can block indefinitely on remote mounts
@@ -246,7 +246,7 @@ Baseline: `69b03c20`.
 - **Suggested fix**: Capture stderr through a bounded, actively drained channel and discard or truncate output beyond the diagnostic limit; provide an explicit fallback if capture setup fails.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed High (S19 independent rubber-duck review; model identifier unavailable). The S1 review outcome was not recorded in this file, so S19 repeated it. Ordinary associated-file launches reach this path (`src/FilePanel.cpp:2410-2412`). The relevant test assertions are `tests/launch-error-regression.cpp:55-58`; they check that the path disappears, not that storage is bounded.
 - **Related**: `tests/launch-error-regression.cpp:49-60`
 
 ### S1-020 — Launch-error capture loses stderr when the parent starts without it
