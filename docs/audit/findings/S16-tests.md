@@ -488,3 +488,66 @@ Probes ran on a clean `git archive 69b03c20` extraction in
   linking runners.
 - **Related**: S4-017, S9-001, S9-018, S9-042, S9-043, S9-048, S11-003,
   S12-002 to S12-007, S14-001 to S14-003, S16-005.
+
+### S16-012 - Several GUI checks run only behind an undocumented switch, so the default runs never execute them
+
+- **Severity**: Medium
+- **Category**: Stale
+- **Location**: `tests/custom-actions-ui-regression.cpp:92-165,492-520,1304-1447,1449-1538,3712-3723,3737-3761`;
+  `tests/theme-workflow-regression.cpp:545-618,803-847,3719-3723`;
+  `tests/search-window-regression.cpp:3973-4009,4097-4101`
+- **Evidence**:
+  - Each of these checks has one call site, inside an
+    `if (getenv("SWORDFISH_TEST_..._ONLY"))` (or `SEARCH_LIMIT`) branch
+    that ends in `std::_Exit(0)`, and no runner sets the variable:
+    - custom-actions-ui: `checkLaunchEnvironment` (lines 92-165; "external
+      launches receive host XDG settings and bundled Swordfish helpers
+      retain portable settings") only under `ENVIRONMENT_ONLY`
+      (3756-3761); `checkIndependentAreaZoom` (1304-1447) only under
+      `ZOOM_AREAS_ONLY` (3712-3717); `checkFineFilePanelZoom`
+      (1449-1538) only under `WHEEL_ONLY` (3718-3723); the Custom
+      Actions dialog-footer assertions (492-520) and the block ending in
+      PASS line 3752 only under `DIALOG_LAYOUT_ONLY` (3737-3755).
+    - theme-workflow: `ThemeWorkflowRegression::dialogs` (803-847),
+      which is the only caller of `checkDialogLayout` (545-618), only
+      under `DIALOG_LAYOUT_ONLY` (3719-3723).
+    - search-window: `checkSearchResultLimit` (3973-4009, "a real search
+      stops at 200,000 results, displays the limit, and resets it") only
+      under `SEARCH_LIMIT` (4097-4101). The `SEARCH_PERF` benchmark at
+      4092-4096 is opt-in by design and prints timings only.
+  - Runtime check on a clean debug build of the baseline in
+    `/tmp/audit-s16/dbg` (no `SWORDFISH_TEST_*` set): the theme-workflow
+    runner passed (rc 0, 83 s) and printed 29 of its 31 PASS lines; the
+    missing two are `initial natural dialog size and persistent ordered
+    actions after shrinking` and `Preferences and Theme Editor keep
+    ordered actions outside scrolling content`. The search-window runner
+    passed (rc 0, 128 s) and printed every PASS line except `a real
+    search stops at 200,000 results, displays the limit, and resets it on
+    the next search`. The custom-actions-ui runner was not run (it opens
+    a TCP display, S16-010); its gaps follow from the call sites above.
+  - The switches mean different things in different programs: in
+    search-window every `*_ONLY` is "stop after this part" (all earlier
+    parts still run, for example lines 4128 and 4354-4400), while in
+    custom-actions-ui and theme-workflow several add a part the full run
+    never reaches. `MAIN_TOOLBAR_ONLY` and `WHEEL_ONLY` also rewrite
+    toolbar and zoom settings before the window is created (3690-3701),
+    so those subsets start from a different state than the full run.
+  - Only `DIALOG_LAYOUT_ONLY` and `WHEEL_ONLY` of these are mentioned in
+    any document (`PROJECT-HISTORY.md:4339,6245`); see S16-005.
+- **Impact**: About 510 lines of GUI checks, including the portable
+  launch-environment check and the search-result cap display, don't run
+  when the suite is run as documented, so a regression there passes. A
+  reader who sees the PASS strings in the source would assume they're
+  covered.
+- **Suggested fix**: Call these checks in the default sequence (keeping
+  the switches only as shortcuts that stop early), or have each runner
+  make one extra invocation per switch-only part. Use one meaning for
+  `*_ONLY` across the programs and print a `SKIP:` line for any part a
+  run leaves out.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Call-site `grep` in all three programs; theme-workflow
+  and search-window runners run from a clean `git archive 69b03c20`
+  debug build, PASS strings in the source compared with the printed ones
+  (`comm`).
+- **Related**: S16-005 (undocumented switches), S16-011 (coverage gaps).
