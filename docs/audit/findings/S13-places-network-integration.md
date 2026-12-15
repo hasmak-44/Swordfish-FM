@@ -5,9 +5,41 @@ Audit only: no application, test, build or packaging changes.
 
 ## Coverage
 
-- In progress. Scope: `Places.cpp/.h`, `NetworkDiscovery.cpp`,
-  `RemoteDirectory.cpp/.h`, `ConnectDialog.cpp/.h`,
+- Read all scoped files in full: `Places.cpp/.h`, `NetworkDiscovery.cpp`,
+  `RemoteDirectory.cpp/.h`, `ConnectDialog.cpp/.h` and
   `SystemIntegration.cpp/.h` (8,957 lines).
+- Caller checks: the sidebar build, network refresh and bookmark commands in
+  `DirPanel.cpp`; the bookmark manager and history save/load in
+  `XFileExplorer.cpp`; registry read semantics in `foxhacks.cpp`; the
+  Preferences System Integration page; the `swordfish-command-link` create
+  path; and `ComboBox` history insertion.
+- `swordfish-network` is installed in `bindir` (`src/Makefile.am:3`), next
+  to `swordfish`. `helperPath()` in `RemoteDirectory.cpp` and `DirPanel.cpp`
+  looks for it in the executable's folder, which matches.
+- Probes ran on a frozen `69b03c20` build in `/tmp/audit-s13`, using linked
+  objects and forked children with memory limits, and Xvfb for
+  `ConnectDialog`. Results are quoted in the findings. Network discovery was
+  not exercised against live hosts.
+- S0 leads triaged as noise:
+  - `NetworkDiscovery.cpp:200` `sizeof` comes from the `g_clear_object`
+    macro.
+  - `457` and `698` assign a `substr` prefix back to the same string, which
+    is a correct idiom.
+  - The `1752` shadowing is a local in a capture-less lambda.
+  - `1515-1516` dangling temporaries were already a false positive in S0.
+  - GLib casts through `void*` are macro style.
+  - `RemoteDirectory.cpp:580` `count < 0` is redundant but correct.
+  - The local `download` at `RemoteDirectory.cpp:764` shadows the function
+    name harmlessly.
+  - `SystemIntegration.cpp:241` widening is a constant `1024 * 1024`.
+  - The `1501` cppcheck report is a false positive (cppcheck misparses the
+    quoted helper path macro).
+  - The `1781` repeated branch bodies are the same error-append pattern.
+  - The `applySelection` complexity (`1661`) is noted in S13-022 and
+    S13-024.
+  - The `Places.cpp:900-903` dead store is part of S13-003.
+- All locations refer to the frozen baseline. "Reproduced" means a
+  frozen-object probe; "source evidence" means code reading only.
 
 ## Findings
 
@@ -425,3 +457,239 @@ Audit only: no application, test, build or packaging changes.
 - **Confidence**: High
 - **Verification**: Unverified (source evidence)
 - **Related**: S4-001 (password in argv).
+
+### S13-018 - Connect to Server history copy overflows its fixed rows
+
+- **Severity**: Medium
+- **Category**: Stability / Security
+- **Location**: `src/ConnectDialog.cpp:243-280` (`263`, `276`); `src/xfedefs.h:99-105`;
+  `src/XFileExplorer.cpp:82-86,3300-3325`
+- **Evidence**: `onUpdAccept` copies every combo-box item into the global
+  `ServerHistory`/`ShareHistory` rows with
+  `xf_strlcpy(row, str.text(), str.length() + 1)`, passing the source length
+  as the capacity. Each row holds `MAX_SERVER_SIZE`/`MAX_SHARE_SIZE` (256)
+  bytes. A typed name becomes an item when the field issues its command
+  (`COMBOBOX_INSERT_LAST`, `src/ComboBox.cpp:238-271`), and the server and
+  share fields have no length limit. A frozen-object Xvfb probe added a
+  10-character and a 300-character server name through the field's command
+  and then ran the update handler once:
+  `items=2 row size=256`,
+  `ServerNum=2 strlen(row0)=266 strlen(row1)=10`,
+  `row0 tail="aaaaaazzz-server"`,
+  `row1="zzz-server"`.
+  Row 0 lost its terminator and now runs into row 1. A long enough entry at
+  a late row writes past the end of the global array.
+- **Impact**: A long pasted server or share name corrupts the history that
+  is saved on exit (`XFileExplorer.cpp:3300-3325`), and can overwrite
+  adjacent globals. Same mechanism as S5-001 and S11-010.
+- **Suggested fix**: Pass `sizeof(ServerHistory[i])` (and the share
+  equivalent), or keep the histories in `FXString` arrays.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (reproduced)
+- **Related**: S5-001, S5-002 (history load), S11-010, S4-014.
+
+### S13-019 - Connect to Server ignores the scheme and path of a pasted address
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/ConnectDialog.cpp:195-231` (`200-213`, `222`)
+- **Evidence**: The comment says pasted addresses such as `smb://server`
+  are accepted. The code removes everything up to `://` and after the first
+  `/`, then builds `scheme() + "://" + host + "/" + share` from the Type
+  combo box. Pasting `sftp://host/folder` with the default type (SMB)
+  therefore opens `smb://host/`. A host that contains `:` (an IPv6 literal
+  or `user:password@host`) makes the Port field be ignored silently, and
+  IPv6 literals are not bracketed. `DialogBox::onCmdAccept` closes the
+  dialog before the address is resolved, so a failed connection does not
+  return to the form. Source evidence only.
+- **Impact**: Pasted addresses connect to the wrong service or the wrong
+  folder without warning.
+- **Suggested fix**: When the server text contains a scheme, set the Type
+  and Share/Folder fields from it (or reject the mismatch). Bracket IPv6
+  hosts and keep the dialog open on failure.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (source evidence)
+- **Related**: S13-018.
+
+### S13-020 - Connect to Server rewrites and re-sorts its histories on every GUI update
+
+- **Severity**: Low
+- **Category**: Speed / Prune
+- **Location**: `src/ConnectDialog.cpp:243-280`
+- **Evidence**: `onUpdAccept` is the `SEL_UPDATE` handler of the Connect
+  button, so it runs on every GUI update pass while the dialog is open. Each
+  time it sets the sort function, sorts both combo lists and copies every
+  item into the global arrays. Each field command appends the text again
+  (`COMBOBOX_INSERT_LAST`) without removing duplicates, so the in-dialog
+  history fills with repeats until the save step deduplicates it
+  (`src/XFileExplorer.cpp:3300-3325`). Source evidence only.
+- **Impact**: Wasted work on every update and duplicate history entries
+  within a session.
+- **Suggested fix**: Update the history once on accept, skipping duplicates.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (source evidence)
+- **Related**: S13-018.
+
+### S13-021 - System Integration refuses any symlinked directory in HOME or XDG paths
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/SystemIntegration.cpp:144-215` (`openDirectory`), used by
+  `openStateDirectory` (`381-430`), `desktopDirectory` (`662-735`) and
+  `replaceDesktop` (`1049`)
+- **Evidence**: `openDirectory` opens every path component with
+  `O_NOFOLLOW | O_DIRECTORY`. A probe linked with the frozen
+  `SystemIntegration.o` called `readSelection` with `XDG_CONFIG_HOME` set
+  first to a real directory and then to a symlink to it:
+  `config=/tmp/audit-s13/probes/ih/real-config readSelection=1 error=""`,
+  `config=/tmp/audit-s13/probes/ih/home/.config readSelection=0 error="Cannot safely open directory /tmp/audit-s13/probes/ih/home/.config/swordfish: Not a directory"`.
+- **Impact**: Users whose `~/.config`, `~/.local`, Desktop folder or home
+  path contains a symlink (common with dotfile managers or relocated home
+  folders) cannot read or change System Integration in Preferences. The
+  error does not explain that the symlink is the cause.
+- **Suggested fix**: Resolve the trusted base directories (`HOME`,
+  `XDG_CONFIG_HOME`, `XDG_DATA_HOME`) with `realpath` once, check their
+  ownership, and apply `O_NOFOLLOW` only below them. Name the symlink in
+  the error.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (reproduced)
+- **Related**: S9 (Preferences System Integration page).
+
+### S13-022 - Unrelated integration changes re-run administrator authorization and block the GUI
+
+- **Severity**: Low
+- **Category**: Broken / Speed
+- **Location**: `src/SystemIntegration.cpp:1172-1200` (`replaceLink`),
+  `915-990` (`authorizeLink`), `1661-1819` (`applySelection`);
+  `src/Preferences.cpp:4508-4560`
+- **Evidence**: Preferences calls `applySelection` when any of the three
+  check boxes changes. `applySelection` always calls `replaceLink` for a
+  selected command link. For an existing root-owned link in a system
+  directory, `replaceLink` calls `authorizeLink("create", ...)` even when
+  the path and target are unchanged, and the helper accepts it as a no-op
+  (`src/swordfish-command-link.cpp:176-197`). `authorizeLink` forks
+  `pkexec` and waits for it with `waitpid` on the GUI thread. Source
+  evidence only.
+- **Impact**: Turning the desktop shortcut on or off asks for an
+  administrator password for an unchanged command link. The main window
+  does not repaint while the polkit prompt is open. Cancelling the prompt
+  reports a failure, although the desktop change has already been made.
+- **Suggested fix**: Skip `replaceLink` when the owned link already matches
+  the requested path and target, and run `pkexec` asynchronously.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (source evidence)
+- **Related**: S13-021.
+
+### S13-023 - Desktop entry Exec quoting is incomplete
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/SystemIntegration.cpp:749-761` (`execValue`), `795-825`
+- **Evidence**: `execValue` escapes `\` and `"` once and doubles `%`.
+  The Desktop Entry specification also requires `$` and backtick to be
+  escaped inside a quoted argument. String-value unescaping runs before Exec
+  unquoting, so a literal backslash needs four backslashes in the file.
+  `executableTarget` rejects only control characters. Source evidence only.
+- **Impact**: A launcher for an executable path that contains `$`, a
+  backtick or a backslash may not start, or may start a different path,
+  depending on the desktop's parser.
+- **Suggested fix**: Escape `"`, `` ` ``, `$` and `\` for Exec quoting, then
+  apply `desktopValue` string escaping to the result, or reject such paths
+  with a clear message.
+- **Effort**: S
+- **Confidence**: Medium
+- **Verification**: Unverified (source evidence)
+- **Related**: None.
+
+### S13-024 - Integration state and launchers are rewritten in place
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/SystemIntegration.cpp:464-509` (`487`), `1118-1160` (`1121`), `314-371`, `432-462`
+- **Evidence**: `saveState` truncates and rewrites
+  `system-integration.state` in place. `replaceDesktop` does the same for
+  changed launchers. If the process is interrupted or the disk fills
+  mid-write, the state file is incomplete, `parseState` rejects it, and
+  `loadState` then refuses every change with "The System Integration
+  ownership file is invalid; refusing to alter existing files." Source
+  evidence only.
+- **Impact**: A rare interruption leaves System Integration stuck until the
+  user deletes the state file by hand.
+- **Suggested fix**: Write a temporary file in the same directory, `fsync`
+  it, and `renameat` it over the target.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (source evidence)
+- **Related**: S13-021.
+
+### S13-025 - Command destinations include the working directory and package-managed folders
+
+- **Severity**: Low
+- **Category**: Conflict
+- **Location**: `src/SystemIntegration.cpp:1531-1603` (`commandDestinations`),
+  `1363-1400` (`inSearchPath`), `882-886` (`systemCommandDirectory`)
+- **Evidence**: An empty PATH element (for example a trailing `:`) or `.`
+  is resolved against the GUI process's working directory, so that folder
+  can be offered as a "PATH" destination if it is writable.
+  `systemCommandDirectory` also accepts `/usr/bin` and `/usr/sbin`, which
+  belong to the package manager. A later package that installs
+  `/usr/bin/swordfish` would replace the link, and the helper would then
+  refuse to remove it. Source evidence only.
+- **Impact**: The command link can land in an unexpected folder, or in a
+  package-owned folder where it conflicts with later package installs.
+- **Suggested fix**: Ignore empty and relative PATH elements, and offer only
+  `/usr/local/bin` (and `~/.local/bin`) as system or user destinations.
+- **Effort**: S
+- **Confidence**: Medium
+- **Verification**: Unverified (source evidence)
+- **Related**: S13-022.
+
+### S13-026 - Administrator authorization can run a user-owned helper as root
+
+- **Severity**: Info
+- **Category**: Security
+- **Location**: `src/SystemIntegration.cpp:888-913` (`trustedHelper`), `1486-1510`
+  (`commandLinkHelper`), `915-990`; `org.swordfish.root.policy.in.in:18`
+- **Evidence**: For portable bundles, `commandLinkHelper` accepts a helper
+  owned by the current user (`trustedHelper(bundled, true)`) and runs it
+  through `pkexec`. The project's polkit policy covers only
+  `@bindir@/swordfish`, so this uses the generic
+  `org.freedesktop.policykit.exec` action. Source evidence only.
+- **Impact**: The administrator password authorizes code that any process
+  running as the user could have replaced. This is a common pattern for
+  portable apps and needs no immediate change, but the trust boundary should
+  be documented.
+- **Suggested fix**: Prefer the root-owned installed helper, or document that
+  portable command links in system folders trust the user-owned bundle.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (source evidence)
+- **Related**: S13-022.
+
+### S13-027 - Server history is saved colon-separated, so `host:port` and pasted URLs split on reload
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/XFileExplorer.cpp:3302-3326` (save), `3776-3795` (load);
+  `src/ConnectDialog.cpp:200-213`
+- **Evidence**: Server and share histories are joined with `:` and loaded
+  with `history.section(':', i)`, with no escaping. The Connect dialog
+  accepts `server:2222` (it skips the Port field when the host contains `:`)
+  and pasted addresses such as `smb://server`, and stores the typed text in
+  the history. The duplicate check (`3306-3307`) matches `X:` only for
+  `i == 1` and `:X:` otherwise, so repeats of the first entry are not
+  detected. Source evidence only.
+- **Impact**: After a restart, `server:2222` appears as two entries
+  (`server` and `2222`), `smb://server` as `smb` and `//server`, and IPv6
+  hosts as several fragments.
+- **Suggested fix**: Store each history entry under its own registry key, or
+  escape the separator.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified (source evidence)
+- **Related**: S13-018, S13-019, S5-002.

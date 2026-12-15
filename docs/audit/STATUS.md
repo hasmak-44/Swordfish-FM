@@ -5,10 +5,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Current stage**: S13 (places, network and desktop integration),
-  **in progress** (session started 2026-12-15 10:36 UTC). `Places.cpp/.h`,
-  `NetworkDiscovery.cpp` and `RemoteDirectory.cpp/.h` read (S13-001 to
-  S13-017 recorded). Reading from `src/ConnectDialog.cpp:1` against
-  `69b03c20`; findings go to
+  **in progress** (session started 2026-12-15 10:36 UTC). All scoped files
+  read (S13-001 to S13-027 recorded); independent review of S13-001 in
+  progress, then stage wrap-up. Baseline `69b03c20`; findings go to
   [S13-places-network-integration.md](findings/S13-places-network-integration.md).
 - **Last completed stage**: S12 (search, text and commands). All 20 scoped
   files (10,204 lines) reviewed in full, with caller checks.
