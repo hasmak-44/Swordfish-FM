@@ -55,7 +55,6 @@ regression-compilers:
 	@printf '%s %s\n' '$(firstword $(CC))' '$(firstword $(CXX))' >"$(OUT)/compilers"
 
 regression: $(test_targets)
-	$(MAKE) -C $(top_builddir) swordfishrc
 ifneq ($(filter swordfish$(EXEEXT),$(test_targets)),)
 	objcopy --redefine-sym main=swordfish_main main.$(OBJEXT) "$(OUT)/main.o"
 endif

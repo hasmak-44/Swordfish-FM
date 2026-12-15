@@ -104,6 +104,7 @@ build_regression() {
         search-engine|network-discovery|custom-actions|system-integration|preview) ;;
         *) require_tools objcopy ;;
     esac
+    run_for 1800 make --no-print-directory -C "$native" config.h swordfishrc
     native_make regression
     private_home "$run_dir"
 }

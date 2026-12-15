@@ -1,8 +1,14 @@
 #!/bin/bash
 source "$(dirname -- "$0")/lib/runner.sh"
 init_runner "$@"
+parent=$HOME
 build_regression
-bundle="$run_dir/system integration-%"
+# Helper discovery rejects every path under a group/world-writable parent like /tmp.
+fixture=$(mktemp -d -- "$parent/.swordfish-integration-XXXXXXXX")
+readonly fixture
+trap 'rm -rf -- "$run_dir" "$fixture"' EXIT
+bundle="$fixture/system integration-%"
+umask 077
 mkdir -p "$bundle/usr/bin"
 mv "$run_dir/regression" "$bundle/usr/bin/swordfish"
 private_home "$bundle"

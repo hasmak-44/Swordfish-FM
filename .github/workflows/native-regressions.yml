@@ -35,7 +35,7 @@ jobs:
           sudo -A apt-get -y --no-install-recommends install \
             build-essential autoconf automake binutils python3 util-linux procps psmisc \
             xvfb xauth xdotool x11-utils libxtst6 openbox fluxbox fonts-dejavu-core \
-            strace zip unzip
+            strace librsvg2-bin tar gzip zip unzip
           docker pull "$SWORDFISH_TEST_IMAGE"
 
       - name: Build with the checked-in configure

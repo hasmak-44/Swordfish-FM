@@ -26,7 +26,8 @@ when measuring responsiveness.
 - Native build dependencies: see `debian/control` in the repository.
   On Ubuntu 24.04, `apt-get build-dep .` from the checkout reads this list.
   Use FOX 1.6 and libarchive with encrypted ZIP support.
-- Bash, GNU make and coreutils, binutils (`objcopy`), Python 3, `zip`,
+- Bash, GNU make and coreutils, binutils (`objcopy`), Python 3, `tar`,
+  `gzip`, `zip`, `unzip`, `rsvg-convert` (librsvg2-bin),
   `ffmpegthumbnailer`, `lsblk` and `mcookie` (util-linux), `strace` with
   `--kill-on-exit`, Xvfb and `xvfb-run`, `xauth`, `xdotool`, `xprop`
   (x11-utils), libXtst, Openbox, Fluxbox and fonts. ImageMagick `import`
@@ -75,7 +76,12 @@ argument for an alternate default theme. Only the individual preview
 runner accepts `PREVIEW_TEST_WORKER` to substitute a decoder.
 
 Scratch directories are created below `SWORDFISH_TEST_TMPDIR`, `TMPDIR`
-or `/tmp` and removed on exit. `SWORDFISH_TEST_TIMEOUT_SCALE` (integer
+or `/tmp` and removed on exit. The system-integration test builds there
+but runs its temporary bundle in a private directory under the caller's
+home. Helper discovery requires every parent to belong to the caller or
+root and not be writable by group or others. The test reports unavailable
+instead of omitting positive discovery on an unsuitable host.
+`SWORDFISH_TEST_TIMEOUT_SCALE` (integer
 1-999, default 1) scales runner limits and shared test deadlines for slow
 machines or instrumented builds. It does not alter production timeouts.
 Record the scale with the results; a scaled timing check is not evidence

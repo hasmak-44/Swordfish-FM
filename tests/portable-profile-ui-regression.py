@@ -11,7 +11,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import unittest
 
@@ -168,7 +167,7 @@ class PortableProfileTests(unittest.TestCase):
         subprocess.run(["xdotool", "key", "--clearmodifiers", *keys],
                        env=self.env, check=True, timeout=10)
 
-    def start(self, bundle, launcher=None, arguments=None, trace_file=None, observe_polls=False):
+    def start(self, bundle, launcher=None, arguments=None, trace_file=None, observe_polls=False, on_spawn=None):
         existing = set(self.windows("SwordFish"))
         log = (self.root / f"launch-{len(self.logs)}.log").open("w+")
         self.logs.append(log)
@@ -190,6 +189,9 @@ class PortableProfileTests(unittest.TestCase):
         self.processes.append(process)
         if observe_polls:
             self.poll_traces[process] = trace
+        if on_spawn:
+            on_spawn(process)
+
         def application_window():
             if process.poll() is not None:
                 log.flush()
@@ -440,28 +442,23 @@ class PortableProfileTests(unittest.TestCase):
         config = self.profile(bundle / "portable-data", "Shared", self.root / "shared-ran")
         process, window = self.start(bundle)
         self.normal_quit(process, window)
-        ready = threading.Event()
+        with config.with_name(config.name + ".lock").open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            temporary = config.with_name(f"xferc_{os.getpid()}")
+            temporary.write_bytes(config.read_bytes())
 
-        def saving():
-            with config.with_name(config.name + ".lock").open("rb") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
-                temporary = config.with_name(f"xferc_{os.getpid()}")
-                temporary.write_bytes(config.read_bytes())
-                ready.set()
-                time.sleep(3)
+            def finish_save(starting):
+                trace = self.poll_traces[starting]
+                # strace writes the arguments of the blocking flock before its result.
+                wait_for(lambda: trace.exists() and f"<{lock.name}>, LOCK_SH" in trace.read_text(),
+                         "the starting window to request the held settings lock")
+                self.assertIsNone(starting.poll())
                 temporary.unlink()
+                fcntl.flock(lock, fcntl.LOCK_UN)
 
-        writer = threading.Thread(target=saving)
-        writer.start()
-        try:
-            self.assertTrue(ready.wait(5))
-            process, window = self.start(bundle, observe_polls=True)
-            writer.join(timeout=10)
-            self.assertFalse(writer.is_alive())
-            self.check_next_poll(process)
-            self.normal_quit(process, window)
-        finally:
-            writer.join(timeout=10)
+            process, window = self.start(bundle, observe_polls=True, on_spawn=finish_save)
+        self.check_next_poll(process)
+        self.normal_quit(process, window)
 
     @unittest.skipUnless(os.environ.get("SWORDFISH_TEST_ROOT") == "1",
                          "requires explicit opt-in to a sudo root-window check")

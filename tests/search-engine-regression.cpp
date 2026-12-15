@@ -393,9 +393,43 @@ int main(int argc, char** argv)
         CHECK(found.size() == 200000 && progress.found == 200000 && progress.limited);
     }
 
-    // The scan hook is a barrier, not a guess about when the worker starts.
-    // Remove a source during one scan; cancel the other with the source intact.
-    for (bool cancel : {false, true})
+    // Both subfolders have been counted and queued, but neither has been opened.
+    {
+        folder("queued");
+        folder("queued/needle-gone");
+        folder("queued/needle-denied");
+        touch("queued/needle-gone/needle");
+        touch("queued/needle-denied/needle");
+        scanBlocked = false;
+        resumeScan = false;
+        SearchEngine::setScanHooks(NULL, NULL, blockScan);
+        SearchEngine engine;
+        SearchQuery query;
+        query.root = root + "/queued";
+        query.text = "needle";
+        std::string err;
+        CHECK(engine.start(query, err));
+        waitForBlockedScan();
+        std::vector<std::string> found;
+        SearchProgress queued = engine.take(found);
+        CHECK(!queued.finished && queued.checked == 2 && queued.found == 2);
+        const std::string gone = query.root + "/needle-gone";
+        const std::string denied = query.root + "/needle-denied";
+        CHECK(unlink((gone + "/needle").c_str()) == 0);
+        CHECK(rmdir(gone.c_str()) == 0);
+        CHECK(chmod(denied.c_str(), 0) == 0);
+        resumeScan = true;
+        SearchProgress completed = finish(engine, found);
+        CHECK(chmod(denied.c_str(), 0755) == 0);
+        CHECK(!completed.aborted && completed.error.empty() && completed.checked == 2);
+        std::sort(found.begin(), found.end());
+        CHECK(found.size() == 2 && found[0] == denied && found[1] == gone);
+        CHECK(engine.unreadableCount() == 1 && engine.unreadable() == std::vector<std::string>{denied});
+        SearchEngine::setScanHooks(NULL, NULL, NULL);
+        puts("PASS: a removed queued directory is ignored and only the inaccessible one is reported");
+    }
+
+    // stop() must return while the scan is still blocked.
     {
         scanBlocked = false;
         resumeScan = false;
@@ -407,15 +441,13 @@ int main(int argc, char** argv)
         std::string err;
         CHECK(engine.start(all, err));
         waitForBlockedScan();
-        if (cancel) engine.stop();
-        else CHECK(unlink((all.root + "/needle").c_str()) == 0);
+        engine.stop();
         CHECK(engine.running());
         resumeScan = true;
         std::vector<std::string> found;
         SearchProgress completed = finish(engine, found);
         CHECK(!engine.running() && completed.error.empty() && found.empty());
-        if (cancel) CHECK(completed.checked == 0);
-        else touch("early/needle");
+        CHECK(completed.checked == 0);
         SearchEngine::setScanHooks(NULL, NULL, NULL);
     }
 

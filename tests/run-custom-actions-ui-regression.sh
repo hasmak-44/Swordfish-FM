@@ -3,7 +3,7 @@ source "$(dirname -- "$0")/lib/runner.sh"
 icons=$(cd -- "${2:-$root/icons/default-theme}" && pwd -P)
 if (($# == 2)); then set -- "$1"; fi
 init_runner "$@"
-require_tools xdotool
+require_tools xdotool rsvg-convert
 if [[ -n ${SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS:-}${SWORDFISH_TEST_SCRIPT_SCREENSHOTS:-}${SWORDFISH_TEST_UNDO_REDO_SCREENSHOTS:-} ]]; then
     require_tools import
 fi

@@ -805,18 +805,25 @@ public:
 class ToolbarMenuAutomation : public FXObject
 {
     FXApp& app;
+    TestDeadline ready{5000};
     const char* choice;
     const char* checkedStyle;
     const char* checkedSize;
-public:
     bool done = false;
+public:
     ToolbarMenuAutomation(FXApp& application, const char* entry, const char* style, const char* size) :
         app(application), choice(entry), checkedStyle(style), checkedSize(size) {}
-    long handle(FXObject*, FXSelector, void*)
+    void choose(FXWindow* button, int x = 2, int y = 2)
+    {
+        mouseClick(button, 3, x, y);
+        app.addTimeout(this, 1, 20);
+        assert(waitFor(app, [&]() { return done; }));
+    }
+    long handle(FXObject*, FXSelector, void*) override
     {
         for (FXMenuPane* menu : widgets<FXMenuPane>(app.getRootWindow()))
         {
-            if (!menu->shown()) { continue; }
+            if (!menu->shown() || menu->getOwner() != mainWindow) { continue; }
             app.forceRefresh();
             app.refresh();
             pump(app, 50);
@@ -843,8 +850,9 @@ public:
             done = true;
             return 1;
         }
-        assert(false);
-        return 0;
+        ready.check(choice);
+        app.addTimeout(this, 1, 20);
+        return 1;
     }
 };
 
@@ -3643,7 +3651,7 @@ int main(int argc, char** argv)
         assert(resolveSystemActionIcon(&app, names[i]) == resolved[i]);
     assert(!loadCustomActionIcon(&app, "theme:not-installed-anywhere-729103", 32));
     assert(!loadCustomActionIcon(&app, "theme:../large.png", 32));
-    if (!findIconConverter().empty())
+    assert(!findIconConverter().empty());
     {
         FXIcon* image = loadCustomActionIcon(&app, "theme:swordfish-fixture-svg", 48);
         assert(image && image->getWidth() == 2 * image->getHeight());
@@ -3661,7 +3669,6 @@ int main(int argc, char** argv)
     }
     for (const char* filename : {"wide.jpg", "small.xpm", "wide.svg"})
     {
-        if (FXString(filename) == "wide.svg" && findIconConverter().empty()) { continue; }
         FXIcon* image = loadCustomActionIcon(&app, fixture + "/" + filename, 48);
         assert(image && image->getWidth() <= 48 && image->getHeight() <= 48);
         assert(image->getWidth() == 2 * image->getHeight());
@@ -4224,10 +4231,7 @@ int main(int argc, char** argv)
     assert(editorButton->getTarget() == actions && editorButton->getSelector() == CustomActionsUI::ID_EDIT);
     assert(editorButton->getX() + editorButton->getWidth() >= custom->getWidth() - 8);
     ToolbarMenuAutomation iconsOnly(app, "Icons Only", "Icons and Titles", "Small Icons (16 px)");
-    app.addTimeout(&iconsOnly, 1, 300);
-    mouseClick(editorButton, 3);
-    pump(app, 300);
-    assert(iconsOnly.done);
+    iconsOnly.choose(editorButton);
     for (FXMenuPane* menu : widgets<FXMenuPane>(app.getRootWindow())) { assert(!menu->shown()); }
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 1);
     for (FXMenuButton* button : folderButtons(custom))
@@ -4235,18 +4239,12 @@ int main(int argc, char** argv)
     // Right-clicking an action button reaches the same menu through the action menu target
     FXMenuButton* iconOnlyFolder = folderButtons(custom)[0];
     ToolbarMenuAutomation titlesOnly(app, "Titles Only", "Icons Only", "Small Icons (16 px)");
-    app.addTimeout(&titlesOnly, 1, 300);
-    mouseClick(iconOnlyFolder, 3);
-    pump(app, 300);
-    assert(titlesOnly.done);
+    titlesOnly.choose(iconOnlyFolder);
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 2);
     for (FXMenuButton* button : folderButtons(custom))
     { assert(button->getText() == "Utilities" && !button->getIcon()); }
     ToolbarMenuAutomation largeIcons(app, "Large Icons (32 px)", "Titles Only", "Small Icons (16 px)");
-    app.addTimeout(&largeIcons, 1, 300);
-    mouseClick(custom, 3, custom->getWidth() / 2, custom->getHeight() - 2);
-    pump(app, 300);
-    assert(largeIcons.done);
+    largeIcons.choose(custom, custom->getWidth() / 2, custom->getHeight() - 2);
     assert(xf_toolbariconsize(&app, "customtoolbariconsize") == 32);
     actions->handle(NULL, FXSEL(SEL_COMMAND, CustomActionsUI::ID_STYLE_BOTH), NULL);
     actions->handle(NULL, FXSEL(SEL_COMMAND, CustomActionsUI::ID_SIZE_16), NULL);
