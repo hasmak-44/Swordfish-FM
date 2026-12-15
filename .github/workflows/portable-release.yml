@@ -137,7 +137,7 @@ jobs:
             "swordfish-portable-builder:debian-buster-slim-$ARCH" \
             /bundle/AppRun --version | tee build/version.txt
           grep -Fx "swordfish version $RELEASE_VERSION" build/version.txt
-          sh tests/run-portable-deb-regression.sh build/release/swordfish-portable_*_"$ARCH".deb
+          bash tests/run-portable-deb-regression.sh build/release/swordfish-portable_*_"$ARCH".deb
 
       - name: Upload build for download from the Actions page
         uses: actions/upload-artifact@v4
