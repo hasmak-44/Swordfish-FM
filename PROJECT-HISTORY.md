@@ -6852,6 +6852,24 @@ window layouts. All passed.
   changes remain unstaged. Next: **agree the action plan with the user**;
   no fixes until then.
 
+### 3.206. Root-window editing test for retiring `swfw` (15 December 2026)
+
+- The project owner tested a fresh RC1 install on their own machine. In a
+  root window, Edit, Edit With and Open With through the system default
+  editor (FeatherPad) and Pluma saved `/etc` test file edits in place with
+  owner and mode kept. This meets the §3.155/§3.156 condition for retiring
+  `swfw`; `swfw` itself was not run and other editors were not tested.
+- FeatherPad opened a second Edit of the same file read-only. `ps` showed a
+  single root FeatherPad process, and FeatherPad's source marks a second
+  copy of an already-open file read-only, so this is the editor's own
+  behaviour, not a Swordfish defect.
+- In the root window Preferences > Programs showed "Not configured" while
+  Edit still found an editor. Recorded as a candidate Low issue pending a
+  check of root's `xdg-mime` defaults.
+- Details in [S19-root-edit-test.md](docs/audit/S19-root-edit-test.md).
+  Documentation only; code remains frozen at `69b03c20`. Retiring or fixing
+  `swfw` is a decision for the action plan.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
