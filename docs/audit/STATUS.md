@@ -5,8 +5,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Current stage**: S16 (tests), **in progress**. Started 2026-12-15
-  12:14 UTC. Resume point: start of `tests/` (inventory first). Baseline
-  `69b03c20`.
+  12:14 UTC. Resume point: runners, the small C++ tests and all Python
+  scripts reviewed (S16-001 to S16-010); next are the four large GUI tests
+  (custom-actions-ui, search-window, theme-workflow, folder-expansion),
+  then the coverage-gap analysis. Baseline `69b03c20`.
 - **Last completed stage**: S15 (vendored `st/` and `libsn/`). Both trees
   were diffed against upstream st 0.9.2 and startup-notification 0.12 and
   against later upstream history, and their callers and build integration

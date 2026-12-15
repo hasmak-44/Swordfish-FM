@@ -202,6 +202,12 @@ Probes ran on a clean `git archive 69b03c20` extraction in
   - `ulimit -c 0` in six runners only.
   - There is no `make check` or wrapper that runs the suite and reports a
     combined status; the handover lists 5 of the 15 runners.
+  - Four Python tests have no runner at all: `icon-links-regression.py`
+    is referenced only by `EXTRA_DIST` (`Makefile.am:109`), with no
+    instructions anywhere; `native-directory-helper-regression.py` needs
+    the built helper as its first argument and is documented only in
+    `PROJECT-HISTORY.md:6536`; the network diagnostic and portable
+    launcher tests are documented in `portable/README.md:522,555`.
 - **Impact**: New contributors and agents can't tell how to run the suite,
   hung GUI tests in the untimed runners block until killed, and
   interrupted runs litter the worktree.
@@ -249,3 +255,154 @@ Probes ran on a clean `git archive 69b03c20` extraction in
 - **Verification**: Code and history reading; `git grep` for `find`
   launches in `src/` at the baseline.
 - **Related**: S16-005.
+
+### S16-007 - The preview runner rebuilds in the source tree and compiles its test without the configured flags
+
+- **Severity**: Low
+- **Category**: Conflict
+- **Location**: `tests/run-preview-regression.sh:7-13`;
+  `tests/preview-regression.cpp:112,146`; `src/PreviewWorker.cpp:231-237`
+- **Evidence**: The runner changes to the source root and runs
+  `make -C src -j2 swordfish swordfish-preview` (line 8). It is the only
+  runner that builds first (good), but it always builds in the source
+  tree: it can't test an out-of-tree build, it fails in an unconfigured
+  checkout, and it rebuilds the worktree's objects as a side effect while
+  other runners may be linking them. Lines 9-13 then compile with plain
+  `g++ -std=gnu++11 -Isrc $(fox-config --cflags)` and link only
+  `src/Preview.o` and `src/AppLogger.o`: no `CXX`, no configured
+  `CXXFLAGS`/`LDFLAGS`, no build-directory include. That is why S0 could
+  not run it against the sanitizer build. The test always includes a
+  `video.avi` fixture (lines 112, 146), whose preview needs the
+  `ffmpegthumbnailer` program (`src/PreviewWorker.cpp:235`); the runner
+  doesn't check for it, so on a host without it the run fails at that
+  assert instead of skipping video.
+- **Impact**: The preview checks can't run on sanitizer, release or
+  out-of-tree builds, and running them silently rebuilds the in-tree
+  build.
+- **Suggested fix**: Take a build-directory argument like the other
+  runners, run `make` there, reuse its `CXX`, `CXXFLAGS` and `LDFLAGS`,
+  and skip the video case with a message when `ffmpegthumbnailer` is
+  missing.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading; S0 runner table ("not run: runner
+  hard-codes `g++ -std=gnu++11` with no flags").
+- **Related**: S16-002, S16-003, S16-009; S0 "S16 leads".
+
+### S16-008 - Several checks depend on timing margins or wait without a deadline
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `tests/preview-regression.cpp:149-151`;
+  `tests/search-engine-regression.cpp:107-108,246-249,264-267,333-338,371-376,389-391,401`;
+  `tests/run-search-engine-regression.sh:9`;
+  `tests/run-network-discovery-regression.sh:9`;
+  `tests/portable-profile-ui-regression.py:404,409,437,467,485,489,493,533`;
+  `src/XFileExplorer.cpp:4625`
+- **Evidence**:
+  - Fixed upper bounds on elapsed time: `Preview::request` must return in
+    under 100 ms for each of eight formats (`preview-regression.cpp:149-151`),
+    and `SearchEngine::stop()` must return in under 100 ms while a real
+    whole-`/` search is running (`search-engine-regression.cpp:389-391`).
+    Both measure wall-clock time on a possibly busy machine.
+  - Waits without a deadline: four `while (!...finished)` loops in the
+    search-engine test (lines 246, 264, 338, 376) poll forever, and its
+    runner has no `timeout`, so an engine that never finishes hangs the
+    run instead of failing.
+  - The search-engine test hard-codes `/tmp/sf-search-XXXXXX` and doesn't
+    check `mkdtemp` (line 107-108; a `NULL` result goes into a
+    `std::string`). It ignores `TMPDIR` and the runner's own `run_dir`,
+    creates more than 211,000 files there (200,003 for the result cap
+    alone) and deletes them only at the very end (line 401), so a crash
+    or kill leaves them in `/tmp`.
+  - The network-discovery runner gives the whole program 20 s
+    (`timeout 20s`); on this Codespace a passing run took
+    `real 0m13.275s`, two thirds of the limit.
+  - The portable-profile UI test proves that no "Portable settings
+    changed" dialog appears by sleeping 1.2 s and then checking (eight
+    places). The application checks every 1000 ms
+    (`src/XFileExplorer.cpp:4625`), so on a slow machine a wrong dialog
+    can appear after the check and the test still passes.
+- **Impact**: False failures under load or sanitizers, hangs with no
+  diagnostic, leftover fixture trees in `/tmp`, and false passes for the
+  absence checks.
+- **Suggested fix**: Replace upper time bounds with generous limits
+  scaled by an environment factor, add deadlines to every polling loop and
+  a `timeout` to every runner, use `$TMPDIR` with a checked `mkdtemp`,
+  and wait for an observable event (for example a test-only log line
+  after the settings check) before asserting absence.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading; network runner timed on this
+  Codespace with `time bash tests/run-network-discovery-regression.sh`.
+- **Related**: S16-005 (runner time limits).
+
+### S16-009 - Runners don't check or list the host tools the tests need
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `tests/run-*.sh`; for example
+  `tests/archive-folder-regression.cpp:626-634` (`zip`),
+  `tests/custom-actions-ui-regression.cpp:1518` (`xdotool`),
+  `tests/portable-profile-ui-regression.py:36-42,164-212` (`openbox`,
+  `xprop`, `xdotool`), `tests/run-search-window-regression.sh:54-61`
+  (`openbox`, `xprop`), `tests/run-archive-folder-regression.sh:10`
+  (`objcopy`), `tests/run-preview-regression.sh:9` (`fox-config`)
+- **Evidence**: Beyond compilers and `-dev` packages, the suite needs
+  `xvfb-run` (eight runners; the custom-actions UI runner starts `Xvfb`
+  itself and needs `xauth`, `mcookie`, `xdpyinfo` and, with
+  `SWORDFISH_TEST_WM=1`, `fluxbox`), `objcopy` (eight), `python3`,
+  `openbox`, `xprop`, `xdotool`, `zip`, `ffmpegthumbnailer` (S16-007),
+  `pkg-config` and `fox-config`, plus Docker for two runners. Only
+  `run-command-link-regression.sh:14` (the Docker image) and the
+  search-window `find` fixture (S16-006) check a prerequisite before
+  starting. Everywhere else a missing tool shows up as an `assert`
+  failure or a `set -e` exit partway through, for example
+  `assert(system("xdotool mousemove 1278 898") == 0)` or the
+  `zip -r 'created.zip'` command passed to `File::archive` in the archive
+  test. No document lists the test prerequisites; the handover and
+  `README.md` cover only build dependencies.
+- **Impact**: On a fresh machine or CI image the first missing tool
+  looks like a Swordfish regression, and each one is found only by
+  running and failing.
+- **Suggested fix**: Add a prerequisite check at the top of each runner
+  (or in the shared helper from S16-003) that names the missing tools and
+  exits with a distinct "skipped" status, and list the tools in the test
+  documentation.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading; tools found by searching the runners
+  and tests for `execlp`, `system(`, `subprocess.run` and direct
+  commands.
+- **Related**: S16-003, S16-005, S16-007.
+
+### S16-010 - The Custom Actions UI runner opens its test display on every network interface
+
+- **Severity**: Low
+- **Category**: Security
+- **Location**: `tests/run-custom-actions-ui-regression.sh:48-53,76-80`
+- **Evidence**: The runner starts
+  `Xvfb ":$display_number" ... -nolock -nolisten unix -listen tcp -auth "$run_dir/authority"`
+  and connects with `DISPLAY="localhost:$display_number"`. The display
+  number is `200 + $$ % 10000`. Started the same way (display 347, fresh
+  `mcookie` cookie), Xvfb listened on all addresses:
+  `LISTEN 0      4096         0.0.0.0:6347       0.0.0.0:*` and
+  `LISTEN 0      4096            [::]:6347          [::]:*`.
+  The cookie file is the only protection. No other runner uses TCP
+  (they use `xvfb-run`, which keeps the default Unix socket), and the
+  history doesn't say why this one does (the line dates from `64dfde39`,
+  0.0.3 beta 1). `-nolock` also skips the lock file that would report a
+  clash with another server on the same number.
+- **Impact**: While the suite runs (up to 180-240 s), any host that can
+  reach the machine can connect to the port and attempt to authenticate;
+  a leaked cookie would let it read and drive the test windows. On a
+  shared machine a display-number clash shows up as a confusing
+  `xdpyinfo` failure.
+- **Suggested fix**: Use the default Unix socket with the same `-auth`
+  file (as `xvfb-run -a` does for the other runners), connect with
+  `DISPLAY=":$display_number"`, and drop `-nolock`.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Ran Xvfb with the runner's options and listed the
+  listening sockets with `ss -ltn`; the server was stopped afterwards.
+- **Related**: S16-005, S16-009.
