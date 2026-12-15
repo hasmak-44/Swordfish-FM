@@ -521,3 +521,29 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S10-033 addresses the different freedesktop metadata-index cache.
+
+### S10-040 - A first read failure is cached as an empty icon mapping for the process
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/SystemIcons.h:31-33`; `src/SystemIcons.cpp:1029-1065`; `src/xfeutils.cpp:1393-1409,3155-3173`.
+- **Evidence**: The map-file resolver inserts its new map regardless of whether `fopen` succeeded or the read finished without error. Future lookups at the same resolved path do not reopen it or check its version.
+- **Impact**: Repairing an unreadable or incomplete mapping file in place does not restore themed icons until restart; the default artwork masks the missing mappings.
+- **Suggested fix**: Cache only a successfully read map, associate it with the file's generation and distinguish an unreadable map from an intentionally unmapped name.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: This concerns the shared legacy-to-freedesktop **mapping file**, not S10-034's named-action catalog.
+
+### S10-041 - The legacy portable-action icon encoder has no callers; the decoder still does
+
+- **Severity**: Low
+- **Category**: Orphaned
+- **Location**: `src/SystemIcons.h:59-61`; `src/SystemIcons.cpp:1189-1228`; `src/CustomActionsUI.cpp:1503-1510`.
+- **Evidence**: Whole-baseline search found `portableCustomActionIconReference` only in its declaration and definition. Legacy `portable-action:` strings are still resolved by `customActionIconPath` during migration and loading; the migration regression includes an old reference.
+- **Impact**: An obsolete writer is advertised next to a still-required reader, making removal of the wrong half of the compatibility path more likely.
+- **Suggested fix**: Remove just the unused encoder and label the decoder as legacy-compatible. Also update the header's SVG-cache advice: the actual direct-theme load at `src/xfeutils.cpp:3161` requests caching.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0 unused sections; `tests/custom-actions-ui-regression.cpp:4821`.
