@@ -7145,6 +7145,17 @@ window layouts. All passed.
   The three publication issues remain uncounted pending assessment of
   those follow-ups. WP-04 remains open; no tag or release.
 
+### 3.220. Codespace stop handoff (15 December 2026)
+
+- CI evidence was committed at `23e2e91d` and verified on
+  `origin/portable-layout`. Preserve the generated and untracked worktree
+  files listed in the [handover](docs/CODESPACE-HANDOVER.md#current-work-context).
+- The temporary test tarball, screenshots, native exports and raw logs
+  are not backed up by Git and may not survive Codespace replacement or
+  cleanup. The 17:57 test tarball predates WP-04. The CI results and
+  continuation steps are recorded in the repository; GitHub workflow
+  logs remain subject to GitHub retention.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

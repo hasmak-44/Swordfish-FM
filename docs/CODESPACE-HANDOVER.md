@@ -109,6 +109,16 @@ Both later CI runs linked from the log passed 18/18 in debug and release;
 their complete logs were checked. WP-04 still needs its outstanding fixes,
 review follow-ups and package-closure verification.
 
+At the 15 December 20:41 UTC handoff, the remaining worktree changes
+were generated `Makefile.in`, 25 `.gmo` catalogs and untracked
+`org.swordfish.root.policy` and `.in`; none were included in the audit
+commits. Preserve them on resume. The temporary builds, raw logs,
+screenshots and earlier 17:57 portable test tarball are under
+`/tmp/swf-checks.MqVkHkqT/` and are not backed up by Git; do not assume
+they survive Codespace replacement or cleanup. GitHub retains the CI
+logs for as long as its retention policy permits. The tarball predates
+the WP-04 fixes; it is not a test build of the latest checkpoint.
+
 Next: [ordinary extraction and streams](audit/FIX-LOG.md#ordinary-extraction-and-single-streams---baseline-only)
 (C-07, H-12), package identity (C-11 and M-205 coverage), legacy
 mount close (H-42). Keep external tools off the final destination
