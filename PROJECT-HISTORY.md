@@ -7007,6 +7007,25 @@ window layouts. All passed.
   source changes remain local pending cleanup and review. No package was
   closed, and no tag or release was created.
 
+### 3.211. WP-01 editor retirement checkpoint (15 December 2026)
+
+- The user authorised uninterrupted work through the agreed plan for three
+  hours from 17:27 UTC. This is not a permanent waiver of package check-ins.
+  Pushed the plan `a21cc74a` and reviewed WP-01 source `f23ca6e2` to
+  `origin/portable-layout` and verified both remote commits.
+- Retired Swordfish Write, including packaging and its unused space query.
+  M-103 required a separate correction: Undo/Redo are still file-manager
+  commands and must not be available for conflicting assignments. Review
+  also caught a bootstrap reread that undid command migration and three
+  orphaned shortcuts. Reproduced both, checked peer saves too, corrected
+  them and obtained independent follow-up review.
+- See [FIX-LOG.md](docs/audit/FIX-LOG.md) for per-issue evidence. Native
+  debug and release builds, staged installs, source distribution, focused
+  profile and GUI checks passed. Earlier overlapping whole-suite attempts
+  did not. Keep WP-01 open for both full runs while WP-02 addresses the
+  runners. WP-16 retains the key column clipping, including after widening.
+  No tag, release or broader Xfe rename.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -8,10 +8,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
-- **Approved work**: retire `swfw`, as recorded in REPORT.md section 8.
-  The retirement implementation and focused validation are complete locally;
-  the retirement source is not included in the plan checkpoint. WP-01 covers
-  22 issues and still needs final cleanup and review.
+- **WP-01**: editor retirement is pushed at `f23ca6e2`. The [fix log](FIX-LOG.md)
+  records the 22 issues, independent review corrections, baseline failures,
+  successful focused checks and outstanding whole-suite verification.
+  **WP-02** is addressing the verification blockers. No release or tag.
 - **Fix plan agreed (15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).** It
   assigns all 470 issues to 23 work packages in seven phases, and sets the
   rules every fix follows (a test that fails on the baseline and passes on the
@@ -34,7 +34,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   also confirmed that `x-terminal-emulator -e nano` opens the selected file.
 - Screenshot validation recorded supplemental finding
   [S19-FU-001](findings/S19-post-report.md): the resizable Key Bindings dialog
-  clips its shortcut column when narrowed. It is deferred with other findings;
+  clips its shortcut column when narrowed and after being widened again.
+  It is deferred with other findings;
   it is not part of the approved `swfw` retirement work or the 470 baseline
   totals.
 - S19 recorded the missing S1 review verdicts (S1-011, S1-012, S1-019, all

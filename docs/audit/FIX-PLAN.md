@@ -3,14 +3,14 @@
 **Status: agreed by the user on 15 December 2026 ("Agree as written").**
 Each package still starts only when the user says so (R10).
 Prepared after the final report ([REPORT.md](REPORT.md), baseline `69b03c20`).
-The report stays frozen; this plan and the fix log (section 9) record progress.
+The report stays frozen; this plan and the [fix log](FIX-LOG.md) record progress.
 
 ## 1. Goal
 
 Fix all 470 consolidated issues (11 Critical, 46 High, 213 Medium, 195 Low,
 5 Info), and make sure the fixes stay fixed. The `swfw` retirement is the
-first fix: it covers 22 issues by removing the audited code, leaving 448
-assigned to the other packages.
+first fix: it covers 21 issues by removing the audited code and one by
+repairing the surviving shortcut check, leaving 448 assigned to other packages.
 
 The plan answers two questions from the discussion:
 
@@ -92,19 +92,12 @@ Issues assigned to retirement:
 C-01 C-02 C-03 C-04 C-05 C-06 H-26 H-35 H-36 M-001 M-002 M-003 M-004 M-005
 M-102 M-103 M-109 M-146 M-197 L-001 L-002 L-003
 
-Status: implemented and validated in the worktree (clean build, theme
-workflow, Custom Actions UI and portable launcher tests, staged install,
-source-distribution check), uncommitted. H-35, M-102, M-103, M-109 and M-146
-were checked against the new tree and no longer apply.
-
-Steps:
-
-1. Remove `xf_getavailablespace` (`src/xfeutils.cpp`, `src/xfeutils.h`),
-   which now has no caller; this closes M-197 completely.
-2. Review the worktree once more (R6), stage only the intended files (sources,
-   tests, icons, packaging, docs), exclude Autotools, `.gmo` and policy
-   outputs (R9), and commit.
-3. Keep `S19-FU-001` (narrow Key Bindings dialog clipping) in WP-16.
+Removing the editor, including its only free-space query (M-197), does not
+by itself resolve M-103. The file manager still uses Undo and Redo; they
+must participate in both remaining shortcut sections' conflict checks.
+The [WP-01 evidence](FIX-LOG.md#wp-01---retire-swordfish-write) covers
+the retirement, the surviving bindings, saved settings and packaging.
+Keep `S19-FU-001` (Key Bindings clipping on resize) in WP-16.
 
 Still open and moved to their own packages: H-38 (WP-10), M-043 (WP-09),
 L-169 (WP-15), M-205 (WP-02).
@@ -336,6 +329,8 @@ L-171 L-172 L-173 L-174 L-182 L-183 L-184 L-193 L-195 I-5
 
 M-209 M-210 M-212 L-185 L-186 L-187 L-188 L-189 L-190 L-191 L-192 L-194 I-4
 
+Also takes `S19-FU-002` (source-built library notices in the portable bundle).
+
 ## 6. Totals
 
 | Package | Issues | C | H | M | L | I | Effort S / M / L |
@@ -410,8 +405,9 @@ package. The effort letters are the report's; no time estimates are given.
 
 | Package | Status |
 |---------|--------|
-| WP-01 | Local retirement changes passed focused checks; cleanup, review and source commit pending |
-| WP-02 to WP-23 | Not started |
+| WP-01 | Reviewed source `f23ca6e2` pushed; [focused checks passed](FIX-LOG.md); full debug and release verification pending WP-02 |
+| WP-02 | In progress: verification work needed to finish WP-01 |
+| WP-03 to WP-23 | Not started |
 
 ## 11. Decisions (15 December 2026)
 

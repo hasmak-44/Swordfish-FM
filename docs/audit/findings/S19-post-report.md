@@ -19,6 +19,11 @@ after the consolidated report and is not included in its 470-issue totals.
   columns readable.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Reproduced in Xvfb at default and narrow sizes.
+- **Verification**: Reproduced in Xvfb at default and narrow sizes. WP-01
+  captures on both dark and light hosts also show the Global tab's Registry
+  Key column taking space from Key Binding after returning from 620x460 to
+  800x600. Compare `bindings-global.png`, `bindings-global-narrow.png`
+  and `bindings-global-restored.png` in the theme dialog-layout run. Verify
+  both tabs before, during and after the resize when correcting it.
 - **Status**: Deferred to WP-16 in the [agreed fix plan](../FIX-PLAN.md).
   This finding is separate from the consolidated baseline totals.

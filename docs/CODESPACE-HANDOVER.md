@@ -92,16 +92,13 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Approved: retire `swfw` (15 December 2026).** The editor sources,
-desktop/man entries, portable launcher integration, Swordfish Write icons
-and keybindings UI have been removed locally. Saved `swfw`/`xfw` associations
-migrate to `swordfish-open`. Clean native build, focused regressions, staged
-install and source-distribution checks passed. The plan checkpoint does not
-include the retirement source changes. Check the worktree before resuming
-WP-01, especially in a new Codespace. Preserve generated Autotools and `.gmo`
-changes outside the retirement commit. The audit report still describes
-baseline `69b03c20`; supplemental finding S19-FU-001 (narrow Key Bindings
-clipping) is assigned to WP-16. See [docs/audit/STATUS.md](audit/STATUS.md).
+**WP-01 source checkpoint (15 December 2026).** `f23ca6e2` retired `swfw`,
+migrated saved editor commands on registry reads and peer updates and
+protected Undo/Redo. Pushed and verified. See the [fix log](audit/FIX-LOG.md)
+for independent review and baseline evidence. Do not close WP-01 until the
+WP-02 verification work allows complete debug and release runs. The report
+still describes `69b03c20`. S19-FU-001 (shortcut clipping) is in WP-16;
+S19-FU-002 (library notices) in WP-23.
 
 **Fix plan agreed (15 December 2026):** [docs/audit/FIX-PLAN.md](audit/FIX-PLAN.md)
 groups the 470 issues into 23 work packages and sets the test and review rules
