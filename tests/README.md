@@ -125,3 +125,10 @@ directory/FIFO collisions, link loops and a scoped file-size limit; use
 the limit in an isolated child. For removal during a scan, see the barrier
 in `search-engine-regression.cpp`. Register new checks in the default
 sequence and `Makefile.am`, and check their failure and success exit codes.
+
+The archive-folder runner uses `FailureFixtures::NoNewProcesses` to
+temporarily lower its own soft `RLIMIT_NPROC` to zero. Run it as a normal
+user: the index and extraction checks need the kernel to refuse a new
+thread. The runner restores the limit before checking recovery. Its
+link-time fixtures can also return `ARCHIVE_RETRY` between two real
+headers and remove a staged folder just before timestamp restoration.

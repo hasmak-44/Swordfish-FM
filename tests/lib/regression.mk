@@ -40,7 +40,8 @@ else
   test_objects = "$(OUT)/main.o" $(filter-out main.$(OBJEXT),$(swordfish_OBJECTS))
   test_libs = $(swordfish_LDADD) -ldl
   ifeq ($(TEST),archive-folder)
-    test_ldflags = -Wl,--wrap=fstatvfs -Wl,--wrap=archive_read_data_block
+    test_ldflags = -Wl,--wrap=fstatvfs -Wl,--wrap=archive_read_data_block \
+                   -Wl,--wrap=archive_read_next_header -Wl,--wrap=utimensat
   else ifeq ($(TEST),portable-profile)
     test_source = $(TESTS)/portable-profile-guard-regression.cpp
     test_targets += swordfish-network$(EXEEXT)

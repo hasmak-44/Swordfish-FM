@@ -7,15 +7,18 @@
 #include "OverwriteBox.h"
 #include "xfedefs.h"
 #include "File.h"
+#include "lib/FailureFixtures.h"
 #include "lib/TestDeadline.h"
 
 #include <archive.h>
 #include <archive_entry.h>
 #include <cassert>
 #include <atomic>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
+#include <fcntl.h>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -27,6 +30,9 @@
 static std::atomic<int> spaceMode{0};
 static std::atomic<int> spaceChecks{0};
 static std::atomic<int> blockMode{0};
+static std::atomic<int> retryHeader{0};
+static std::atomic<bool> readToEnd{false};
+static std::atomic<bool> removeBeforeTimestamp{false};
 static FXString openedSplitArchive;
 
 static FXbool openSplitArchive(FXWindow*, const FXString& archive)
@@ -58,6 +64,30 @@ extern "C" int __wrap_archive_read_data_block(struct archive* reader, const void
     if (result == ARCHIVE_OK && mode)
         *offset = 1LL * 1024 * 1024 * 1024 - (mode == 2 ? *size : 0);
     return result;
+}
+
+extern "C" int __real_archive_read_next_header(struct archive*, struct archive_entry**);
+extern "C" int __wrap_archive_read_next_header(struct archive* reader, struct archive_entry** entry)
+{
+    if (retryHeader > 0 && --retryHeader == 0)
+    {
+        archive_set_error(reader, EAGAIN, "Archive header not ready");
+        return ARCHIVE_RETRY;
+    }
+    int result = __real_archive_read_next_header(reader, entry);
+    if (result == ARCHIVE_EOF) readToEnd = true;
+    return result;
+}
+
+extern "C" int __real_utimensat(int, const char*, const struct timespec*, int);
+extern "C" int __wrap_utimensat(int directory, const char* name, const struct timespec* times, int flags)
+{
+    if (removeBeforeTimestamp.exchange(false))
+    {
+        assert(directory >= 0 && !strchr(name, '/'));
+        assert(unlinkat(directory, name, AT_REMOVEDIR) == 0);
+    }
+    return __real_utimensat(directory, name, times, flags);
 }
 
 // Answers message boxes shown by the archive code and remembers their text
@@ -270,6 +300,163 @@ static FXbool leftovers(const std::string& path)
     return found;
 }
 
+static void checkIndexStart(FXApp& app, const std::string& work)
+{
+    const std::string inner = work + "/inner.tar", outer = work + "/outer.tar";
+    writeArchive(inner, archive_write_set_format_pax_restricted, NULL, {fileItem("inside", "contents")});
+    writeArchive(outer, archive_write_set_format_pax_restricted, NULL, {fileItem("inner.tar", readArchiveFile(inner))});
+    struct Observer : FXObject
+    {
+        bool notified = false;
+        long handle(FXObject*, FXSelector, void*) override { notified = true; return 1; }
+    } observer;
+    for (const std::string& path : {outer, outer + "/inner.tar"})
+    {
+        observer.notified = false;
+        {
+            FailureFixtures::NoNewProcesses limit;
+            assert(ArchiveDirectory::entries(&app, path.c_str(), &observer, 1).empty());
+            assert(!ArchiveDirectory::loading(&observer));
+            assert(ArchiveDirectory::error(path.c_str()).contains(strerror(EAGAIN)));
+        }
+        TestDeadline failed(5000);
+        while (!observer.notified)
+        {
+            failed.check("archive index failure notification");
+            app.runOneEvent(false);
+            usleep(1000);
+        }
+        ArchiveDirectory::release(&observer);
+        if (path != outer)
+        {
+            const std::string cache = std::string(getenv("HOME")) + "/.cache/swordfish/archives/" + std::to_string(getpid());
+            DIR* dir = opendir(cache.c_str());
+            assert(dir);
+            while (struct dirent* entry = readdir(dir)) assert(strncmp(entry->d_name, "nested-", 7) != 0);
+            assert(closedir(dir) == 0);
+        }
+        ArchiveDirectory::refresh(path.c_str());
+        assert(row(list(app, path), path == outer ? "inner.tar" : "inside"));
+        assert(ArchiveDirectory::error(path.c_str()).empty());
+    }
+    puts("PASS: denied archive index threads notify watchers, discard nested cache files and recover on refresh");
+}
+
+static void checkExtractionStart(FXApp& app, FXWindow* owner, Answerer& answerer,
+                                 const std::string& work, const std::string& out)
+{
+    const std::string archive = work + "/worker.tar";
+    writeArchive(archive, archive_write_set_format_pax_restricted, NULL, {fileItem("worker.txt", "copied")});
+    assert(row(list(app, archive), "worker.txt"));
+    {
+        FailureFixtures::NoNewProcesses limit;
+        assert(!ArchiveDirectory::extractAll(owner, archive.c_str(), out.c_str()));
+    }
+    assert(answerer.seen.contains(strerror(EAGAIN)) && !exists(out + "/worker.txt") && !leftovers(out));
+    answerer.seen.clear();
+    assert(ArchiveDirectory::extractAll(owner, archive.c_str(), out.c_str()));
+    assert(readArchiveFile(out + "/worker.txt") == "copied" && !leftovers(out));
+    puts("PASS: denied extraction thread reports the failure, removes staging and allows another attempt");
+}
+
+static void checkArchiveRewrite(FXApp& app, FXWindow* owner, Answerer& answerer,
+                                const std::string& work, const std::string& out, bool nested = false)
+{
+    const std::string outer = work + (nested ? "/rewrite-outer.tar" : "/rewrite.tar");
+    const std::string path = nested ? outer + "/nested.tar" : outer;
+    const std::string destination = nested ? out + "/nested" : out;
+    if (nested) assert(mkdir(destination.c_str(), 0755) == 0);
+    auto rewrite = [&](const Item& item)
+    {
+        const std::string source = nested ? work + "/nested.tar" : outer;
+        writeArchive(source, archive_write_set_format_pax_restricted, NULL, {item});
+        if (nested)
+            writeArchive(outer, archive_write_set_format_pax_restricted, NULL,
+                         {fileItem("nested.tar", readArchiveFile(source))});
+    };
+    rewrite(fileItem("old.txt", "old"));
+    assert(row(list(app, path), "old.txt"));
+    FXulong bytes = 0;
+    assert(ArchiveDirectory::knownSize(path.c_str(), bytes) && bytes == 3);
+    struct stat before, after;
+    assert(stat(outer.c_str(), &before) == 0);
+    rewrite(fileItem("new.txt", "revised"));
+    struct timespec times[] = {before.st_atim, before.st_mtim};
+    TestDeadline tick(3000);
+    do
+    {
+        tick.check("distinct archive ctime");
+        assert(utimensat(AT_FDCWD, outer.c_str(), times, 0) == 0 && stat(outer.c_str(), &after) == 0);
+    } while (before.st_ctim.tv_sec == after.st_ctim.tv_sec && before.st_ctim.tv_nsec == after.st_ctim.tv_nsec);
+    assert(before.st_dev == after.st_dev && before.st_ino == after.st_ino && before.st_size == after.st_size);
+    assert(before.st_mtim.tv_sec == after.st_mtim.tv_sec && before.st_mtim.tv_nsec == after.st_mtim.tv_nsec);
+    assert(!ArchiveDirectory::extract(owner, {(path + "/old.txt").c_str()}, destination.c_str()));
+    assert(answerer.seen.contains("archive changed") && !exists(destination + "/old.txt") && !leftovers(destination));
+    answerer.seen.clear();
+    assert(!ArchiveDirectory::knownSize(path.c_str(), bytes));
+    auto rows = list(app, path);
+    assert(row(rows, "new.txt") && !row(rows, "old.txt"));
+    assert(ArchiveDirectory::knownSize(path.c_str(), bytes) && bytes == 7);
+    assert(ArchiveDirectory::extract(owner, {(path + "/new.txt").c_str()}, destination.c_str()));
+    assert(readArchiveFile(destination + "/new.txt") == "revised");
+    puts(nested ? "PASS: a rewritten outer archive invalidates the cached nested copy and totals" :
+                  "PASS: a same-inode, same-size rewrite with restored mtime invalidates member ordinals and totals");
+}
+
+static void checkPendingIndex(FXApp& app, const std::string& work)
+{
+    const std::string path = work + "/pending.tar", replacement = work + "/replacement.tar";
+    writeArchive(path, archive_write_set_format_pax_restricted, NULL, {fileItem("old", "old")});
+    writeArchive(replacement, archive_write_set_format_pax_restricted, NULL, {fileItem("new", "revised")});
+    readToEnd = false;
+    ArchiveDirectory::entries(&app, path.c_str(), &watcher, 1);
+    TestDeadline deadline(5000);
+    // Hold the GUI poll until the old archive has been read and its path replaced.
+    while (!readToEnd)
+    {
+        deadline.check("last header before archive replacement");
+        usleep(1000);
+    }
+    assert(rename(replacement.c_str(), path.c_str()) == 0);
+    FXulong bytes = 0;
+    assert(list(app, path).empty() && !ArchiveDirectory::knownSize(path.c_str(), bytes));
+    assert(ArchiveDirectory::error(path.c_str()).contains("archive changed"));
+    ArchiveDirectory::refresh(path.c_str());
+    assert(row(list(app, path), "new") && ArchiveDirectory::knownSize(path.c_str(), bytes) && bytes == 7);
+    puts("PASS: an index awaiting GUI publication cannot claim a replacement archive's size or members");
+}
+
+static void checkHeaderRetry(FXApp& app, const std::string& work)
+{
+    const std::string path = work + "/retry.tar";
+    writeArchive(path, archive_write_set_format_pax_restricted, NULL, {fileItem("one", "1"), fileItem("two", "2")});
+    retryHeader = 2;
+    auto rows = list(app, path);
+    FXulong bytes = 0;
+    assert(retryHeader == 0 && rows.empty() && !ArchiveDirectory::knownSize(path.c_str(), bytes));
+    assert(ArchiveDirectory::error(path.c_str()).contains("Archive header not ready"));
+    ArchiveDirectory::refresh(path.c_str());
+    rows = list(app, path);
+    assert(row(rows, "one") && row(rows, "two") && ArchiveDirectory::error(path.c_str()).empty());
+    puts("PASS: a retry at the second archive header rejects the partial index and refresh reads both members");
+}
+
+static void checkDirectoryTimestamp(FXWindow* owner, Answerer& answerer, const std::string& work, const std::string& out)
+{
+    const std::string path = work + "/dates.tar";
+    writeArchive(path, archive_write_set_format_pax_restricted, NULL,
+                 {folderItem("dated"), fileItem("other", "complete")});
+    removeBeforeTimestamp = true;
+    assert(!ArchiveDirectory::extractAll(owner, path.c_str(), out.c_str()));
+    assert(!removeBeforeTimestamp && answerer.seen.contains("dated:") && answerer.seen.contains(strerror(ENOENT)));
+    assert(!exists(out + "/dated") && !leftovers(out));
+    answerer.seen.clear();
+    assert(ArchiveDirectory::extract(owner, {(path + "/dated").c_str()}, out.c_str()));
+    struct stat info;
+    assert(stat((out + "/dated").c_str(), &info) == 0 && info.st_mtime == 1700000000 && answerer.seen.empty());
+    puts("PASS: a directory lost during date restoration is reported by its final name; normal dates survive");
+}
+
 int main(int argc, char* argv[])
 {
     umask(022);
@@ -298,6 +485,14 @@ int main(int argc, char* argv[])
     assert(ArchiveDirectory::extract(&owner, {(unopened + "/dropped.txt").c_str()}, out.c_str()));
     assert(readArchiveFile(out + "/dropped.txt") == "drop from another window");
     printf("PASS: a receiving window can extract a dropped member before listing any archive\n");
+
+    checkIndexStart(app, work);
+    checkExtractionStart(app, &owner, answerer, work, out);
+    checkArchiveRewrite(app, &owner, answerer, work, out);
+    checkArchiveRewrite(app, &owner, answerer, work, out, true);
+    checkPendingIndex(app, work);
+    checkHeaderRetry(app, work);
+    checkDirectoryTimestamp(&owner, answerer, work, out);
 
     const std::string sfxPayload = work + "/sfx-payload.zip";
     const std::string sfx = work + "/setup.exe";
@@ -364,6 +559,8 @@ int main(int argc, char* argv[])
     assert(rename(tar.c_str(), movedTar.c_str()) == 0);
     assert(!ArchiveDirectory::exists((tar + "/docs").c_str()));
     assert(rename(movedTar.c_str(), tar.c_str()) == 0);
+    ArchiveDirectory::refresh(tar.c_str());
+    docs = list(app, tar + "/docs");
     assert(docs.size() == 5);
     assert(row(docs, "readme.txt")->info.st_size == 5);
     assert(row(docs, "hard")->info.st_size == 5);

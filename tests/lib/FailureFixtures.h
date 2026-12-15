@@ -9,6 +9,23 @@
 
 namespace FailureFixtures
 {
+// On Linux this also denies new threads. Lower only this unprivileged process's soft limit.
+class NoNewProcesses
+{
+    struct rlimit previous;
+public:
+    NoNewProcesses()
+    {
+        assert(geteuid() != 0 && getrlimit(RLIMIT_NPROC, &previous) == 0);
+        struct rlimit limit = {0, previous.rlim_max};
+        assert(setrlimit(RLIMIT_NPROC, &limit) == 0);
+    }
+
+    ~NoNewProcesses() { assert(setrlimit(RLIMIT_NPROC, &previous) == 0); }
+    NoNewProcesses(const NoNewProcesses&) = delete;
+    NoNewProcesses& operator=(const NoNewProcesses&) = delete;
+};
+
 // Use in an isolated test process. A write past the limit must return EFBIG,
 // not terminate the process before the caller can check the original file.
 class FileSizeLimit

@@ -25,6 +25,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -153,7 +154,21 @@ ArchiveDirectory::ExternalArchiveOpener externalArchiveOpener = NULL;
 FXbool sameStamp(const struct stat& a, const struct stat& b)
 {
     return a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_size == b.st_size &&
-           a.st_mtim.tv_sec == b.st_mtim.tv_sec && a.st_mtim.tv_nsec == b.st_mtim.tv_nsec;
+           a.st_mtim.tv_sec == b.st_mtim.tv_sec && a.st_mtim.tv_nsec == b.st_mtim.tv_nsec &&
+           a.st_ctim.tv_sec == b.st_ctim.tv_sec && a.st_ctim.tv_nsec == b.st_ctim.tv_nsec;
+}
+
+FXbool currentStamp(const Archive& archive)
+{
+    struct stat now;
+    return stat(archive.source.c_str(), &now) == 0 && sameStamp(now, archive.stamp);
+}
+
+const Archive& outermost(const Archive& archive)
+{
+    const Archive* top = &archive;
+    while (!top->parent.empty()) top = &archives.at(top->parent);
+    return *top;
 }
 
 std::string archivePath(const FXString& path)
@@ -563,7 +578,14 @@ void buildIndex(Job& job)
                 job.unsupportedEncryption = true;
                 break;
             }
-    if (result == ARCHIVE_FATAL || result == ARCHIVE_FAILED)
+    if (result == ARCHIVE_RETRY)
+    {
+        // A transient header failure is not an end-of-archive or a salvageable damaged archive.
+        job.index.members.clear();
+        const char* message = archive_error_string(reader);
+        job.diagnostic = message && *message ? message : _("Can't read the next archive entry. Refresh and try again.");
+    }
+    else if (result == ARCHIVE_FATAL || result == ARCHIVE_FAILED)
     {
         const char* message = archive_error_string(reader);
         job.diagnostic = message ? message : _("The archive is damaged.");
@@ -799,7 +821,7 @@ void forget(Archive& archive)
 }
 
 // Drops an archive and every archive nested in it
-void drop(const std::string& root)
+void drop(std::string root)
 {
     for (auto it = archives.begin(); it != archives.end();)
     {
@@ -823,6 +845,22 @@ FXbool failJob(Archive& archive, const std::string& diagnostic)
     failedEarly.push_back(archive.root);
     queue.arm();
     return false;
+}
+
+template<typename T>
+FXString startWorker(void (*run)(std::shared_ptr<T>), const std::shared_ptr<T>& job)
+{
+    std::thread worker;
+    try
+    {
+        worker = std::thread(run, job);
+    }
+    catch (const std::system_error& error)
+    {
+        return FXString(_("Can't start archive worker: ")) + error.what();
+    }
+    worker.detach();
+    return FXString::null;
 }
 
 FXbool startJob(Archive& archive)
@@ -861,11 +899,25 @@ FXbool startJob(Archive& archive)
     }
     job->source = archive.source;
     job->name = archive.root;
+    FXString error = startWorker(runJob, job);
+    if (!error.empty())
+    {
+        if (archive.owned)
+        {
+            if (unlink(archive.source.c_str()) != 0 && errno != ENOENT)
+                error += FXString("\n") + archive.source.c_str() + ": " + strerror(errno);
+            else
+            {
+                archive.owned = false;
+                archive.source.clear();
+            }
+        }
+        return failJob(archive, error.text());
+    }
     archive.job = job;
     archive.state = Archive::LOADING;
     archive.diagnostic.clear();
     appLog(APP_LOG_FILE_OPERATIONS, "archive-index-started", archive.root.c_str());
-    std::thread(runJob, job).detach();
     queue.arm();
     return true;
 }
@@ -909,7 +961,7 @@ FXbool findTop(const std::string& path, std::string& root)
 }
 
 // Deepest archive that holds path, and path relative to it. Nested archives are created as they are reached.
-Archive* resolve(const std::string& path, std::string& rel, FXbool start)
+Archive* resolve(const std::string& path, std::string& rel, FXbool startIfIdle)
 {
     std::string root;
     if (!findTop(path, root)) return NULL;
@@ -925,7 +977,7 @@ Archive* resolve(const std::string& path, std::string& rel, FXbool start)
         archive->used = FXThread::time();
         if (archive->state != Archive::READY)
         {
-            if (start && archive->state == Archive::IDLE) startJob(*archive);
+            if (startIfIdle && archive->state == Archive::IDLE) startJob(*archive);
             return archive;
         }
         if (rel.empty() || archive->index.dirs.count(rel)) return archive;
@@ -1010,26 +1062,32 @@ long ArchiveQueue::onPoll(FXObject*, FXSelector, void*)
         }
         std::shared_ptr<Job> job = archive.job;
         archive.job.reset();
-        if (job->index.members.empty() && !job->diagnostic.empty())
+        const Archive& top = outermost(archive);
+        FXString failure;
+        if (job->index.members.empty()) failure = job->diagnostic;
+        if (failure.empty() && !currentStamp(top))
+            failure = _("The archive changed since it was opened. Refresh the folder and try again.");
+        if (failure.empty() && archive.owned && stat(archive.source.c_str(), &archive.stamp) != 0)
+            failure = strerror(errno);
+        if (!failure.empty())
         {
             archive.state = Archive::FAILED;
-            archive.diagnostic = job->diagnostic;
+            archive.diagnostic = failure;
             archive.unsupportedEncryption = job->unsupportedEncryption;
-            appLog(APP_LOG_ERRORS, "archive-index-failed", FXString(archive.root.c_str()) + ": " + job->diagnostic);
+            appLog(APP_LOG_ERRORS, "archive-index-failed", FXString(archive.root.c_str()) + ": " + failure);
         }
         else
         {
             archive.state = Archive::READY;
             archive.unsupportedEncryption = job->unsupportedEncryption;
             archive.index = std::move(job->index);
-            if (!archive.parent.empty()) stat(archive.source.c_str(), &archive.stamp);
-            std::string top;
             KnownSize known;
+            known.stamp = top.stamp;
             known.size = 0;
             for (const auto& member : archive.index.members)
                 if (S_ISREG(member.second.mode) && member.second.hardlink.empty() && member.second.size > 0)
                     known.size += member.second.size;
-            if (findTop(archive.root, top) && stat(top.c_str(), &known.stamp) == 0) knownSizes[archive.root] = known;
+            knownSizes[archive.root] = known;
             appLog(APP_LOG_FILE_OPERATIONS, "archive-index-completed",
                    FXString(archive.root.c_str()) + " entries=" + FXStringVal((FXlong)archive.index.members.size()));
         }
@@ -1254,7 +1312,8 @@ void runExtraction(std::shared_ptr<Extraction> job)
             times[0].tv_nsec = times[1].tv_nsec = 0;
             if (fchmodat(staging, it->first.c_str(), safeMode(it->second.mode, x.mask) | S_IRWXU, 0) != 0)
                 x.fail(it->first, strerror(errno));
-            utimensat(staging, it->first.c_str(), times, AT_SYMLINK_NOFOLLOW);
+            if (utimensat(staging, it->first.c_str(), times, AT_SYMLINK_NOFOLLOW) != 0)
+                x.fail(it->first, strerror(errno));
         }
         int destination = open(x.destination.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
         if (destination < 0) x.fail(x.destination, strerror(errno));
@@ -1488,10 +1547,10 @@ FXbool ArchiveProgress::begin()
         }
         members.push_back(name);
     }
-    struct stat now;
-    if (stat(archive->source.c_str(), &now) != 0 || !sameStamp(now, archive->stamp))
+    const Archive& outer = outermost(*archive);
+    if (!currentStamp(outer) || (archive->owned && !currentStamp(*archive)))
     {
-        drop(archive->root);
+        drop(outer.root);
         message = _("The archive changed since it was opened. Refresh the folder and try again.");
         stop(FAILED);
         return false;
@@ -1601,7 +1660,15 @@ FXbool ArchiveProgress::begin()
     }
     x.staging = buffer.data();
     statusLabel->setValue(_("Copying from archive..."));
-    std::thread(runExtraction, job).detach();
+    message = startWorker(runExtraction, job);
+    if (!message.empty())
+    {
+        if (rmdir(x.staging.c_str()) != 0)
+            message += FXString("\n") + x.staging.c_str() + ": " + strerror(errno);
+        job.reset();
+        stop(FAILED);
+        return false;
+    }
     return true;
 }
 
@@ -2123,11 +2190,15 @@ void ArchiveDirectory::refresh(const FXString& path)
     if (!findTop(archivePath(path), root)) return;
     auto found = archives.find(root);
     if (found == archives.end() || found->second.state == Archive::LOADING) return;
-    struct stat now;
-    // Archives are read-only here, so only a changed file needs reading again
-    if (found->second.state == Archive::FAILED || stat(root.c_str(), &now) != 0 ||
-        !sameStamp(now, found->second.stamp))
+    if (found->second.state == Archive::FAILED || !currentStamp(found->second))
+    {
         drop(root);
+        return;
+    }
+    // A nested worker can fail without changing the outer file.
+    std::string rel;
+    Archive* nested = resolve(archivePath(path), rel, false);
+    if (nested && nested->state == Archive::FAILED) drop(nested->root);
 }
 
 void ArchiveDirectory::release(FXObject* object, const FXString& subtree)
