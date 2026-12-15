@@ -625,3 +625,16 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `trackBackgroundOrigin` has one production caller, the packer paint override.
+
+### S10-048 - Three widget classes advertise an image policy identical to having no policy
+
+- **Severity**: Low
+- **Category**: Prune
+- **Location**: `src/BackgroundImage.h:30-36,51-59`; `src/DirList.h:135`; `src/Places.h:54`; `src/BackgroundImage.cpp:474-480`; `src/ThemeEditor.cpp:1399-1401`.
+- **Evidence**: The default `BackgroundImageOwner` answer is always true. `ThemeToolBar`, `DirList` and `SidebarTree` inherit it unchanged. Both whole-tree consumers only test for a veto: a window with no such base has exactly the same outcome. `FilePanel` and `TabButtons`, by contrast, implement real exclusions.
+- **Impact**: These three classes and their shared companion build carry an additional polymorphic base without changing live painting or preview policy.
+- **Suggested fix**: Keep the veto interface on widgets that implement a policy; drop redundant bases if layout/ABI permits. Keep `ThemeToolBar`'s paint override, not just its former marker role.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/FilePanel.h:551-554`, `src/TabButtons.cpp:622-628`. `BackgroundImage::composite` is **not** an orphan (`src/ThemeEditor.cpp:633`); the sole production `BackgroundImage::preview` size is 64.
