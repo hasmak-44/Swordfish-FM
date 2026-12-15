@@ -4,8 +4,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Next stage**: S11 (dialogs), not started. Begin a fresh session at
+- **Current stage**: S11 (dialogs), **in progress**. Session started
+  2026-12-15 09:57 UTC (2-core Codespace). Next file to read:
   `src/FileDialog.cpp:1` against `69b03c20`; follow the [protocol](README.md).
+  Findings go in [S11-dialogs.md](findings/S11-dialogs.md).
 - **Last completed stage**: S10 (theming). All 13 scoped files (10,785
   lines) reviewed; the effect implementation was also traced in `IconList.cpp`.
   [S10-theming.md](findings/S10-theming.md) records 51 findings:
