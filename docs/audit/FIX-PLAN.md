@@ -407,7 +407,7 @@ package. The effort letters are the report's; no time estimates are given.
 |---------|--------|
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
-| WP-04 | In progress: [archive workers and indexes](FIX-LOG.md#archive-workers-and-indexes) reviewed at `86749ba0` (5 of 13). Package checks pending |
+| WP-04 | In progress: [workers and indexes](FIX-LOG.md#archive-workers-and-indexes) `86749ba0`, [format selection](FIX-LOG.md#add-to-archive-format-selection) `0f469de8` (6 of 13). [Publication](FIX-LOG.md#archive-publication-and-edit-a-copy) `10d59468` awaits sign-off. Package checks pending |
 | WP-03, WP-05 to WP-23 | Not started; WP-03 follows WP-04 |
 
 ## 11. Decisions (15 December 2026)

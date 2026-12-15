@@ -9,9 +9,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
 - **WP-04 in progress** (15 December 2026): [five archive worker and
-  index fixes](FIX-LOG.md#archive-workers-and-indexes) reviewed, tested
-  in debug and release and pushed at `86749ba0`. **39 of 470 addressed;
-  431 remain**, including M-205. WP-04 is not closed.
+  index fixes](FIX-LOG.md#archive-workers-and-indexes) at `86749ba0`
+  and [format selection](FIX-LOG.md#add-to-archive-format-selection) at
+  `0f469de8` reviewed and tested in debug and release. **40 of 470
+  addressed; 430 remain**, including M-205 and three
+  [publication fixes](FIX-LOG.md#archive-publication-and-edit-a-copy)
+  at `10d59468` pending independent sign-off. WP-04 is not closed.
 - **WP-01 closed, WP-02 foundation complete** (15 December 2026):
   21 editor issues retired and M-103 fixed at `f23ca6e2`; 12 verification
   issues addressed through `f229a7cc`. Independent reviews passed after

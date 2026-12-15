@@ -98,12 +98,21 @@ an untracked build artifact unless the user asks to store it elsewhere.
 ## Current work context
 
 **WP-04 in progress (15 December 2026).** `86749ba0` is the reviewed
-[archive worker and index checkpoint](audit/FIX-LOG.md#archive-workers-and-indexes).
-Five of 13 addressed. Continue with publication, cancellation and Edit
-a Copy (H-17, M-013, M-015), ordinary extraction and streams (C-07,
-H-12, M-159), package identity (C-11 and M-205 coverage), and legacy
-mount close (H-42). Do not run a real package removal. Rebuild clean
-native objects after header edits. Run both full suites before closure.
+[archive worker and index checkpoint](audit/FIX-LOG.md#archive-workers-and-indexes)
+(18/18 on both CI builds). `10d59468` is the
+[publication and Edit a Copy checkpoint](audit/FIX-LOG.md#archive-publication-and-edit-a-copy).
+Confirm independent code and screenshot sign-off for H-17, M-013,
+M-015 before counting them. `0f469de8` is the reviewed
+[format selection checkpoint](audit/FIX-LOG.md#add-to-archive-format-selection).
+Inspect both later CI runs linked from the log. Do not transfer the
+earlier CI result to later commits.
+
+Next: [ordinary extraction and streams](audit/FIX-LOG.md#ordinary-extraction-and-single-streams---baseline-only)
+(C-07, H-12), package identity (C-11 and M-205 coverage), legacy
+mount close (H-42). Keep external tools off the final destination
+until conflict decisions have been made. Preserve progress and panel
+refresh. Do not run a real package removal. Rebuild clean native
+objects after header edits. Run both full suites before closure.
 
 **Phase 0 check-in (15 December 2026).** WP-01 closed: `f23ca6e2` retired
 `swfw`, migrated saved editor commands on registry reads and peer updates

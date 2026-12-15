@@ -451,6 +451,144 @@ regressions and both screenshot sheets without blocking findings.
   rewrite, normal and long folder errors, each at default width and both
   scroll ends at 80% width on light and dark hosts. The dialog palette is
   intentionally fixed. Text was reachable and OK stayed visible.
+- [Hosted matrix at 86749ba0](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49635665522):
+  debug and release each passed all 18 groups at scale 1. Checked the
+  complete job logs: the same 25 archive outcomes as locally, 13 guarded
+  test compiles, all ten GUI invocations, no warnings. Longest measured
+  folder events: 28/36 ms respectively (limit 150 ms). Only the attended
+  root check and optional Debian install fixture were unavailable. This
+  run predates the later archive changes.
+
+### Archive publication and Edit a Copy
+
+Source `10d59468` pushed and verified on `origin/portable-layout`.
+The source, test and manual paths match review tree `7805fbfa`; its
+base did not yet include the worker evidence in `7a02f6d3`. **Awaiting
+independent sign-off; not counted as addressed.**
+
+| ID | Package | Class | Check | Baseline | Checkpoint | Commit | Independent review |
+|----|---------|-------|-------|----------|------------|--------|--------------------|
+| H-17 | WP-04 | T | checkPublicationFallback | Competing file overwritten | Original retained, incoming bytes in numbered copy | 10d59468 | Pending |
+| M-013 | WP-04 | T | checkPublicationCancel, checkPartialArchiveRefresh | Later file published or question after Cancel | Stops, reports remaining output and refreshes both routes | 10d59468 | Pending |
+| M-015 | WP-04 | T | checkConflictResult, checkEditArchiveCopy | Cancel, Skip and Rename opened existing file | No incorrect launches; Rename opens numbered file | 10d59468 | Pending |
+
+- H-17: forced unsupported exclusive rename and created `race.txt`
+  immediately before the final operation. On `69b03c20` the competing
+  `mine` was overwritten with `incoming`. The new fallback uses a link
+  that cannot replace an existing file. Rename now retains `mine` and
+  writes `incoming` to `race (1).txt`. Checked `EINVAL`, `ENOSYS` and
+  `EOPNOTSUPP`, symlinks, failed hard links, refusal to publish a new
+  folder without exclusive rename, and merging into an existing folder.
+- M-013: in [the archive runner](../../tests/archive-folder-regression.cpp)
+  held the worker just after `b` was published with `a` already in the
+  conflict queue. Both member copy and Extract as Archive still wrote
+  `c` on the baseline. A separate Cancel after worker exit but before
+  the GUI poll still showed the overwrite question. Now `a` stays
+  `mine`, `b` contains `published`, no `c` or further question appears,
+  and the notice identifies the destination. Removing write permission
+  exposed a missing cleanup diagnostic even in the first correction.
+  Both the partial-copy notice and the remaining temporary folder are
+  now reported. Successful cleanup leaves no staging folder.
+- Cancelled at a **conflict** as well as during publication. With
+  periodic refresh disabled, the second pane showed the completed
+  item after both `xf_startTransfer` and `onCmdExtractAsArchive`.
+  The test removes only display-inserted newlines before checking
+  the full path: the 96-character wrap split the last component in
+  one debug fixture. Checking just the last component would miss a
+  wrong folder.
+- M-015: Skip, Cancel and a real permission-denied replacement returned
+  success on the baseline. The [search action tests](../../tests/search-window-regression.cpp)
+  used a ZIP, the real Save a Copy to Edit chooser, overwrite dialog and
+  a recording editor. Previously Cancel, Skip and Rename all opened the
+  original containing `mine`. Now Cancel and Skip have no synchronous
+  edit event or editor argument. Rename opens `edit copy 68 (1).txt`;
+  Replace and a new save use the chosen name. Each positive check
+  compares the full NUL-terminated argument and `archive content` bytes.
+  `extract` and `extractAll` share final conflict handling. `fmove`'s
+  ordinary Skip convention remains unchanged; a skipped item does not
+  supply a saved path.
+- Cleaned and rebuilt both native object sets after the two header
+  changes. Serial debug and release checks at scale 1: archive-folder
+  31, search-window `SEARCH_ACTIONS_ONLY` 22 and file-copy 8 matching
+  PASS markers per configuration. All six commands exited 0, with
+  assertions enabled, no warnings or skips. This is focused evidence,
+  not a package-wide pass.
+- Inspected 126 Xvfb captures (21 states, default and both narrow
+  scroll ends, light and dark hosts). Checked progress, Cancelling,
+  conflict choices, partial output, cleanup denial, failed replacement
+  and unsupported publication. The byte bar measures staging and can
+  reach 100% before the last conflict is settled.
+- [Hosted run at 10d59468](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49638581958)
+  started; verify its complete logs separately.
+
+### Add to Archive format selection
+
+Source `0f469de8` pushed and verified on `origin/portable-layout`.
+Independent review passed the code, tests and screenshots after seeing
+the light file-manager window behind the fixed-colour dialog.
+
+| ID | Package | Class | Check | Baseline | Checkpoint | Commit | Independent review |
+|----|---------|-------|-------|----------|------------|--------|--------------------|
+| M-159 | WP-04 | T | checkArchiveFormats | Four damaged paths including two truncated to docu | Complete suffix replaced once; same format preserves name | 0f469de8 | All 12 formats; screenshot hold cleared |
+
+- M-159: [checkArchiveFormats](../../tests/theme-workflow-regression.cpp)
+  drives the real options and verifies the path and selected item. On
+  `69b03c20`, reselecting bz2 and zst each changed `document` plus the
+  suffix to `docu`; tar.xz to tar.zst produced `document.tar.tar.zst`,
+  and 7z to rar gave `a.7z.rar`. The fixed outputs are `document.bz2`,
+  `document.zst`, `document.tar.zst` and `a.rar`. The first correction
+  failed on the multi-selection suggestion `folder/.tar.gz`, giving
+  `folder/.tar.zip`. Matching a complete suffix even without a stem
+  fixes this case and the next change from `folder/.zip` to `folder/.tar`.
+- File panel, search results, tree and right-drag creation share
+  [the dialog](../../src/ArchInputDialog.cpp). Commands and menu
+  updates use the same compound-first match. Re-selecting a format
+  preserves case and short aliases. Tested unknown suffixes, dotted
+  folders, hidden names and a long path. No changes to execution:
+  H-12, L-036 (backend differences) and L-109 (unavailable compress
+  choices) are separate.
+- The first screenshot set exposed an almost invisible selected
+  format on light hosts. Added the contrast check before changing
+  the palette traversal; the frozen and suffix-only builds both
+  failed at 1.32:1. See S19-FU-005 below.
+- Ran `SWORDFISH_TEST_DIALOG_LAYOUT_ONLY=1` with the theme-workflow
+  runner, a `SWORDFISH_THEME_SCREENSHOTS` directory and
+  `SWORDFISH_TEST_DIALOG_HOST_THEME` set to light (debug) and dark
+  (release). Six PASS markers, exit 0
+  each, scale 1, assertions enabled. Inspected 54 captures: twelve
+  formats at 428x180 and 360x230, long path scrolled right, popup and
+  full 1380x880 host in each palette. The 52 dialog and popup renders
+  were pixel-identical to the independently reviewed set. The additional
+  host captures establish the distinct backgrounds behind the dialog.
+  [Hosted run at 0f469de8](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49639188815)
+  started; not yet counted as a pass.
+
+### Ordinary extraction and single streams - baseline only
+
+**C-07 and H-12 remain open.** These use external programs, not the
+in-process archive-folder publication above. Sixteen isolated FOX controls
+on `69b03c20` failed at their intended postconditions (exit 134 each):
+
+- Created `test archive.zip` containing `archive-content.txt` with
+  `archive content`, and pre-filled the destination with `mine`.
+  Extract to a chosen folder, Extract Here, Extract to Folder (existing
+  directory) and the drop handler each showed **zero** conflict
+  questions and replaced `mine` with the archived bytes. Checked both
+  the ZIP and the actual destination bytes. The drop check sent the
+  real panel command, not pointer events.
+- Ran four cases each with gzip, bzip2 and xz. Add to Archive with
+  one and two selected files and a differently named output in a second
+  folder removed the source file(s), left a separate compressed stream
+  beside each original and did not create the requested output.
+  Decompressed the siblings and checked their bytes. Extract to a
+  chosen folder and Extract Here both removed the input `source.txt.gz`,
+  `source.txt.bz2` or `source.txt.xz`; the former wrote `source.txt`
+  beside the archive, not in the chosen folder. No error messages.
+  No inference about zstd or legacy compress.
+- Excluded the first ZIP attempts: a tab in `needle<TAB>archive.zip`
+  caused the ordinary list to report the path as `needle` before the
+  command ran. Confirmed separately against the disk name (H-09).
+  The corrected fixture retained spaces and `%` in the paths.
 
 ## Supplemental observations (outside the 470)
 
@@ -469,3 +607,12 @@ regressions and both screenshot sheets without blocking findings.
   hiding `FXTopWindow::save(FXStream&) const`. The application does not
   normally include the headers in this order. Review the private method
   name with the theme writer, not by disabling compiler diagnostics.
+- **S19-FU-005, WP-04, resolved in `0f469de8`**: selecting an archive
+  format copied the host-coloured option text into a dark dialog.
+  `xf_dialogcolors` now includes the option popup and applies the
+  selection colours to its entries.
+  `FXOptionMenu::onPaint` in [moderncontrols.cpp](../../src/moderncontrols.cpp)
+  paints the button gradient from `baseColor`. The corrected text
+  contrast against that base is 12.60:1; popup highlight 6.26:1.
+  The regression checks a minimum 4.5:1 for the selector and both
+  normal and highlighted option text.

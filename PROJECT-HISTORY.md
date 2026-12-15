@@ -7089,6 +7089,38 @@ window layouts. All passed.
   WP-04 is still open. Publication and editor conflict handling are the
   next checkpoint. No tag or release.
 
+### 3.216. Archive publication and editor conflict checkpoint (15 December 2026)
+
+- Pushed the worker evidence `7a02f6d3`. The hosted matrix on
+  `86749ba0` passed all 18 groups in debug and release, with 28/36 ms
+  peak folder dispatches and matching archive markers. This result is
+  for the worker checkpoint only.
+- Pushed `10d59468` and verified the exact remote hash. The in-process
+  archive paths protect a competing destination, stop after cancellation,
+  report partial output and cleanup failures, and pass only a successfully
+  saved copy to the editor. [Evidence](docs/audit/FIX-LOG.md#archive-publication-and-edit-a-copy):
+  archive, search actions and file-copy runners passed in both builds.
+  [CI](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49638581958)
+  started. No package closure, tag or release.
+- [Separate baseline controls](docs/audit/FIX-LOG.md#ordinary-extraction-and-single-streams---baseline-only)
+  confirmed silent ZIP replacement in four ordinary extract handlers,
+  and source removal and wrong output paths with gzip, bzip2 and xz. These workflows
+  are **not** covered by the archive-folder corrections. C-07 and H-12
+  remain open, as do C-11 and H-42.
+
+### 3.217. Archive format selection and contrast (15 December 2026)
+
+- Pushed and verified `0f469de8` on `origin/portable-layout`. A shared
+  longest-suffix rule preserves basenames and aliases. Tests caught a
+  broken multi-file suggestion in the first correction and unreadable
+  selector text on light hosts. The popup now follows the dialog palette.
+- [M-159 and S19-FU-005 evidence](docs/audit/FIX-LOG.md#add-to-archive-format-selection):
+  debug and release dialog checks passed. Independent code and UI
+  review passed after adding full host-window screenshots. The
+  [new matrix](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49639188815)
+  is not yet verified. Six WP-04 issues counted; three more at `10d59468`
+  await independent sign-off. No tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
