@@ -25,6 +25,27 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
   - `CustomActionsUI.cpp:1566` (raw-pointer resources without a copy
     constructor): the class is only created with `new`
     (`XFileExplorer.cpp:2411`) and deleted (`:4316`), and never copied.
+  - `automount/xfe-automount.cpp:498` (an inner `int ret` shadowing the
+    outer one): it is used only inside its block, so this is harmless.
+- Read in full: `automount/` (`Makefile.am`, `swf-automount.1`,
+  `xfe-automount.cpp`), `portable/AppRun`, `build-portable.sh`,
+  `build-portable-in-container`, `Dockerfile`,
+  `network-discovery-diagnostic.py` and
+  `.github/workflows/portable-release.yml`. Read the key sections of
+  `portable/README.md`, plus `startAutomounter`
+  (`XFileExplorer.cpp:4152-4214`) and the Preferences automount writes.
+  Launch-site problems (`pgrep`/`killall`) are already covered in S5.
+- Probes: ASan on the extracted automount `xf_strlcpy`; the `sh` error text
+  for a missing command; a dummy-bundle copy of the baseline `AppRun` with
+  stub `swordfish` and `gdk-pixbuf-query-loaders`; and a direct call of the
+  frozen diagnostic's `wsd_metadata` (no network traffic). Results are
+  quoted in S14-022, S14-023 and S14-026 to S14-028.
+- Verified as sound: AppRun preserves existing `SWORDFISH_HOST_*` values,
+  including empty ones, on nested launches. The diagnostic rejects DTDs,
+  limits metadata to 1 MiB, accepts only same-host metadata URLs and
+  refuses to run inside the portable environment. The workflow verifies
+  the bonus-theme download by SHA-256, and it never packages
+  `portable-data`. `linuxdeploy` is pinned by checksum per architecture.
 
 ## Findings
 
@@ -420,4 +441,249 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
 - **Effort**: S
 - **Confidence**: High
 - **Verification**: Code reading.
+- **Related**: none
+
+### S14-020 - The automounter mounts any newly added filesystem, removable or not
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `automount/xfe-automount.cpp:315-332` (`on_object_added`,
+  `on_interface_added`), `:589-591`; compare `:350`
+- **Evidence**: At startup, `mount_unmounted_filesystems` mounts only
+  filesystems that are unmounted and pass the `lsblk` RM/HOTPLUG test
+  (`result.mountable`). The event handlers call
+  `mount_and_add_filesystem` for every block object that has a
+  filesystem, without checking `mountable` or the existing mount points.
+  `interface-added` sends **every** interface addition on any block object
+  through the same path. Neither path consults the UDisks
+  `HintAuto`/`HintIgnore` hints that desktops use to decide what to
+  automount.
+- **Impact**: Internal partitions that gain a filesystem (formatting, a
+  LUKS unlock, a loop device or `partprobe`) are mounted whenever polkit
+  allows it without interaction. Already-mounted filesystems get repeated
+  mount calls that only log errors. The man page promises removable media
+  only.
+- **Suggested fix**: Apply the same checks in the event path as at
+  startup (removable, not mounted, `HintAuto` set and `HintIgnore` unset),
+  and ignore `interface-added` unless the added interface is
+  `Filesystem`.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading; UDisks is not available in the
+  Codespace.
+- **Related**: `automount/swf-automount.1` DESCRIPTION.
+
+### S14-021 - In the portable bundle the automounter runs host tools with the bundle's library environment
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `automount/xfe-automount.cpp:175-198` (`getcommandoutput`),
+  `:228`, `:387`, `:453`; `portable/AppRun:87-90`;
+  `portable/build-portable-in-container:131`
+- **Evidence**: The bundle ships `swf-automount`. Swordfish starts it with
+  `system("swf-automount &")`, so it inherits AppRun's `LD_LIBRARY_PATH`
+  (bundle first) and `GIO_MODULE_DIR` (the bundle's empty
+  `gio-modules`). It then runs host `lsblk`, `gio mount -li` and
+  `gio mount` through `popen`. Unlike `xf_hostcommand`
+  (`src/xfeutils.cpp:2524`), it does not restore the
+  `SWORDFISH_HOST_*` values. GIO loads modules only from
+  `GIO_MODULE_DIR` when it is set, so the gvfs remote volume monitor that
+  provides `GProxyVolumeMonitorMTP` is never loaded.
+- **Impact**: MTP automounting cannot work from the portable bundle.
+  Host `lsblk` may also fail against the bundle's older libraries, and
+  S14-022 then treats its error text as "removable".
+- **Suggested fix**: In the automounter, restore the host environment
+  for child commands (or reuse the `xf_hostcommand` approach), or have
+  AppRun start it with the host environment.
+- **Effort**: S
+- **Confidence**: Medium
+- **Verification**: Code and GIO's documented `GIO_MODULE_DIR`
+  behaviour. No bundle was built and no MTP device was attached.
+- **Related**: S14-022; S13 MTP handling in `Places`.
+
+### S14-022 - Any error output containing `1` makes a filesystem count as removable
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `automount/xfe-automount.cpp:226-235`
+- **Evidence**: `getcommandoutput` appends `2>&1`, and the check is
+  `ret.find("1") != npos`. When `lsblk` is missing, `sh` reports
+  `sh: 1: lsblk-missing: not found` (verified with a missing command
+  name), which contains `1`. A library error that names `libmount.so.1`
+  does too. The device path is also passed to the shell unquoted.
+- **Impact**: When `lsblk` fails, every filesystem counts as removable,
+  so the startup scan tries to mount internal partitions.
+- **Suggested fix**: Read `udisks_drive_get_removable` /
+  `MediaRemovable` from UDisks instead of running `lsblk`. Otherwise,
+  run `lsblk` without a shell and parse only stdout, then require
+  exactly `1` in a column.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Shell error text shown above; code reading.
+- **Related**: S14-020, S14-021.
+
+### S14-023 - MTP name bookkeeping can overflow its buffer and crash on an unreadable mount folder
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `automount/xfe-automount.cpp:88-122` (`xf_strlcpy`),
+  `:426`, `:366-380` (`mtp_get_index`), `:467-486`
+- **Evidence**: The copy passes `strlen(src) + 1` as the size instead
+  of `sizeof(name)` (1024). An ASan probe of the frozen helper with a
+  1,100-character name reported
+  `ERROR: AddressSanitizer: stack-buffer-overflow` /
+  `WRITE of size 1`. `mtp_get_index` compares only `strlen(name)` bytes,
+  so a name matches a stored name it is a prefix of. `closedir(dirp)` runs
+  even when `opendir` returned `NULL`.
+- **Impact**: The overflow needs an MTP host name over 1,023 bytes. udev
+  normally keeps device serials much shorter, so this is latent. A
+  failed `opendir` on an existing gvfs folder crashes the daemon.
+- **Suggested fix**: Store names in `std::string` (drop `xf_strlcpy`),
+  compare whole names, and close the directory only when it was opened.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: ASan probe of the extracted baseline function; the
+  rest is code reading.
+- **Related**: none
+
+### S14-024 - MTP polling spawns two processes every second and retries a failed mount forever
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `automount/xfe-automount.cpp:384-531`, `:594`;
+  `src/xfedefs.h:216-217` (`MTP_CHECK_INTERVAL` 1000 ms)
+- **Evidence**: While the daemon runs, it executes `sh -c "gio mount -li
+  2>&1"` every second, even with no MTP device present. It decides
+  "already mounted" from the hard-coded
+  `/run/user/<uid>/gvfs/mtp:host=…` path. Without `gvfs-fuse` (or with
+  a different `XDG_RUNTIME_DIR`) that folder never exists, so an
+  attached phone gets `gio mount` every second and logs "Failed to
+  mount" every second. The `gio mount` URI is also passed to the shell
+  unquoted, although `shellquote` exists. Removal events also run
+  `lsblk` on a device that is already gone.
+- **Impact**: Permanent background process churn and log spam on
+  systems without gvfs FUSE.
+- **Suggested fix**: Use `GVolumeMonitor` signals (as `Places` does) or
+  a longer interval, honour `XDG_RUNTIME_DIR`, treat "already mounted" as
+  success, and quote or `exec` arguments directly.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Code reading.
+- **Related**: S14-021.
+
+### S14-025 - Portable bundles ship file decoders from end-of-life Debian 10
+
+- **Severity**: High
+- **Category**: Security
+- **Location**: `portable/Dockerfile:1-15`, `:18-62`;
+  `portable/build-portable.sh:9`;
+  `portable/build-portable-in-container:140-162`;
+  `.github/workflows/portable-release.yml:98`, `:137`;
+  `src/FileList.cpp:5966-5974`; `src/PreviewWorker.cpp:235`
+- **Evidence**: The release workflow builds with the default
+  `debian:buster-slim` image and points apt at `archive.debian.org`
+  (Debian 10 LTS ended in June 2024). `linuxdeploy` then bundles that
+  release's `ffmpegthumbnailer` and its FFmpeg libraries, poppler,
+  librsvg, gdk-pixbuf loaders, libwebp, libpng, libjpeg and lcms2. The
+  file list requests previews for visible items automatically, and the
+  preview worker feeds those files to the bundled decoders without
+  sandboxing. Only LibRaw, libarchive and zstd are built from pinned
+  current sources. `portable/README.md:13-20` explains the glibc 2.28
+  choice but not that these parsers no longer receive security updates.
+- **Impact**: Opening a folder of downloaded media, PDFs or SVGs in a
+  thumbnail view hands untrusted content to parsers with known
+  vulnerabilities that will not be fixed.
+- **Suggested fix**: Decide on the trade-off with the user. Options: build
+  the decoder libraries from current pinned sources (as for LibRaw and
+  libarchive), move to a supported base (raising the glibc minimum), or
+  sandbox the preview worker. In any case, document the exposure.
+- **Effort**: L
+- **Confidence**: Medium
+- **Verification**: Build-script and code reading; no specific CVE was
+  reproduced. Independent review pending.
+- **Related**: S2/S3 preview pipeline.
+
+### S14-026 - A failed preview-loader cache stops the portable app from starting
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `portable/AppRun:2`, `:89-99`
+- **Evidence**: AppRun runs under `set -eu` and regenerates
+  `portable-data/cache/pixbuf-loaders.cache` on every launch with a plain
+  redirect. A dummy bundle whose `gdk-pixbuf-query-loaders` exits with 3
+  printed `loader query failed` and `exit=3`, and `swordfish` was never
+  started. With the helper returning 0 it printed
+  `launched swordfish` / `exit=0`. A full medium makes the redirect fail
+  the same way. Concurrent launches truncate and rewrite the same shared
+  cache file.
+- **Impact**: An optional preview cache failure (disk full, broken
+  loader) blocks the whole application with no Swordfish error message.
+  Every launch pays for the query.
+- **Suggested fix**: Write to a temporary file, rename it on success, keep
+  the old cache (or run without previews) on failure, and regenerate only
+  when the bundle changes.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Dummy-bundle probe of baseline `AppRun` (output
+  above).
+- **Related**: S14-027.
+
+### S14-027 - AppRun refuses to start when `HOME` is unset
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `portable/AppRun:2`, `:62-65`
+- **Evidence**: The `SWORDFISH_HOST_XDG_*` defaults expand `$HOME` under
+  `set -u`. With `HOME` and `XDG_CONFIG_HOME` unset, the probe printed
+  `apprun/AppRun: 62: HOME: parameter not set` and `exit=2`.
+- **Impact**: Launches from minimal environments (some service units or
+  `env -i` wrappers) fail before the app can report anything.
+- **Suggested fix**: Use `${HOME:-}` with a fallback from `getent
+  passwd`, or skip host defaults that cannot be derived.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Dummy-bundle probe (output above).
+- **Related**: S14-026.
+
+### S14-028 - The network diagnostic crashes on an advertised URL with an invalid port
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `portable/network-discovery-diagnostic.py:258`, `:311-314`
+- **Evidence**: `parts.port` is evaluated outside the `try` block. The
+  frozen script's `wsd_metadata` with `http://10.0.0.1:99999/wsd` raised
+  `ValueError: Port out of range 0-65535`. The worker future re-raises
+  that error in `verify_candidates`, and `main` does not catch it.
+- **Impact**: One misbehaving WSD responder aborts the whole report with
+  a traceback.
+- **Suggested fix**: Move the port parsing into the `try` block, or
+  validate it during the same-host check.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Frozen-script call (output above); no network
+  traffic was sent.
+- **Related**: S13 network discovery.
+
+### S14-029 - The release workflow grants default token permissions and checks some tag versions late
+
+- **Severity**: Low
+- **Category**: Security
+- **Location**: `.github/workflows/portable-release.yml:20-31`, `:48-57`,
+  `:65-98`, `:139`, `:143-162`
+- **Evidence**: Only `publish` declares `permissions`. The `prepare` and
+  `build-portable` jobs (which run Docker builds that download external
+  sources) get the repository's default `GITHUB_TOKEN` scope. Actions
+  are pinned to moving major tags (`@v5`, `@v4`, `@v3`), not commit
+  SHAs. The version-equality check runs in `prepare` only for
+  `swordfish-<n>` tags. For `Swordfish-Portable-*` and
+  `swordfish-portable-*` tags, a mismatch is caught only at step `:139`,
+  after the builds (armhf is emulated with a 340-minute limit).
+- **Impact**: A wider token than the build needs, supply-chain exposure
+  to retagged actions, and slow failure on a mistyped tag.
+- **Suggested fix**: Add top-level `permissions: contents: read`, pin
+  actions by SHA, and compare the version for every tag form in
+  `prepare`.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Workflow reading.
 - **Related**: none
