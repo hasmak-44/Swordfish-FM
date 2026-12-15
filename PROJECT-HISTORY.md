@@ -6731,6 +6731,47 @@ window layouts. All passed.
   [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
   report and an agreed action plan.
 
+### 3.202. Code audit S16: tests (15 December 2026)
+
+- Reviewed `tests/` at `69b03c20` (35 files, 24,011 lines). All 15 runners,
+  the nine smaller C++ programs and the Python scripts were read in full, and
+  the four large GUI programs by structure. Test coverage was compared with
+  the `src/` modules and with every S1-S15 Critical and High finding.
+  [S16-tests.md](docs/audit/findings/S16-tests.md) records **13 findings:
+  0 Critical, 0 High, 5 Medium, 8 Low**, so no independent review was needed.
+- Medium findings:
+  - With `--enable-release`, six runners compile out every `assert` and still
+    report PASS (S16-001).
+  - GUI runners link whatever `src/*.o` exist, without building or checking
+    them (S16-002).
+  - The link recipe is copied into eight runners and has drifted (S16-003).
+  - The swfw editor, package commands, settings backup and restore, custom
+    theme removal, multi-file Properties and several dialogs have no tests,
+    including every S12 Critical area. CI runs only the portable-deb check
+    (S16-011).
+  - About 510 lines of GUI checks run only behind undocumented
+    `SWORDFISH_TEST_*` switches, which the default runs never set (S16-012).
+- Low findings:
+  - Runner flags for folder-expansion (S16-004) and preview (S16-007).
+  - Inconsistent runner interfaces and 78 undocumented test variables
+    (S16-005).
+  - A stale libselinux `find` fixture (S16-006).
+  - Timing and deadline problems (S16-008).
+  - Unchecked host tools, including `lsblk` (S16-009).
+  - The custom-actions UI Xvfb listens on TCP (S16-010).
+  - Transfer locks use a fixed `/tmp/swordfish-transfer-<uid>` folder that
+    tests leave behind and another local user can block (S16-013).
+- On a clean debug build, the theme-workflow, search-window and
+  folder-expansion runners passed with no compiler warnings, and their PASS
+  output was compared with the source.
+- All audit checkpoints were committed and pushed to `origin/portable-layout`;
+  no application, test, build or packaging source changed. Existing generated
+  Autotools/translation changes remain unstaged. The S16 scratch tree was
+  removed. No package, tag or release was created.
+- Next: **S17** (independent second read of data-loss code by a different
+  model), fresh session, per [STATUS.md](docs/audit/STATUS.md). Fixes remain
+  deferred until the final report and an agreed action plan.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

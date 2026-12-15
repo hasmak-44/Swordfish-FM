@@ -4,26 +4,31 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S16 (tests), **in progress**. Started 2026-12-15
-  12:14 UTC. Resume point: runners, small C++ tests, Python scripts,
-  structure skim of the four large GUI tests and the coverage-gap
-  analysis done (S16-001 to S16-011); next is a closer read of the GUI
-  tests' subset switches and wait helpers, then stage close.
-  Baseline `69b03c20`.
-- **Last completed stage**: S15 (vendored `st/` and `libsn/`). Both trees
-  were diffed against upstream st 0.9.2 and startup-notification 0.12 and
-  against later upstream history, and their callers and build integration
-  were traced.
-  [S15-vendored-code.md](findings/S15-vendored-code.md) records
-  **9 findings: 0 Critical, 0 High, 3 Medium, 4 Low, 2 Info**. Independent
-  review lowered S15-001 (the forked password terminal runs Swordfish's
-  `atexit` cleanup and deletes the live archive cache) from High to Medium,
-  because opened archive copies are read-only snapshots. Reviewer model
-  identifier unavailable. Probes reproduced the inherited exit handler
-  running in the `st` child and root sudo receiving SIGHUP when the
-  terminal closes. libsn is unmodified 0.12. All `st` warnings except
-  `selclear_` come from upstream. Scratch files were removed. No
-  application, build, test or packaging changes; existing generated
+- **Current stage**: S17 (independent second read of data-loss code by a
+  different model), **not started**. Baseline `69b03c20`.
+- **Last completed stage**: S16 (tests). All 15 runners, the nine smaller
+  C++ programs and the Python scripts were read in full, and the four
+  large GUI programs by structure. Test coverage was compared with the
+  `src/` modules and with every S1-S15 Critical and High finding.
+  [S16-tests.md](findings/S16-tests.md) records **13 findings: 0 Critical,
+  0 High, 5 Medium, 8 Low**, so no independent review was needed. Main
+  results:
+  - With `--enable-release`, six runners compile out every `assert` and
+    still report PASS (S16-001).
+  - GUI runners link whatever `src/*.o` exist, and the copied link
+    recipes have drifted (S16-002, S16-003).
+  - The swfw editor, package commands, settings backup and several
+    dialogs have no tests, including every S12 Critical area (S16-011).
+  - About 510 lines of GUI checks run only behind undocumented switches,
+    which the default runs never set (S16-012).
+  - Transfer locks use a fixed `/tmp/swordfish-transfer-<uid>` folder
+    that tests leave behind and another local user can block (S16-013,
+    Low).
+
+  On a clean debug build the theme-workflow, search-window and
+  folder-expansion runners passed with no compiler warnings, and their
+  printed PASS lines were compared with the source. Scratch was removed.
+  No application, test, build or packaging changes; existing generated
   Autotools and translation changes remain preserved unstaged.
 
 ## Stage plan
@@ -49,7 +54,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Done; High findings reviewed |
 | S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Done; High findings reviewed |
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Done; High finding reviewed |
-| S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | In progress |
+| S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Done |
 | S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode | ~8k | Not started |
 | S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Not started |
 | S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
@@ -94,3 +99,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S13 | Codespace | — | 10:36–11:05 | All scoped files (8,957 lines); S13-001 through S13-027. Final: 0 Critical, 1 High, 6 Medium, 18 Low, 2 Info. The High was independently confirmed; S13-002 (Medium) confirmed in part. Reproduced the `dechunk` loop, missing XDG keys, bookmark-removal settings revert, ConnectDialog history overflow and symlinked-config refusal on a frozen build; documentation only, scratch removed. | `a81cbe58`, `43e4b8fd`, `41d79952`, (this commit) |
 | 2026-12-15 | S14 | Codespace | — | 11:12–11:41 | Custom Actions, `automount/`, `portable/`, both Debian packagings, build system, desktop/man/policy files, `swordfish-open`, `.github/` and root strays; S14-001 through S14-040. Final: 0 Critical, 1 High, 8 Medium, 30 Low, 1 Info. Independent review lowered S14-025 from High to Medium and confirmed S14-030 High with corrections; reviewer model identifier unavailable. Frozen-source and clean-extraction probes; no application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged; scratch removed. | `a9f31e4a`, `22c32717`, `0c3cfee3`, `25bd1a0d`, (this commit) |
 | 2026-12-15 | S15 | Codespace | — | 11:45–12:03 | Vendored `st/` (6,459 lines) and `libsn/` (4,212 lines): upstream diffs, caller and build tracing, warning comparison; S15-001 through S15-009. Final: 0 Critical, 0 High, 3 Medium, 4 Low, 2 Info. Independent review lowered S15-001 from High to Medium; reviewer model identifier unavailable. Frozen-source `st` probe under Xvfb (inherited `atexit` in the child, SIGHUP to root sudo); documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `af96f1c8`, `019bb1ab`, `ad918696`, (this commit) |
+| 2026-12-15 | S16 | Codespace | — | 12:14–12:55 | `tests/` (35 files, 24,011 lines): all runners, smaller C++ programs and Python scripts in full, the four large GUI programs by structure, and coverage against `src/` and S1-S15 Critical/High findings; S16-001 through S16-013. Final: 0 Critical, 0 High, 5 Medium, 8 Low; no review needed. Release-configure, Xvfb TCP and network-runner probes; on a clean debug build, the theme-workflow, search-window and folder-expansion runners passed with no warnings and their PASS output was compared with the source. Documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `613d70cf`, `27a7fadd`, `737838bb`, `de02d626`, `1a229e64`, (this commit) |

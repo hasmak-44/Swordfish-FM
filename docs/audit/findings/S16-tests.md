@@ -5,13 +5,52 @@ Audit only: no application, test, build or packaging changes.
 
 ## Coverage
 
-In progress. `tests/` has 35 files (24,011 lines): 15 `run-*.sh` runners,
+Done. `tests/` has 35 files (24,011 lines): 15 `run-*.sh` runners,
 13 C++ test programs, 6 Python scripts and one shell stand-in. None changed
 between the baseline and the start of this stage. S0 leads tagged S16 are
 in [`tools/S0-summary.md`](../tools/S0-summary.md).
 
-Probes ran on a clean `git archive 69b03c20` extraction in
-`/tmp/audit-s16/src` (configure and preprocessing only unless stated).
+- Read in full: all 15 runners, the nine smaller C++ programs, the six
+  Python scripts and both fake helpers.
+- Read by structure: the four large GUI programs (custom-actions-ui
+  4,845 lines, search-window 4,871, theme-workflow 3,756,
+  folder-expansion 3,315). For each, the review covered the PASS list,
+  helpers, waits and sleeps, environment switches and their call sites,
+  host paths and skip paths, plus targeted reads where these pointed.
+- Coverage gaps: the test files were compared with the `src/` modules
+  and with every Critical and High finding from S1-S15 (S16-011).
+
+Probes, all on clean `git archive 69b03c20` extractions under
+`/tmp/audit-s16` (removed at the end of the stage):
+
+- Release configure and preprocessing (S16-001).
+- An Xvfb start with the custom-actions UI runner's options (S16-010).
+- The network-discovery runner (S16-008).
+- On a default debug build, three runners with no `SWORDFISH_TEST_*` set:
+  - theme-workflow: rc 0 in 83 s, 29 of its 31 PASS lines printed.
+  - search-window: rc 0 in 128 s, 65 of its 66 PASS lines printed.
+  - folder-expansion: rc 0 in 111 s, all 66 PASS lines printed.
+
+  None of the three emitted compiler warnings (S16-012). Not run: the
+  custom-actions UI runner (it opens a TCP display; S0 ran it and it
+  passed), the command-link and portable-deb runners (both need Docker,
+  and portable-deb also a built `.deb`; S0 didn't run them either) and
+  the portable-profile UI script.
+- The search-window run left `/tmp/swordfish-transfer-<uid>` outside
+  its scratch folder, which led to S16-013.
+
+S0 leads:
+
+- Folder-expansion and preview runner flags: S16-004 and S16-007.
+- Stale Xfe object names in the exclusion list: S16-003.
+- Fixed timeouts: S16-005.
+- The test-only leaks at `search-window-regression.cpp:2993,3195` are
+  exit-time allocations from the test's own synthetic X input. They
+  affect neither the application nor the results, so they are not
+  recorded.
+
+**13 findings: 0 Critical, 0 High, 5 Medium, 8 Low.** No High or Critical
+finding, so no independent review was needed.
 
 ## Findings
 
@@ -551,3 +590,45 @@ Probes ran on a clean `git archive 69b03c20` extraction in
   debug build, PASS strings in the source compared with the printed ones
   (`comm`).
 - **Related**: S16-005 (undocumented switches), S16-011 (coverage gaps).
+
+### S16-013 - Transfer locks use a fixed `/tmp` folder that tests share with the user's session and another local user can block
+
+- **Severity**: Low
+- **Category**: Security
+- **Location**: `src/Transfer.cpp:597-615`;
+  `tests/search-window-regression.cpp:1400-1540` (transfer window checks);
+  `tests/run-search-window-regression.sh:5`
+- **Evidence**: `DirectoryLocks::open`, called before every worker
+  copy or move (`src/Transfer.cpp:823-830`, "Transfer could not
+  start"), always uses `/tmp/swordfish-transfer-<uid>`. It `mkdir`s it with mode 0700, accepts
+  `EEXIST`, then refuses the folder unless it is a directory owned by the
+  user with no group or other bits (`info.st_uid != getuid() ||
+  (info.st_mode & 077) != 0`), failing with "Unsafe or inaccessible
+  transfer lock folder". Lock files inside are named by the SHA-256 of
+  each path. The search-window runner keeps its `HOME` and files in a
+  `mktemp -d` scratch folder that it removes, but its transfer checks
+  still created this folder outside the scratch: after the clean-build
+  run, `/tmp/swordfish-transfer-1000` remained (empty, `drwx------`,
+  modified `2026-12-15 12:40:37`). No finding in S2, where `Transfer`
+  was reviewed, covers this path. The only other runtime path in `src/`
+  uses `XDG_RUNTIME_DIR` with a `/run/user/<uid>` fallback
+  (`src/FilePanel.cpp:765-766`).
+- **Impact**: On a multi-user machine, another local user can create
+  `/tmp/swordfish-transfer-<uid>` first. The sticky `/tmp` stops the
+  victim from removing it, and every worker copy or move then fails
+  until an administrator deletes it. For the tests, the
+  scratch folder doesn't hold all their state: a run leaves the folder
+  behind, and a squatted or wrong-mode folder would fail the transfer
+  checks for reasons unrelated to the code under test. Because lock
+  names hash the full paths, test transfers in the scratch folder don't
+  contend with the user's real transfers.
+- **Suggested fix**: Put the lock folder under `XDG_RUNTIME_DIR` (as
+  `FilePanel.cpp` already does, falling back to a private per-user
+  folder), so the runner's isolated environment also isolates the locks.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading, plus the folder observed after the
+  search-window run. Squatting by a second account was not reproduced;
+  the refusal follows from the ownership check above and sticky `/tmp`
+  semantics.
+- **Related**: S2-009 (transfer request temporary file), S16-009.
