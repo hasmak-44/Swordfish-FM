@@ -5,8 +5,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Active stage**: S10 (theming), started 2026-12-15 09:19 UTC.
-  Baseline `69b03c20`; reviewed through `ColorTools.cpp`.
-  Resume at `src/ColorTools.h:1`. S10-001/002 reproduced in a disposable profile.
+  Baseline `69b03c20`; reviewed through `ColorTools.h`.
+  Resume at `src/Theme.cpp:1`. Editor save and picker locale checks ran in disposable profiles.
   [S10 findings](findings/S10-theming.md);
   independent severity review pending for S10-001, S10-011, S10-012 and S10-018.
 - **Last completed stage**: S9 (settings: `Preferences`, `KeyBindings`,

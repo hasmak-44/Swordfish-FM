@@ -313,3 +313,16 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: The S0 `onPlane` dead-store lead at `src/ColorTools.cpp:495-505` is also genuine but cosmetic: every branch overwrites the initial `current` value.
+
+### S10-024 - In a decimal-comma locale the picker rejects its own copied colour
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/ColorTools.h:26-28,50-51,73`; `src/ColorTools.cpp:282-306,440-446,511-528`; `src/main.cpp:421-424`.
+- **Evidence**: The six display/copy fields use locale-sensitive decimal formatting. The parser counts commas as channel separators before calling `strtod`. The frozen picker and its parser reported `numeric=C display=rgba(23, 45, 67, 0.5020) accepted=1` and `numeric=de_DE.UTF-8 display=rgba(23, 45, 67, 0,5020) accepted=0` for the same colour. The second locale was generated privately; neither the host locale nor user settings were changed.
+- **Impact**: Copy/paste of the displayed RGBA (also decimal HSV/CMYK) is not reliable across supported locales; an invalid field prevents Accept. HEX is a workaround.
+- **Suggested fix**: Use one locale-independent grammar for both formatting and parsing transferable colour codes. Keep translated labels and explanatory text localised.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:713`. The header's six code/copy slots agree with the message ranges; `ID_PALETTE_COLOR` is inside the mapped Add-through-Save range. S0's three shadowed `error` locals at `ColorTools.cpp:564,626,781` are diagnostic strings, not accesses to the label pointer; no missing handler or invalid widget access established.
