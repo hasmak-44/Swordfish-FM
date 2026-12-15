@@ -11,7 +11,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   All 20 scoped files (10,204 lines) read. Editor/archive probes reproduced
   save-loss, large-file truncation, replacement corruption, undo accounting
   and suffix-switch errors. Resume with remaining caller checks and findings;
-  independent High/Critical review is still pending.
+  25 findings recorded. Independent High/Critical review is in progress.
   No application, build, test or packaging changes. Existing generated
   Autotools and translation changes are preserved unstaged.
 - **Last completed stage**: S11 (dialogs). All eight scoped `.cpp`/`.h`
