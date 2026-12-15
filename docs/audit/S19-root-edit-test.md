@@ -25,6 +25,7 @@ first. Code is unchanged (`69b03c20`); this file records evidence only.
 | 4 | **Open With…** → Pluma | Edit and save worked, file stayed root-owned and was saved in place. |
 | 5 | **Open With…** → Pluma again while its window was open | Pluma reused the existing window; the file was **editable**. |
 | 6 | **Edit With…** → Mousepad while Pluma still had the file open | The tester saw a red root warning and saved edit 5 in Mousepad. Pluma then asked "The file /etc/swordfish-root-test.txt changed on disk. Do you want to drop your changes and reload the file?"; choosing reload showed edit 5. |
+| 7 | **Edit With…** → Geany while Pluma and Mousepad both had the file open | Geany saved edit 6. On switching back to each editor, both Pluma and Mousepad detected the change and offered to reload. |
 
 `ps -eo user,pid,args | grep -i [f]eatherpad` during case 3 showed **one**
 FeatherPad process, owned by `root` (PID 172198), started through
@@ -52,13 +53,14 @@ only one window was open; the outcome is the same either way.
 
 ## Conclusions
 
-- All three editors saved the root-owned file from the RC1 root window on
-  this machine. **Edit** used the system default, FeatherPad; Pluma and
-  Mousepad were selected explicitly. The root-edit check for retiring
+- All four editors saved the root-owned file from the RC1 root window on
+  this machine. **Edit** used the system default, FeatherPad; Pluma,
+  Mousepad and Geany were selected explicitly. The root-edit check for retiring
   `swfw` passed without using the bundled editor.
 - The differences came from the editors, not Swordfish FM: FeatherPad made
   only the duplicate tab read-only; Pluma reused its editable window and,
-  after Mousepad saved, offered to reload the new text from disk.
+  after Mousepad saved, offered to reload the new text from disk. After
+  Geany saved, both Pluma and Mousepad offered to reload.
 - `swfw` was **not** run for comparison.
 - Other editors were not tested.
 - Not tested: a normal-user editor already running when the root window
