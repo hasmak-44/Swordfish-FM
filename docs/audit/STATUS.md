@@ -4,8 +4,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Next stage**: S19 (final consolidated report), **not started**. Begin
-  in a fresh session at baseline `69b03c20`.
+- **Current stage**: S19 (final consolidated report), **in progress**;
+  session started 2026-12-15 13:33 UTC at baseline `69b03c20`.
 - **Last completed stage**: [S18 cross-cutting review](findings/S18-cross-cutting.md):
   **12 findings: 4 Medium, 8 Low; no High or Critical**. An isolated FOX
   getter probe counted 1,049,600 name comparisons for 1,024 bookmarks in
@@ -42,7 +42,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Done |
 | S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode and editor | ~8k | Done; High/Critical findings reviewed |
 | S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Done |
-| S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
+| S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | In progress |
 
 After S19: agree an action plan with the user. No fixes before then.
 
