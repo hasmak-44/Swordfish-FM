@@ -499,3 +499,49 @@ the earlier reports. The examples describe ordinary file-manager operations.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S17-018
+
+## Comparison after the independent pass
+
+The observations above were committed through `84f0de07` before opening
+the earlier reports. These are **not 24 additional defects** for S19.
+The table uses the first-pass IDs even where severity differs.
+
+| S17 | Earlier reports | Consolidation notes |
+|---|---|---|
+| 001 | [S2-005](S2-file-operations.md) | Related removal-before-creation pattern, but loss of the input itself is a separate case. |
+| 002 | [S2-001](S2-file-operations.md) | Different outcome: an ordinary file inside a linked directory, not a special destination. |
+| 003 | [S2-008](S2-file-operations.md) | Same missed close error; include the subsequent cross-filesystem source removal when ranking it. |
+| 004, 005 | [S2-004, S2-007](S2-file-operations.md) | Same enumeration and cancellation defects. The latter affects permanent deletion, not only progress display. |
+| 006 | [S4-011](S4-file-panel.md), [S6-010](S6-tree.md) | One argument error in two callers. |
+| 007, 008 | [S2-006](S2-file-operations.md), [S11-003](S11-dialogs.md) | Distinct from enumeration failure and unchanged multi-selection defaults: wrong per-child mask calculation and unintended descent. |
+| 009 | [S4-009](S4-file-panel.md) | Different consumer of the missing final-name result: Undo, not the search row. |
+| 010 | [S3-022](S3-file-list.md) | Same suffix helper. An underscore in a parent, not the basename, can put the payload outside Trash; the earlier restore qualification does not cover this case. |
+| 011 | [S4-010](S4-file-panel.md), [S6-009](S6-tree.md), [S3-013](S3-file-list.md) | Group the shared writer and its callers. The worker checks an open failure but not a buffered write failure. |
+| 012, 013 | [S3-006](S3-file-list.md), [S4-009](S4-file-panel.md) | Same wrong-path defects, with different causes: label parsing versus rename outcome. |
+| 014 | [S4-003, S4-004](S4-file-panel.md), [S6-006, S6-008](S6-tree.md) | Related shared clipboard state; mixed additive actions can change the operation even without a headerless external paste. |
+| 015, 016 | [S4-016, S4-015](S4-file-panel.md) | Same external extractor and single-stream issues respectively. S4's command probe was not repeated. |
+| 017 | [S2-015](S2-file-operations.md) | Separate cancellation point: conflict dialog after staging, not progress cancellation during publication. |
+| 018 | [S11-001](S11-dialogs.md) | Same swfw crash; S11 has runtime evidence. |
+| 019 | [S12-002, S12-003](S12-search-text-commands.md) | Separate decision error before writing. Can occur even when saving succeeds. |
+| 020–023 | [S12-002 through S12-005](S12-search-text-commands.md) | Same four editor failures, in order. Keep S12-006 separately: even with a fresh snapshot, `src/WriteWindow.cpp:2300-2312` advances the unchanged-span start as well as the search cursor on an empty match. |
+| 024 | [S5-011](S5-main-window.md), [S11-014](S11-dialogs.md) | Same two unbalanced waits, grouped here. |
+
+### Evidence boundaries
+
+- The transfer checks covered the worker route, including file-list, tree
+  and tab drops (`src/FileList.cpp:1951-1956,2184-2192`,
+  `src/DirList.cpp:800-809`, `src/TabButtons.cpp:1524-1535`).
+  `src/File.cpp:2491` requires exactly 1, not any nonzero result (S0 lead).
+  S17-003 concerns a false success **before** that comparison.
+- The default direct-write trade-off is intentional (history §3.145).
+  Cancelling an ordinary direct overwrite cannot restore previous bytes.
+  This is not counted as an additional finding.
+- Empty Trash checks each removal before proceeding to the next folder
+  (`src/XFileExplorer.cpp:6780-6811`). The unavailable-Trash fallback
+  rechecks the selection and identities (`src/xfeutils.cpp:3592-3635`).
+  Neither substitutes for validating the normal Trash metadata write.
+- `tests/search-window-regression.cpp:1365-1384` checks both filenames
+  after conflict Rename, not Undo or the resulting search row.
+  `tests/archive-folder-regression.cpp:525-550` checks preserved contents
+  on Cancel and a numbered copy on Rename, not what Edit a Copy opens.
+  No new runtime probe, elevated launch, build or suite rerun in S17.

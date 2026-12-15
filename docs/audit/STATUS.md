@@ -7,9 +7,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Current stage**: S17 (independent second read of data-loss code),
   **in progress** from 2026-12-15 12:53 UTC. Baseline `69b03c20`.
   [S17-data-loss.md](findings/S17-data-loss.md): independent pass recorded
-  through S17-024, including root-window routing and the editor. Next:
-  independent review of initial High/Critical ratings and comparison with
-  prior findings.
+  through S17-024, including root-window routing and the editor. Earlier
+  findings cross-referenced after `84f0de07`. Next: incorporate the
+  independent review of the 22 initial High/Critical ratings.
 - **Last completed stage**: S16 (tests). All 15 runners, the nine smaller
   C++ programs and the Python scripts were read in full, and the four
   large GUI programs by structure. Test coverage was compared with the
