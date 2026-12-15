@@ -142,3 +142,68 @@ vectors are populated per item. The negative `numsortheader` check at line
 1870 is dead (`FXuint`; `src/IconList.h:259,782-785`); there is no signed
 "unsorted" sentinel in the setter. Remove that redundant comparison rather
 than treating it as evidence of a negative index or crash.
+
+### S10-011 - A native colour paste frees the colour value instead of the returned buffer
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/ColorSelector.cpp:595-615` (`ColorWell::onMiddleBtnRelease`).
+- **Evidence**: The successful native-colour branch receives an allocated `pointer`, decodes its contents into the scalar `FXColor color`, then passes `&color` to `FXFREE`. FOX requires the address of the allocation pointer (`fxdefs.h:622-627`). The corresponding drop path at lines 327-332 frees `&pointer` correctly.
+- **Impact**: An ordinary native-colour selection can cause an invalid free during middle-button paste and terminate the application. This is a static ownership finding, not a reported runtime crash or an exploit claim.
+- **Suggested fix**: Release the returned buffer, preferably through the same validated decoder/owner as drag-and-drop.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/ColorSelector.cpp:413-430,685-700` supplies and advertises the native selection; no fault-injection probe.
+
+### S10-012 - Colour transfers do not check their lengths or allocation results
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/ColorSelector.cpp:327-342,365-382,413-435,608-620`.
+- **Evidence**: The receive paths decode a fixed record without checking the byte count returned by FOX. The text paths write a terminator after an unchecked resize; the outbound handlers also fill allocations without checking success.
+- **Impact**: Incomplete interoperability data or an allocation failure can cause an invalid memory access rather than a rejected drop/paste. Separate from S10-011, which affects the normal ownership path.
+- **Suggested fix**: Require a complete native record, validate lengths before conversion, check allocations and leave the well unchanged on transfer failure.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-011. Source inspection only; no malformed transfer was generated.
+
+### S10-013 - Dropping a colour into a custom well does not save that well
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ColorSelector.cpp:327-346,837-853,979-982,1305-1334,1703-1730`; `src/ColorSelector.h:1045-1049`.
+- **Evidence**: A successful drop calls `setRGBA(..., TRUE)`, which sends `SEL_COMMAND`. The custom-well command handler selects the colour but never writes `wellname[which]`. Only the `SEL_CHANGED` handler writes that key; the drop does not send it.
+- **Impact**: The new swatch appears in the current dialog but reopening the picker reads the old swatch, contrary to its documented automatic persistence.
+- **Suggested fix**: Persist a successful user assignment to the destination well, separately from clicking it to select its existing colour.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: A normal drop and a middle-button paste share the notification path.
+
+### S10-014 - A drop onto the main well leaves the Picker fields and recent colour stale
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/ColorSelector.cpp:327-346,977-978,1095-1097,1634-1663,1923-1934`; `src/ColorTools.cpp:423-450,478-490`.
+- **Evidence**: The main well sends `SEL_COMMAND` after accepting a drop. `onCmdWell` forwards its colour to the outer target without synchronising `rgba`, `hsva` or `ColorTools`; only `onChgWell` performs that sync. Accept remembers the `ColorTools::current` value, whereas `getRGBA()` reads the well.
+- **Impact**: The accepted colour can disagree with the After swatch, text fields and recent colour. A subsequent slider adjustment can start from the previous colour.
+- **Suggested fix**: Synchronise from the actual well for either notification before notifying the outer target.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-013 (different destination and state).
+
+### S10-015 - The picker constructs and maintains three hidden slider panels and a hidden wheel
+
+- **Severity**: Low
+- **Category**: Prune
+- **Location**: `src/ColorSelector.cpp:933-990,1100-1270,1419-1621,1810-1868`.
+- **Evidence**: Picker and By name are the two selectable pages. A separate hidden frame still constructs the former wheel, RGB, HSV and CMY panels. Their message ranges, arrays of widgets and FOX streaming code remain in the selector. The visible picker uses `ColorTools`, not those sliders.
+- **Impact**: Each dialog constructs unused controls and the implementation maintains two sets of conversion and synchronisation code.
+- **Suggested fix**: Separate the small amount of still-shared colour state from the legacy widgets; retire the hidden controls and their wiring together, taking account of any required FOX stream compatibility.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: The comment at `src/ColorSelector.cpp:1104-1105` identifies this as transitional. This is not a request to bring the old pages back.
