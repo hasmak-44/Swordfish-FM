@@ -417,3 +417,107 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S0 unused sections. The header's fixed default-theme boundary already has a verified consequence in S9-001; not recounted here.
+
+### S10-032 - A normal installed icon index is truncated and valid icons are missed
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/SystemIcons.cpp:149-169,358-378,386-409,999-1025`.
+- **Evidence**: `fgets` chunks of 4,095 bytes are treated as whole lines. This host's `hicolor` `Directories=` line is 11,473 bytes excluding its newline: only 240 of 649 directory names fit completely; the next fragment is `48x`. The other 409 are not indexed from that list. Six distinct installed icon names occur only beyond the complete prefix. For `48x48/apps/gvim.png`, the frozen direct resolver reported `hicolor: installed=1 resolved=0`.
+- **Impact**: Applications or file associations can display a fallback even though the selected/inherited theme has the requested icon. This is the freedesktop resolver, not the action chooser's recursive scan.
+- **Suggested fix**: Read complete logical lines in the shared metadata reader; if imposing a limit, reject and diagnose an overlong line rather than silently accepting a prefix. Preserve directory order and scaled-directory support.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `tests/custom-actions-ui-regression.cpp:3296-3304,3392-3429` exercises sizes and inheritance with short directory lists.
+
+### S10-033 - A warm single-icon lookup reparses metadata and stats every directory twice
+
+- **Severity**: Medium
+- **Category**: Speed
+- **Location**: `src/SystemIcons.cpp:640-680,685-726,999-1010`; `src/icons.cpp:760`.
+- **Evidence**: Outside a bulk batch, `indexedTheme` reparses the index, then builds fresh stamps. When they equal the cached vectors it immediately calls `stat` again on every path before returning the cached icon index. For R roots and D listed directories this is two passes over `1 + R*(1+D)` paths per cache hit, before checking the actual icon candidates.
+- **Impact**: An individual lookup pays filesystem cost proportional to the entire theme even when nothing changed. This does **not** describe every icon at startup: the bulk loader deliberately uses a scoped snapshot.
+- **Suggested fix**: Compare one newly collected stamp vector; reuse parsed directory metadata while its own stamp is unchanged. Keep snapshots short-lived and continue checking the chosen file.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0's `minimum` and `maximum` initialisation at `SystemIcons.cpp:551-571` is intentional: fixed, threshold and scalable types have different distance rules.
+
+### S10-034 - Once built, the named-action icon chooser keeps deleted paths and misses additions
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/SystemIcons.cpp:821-836,875-886,917-918,1106-1113,1152-1186,1224-1230`.
+- **Evidence**: Both positive and negative entries are scoped to the preferred theme name and root list, not their contents. The first full chooser scan can discover an earlier miss; after that, even reopening the chooser returns the old catalog. A disposable host theme gave `action icon: initial-miss=1 added-found=0 catalog-found=1 removed-still-resolves=1`. The returned path no longer existed.
+- **Impact**: New icons need not appear and removed ones can still be offered; loading the latter returns no image rather than searching an inherited alternative. Changing themes or restarting rebuilds the catalog.
+- **Suggested fix**: Retain the fast targeted startup cache, but provide invalidation on chooser refresh or a directory generation change and re-resolve vanished positives.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: History 3.40 and `tests/custom-actions-ui-regression.cpp:3606-3624` explicitly retain targeted misses until the first catalog build; the remedy need not reintroduce a full scan on startup.
+
+### S10-035 - A same-second SVG edit can continue to display the old rendering
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/SystemIcons.cpp:1243-1258,1274-1285`; `src/xfeutils.cpp:3157-3163`.
+- **Evidence**: The persistent PNG key contains only source path, whole-second mtime, byte count and target size. Two ordinary same-length SVGs with different nanosecond mtimes within one second produced `svg: before=#FF0000 cached-after-edit=#FF0000 uncached-after-edit=#0000FF` using the installed converter.
+- **Impact**: A corrected or replaced SVG can keep its old pixels even across application restarts. Clearing the cached file makes the change visible.
+- **Suggested fix**: Use a precise source generation (or a content digest) for rendered files, and retry once if a cached PNG cannot be decoded. Directory stamps at lines 654-677 also compare only whole seconds and size; the direct resolver's late-add regression explicitly changes the index size.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-034 concerns name-to-path resolution; here the path is correct but the pixels are stale.
+
+### S10-036 - An SVG cache hit still requires a converter, and discovery accepts non-executables
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/SystemIcons.cpp:1086-1103,1231-1256`; `src/xfeutils.cpp:2230-2236`.
+- **Evidence**: The loader returns early if converter discovery fails, before looking up an existing rendered PNG. With a populated private cache the probe reported `svg cache: converter-absent=1 warm-loaded=0`. Discovery uses existence by `lstat`, so a non-executable entry or dangling link beside the app also takes precedence over a usable converter on `PATH`.
+- **Impact**: Previously rendered icons disappear or fall back unnecessarily; one unusable candidate also prevents first-time conversion using a later valid candidate.
+- **Suggested fix**: Try a valid cache entry first. For conversion, require a regular executable and report failure distinctly from a missing icon.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/SystemIcons.h:38-39` describes only the bundled path, although the implementation searches `PATH` too.
+
+### S10-037 - The GUI waits for SVG conversion without a deadline or an interrupted-wait retry
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/SystemIcons.cpp:601-616,1253-1271`; `src/CustomActionsUI.cpp:1629-1648`; `src/xfeutils.cpp:3157-3163`.
+- **Evidence**: On a cache miss the icon loader spawns the converter and calls blocking `waitpid(pid, ..., 0)` once. No UI events are serviced during that wait; `EINTR` takes the same failure path as a permanent wait error even though the child may still be running.
+- **Impact**: A slow conversion stalls its caller; an interrupted wait can incorrectly report failure and clean up output before conversion finishes. No hung converter was run and no permanent zombie is asserted.
+- **Suggested fix**: Retry interrupted waits and ensure the child is reaped before removing its output. Bound uncached conversion or handle it outside the UI thread, preserving a fallback icon.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/CustomActions.cpp:1558` already retries an interrupted `waitpid`.
+
+### S10-038 - Superseded SVG cache files are never reclaimed by the icon loader
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/SystemIcons.cpp:1237-1259,1278-1285`.
+- **Evidence**: Each source revision and requested side can create a new filename; cleanup on this path is only for failed pending files. A frozen-tree search for the `action-icons` cache found no reader that removes superseded entries or enforces a size limit.
+- **Impact**: Repeated SVG edits, theme switches and icon-size changes can accumulate unused PNGs in native or portable cache storage. Repeated reads of one unchanged icon do not by themselves create additional files.
+- **Suggested fix**: Keep persistent reuse but prune unreferenced/old entries with a bounded policy, outside the paint path.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: Not the in-memory device-symbol cache in S1-024.
+
+### S10-039 - Named-action cache hits compute the same filesystem roots twice
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `src/SystemIcons.cpp:101-145,785-802,821-836,1165-1171`; `src/CustomActionsUI.cpp:1637-1648`.
+- **Evidence**: `actionIconCache` builds and canonicalises the roots, then `preferredActionTheme` builds exactly those roots again to classify the selected directory. This happens before the ready/miss checks, including individual loads immediately following prefetch.
+- **Impact**: Cached lookups still repeat directory checks and canonicalisation unnecessarily for each configured action.
+- **Suggested fix**: Pass the already-built roots to `preferredActionTheme`; preserve detection of host-root and GTK setting changes.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-033 addresses the different freedesktop metadata-index cache.
