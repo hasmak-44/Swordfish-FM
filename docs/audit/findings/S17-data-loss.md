@@ -362,3 +362,140 @@ the earlier reports. The examples describe ordinary file-manager operations.
 - **Verification**: Unverified
 - **Related**: Project history §3.165; `extractAll` also ignores conflict
   outcomes (`src/ArchiveDirectory.cpp:2185-2195`).
+
+### S17-018 — The editor's file chooser offers a root action it cannot handle
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/FileDialog.cpp:1102-1114,1175-1185`, `src/MessageBox.cpp:281-292,384-397`
+- **Evidence**: Failed New Folder or New File from a chooser can present
+  the root button by default. Its handler unconditionally requests the
+  current file panel from `mainWindow` (`src/XFileExplorer.h:440-443`).
+  The standalone editor links those dialogs (`src/Makefile.am:92-126`)
+  but initializes `mainWindow` to null (`src/XFileWrite.cpp:42`); only
+  the file manager sets it (`src/main.cpp:642`).
+- **Impact**: Choosing this button from a Save As chooser can crash the
+  editor with unsaved work. The initial creation error alone is not the
+  crash.
+- **Suggested fix**: Offer the action only when the owner supplies a
+  file-manager launch handler. Keep an ordinary error dialog in swfw.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/WriteWindow.cpp:1806-1813,1867-1876`
+
+### S17-019 — Closing the overwrite question authorizes Save As
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/WriteWindow.cpp:1814-1823,1877-1885`
+- **Evidence**: Both overwrite checks reject only `BOX_CLICKED_NO`.
+  Close and unconsumed Escape dispatch Cancel (`src/DialogBox.cpp:167-180,491-492`),
+  mapped to `ID_CLICKED_CANCEL` (`src/MessageBox.cpp:37-38,375-378,502-504`).
+  The modal result is 4, not No (2) or Yes (1) (`src/MessageBox.h:23-26`).
+  The caller proceeds to open the existing file for truncating write.
+- **Impact**: Dismissing the question without choosing Yes can replace
+  another document, both from Save As and while closing an untitled edit.
+- **Suggested fix**: Require explicit Yes for both paths; keep the
+  document open for every other response.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-020, S17-021
+
+### S17-020 — A failed save still permits closing or replacing the buffer
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/WriteWindow.cpp:1788-1826,1893-1905,1750-1769`
+- **Evidence**: After Yes, `saveChanges` discards `saveFile`'s boolean
+  result and returns true. Even a preflight refusal for insufficient space
+  (`:1264-1279`) thus allows `close` to continue or a dropped file to
+  replace the editor contents. Close All calls the same method via
+  `src/XFileWrite.cpp:195-200`.
+- **Impact**: The user gets an error but loses the unsaved version after
+  acknowledging it. This does not depend on damaging the previous file.
+- **Suggested fix**: Return `saveFile(file)` from the Yes branch. Only an
+  explicit discard or successful save should allow the caller to proceed.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-021
+
+### S17-021 — Saving truncates the only disk copy before preparing output
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/WriteWindow.cpp:1282-1326`
+- **Evidence**: FOX 1.6 `FXIO.h:95,102` defines Writing as
+  `ReadWrite|Create|Truncate`. Opening precedes allocation and text
+  extraction. Allocation failure leaves the destination empty; a short
+  `writeBlock` leaves a prefix. No close result is checked before
+  `undolist.mark()` declares a clean buffer (`:1165-1167`).
+- **Impact**: Saving can destroy the previous version even when the editor
+  detects the failure. A late error may also leave no unsaved prompt.
+- **Suggested fix**: Prepare the bytes first, fully write and close a
+  sibling temporary file, preserve intended metadata and link semantics,
+  then commit the replacement before marking the buffer clean.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-020
+
+### S17-022 — A partial load becomes a clean document at the original path
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/WriteWindow.cpp:1172-1207,1224-1253,1831-1838`
+- **Evidence**: `FXFile::size()` returns `FXlong` (FOX 1.6 `FXFile.h:78`),
+  narrowed to `int`. The single read only rejects a negative count.
+  A positive short read or a large file whose size narrows to a small
+  positive value therefore installs only a prefix, sets the filename
+  and marks it clean. Save writes the current buffer length (`:1261,1306`).
+- **Impact**: An ordinary edit and Save after that load can permanently
+  discard the unread suffix. Opening alone does not modify the disk file.
+- **Suggested fix**: Reject unrepresentable sizes before narrowing. Loop
+  until the intended input is complete, failing before replacing the old
+  buffer on error or premature EOF.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-021
+
+### S17-023 — Replace Next mixes live match positions with stale text
+
+- **Severity**: Critical
+- **Category**: Broken
+- **Location**: `src/WriteWindow.cpp:2274-2279,2292-2312,2317-2342`
+- **Evidence**: The buffer and length are captured once before the dialog
+  loop. Replace Next modifies the editor and repeats the loop. Subsequent
+  searches use the edited text but substitution and Replace All's
+  intervening spans still use the original snapshot. For example, replace
+  the first `a` with `XX` in `a a-a`, then choose Replace All for `a`.
+  The live separator is now at byte 4, where the snapshot has `a`.
+- **Impact**: Even a literal replacement can change unrelated characters
+  between matches. Saving persists the corruption.
+- **Suggested fix**: Obtain a fresh text snapshot for each accepted dialog
+  action, keeping the search, substitution and span copies on one version.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/WriteWindow.cpp:2329-2339`
+
+### S17-024 — Root-window launch errors leave the busy cursor active
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/XFileExplorer.cpp:6500,6554-6569,6617-6633`, `src/MessageBox.cpp:391,423-428`
+- **Evidence**: The main action begins a wait, returns without ending
+  it on failure to enter the current directory and starts a second wait
+  on failure to return to the starting directory. The error-dialog action
+  also starts a second wait when the selected launcher is missing.
+- **Impact**: The application can still look busy after the error is
+  dismissed. This is not evidence that a file operation is still running.
+- **Suggested fix**: Balance the original wait on every exit, preferably
+  with one scoped guard per action.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S17-018
