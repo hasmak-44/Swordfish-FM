@@ -11,7 +11,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Next step**: agree an action plan with the user, starting from the
   proposed order in REPORT.md section 8. No fixes until it is agreed. Code
   remains frozen at baseline `69b03c20`.
-- A root-window editing test on a fresh RC1 install (FeatherPad and Pluma)
+- A root-window editing test on a fresh RC1 install (FeatherPad, Pluma, Mousepad)
   is recorded in [S19-root-edit-test.md](S19-root-edit-test.md). It meets
   the condition for retiring `swfw`; the decision is open for the action
   plan.
@@ -91,4 +91,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S17 | Codespace | gpt-6.3-astra | 12:53–13:05 | Independent data-loss review including swfw; S17-001 through S17-024. Final: 3 Critical, 8 High, 13 Medium. `claude-opus-5.5` reviewed all 22 initially Critical/High: four ratings confirmed, 18 downgraded, none disputed. Prior reports compared after the independent pass; isolated FOX filter check, scratch removed. Documentation only. | `b32d56d6`, `571c2d07`, `0560a19a`, `84f0de07`, `c585b069`, `e6fb70a9`, (this commit) |
 | 2026-12-15 | S18 | Codespace | — | 13:20–13:28 | Cross-file clones, settings and mount conflicts, test vs production reachability, icon loading, preview and sidebar work. S18-001 through S18-012: 4 Medium, 8 Low; no second review required. Isolated bookmark getter count; no suite rerun. Documentation only; generated changes preserved. | `bc03ff71`, `159ac74b`, `d7b48465`, (this commit) |
 | 2026-12-15 | S19 | Codespace | — | 13:33–13:50 | Parsed all 501 findings (every required field present) and merged 55 into 24 groups using the S17 comparison and S18 handoff; screened cross-stage location overlaps. Result: 470 issues (11 Critical, 46 High, 213 Medium, 195 Low, 5 Info). Independent reviews confirmed S1-011/012/019 as High (verdicts had not been recorded) and settled ten rating conflicts, keeping the higher rating in each; reviewer model identifiers unavailable. Wrote [REPORT.md](REPORT.md). Documentation only; generated changes preserved unstaged. | `3d483e94`, `db961d9b`, `cc294deb`, `bceabff4` |
-| 2026-12-15 | S19 follow-up | Codespace | — | — | Root-window editing test run by the project owner on a fresh RC1 install (FeatherPad, Pluma); FeatherPad source read for the read-only tab; recorded in [S19-root-edit-test.md](S19-root-edit-test.md). Documentation only. | (this commit) |
+| 2026-12-15 | S19 follow-up | Codespace | — | — | Root-window editing test run by the project owner on a fresh RC1 install (FeatherPad, Pluma, Mousepad); FeatherPad source read for the read-only tab; recorded in [S19-root-edit-test.md](S19-root-edit-test.md). Documentation only. | (this commit) |

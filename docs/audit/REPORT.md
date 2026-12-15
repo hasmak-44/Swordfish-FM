@@ -866,7 +866,7 @@ fixed defect, and screenshot review for UI changes.
 
 **Open decision for step 1: fix or retire the editor.** The retirement
 condition in `PROJECT-HISTORY.md` (root-mode editing through
-`swordfish-open` tested first) has been met on one machine with two editors;
+`swordfish-open` tested first) has been met on one machine with three editors;
 see [S19-root-edit-test.md](S19-root-edit-test.md). Retiring `swfw` would
 remove C-01 to C-06, H-26, H-35, H-36 and its Medium and Low issues by
 deletion, at the cost of the migration and clean-up work listed there.
