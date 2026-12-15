@@ -2,9 +2,7 @@
 set -euo pipefail
 wm=$1
 shift
-options=()
-if [[ $wm == fluxbox ]]; then options=(-rc /dev/null -no-slit -no-toolbar); fi
-"$wm" "${options[@]}" >"$TMPDIR/wm.log" 2>&1 &
+"$wm" >"$TMPDIR/wm.log" 2>&1 &
 pid=$!
 stop_wm() {
     local result=$? status=0

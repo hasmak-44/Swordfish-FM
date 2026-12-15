@@ -9,7 +9,7 @@ if [[ -n ${SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS:-}${SWORDFISH_TEST_SCRIPT_S
 fi
 build_regression
 wm=
-if [[ ${SWORDFISH_TEST_WM:-0} == 1 ]]; then wm=fluxbox; fi
+if [[ ${SWORDFISH_TEST_WM:-0} == 1 ]]; then wm=openbox; fi
 
 run_case() {
     mkdir "$scratch/fixture/other"

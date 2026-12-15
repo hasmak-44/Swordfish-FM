@@ -34,7 +34,7 @@ jobs:
           sudo -A apt-get -y --no-install-recommends build-dep .
           sudo -A apt-get -y --no-install-recommends install \
             build-essential autoconf automake binutils python3 util-linux procps psmisc \
-            xvfb xauth xdotool x11-utils libxtst6 openbox fluxbox fonts-dejavu-core \
+            xvfb xauth xdotool x11-utils libxtst6 openbox fonts-dejavu-core \
             strace librsvg2-bin tar gzip zip unzip
           docker pull "$SWORDFISH_TEST_IMAGE"
 

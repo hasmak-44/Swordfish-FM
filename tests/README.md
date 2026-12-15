@@ -30,7 +30,7 @@ when measuring responsiveness.
   `gzip`, `zip`, `unzip`, `rsvg-convert` (librsvg2-bin),
   `ffmpegthumbnailer`, `lsblk` and `mcookie` (util-linux), `strace` with
   `--kill-on-exit`, Xvfb and `xvfb-run`, `xauth`, `xdotool`, `xprop`
-  (x11-utils), libXtst, Openbox, Fluxbox and fonts. ImageMagick `import`
+  (x11-utils), libXtst, Openbox and fonts. ImageMagick `import`
   is needed for optional window captures outside the theme suite.
 - Docker and a local image with `sh`, `g++` and coreutils. The command-link
   check uses the architecture's portable builder image by default. To use a
@@ -103,8 +103,8 @@ these selectors, including the benchmark and internal restore modes.
 Without selectors the runners also exercise the launch environment, area
 zoom, fine wheel zoom, both dialog layouts and the 200,000-result search
 limit, each in a new profile. `SEARCH_PERF` is an opt-in benchmark.
-`SWORDFISH_TEST_WM=1` adds Fluxbox to Custom Actions UI (used by the full
-suite) or Openbox to search-window. Portable profiles always use Openbox.
+`SWORDFISH_TEST_WM=1` adds Openbox to Custom Actions UI (used by the full
+suite) or search-window. Portable profiles always use Openbox.
 `SWORDFISH_TEST_DEBUG=1` runs native GUI tests under GDB.
 
 For screenshots, set an existing output directory in
