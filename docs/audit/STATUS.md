@@ -7,8 +7,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Current stage**: S14 (Custom Actions, `automount/`, `portable/`,
   packaging, `debian/`, build system, desktop/man/policy files,
   `swordfish-open`, `.github/` and repository-root strays), **in progress**
-  (session started 2026-12-15 11:12 UTC). Reading `src/CustomActions.cpp`
-  from line 1. Findings:
+  (session started 2026-12-15 11:12 UTC). Custom Actions reviewed
+  (S14-001 to S14-019 recorded); next: `automount/` from line 1. Findings:
   [S14-custom-actions-packaging-build.md](findings/S14-custom-actions-packaging-build.md).
   Baseline `69b03c20`.
 - **Last completed stage**: S13 (places, network and desktop integration).
