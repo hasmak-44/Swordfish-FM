@@ -357,7 +357,7 @@ than treating it as evidence of a negative index or crash.
 
 - **Severity**: High
 - **Category**: Stability
-- **Location**: `src/Theme.cpp:106-118,287,497-504`; `src/XFileExplorer.cpp:4278,4306-4309,4354`.
+- **Location**: `src/Theme.cpp:106-118,288,497-504`; `src/XFileExplorer.cpp:4278,4306-4309,4354`.
 - **Evidence**: New fonts are keyed by the theme's input text. The next apply reconstructs the map using FOX's normalised `font->getFont()`. On one label, `DejaVu Sans,100` was reused; `DejaVu Sans,100,40` normalised to `DejaVu Sans,100,normal`. Three consecutive applies of that same numeric spelling produced three distinct objects. Across the six applies, the final result was `font input=DejaVu Sans,100,40 list=4 distinct=5 normalized=DejaVu Sans,100,normal`. The old duplicate-key pointer is dropped when the owner vector is rebuilt.
 - **Impact**: With that valid imported font spelling, refreshing a themed subtree can leak a created FOX/X11 font each time, not just once per chosen face. Even canonical fonts no longer in use stay in the cache until main-window teardown.
 - **Suggested fix**: Keep one owning entry per canonical descriptor, normalise before both insertion and lookup, and preserve ownership when applying partial subtrees. Release unused fonts only once no widget references them.
@@ -383,7 +383,7 @@ than treating it as evidence of a negative index or crash.
 
 - **Severity**: Medium
 - **Category**: Broken
-- **Location**: `src/Theme.cpp:414-432`; `src/ColorTools.cpp:398-403,452-454,534-536`; `src/ColorSelector.cpp:148-170,184-211`.
+- **Location**: `src/Theme.cpp:414-432`; `src/ColorTools.cpp:398-403,452-454,534-536`; `src/ColorSelector.cpp:148-170,213-225`.
 - **Evidence**: The contrast-background well accepts alpha and displays the colour over white and black. The grade and text suggestion composite only the *foreground*; the background luminance ignores alpha. White text over transparent black is therefore graded as white on black (21:1), even though white on the white half has 1:1 contrast.
 - **Impact**: The picker can recommend white text and report an AAA pass without knowing the surface beneath a transparent background.
 - **Suggested fix**: Require an opaque comparison background, or composite onto a named base and show the grade for that resulting colour. Do not issue an unqualified grade for an unknown backing surface.
@@ -404,3 +404,16 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S10-023 is a separate inner palette decoder; S9-022 concerns a size-limit mismatch, not parsing cost.
+
+### S10-031 - The public theme serializer is not used by either persistence path
+
+- **Severity**: Low
+- **Category**: Orphaned
+- **Location**: `src/Theme.h:34-39`; `src/Theme.cpp:329-334,367-382`; `src/Preferences.cpp:263-270`.
+- **Evidence**: A whole-baseline search for `serialize` found the `Theme` method only in its declaration and definition. Other calls are on `BackgroundEffect`. The unused method returns one semicolon-separated record; the library writes named lines and the active theme writes settings entries.
+- **Impact**: There is a third, apparently supported theme representation which neither writer uses and which needlessly has to track format changes.
+- **Suggested fix**: Remove the unused method after confirming there is no external API commitment. Keep `encodeProperties` and the separate, actively used effect serializer.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0 unused sections. The header's fixed default-theme boundary already has a verified consequence in S9-001; not recounted here.
