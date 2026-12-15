@@ -24,7 +24,7 @@ first. Code is unchanged (`69b03c20`); this file records evidence only.
 | 3 | **Edit** again while that FeatherPad window was open | The file opened in a new tab, **read-only**. Editing the first tab still worked; afterwards the read-only tab warned "file changed elsewhere" and could not be saved. |
 | 4 | **Open With…** → Pluma | Edit and save worked, file stayed root-owned and was saved in place. |
 | 5 | **Open With…** → Pluma again while its window was open | Pluma reused the existing window; the file was **editable**. |
-| 6 | **Open With…** → Mousepad while the Pluma window was still open; edit 5 saved in Mousepad | Mousepad ran as root (the user confirmed Swordfish displayed its clear red root warning). Edit and save worked. Back in Pluma it warned "The file /etc/swordfish-root-test.txt changed on disk. Do you want to drop your changes and reload the file?"; choosing reload showed edit 5. |
+| 6 | **Edit With…** → Mousepad while Pluma still had the file open | The tester saw a red root warning and saved edit 5 in Mousepad. Pluma then asked "The file /etc/swordfish-root-test.txt changed on disk. Do you want to drop your changes and reload the file?"; choosing reload showed edit 5. |
 
 `ps -eo user,pid,args | grep -i [f]eatherpad` during case 3 showed **one**
 FeatherPad process, owned by `root` (PID 172198), started through
@@ -52,13 +52,13 @@ only one window was open; the outcome is the same either way.
 
 ## Conclusions
 
-- Root editing through the system default editor works in the root window
-  with three editors (FeatherPad, Pluma, Mousepad): the edit is written in
-  place and the owner and mode are kept. The retirement condition is met on
-  this machine. Case 6 (two different editors on one file) shows the second
-  editor's own changed-on-disk prompt; the user reloaded and saw the first
-  editor's edit, so nothing was lost. Mousepad ran as root; Swordfish showed
-  its clear red root warning.
+- All three editors saved the root-owned file from the RC1 root window on
+  this machine. **Edit** used the system default, FeatherPad; Pluma and
+  Mousepad were selected explicitly. The root-edit check for retiring
+  `swfw` passed without using the bundled editor.
+- The differences came from the editors, not Swordfish FM: FeatherPad made
+  only the duplicate tab read-only; Pluma reused its editable window and,
+  after Mousepad saved, offered to reload the new text from disk.
 - `swfw` was **not** run for comparison.
 - Other editors were not tested.
 - Not tested: a normal-user editor already running when the root window

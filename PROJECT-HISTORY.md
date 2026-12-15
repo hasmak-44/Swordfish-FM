@@ -6854,13 +6854,12 @@ window layouts. All passed.
 
 ### 3.206. Root-window editing test for retiring `swfw` (15 December 2026)
 
-- The project owner tested a fresh RC1 install on their own machine. In a
-  root window, Edit, Edit With and Open With with the system default editor
-  (FeatherPad), Pluma and Mousepad saved edits to a root-owned `/etc` test
-  file in place with owner and mode kept. When Mousepad saved while Pluma
-  had the file open, Pluma showed its own "changed on disk" prompt and
-  reloaded the new text. Swordfish displayed its clear red root warning for
-  Mousepad. This meets the §3.155/§3.156 condition for retiring `swfw`;
+- The project owner tested a fresh RC1 install on their own machine. The
+  root window's Edit action opened the default editor, FeatherPad; the save
+  kept owner and mode. Pluma (Open With) and Mousepad (Edit With) also saved
+  the root-owned test file. The tester saw a red root warning with Mousepad.
+  After Mousepad saved, Pluma offered to reload and showed the new text.
+  This meets the §3.155/§3.156 condition for retiring `swfw`;
   `swfw` itself was not run and other editors were not tested.
 - FeatherPad opened a second Edit of the same file read-only. `ps` showed a
   single root FeatherPad process, and FeatherPad's source marks a second
