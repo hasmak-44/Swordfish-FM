@@ -87,6 +87,43 @@ This is a **candidate Low issue** (a Preferences label that disagrees with
 what Edit does in root windows). It is not in the REPORT.md counts and needs
 that check before it is rated.
 
+## Systems with only a terminal editor (nano, vim)
+
+The tester expects systems without a graphical editor to have nano or a
+similar terminal editor. Checked in the Codespace on 15 December 2026, in a
+`/tmp` setup with isolated XDG directories (since removed), not on the tester's machine:
+
+- **Typed `nano` in Edit With.** Swordfish starts programs with
+  `sh -c` and passes its own stdin, without a terminal (`launchCommand`,
+  `src/startupnotification.cpp:42-90`). nano started that way with stdin not
+  a terminal exited with status 1 and printed `Standard input is not a
+  terminal`; the file was unchanged. By code, Swordfish then shows "Application
+  failed to run" with that text (`handleCommandExit`); not run in the GUI.
+- **nano as the desktop default.** Debian's `nano` package installs no
+  `.desktop` file (`dpkg -L nano`), so `xdg-mime` cannot name it, and Edit
+  shows "No application is configured".
+- **Editors with `Terminal=true` desktop files** (for example `vim.desktop`)
+  are hidden from the Open With / Edit With list (`readDesktopApplication`,
+  `src/HistInputDialog.cpp:248`; the list uses `xf_installedApplications()`
+  with `includeUnlisted = false`). As the desktop default they do open in a
+  terminal through `swordfish-open`: GLib 2.80 `gio open` ran
+  `xterm -e vim FILE`, and generic `xdg-open` (xdg-utils
+  1.1.3-4.1ubuntu3) ran `x-terminal-emulator -e /usr/bin/vim FILE`. With no
+  terminal installed they fail instead: `gio` with "Unable to find terminal
+  required for application" (exit 2), `xdg-open` with
+  "x-terminal-emulator: not found" (exit 4).
+- **Manual route (by code, not tested):** Edit With, or the Preferences text
+  editor setting, with a command such as `x-terminal-emulator -e nano`. This
+  runs through the same `sh -c` launch with the file path appended.
+- Swordfish's built-in `st` terminal (`xf_runst`) is used only for the su/sudo
+  password prompt (`src/MessageBox.cpp:483`, `src/XFileExplorer.cpp:6613`)
+  and cannot host an editor.
+
+If `swfw` is retired, a system with only terminal editors therefore needs a
+terminal emulator plus either a documented manual command or a "run in
+terminal" option in Edit With / Open With. This is a design point for the
+retirement plan, not a defect in the current code.
+
 ## Effect on the retirement question
 
 - [REPORT.md](REPORT.md) lists 16 editor-area issues: 6 Critical (C-01 to

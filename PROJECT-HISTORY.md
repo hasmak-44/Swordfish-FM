@@ -6871,6 +6871,14 @@ window layouts. All passed.
 - In the root window Preferences > Programs showed "Not configured" while
   Edit still found an editor. Recorded as a candidate Low issue pending a
   check of root's `xdg-mime` defaults.
+- Terminal-only editors (nano, vim) were checked in the Codespace. A typed
+  `nano` in Edit With gets no terminal and exits with "Standard input is not
+  a terminal". Debian's nano has no `.desktop` file, so it can't be the
+  desktop default. `Terminal=true` defaults such as `vim.desktop` open
+  through `gio`/`xdg-open` only when a terminal emulator is installed, and
+  the Open With list hides them. Retiring `swfw` therefore needs a documented
+  `x-terminal-emulator -e nano` style command or a "run in terminal" option
+  for such systems.
 - Details in [S19-root-edit-test.md](docs/audit/S19-root-edit-test.md).
   Documentation only; code remains frozen at `69b03c20`. Retiring or fixing
   `swfw` is a decision for the action plan.
