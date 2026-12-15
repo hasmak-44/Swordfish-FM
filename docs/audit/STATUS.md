@@ -4,17 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S19 (final consolidated report), **in progress**;
-  session started 2026-12-15 13:33 UTC at baseline `69b03c20`.
-- **Last completed stage**: [S18 cross-cutting review](findings/S18-cross-cutting.md):
-  **12 findings: 4 Medium, 8 Low; no High or Critical**. An isolated FOX
-  getter probe counted 1,049,600 name comparisons for 1,024 bookmarks in
-  one signature pass. Other performance results are static bounds, not timings.
-- For S19, use the [S18 overlap notes](findings/S18-cross-cutting.md#s19-handoff)
-  and the [S17 independent comparison](findings/S17-data-loss.md); don't
-  add the same data-loss or UI defect once per entry point. Keep the separate
-  zero-width replacement issue S12-006. Confirm verification status for
-  every consolidated High/Critical. Fixes still require an agreed action plan.
+- **All audit stages are complete.** The final consolidated report is
+  [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
+  11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
+  issue has an independent review verdict.
+- **Next step**: agree an action plan with the user, starting from the
+  proposed order in REPORT.md section 8. No fixes until it is agreed. Code
+  remains frozen at baseline `69b03c20`.
+- S19 recorded the missing S1 review verdicts (S1-011, S1-012, S1-019, all
+  confirmed High). It also settled ten duplicate groups with conflicting
+  ratings (REPORT.md section 6), keeping the higher rating in each.
 
 ## Stage plan
 
@@ -42,7 +41,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Done |
 | S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode and editor | ~8k | Done; High/Critical findings reviewed |
 | S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Done |
-| S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | In progress |
+| S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Done |
 
 After S19: agree an action plan with the user. No fixes before then.
 
@@ -87,3 +86,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S16 | Codespace | — | 12:14–12:55 | `tests/` (35 files, 24,011 lines): all runners, smaller C++ programs and Python scripts in full, the four large GUI programs by structure, and coverage against `src/` and S1-S15 Critical/High findings; S16-001 through S16-013. Final: 0 Critical, 0 High, 5 Medium, 8 Low; no review needed. Release-configure, Xvfb TCP and network-runner probes; on a clean debug build, the theme-workflow, search-window and folder-expansion runners passed with no warnings and their PASS output was compared with the source. Documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `613d70cf`, `27a7fadd`, `737838bb`, `de02d626`, `1a229e64`, (this commit) |
 | 2026-12-15 | S17 | Codespace | gpt-6.3-astra | 12:53–13:05 | Independent data-loss review including swfw; S17-001 through S17-024. Final: 3 Critical, 8 High, 13 Medium. `claude-opus-5.5` reviewed all 22 initially Critical/High: four ratings confirmed, 18 downgraded, none disputed. Prior reports compared after the independent pass; isolated FOX filter check, scratch removed. Documentation only. | `b32d56d6`, `571c2d07`, `0560a19a`, `84f0de07`, `c585b069`, `e6fb70a9`, (this commit) |
 | 2026-12-15 | S18 | Codespace | — | 13:20–13:28 | Cross-file clones, settings and mount conflicts, test vs production reachability, icon loading, preview and sidebar work. S18-001 through S18-012: 4 Medium, 8 Low; no second review required. Isolated bookmark getter count; no suite rerun. Documentation only; generated changes preserved. | `bc03ff71`, `159ac74b`, `d7b48465`, (this commit) |
+| 2026-12-15 | S19 | Codespace | — | 13:33–13:50 | Parsed all 501 findings (every required field present) and merged 55 into 24 groups using the S17 comparison and S18 handoff; screened cross-stage location overlaps. Result: 470 issues (11 Critical, 46 High, 213 Medium, 195 Low, 5 Info). Independent reviews confirmed S1-011/012/019 as High (verdicts had not been recorded) and settled ten rating conflicts, keeping the higher rating in each; reviewer model identifiers unavailable. Wrote [REPORT.md](REPORT.md). Documentation only; generated changes preserved unstaged. | `3d483e94`, `db961d9b`, `cc294deb`, (this commit) |

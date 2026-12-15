@@ -86,11 +86,11 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Active: complete code audit (started 13 December 2026).** Follow
-[docs/audit/README.md](audit/README.md) and resume from the position in
+**Active: complete code audit (started 13 December 2026).** All stages,
+including the final report [docs/audit/REPORT.md](audit/REPORT.md), are
+done (15 December 2026). Next is agreeing an action plan with the user; see
 [docs/audit/STATUS.md](audit/STATUS.md). Code is frozen at `69b03c20`
-(0.0.5 RC1); no source changes until the final report and an agreed action
-plan. Select a Claude model for audit sessions rather than Auto: see
+(0.0.5 RC1); no source changes until that plan is agreed. Select a Claude model for audit sessions rather than Auto: see
 "Provider cybersecurity risk blocks" in the protocol before writing probes.
 
 The 8 December 2026 feedback batch is documented in the latest dated history

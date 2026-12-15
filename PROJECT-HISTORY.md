@@ -6826,6 +6826,32 @@ window layouts. All passed.
   release. Existing generated changes remain unstaged. Next: **S19** in a
   fresh session; no fixes before the final report and agreed action plan.
 
+### 3.205. Code audit S19: final consolidated report (15 December 2026)
+
+- [REPORT.md](docs/audit/REPORT.md) consolidates all 501 S1-S18 findings
+  at `69b03c20` into **470 issues: 11 Critical, 46 High, 213 Medium,
+  195 Low, 5 Info**. Following the S17 comparison and S18 handoff, 55
+  findings were merged into 24 groups (one issue per defect, listing every
+  entry point). A screen of cross-stage pairs with code locations within
+  three lines found no further duplicates.
+- Six Critical issues are in the editor (failed save does not veto close,
+  truncate-before-write, overwrite question, two replace defects, partial
+  load). The others are archive extraction overwrite, package removal
+  identity, and three theme registry defects.
+- Every Critical/High issue now has an independent verdict. S1-011, S1-012
+  and S1-019 had no recorded verdict; an S19 review confirmed all three as
+  High, recorded in the S1 file. A separate reviewer settled ten groups
+  whose duplicates had different reviewed ratings (for example S4-016
+  Critical vs S17-015 High) and kept the higher rating each time.
+- The report adds themes, a proposed action-plan order (test-harness
+  reliability first, then Critical issues, editor first) and corrections to
+  earlier reports. Report links, table rows and ID counts were checked by
+  script.
+- Documentation only; no application, test, build or packaging changes,
+  suite rerun, tag or release. Existing generated Autotools and translation
+  changes remain unstaged. Next: **agree the action plan with the user**;
+  no fixes until then.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
