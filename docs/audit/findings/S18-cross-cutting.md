@@ -4,6 +4,11 @@ Baseline: `69b03c20` (0.0.5 RC1). References below are to the frozen tree.
 This stage looks for work or state shared between components, not another
 count of each symptom already reported in S1-S17.
 
+**Result: 12 findings: 4 Medium, 8 Low; no High or Critical findings.**
+The first three identify repeated work on the GUI thread; 005 identifies
+unnecessary editor startup work. [The S19 handoff](#s19-handoff) separates
+shared fixes from earlier defects and records leads that should not be counted.
+
 ### S18-001 - An unchanged bookmark sidebar does quadratic name lookups per refresh
 
 - **Severity**: Medium
@@ -149,7 +154,7 @@ count of each symptom already reported in S1-S17.
 
 - **Severity**: Low
 - **Category**: Orphaned
-- **Location**: `src/icons.cpp:843-880,907-1042` (`loadAppIcons`);
+- **Location**: `src/icons.cpp:843-1042` (`loadAppIcons`);
   `src/icons.h` (extern declarations); `src/xfeutils.cpp:3176-3221`.
 - **Evidence**: The following global names occur in the entire tracked
   baseline only as an extern, a definition and an assignment checked for
@@ -312,3 +317,85 @@ count of each symptom already reported in S1-S17.
 - **Confidence**: High
 - **Verification**: Unverified (source ordering; not a screenshot finding).
 - **Related**: S18-005 is about *which* assets are loaded, not their colour.
+
+## S19 handoff
+
+### Duplicated operations: count the defect, list all entry points
+
+An exact-line comparison of all 64 baseline `src/*.cpp` files found **53
+cross-file runs of at least 18 lines** after trimming indentation and
+excluding blank and full-line `//` comments. These are pairwise matches,
+not independent defects or an estimate of removable lines. Spot-checking the
+longest matches gives different decisions:
+
+| Area | Evidence and disposition |
+|---|---|
+| Clipboard and drop | The panel clipboard handlers share a 96-line run (`src/FilePanel.cpp:1481`, `src/DirPanel.cpp:3598`); their paste-update handlers share 73 (`src/FilePanel.cpp:9918`, `src/DirPanel.cpp:6368`). Use one immutable paths/operation representation and one encoder per target; leave destination, archive and UI checks with the panel. Group S4-003/S6-006 (format mutation), S4-004/S6-008 (stale operation), S4-019/S6-011 (stale Paste enablement). Keep S6-007 distinct: only the tree removes the last two bytes of plain text (`src/DirPanel.cpp:3719`; contrast `src/FilePanel.cpp:1601`). S3-011/S6-020 concern the *incoming drop* parser, not clipboard ownership. |
+| Trash and Restore | The two Restore commands call the same move API with the same argument in the wrong slot (`src/FilePanel.cpp:5238`, `src/DirPanel.cpp:5114`, `src/File.h:264-265`). Count S4-011/S6-010/S17-006 once, using S17's independent verdict. Give Restore a named entry point rather than another positional boolean. Track moving without metadata (S4-010/S6-009/S17-011) separately; that needs a transaction rule, not an argument fix. Presentation (S3-022/S6-022) should consume metadata, not infer dates/names from display suffixes. |
+| New File | `src/FilePanel.cpp:6340-6368` and `src/FileDialog.cpp:1167-1194` implement the same check/create/change-mode sequence (S4-013/S11-022). One exclusive create operation should serve both; the widget still owns the prompt, error message and refresh. Do not count the editor chooser as a third implementation. |
+| Histories | Main-window restore writes eight distinct fixed-row histories using source length (`src/XFileExplorer.cpp:3687-3862`); Write duplicates the filter case (`src/WriteWindow.cpp:1083`); interactive writers exist in the file chooser, panel and connection dialog (`src/FileDialog.cpp:1321`, `src/FilePanel.cpp:7010`, `src/ConnectDialog.cpp:263,276`). Scope S5-001/002/026, S11-010, the S12 history note and S13-018 to one bounded history representation. Preserve the differences between interactive input and loading existing profiles; S13-027's delimiter format is a separate defect. |
+| Process working directory | Run and Create Archive change the parent's current directory *before* opening a modal dialog (`src/XFileExplorer.cpp:6359,6396,6465`; `src/DirPanel.cpp:3449,3474,3551`). S5-010/S6-005 have different branches but the same unsafe ownership. Pass the launch directory to the child; `src/ExtractProgress.cpp:183-188` already does the change there. A paired restore on the happy path does not isolate other callbacks during the dialog. |
+| Popup lifetime | File Pane Icon Size explicitly registers its detached submenu and deletes it after the modal loop (`src/FilePanel.cpp:7250-7258,7549-7556`); Tree Icon Size does not (`src/DirPanel.cpp:5678-5685`). Apply the existing ownership pattern to S6-004 and the *Folder Sizes* submenu in S4-030. Do not label every menu a leak; S8-023 has a different owner/lifetime. |
+| Idle scans | S4-020 and S14-004 independently walk selections for status and action buttons. Cache the selection snapshot, not each button's scan. Keep these separate from S18-001's bookmark lookups, S6-003's bookmark I/O, S18-002's global preview revision, and S8-021's row measurement during **paint**. They have different triggers and different ways to verify a fix. |
+| Low-priority clones | The other 96-line match is cursor bitmap data (`src/main.cpp:221`, `src/XFileWrite.cpp:46`), used at `src/main.cpp:588-601` and `src/XFileWrite.cpp:286-299`. One cursor factory would suffice; no visible mismatch was found in the copied data. The 87-line match in `src/TextLabel.cpp:1453` and `src/foxhacks.cpp:1969` is key dispatch: share cursor/selection operations only, not the editing policy of the read-only label and editable field. Neither is another crash or performance finding. |
+
+### Leads that change how prior reports should be read
+
+- **Editor linkage:** `src/Makefile.am:92-126` links the editor with the
+  chooser, file list, message box and theme, but not the manager or file
+  panel. The chooser really does request `BOX_OK_SU` (`src/FileDialog.cpp:1108`);
+  the button uses manager-only state (`src/MessageBox.cpp:281-288,397-413`).
+  Retain S11-001's reproduced editor crash; S0's “latent” assessment is
+  obsolete. S10-028 is a *separate* shared-theme/vptr link problem. The
+  owner-message route at `src/FileList.cpp:5880-5883` is an existing way
+  to avoid adding manager type dependencies. Do not solve either by
+  linking the entire file manager into Write.
+- **Vendoring versus double compilation:** S15-008's eight `libsn` sources
+  do appear in both source lists (`src/Makefile.am:78-87,128-137`), but
+  Automake gives both executables the **same object paths**
+  (`src/Makefile.in:165-172,272,318`). That is one compilation per object
+  in a normal combined build and two links, not two compilations. Vendoring
+  and dependency questions remain. In contrast, the FOX `.cpp` overrides
+  really are textually compiled into two different entry points (S8-013).
+- **Orphans:** Cross-checking the 75 production `.c`/`.cpp` files under
+  `src`, `st`, `libsn` and `automount` found none absent from both source
+  lists and direct implementation includes. This is a build-input inventory,
+  not proof that all methods execute. The three unused static file chooser
+  helpers in S11-027 have declarations/definitions only; keep
+  `getOpenDirectory` (`src/ThemeEditor.cpp:2824,3237`). S0's linker list
+  alone is insufficient: `SearchEngine::matchName` is used at
+  `tests/search-engine-regression.cpp:101,129`, and `RemoteDirectory::downloadsPending`
+  at `tests/folder-expansion-regression.cpp:2511-2513,2532,2561`. Correct
+  S13-012's “no caller” to **no production caller**; its quit-path concern
+  remains. Similarly, the editor's discarded `xf_watchportablesettings` and
+  `xf_locksettingsfile` have manager callers (`src/main.cpp:544`,
+  `src/ProfileBackup.cpp:256`). Do not delete test APIs, FOX message-map
+  entries, or vendored APIs on the strength of linker counts alone.
+- **Resources/packaging:** S0's root inventory is not a deletion list.
+  Baseline history explicitly retains the old icon source ZIP at the user's
+  request (`PROJECT-HISTORY.md:5428`). The historical design patch has a
+  documentation reference (`docs/design/archive-workflow-ideas.md:179-181`);
+  S14 checked the release notes and generated-file drift. No new stray
+  package or release artifact was established. Likewise, S14-021 is the
+  automounter's host-environment problem; ordinary host commands already
+  have a restore path (`portable/AppRun:58-73`, `src/xfeutils.cpp:2524-2564`,
+  `swordfish-open:9-35`). Preserve empty saved library/module values.
+- **Scope of simplification:** S0's complexity leaders (`FileList::listItems`,
+  `File::copyfile`, the two file-operation command handlers) identify good
+  places to test, not four more defects. Extract the operations above with
+  behavior checks. Don't mass-replace casts, add `override` mechanically,
+  or equate complexity scores with elapsed time. The demonstrated sibling
+  type mismatch (S6) and bounded costs in 001-003 have stronger evidence.
+
+### Validation and limits
+
+Source inventories and comparisons used files matching the frozen revision;
+orphan searches used `git grep` against that revision, including tests and build
+files. Registry scans compared literal section/key readers and writers and
+were followed through individual consumers: dynamic icon-size keys and FOX's
+own colour keys were not declared dead merely for lacking a literal read.
+S0 tool output and earlier reproductions are attributed above, not claimed
+as new runs. The isolated bookmark getter probe was the only runtime probe;
+its temporary executable was removed. No suite rerun, application build,
+package, tag or release was needed. No new High/Critical rating requires
+second review.

@@ -4,24 +4,17 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Active stage**: S18 (cross-cutting review), started 2026-12-15 13:20 UTC
-  at baseline `69b03c20`. [S18-cross-cutting.md](findings/S18-cross-cutting.md)
-  records 001-012 (refresh costs, shared icon loading, conflicting state
-  and orphaned APIs/settings). Next: finish the non-additive S19 handoff,
-  check references and close the stage.
-- **Last completed stage**: S17 (independent second read of data-loss code).
-  [S17-data-loss.md](findings/S17-data-loss.md) records **24 findings:
-  3 Critical, 8 High, 13 Medium**. Independent review of all 22 initial
-  Critical/High findings confirmed four ratings, lowered 18 and disputed
-  none. All three Critical findings concern swfw: overwrite dismissal
-  (019), discarding edits after a failed save (020) and stale replacement
-  text (023).
-- The independent pass was committed through `84f0de07` before comparing
-  prior reports. Use the comparison table for S19: do not add all 24 to
-  earlier counts or drop the separate zero-width replacement issue S12-006.
-- Static application traces plus an isolated FOX 1.6/Xvfb check of the
-  retained filter in S17-008. Scratch removed; no suite rerun or application,
-  test, build or packaging changes. Generated changes remain unstaged.
+- **Next stage**: S19 (final consolidated report), **not started**. Begin
+  in a fresh session at baseline `69b03c20`.
+- **Last completed stage**: [S18 cross-cutting review](findings/S18-cross-cutting.md):
+  **12 findings: 4 Medium, 8 Low; no High or Critical**. An isolated FOX
+  getter probe counted 1,049,600 name comparisons for 1,024 bookmarks in
+  one signature pass. Other performance results are static bounds, not timings.
+- For S19, use the [S18 overlap notes](findings/S18-cross-cutting.md#s19-handoff)
+  and the [S17 independent comparison](findings/S17-data-loss.md); don't
+  add the same data-loss or UI defect once per entry point. Keep the separate
+  zero-width replacement issue S12-006. Confirm verification status for
+  every consolidated High/Critical. Fixes still require an agreed action plan.
 
 ## Stage plan
 
@@ -48,7 +41,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Done; High finding reviewed |
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Done |
 | S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode and editor | ~8k | Done; High/Critical findings reviewed |
-| S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | In progress |
+| S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Done |
 | S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
 
 After S19: agree an action plan with the user. No fixes before then.
@@ -93,4 +86,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S15 | Codespace | — | 11:45–12:03 | Vendored `st/` (6,459 lines) and `libsn/` (4,212 lines): upstream diffs, caller and build tracing, warning comparison; S15-001 through S15-009. Final: 0 Critical, 0 High, 3 Medium, 4 Low, 2 Info. Independent review lowered S15-001 from High to Medium; reviewer model identifier unavailable. Frozen-source `st` probe under Xvfb (inherited `atexit` in the child, SIGHUP to root sudo); documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `af96f1c8`, `019bb1ab`, `ad918696`, (this commit) |
 | 2026-12-15 | S16 | Codespace | — | 12:14–12:55 | `tests/` (35 files, 24,011 lines): all runners, smaller C++ programs and Python scripts in full, the four large GUI programs by structure, and coverage against `src/` and S1-S15 Critical/High findings; S16-001 through S16-013. Final: 0 Critical, 0 High, 5 Medium, 8 Low; no review needed. Release-configure, Xvfb TCP and network-runner probes; on a clean debug build, the theme-workflow, search-window and folder-expansion runners passed with no warnings and their PASS output was compared with the source. Documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `613d70cf`, `27a7fadd`, `737838bb`, `de02d626`, `1a229e64`, (this commit) |
 | 2026-12-15 | S17 | Codespace | gpt-6.3-astra | 12:53–13:05 | Independent data-loss review including swfw; S17-001 through S17-024. Final: 3 Critical, 8 High, 13 Medium. `claude-opus-5.5` reviewed all 22 initially Critical/High: four ratings confirmed, 18 downgraded, none disputed. Prior reports compared after the independent pass; isolated FOX filter check, scratch removed. Documentation only. | `b32d56d6`, `571c2d07`, `0560a19a`, `84f0de07`, `c585b069`, `e6fb70a9`, (this commit) |
-| 2026-12-15 | S18 | Codespace | — | 13:20– | Cross-cutting review started; baseline verified. | (start checkpoint) |
+| 2026-12-15 | S18 | Codespace | — | 13:20–13:28 | Cross-file clones, settings and mount conflicts, test vs production reachability, icon loading, preview and sidebar work. S18-001 through S18-012: 4 Medium, 8 Low; no second review required. Isolated bookmark getter count; no suite rerun. Documentation only; generated changes preserved. | `bc03ff71`, `159ac74b`, `d7b48465`, (this commit) |

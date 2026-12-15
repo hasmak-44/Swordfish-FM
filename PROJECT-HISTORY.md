@@ -6803,6 +6803,29 @@ window layouts. All passed.
   [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
   report and an agreed action plan.
 
+### 3.204. Code audit S18: cross-cutting review (15 December 2026)
+
+- [S18-cross-cutting.md](docs/audit/findings/S18-cross-cutting.md) records
+  **12 findings: 4 Medium, 8 Low; no High or Critical** at `69b03c20`.
+  The report distinguishes new findings from shared causes already recorded
+  under individual panels, dialogs or the editor.
+- An isolated FOX 1.6.57 probe counted **1,049,600 name comparisons** for
+  1,024 bookmarks in one sidebar signature pass; indexed access returned
+  identical paths and icons. Static traces also identified repeated mount
+  table reads inside the tree scan and whole-list work across preview panes.
+  Of 197 literal global PNG loads, 59 have only manager-side consumers and
+  a separate 18 have no widget consumer. No startup or GUI timing is inferred.
+- For S19: the editor chooser root-button crash is live (S11-001); some
+  apparent linker orphans have test callers; `libsn` objects are linked
+  into two executables, not normally compiled twice. The S18 handoff maps
+  overlapping clipboard, Restore, history, New File and popup findings.
+- Isolated probe scratch removed. Checked the finding IDs, required fields,
+  severity totals, prior finding references and baseline line anchors.
+  Documentation checkpoints committed and pushed to `origin/portable-layout`;
+  no application, test, build or packaging changes, suite rerun, tag or
+  release. Existing generated changes remain unstaged. Next: **S19** in a
+  fresh session; no fixes before the final report and agreed action plan.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
