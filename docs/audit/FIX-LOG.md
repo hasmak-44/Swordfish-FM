@@ -399,6 +399,59 @@ were not identified. The independent reviews above have no remaining
 holds. Of the 35 Phase 0 issues, **34 are addressed**; 436 of 470 remain
 open across the plan, counting M-205 once.
 
+## WP-04 - Archive extraction and package commands
+
+**In progress, 15 December 2026.** The archive-folder checkpoints below
+do not cover the ordinary external Extract commands. Full debug and
+release verification is required again before closing the package.
+
+### Archive workers and indexes
+
+Source `86749ba0` pushed and verified on `origin/portable-layout`.
+Independent review of tree `b07a8b0a` passed all five issues, the
+regressions and both screenshot sheets without blocking findings.
+
+| ID | Package | Class | Check | Baseline | Checkpoint | Commit | Independent review |
+|----|---------|-------|-------|----------|------------|--------|--------------------|
+| H-40 | WP-04 | T | checkIndexStart, checkExtractionStart | Uncaught system_error in both paths; extraction left staging | Error, watcher notification, no stuck worker or temporary file, retry succeeds | 86749ba0 | Outer and nested recovery confirmed |
+| M-012 | WP-04 | T | checkArchiveRewrite, checkPendingIndex | Old name extracted revised bytes; nested cache returned old bytes; stale pending index accepted | Stale copy and size rejected; fresh index reads replacement | 86749ba0 | Stamp preconditions and notification boundary checked |
+| L-005 | WP-04 | T | checkHeaderRetry | Prefix of index published after ARCHIVE_RETRY | No rows or known size, diagnostic, both members on refresh | 86749ba0 | Real first header followed by retry |
+| L-006 | WP-04 | T | checkDirectoryTimestamp | Failed utimensat still returned success | Failure names dated, not item0; retry preserves mtime 1700000000 | 86749ba0 | Checked both error and restored date |
+| L-007 | WP-04 | B | Configured -Wshadow comparison | Traversal offset shadowed start | Only that warning disappeared in both builds | 86749ba0 | Renamed parameter startIfIdle |
+
+- Ran the [archive regression](../../tests/archive-folder-regression.cpp)
+  cases in separate processes against `69b03c20` so that an abort could
+  not hide the next failure. All seven controls exited 134 there and 0
+  in both corrected builds. The unprivileged process lowered its own soft
+  `RLIMIT_NPROC` for real thread denial (`Resource temporarily unavailable`).
+  The extraction case finished indexing before imposing the limit.
+- Rewrote the same inode without changing the device, length or nanosecond
+  mtime. Baseline `old.txt` contained `revised`; a cached nested copy
+  returned `old`. Replaced another archive between EOF and the GUI poll.
+  The fix checks ctime too, validates the outer archive and keeps the
+  original stamp with its size. Metadata-only changes, including renaming
+  away and back, can now require a refresh. This tests index publication
+  and extraction planning, not an immutable snapshot during copying.
+- Injected a header retry after one real entry. Kept the separate damaged
+  archive salvage checks. Removed the staged directory just before the
+  real timestamp call (`ENOENT`); a different complete file could still
+  be copied. Check the destination before retrying.
+- Traced `RemoteDirectory` listing, error and refresh dispatch, `FileList`
+  and Properties totals, nested cache preparation, `File` transfers,
+  `FilePanel` Open, Edit a Copy and Extract as Archive. Checked all three
+  header loops, both archive thread starts and file/folder dates in
+  [ArchiveDirectory.cpp](../../src/ArchiveDirectory.cpp). The separate
+  profile backup timestamp call belongs to WP-11.
+- `tests/run-archive-folder-regression.sh` passed with 25 PASS markers,
+  exit 0 and no skips in each native configuration, scale 1. Assertions
+  remained active in release. No ordinary compiler warnings. With the
+  extra `-Wshadow` flag, 31 diagnostics became 30 in each build; all
+  others matched after normalising line numbers.
+- Inspected 36 real Xvfb captures: worker, retry, direct and nested
+  rewrite, normal and long folder errors, each at default width and both
+  scroll ends at 80% width on light and dark hosts. The dialog palette is
+  intentionally fixed. Text was reachable and OK stayed visible.
+
 ## Supplemental observations (outside the 470)
 
 - **S19-FU-001, WP-16**: see the [layout evidence](findings/S19-post-report.md).

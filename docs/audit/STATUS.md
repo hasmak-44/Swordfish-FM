@@ -8,14 +8,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
+- **WP-04 in progress** (15 December 2026): [five archive worker and
+  index fixes](FIX-LOG.md#archive-workers-and-indexes) reviewed, tested
+  in debug and release and pushed at `86749ba0`. **39 of 470 addressed;
+  431 remain**, including M-205. WP-04 is not closed.
 - **WP-01 closed, WP-02 foundation complete** (15 December 2026):
   21 editor issues retired and M-103 fixed at `f23ca6e2`; 12 verification
   issues addressed through `f229a7cc`. Independent reviews passed after
   corrections. Both debug and release passed 18/18 locally and in
   [CI](https://github.com/hasmak-44/Swordfish-FM/actions/runs/49625235578).
   The [fix log](FIX-LOG.md#verification-at-f229a7cc) preserves the earlier
-  failures and lists the two optional unavailable fixtures. **34 of 470
-  addressed; M-205 remains incremental.** No release or tag.
+  failures and lists the two optional unavailable fixtures. **34 addressed
+  in Phase 0; M-205 remains incremental.** No release or tag.
 - **Fix plan agreed (15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).** It
   assigns all 470 issues to 23 work packages in seven phases, and sets the
   rules every fix follows (a test that fails on the baseline and passes on the

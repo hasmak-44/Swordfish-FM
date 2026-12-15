@@ -97,14 +97,22 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**WP-04 in progress (15 December 2026).** `86749ba0` is the reviewed
+[archive worker and index checkpoint](audit/FIX-LOG.md#archive-workers-and-indexes).
+Five of 13 addressed. Continue with publication, cancellation and Edit
+a Copy (H-17, M-013, M-015), ordinary extraction and streams (C-07,
+H-12, M-159), package identity (C-11 and M-205 coverage), and legacy
+mount close (H-42). Do not run a real package removal. Rebuild clean
+native objects after header edits. Run both full suites before closure.
+
 **Phase 0 check-in (15 December 2026).** WP-01 closed: `f23ca6e2` retired
 `swfw`, migrated saved editor commands on registry reads and peer updates
 and protected Undo/Redo. WP-02 foundation complete through `f229a7cc`:
 18/18 debug and release both locally and in CI. See the
 [fix log](audit/FIX-LOG.md#verification-at-f229a7cc) for the earlier
 failures, timings, unavailable fixtures and independent review. Keep the
-unscaled 150 ms folder-event check. M-205 remains incremental. The next
-package is WP-04, **before** WP-03. S19-FU-001 (shortcut clipping) is in
+unscaled 150 ms folder-event check. M-205 remains incremental. Finish
+WP-04 **before** WP-03. S19-FU-001 (shortcut clipping) is in
 WP-16; S19-FU-002 (library notices) in WP-23. Do not distribute the
 portable test archive publicly.
 

@@ -7077,6 +7077,18 @@ window layouts. All passed.
   hours this session; this does not remove future package check-ins.
   WP-04 precedes WP-03. No tag, release or public upload.
 
+### 3.215. Archive worker recovery and index freshness (15 December 2026)
+
+- Pushed `86749ba0` and verified the exact remote commit on `portable-layout`.
+  H-40, M-012 and L-005 to L-007: worker start failures are recoverable,
+  stale and incomplete indexes are rejected, and folder date failures
+  are reported. A metadata change alone can now require a refresh.
+- [Evidence](docs/audit/FIX-LOG.md#archive-workers-and-indexes): seven
+  separate baseline failures, 25 archive PASS markers per build, targeted
+  shadow warning removed, independent code and screenshot review passed.
+  WP-04 is still open. Publication and editor conflict handling are the
+  next checkpoint. No tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
