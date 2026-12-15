@@ -319,10 +319,88 @@ than treating it as evidence of a negative index or crash.
 - **Severity**: Medium
 - **Category**: Conflict
 - **Location**: `src/ColorTools.h:26-28,50-51,73`; `src/ColorTools.cpp:282-306,440-446,511-528`; `src/main.cpp:421-424`.
-- **Evidence**: The six display/copy fields use locale-sensitive decimal formatting. The parser counts commas as channel separators before calling `strtod`. The frozen picker and its parser reported `numeric=C display=rgba(23, 45, 67, 0.5020) accepted=1` and `numeric=de_DE.UTF-8 display=rgba(23, 45, 67, 0,5020) accepted=0` for the same colour. The second locale was generated privately; neither the host locale nor user settings were changed.
+- **Evidence**: The RGBA, HSV and CMYK display/copy fields use locale-sensitive decimal formatting. The parser counts commas as channel separators before calling `strtod`. The frozen picker and its parser reported `numeric=C display=rgba(23, 45, 67, 0.5020) accepted=1` and `numeric=de_DE.UTF-8 display=rgba(23, 45, 67, 0,5020) accepted=0` for the same colour. The second locale was generated privately; neither the host locale nor user settings were changed.
 - **Impact**: Copy/paste of the displayed RGBA (also decimal HSV/CMYK) is not reliable across supported locales; an invalid field prevents Accept. HEX is a workaround.
 - **Suggested fix**: Use one locale-independent grammar for both formatting and parsing transferable colour codes. Keep translated labels and explanatory text localised.
 - **Effort**: S
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: `docs/manual/index.html:713`. The header's six code/copy slots agree with the message ranges; `ID_PALETTE_COLOR` is inside the mapped Add-through-Save range. S0's three shadowed `error` locals at `ColorTools.cpp:564,626,781` are diagnostic strings, not accesses to the label pointer; no missing handler or invalid widget access established.
+
+### S10-025 - An equals sign in a gradient name makes a successfully saved theme unreadable
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/Theme.cpp:247-272,357-364`; `src/ThemeEditor.cpp:2939-2949,3842-3845`; `src/Preferences.cpp:215-219,263-280,563-566,2395-2426,2476-2506`.
+- **Evidence**: The editor rejects semicolons and newlines in preset names but accepts `North=South`. The encoder escapes the key; the decoder rejects `=` **after** unescaping it and rejects the whole property map. In a disposable profile the probe used the editor's preset setter and actual Overwrite on a previously readable named theme. Result: `gradient overwrite: save=1 file=1 read=0 fresh-listed=0`; direct readback reported `Cannot load theme "S10 scratch theme": Invalid theme properties`. Closing the editor also reported a cleanup warning.
+- **Impact**: One short, ordinary preset name replaces the last readable version. The next Preferences instance omits the entire theme. The file is still present and manually repairable; there is no claim it was deleted.
+- **Suggested fix**: Use the decoder's key rules when creating presets, and round-trip validate the whole candidate before overwriting or activating it. Report which name is invalid while the user can still change it.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S9-003 is about **theme/folder names**; S9-022 requires an oversized aggregate line. Neither prerequisite applies here.
+
+### S10-026 - Resetting main shading appears to work until the active theme is read again
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Theme.cpp:186-196,226-232,357-382`; `src/ThemeEditor.cpp:3916-3925`; `src/XFileExplorer.cpp:4306-4309`.
+- **Evidence**: Reset removes `main.shading`; without it, `colorFor` uses 7%. `writeActive` leaves the old `SETTINGS/bar_shading` in place when the property is absent. `current` reads that value back into the map. A real write/read with the old value 19 reported `reset: draft-shading-empty=1 reloaded-shading=19`.
+- **Impact**: Bars in the saved draft and those themed on a later refresh or restart can differ even though the user requested inherited defaults.
+- **Suggested fix**: Define one inherited shading value and synchronise or clear the legacy key when resetting. Distinguish an old-format profile from a newly saved explicit reset.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:711`. S9-069 separately covers precedence of the normal font; an absent font falling back to the app's normal font is not by itself a second defect.
+
+### S10-027 - Applying the same imported font can repeatedly allocate it and lose ownership
+
+- **Severity**: High
+- **Category**: Stability
+- **Location**: `src/Theme.cpp:106-118,287,497-504`; `src/XFileExplorer.cpp:4278,4306-4309,4354`.
+- **Evidence**: New fonts are keyed by the theme's input text. The next apply reconstructs the map using FOX's normalised `font->getFont()`. On one label, `DejaVu Sans,100` was reused; `DejaVu Sans,100,40` normalised to `DejaVu Sans,100,normal`. Three consecutive applies of that same numeric spelling produced three distinct objects. Across the six applies, the final result was `font input=DejaVu Sans,100,40 list=4 distinct=5 normalized=DejaVu Sans,100,normal`. The old duplicate-key pointer is dropped when the owner vector is rebuilt.
+- **Impact**: With that valid imported font spelling, refreshing a themed subtree can leak a created FOX/X11 font each time, not just once per chosen face. Even canonical fonts no longer in use stay in the cache until main-window teardown.
+- **Suggested fix**: Keep one owning entry per canonical descriptor, normalise before both insertion and lookup, and preserve ownership when applying partial subtrees. Release unused fonts only once no widget references them.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S5-024 concerns the Help window; S7-013 concerns tab font weight. Neither accounts for this owner-list loss.
+
+### S10-028 - Shared widget theming introduces a file-manager-only dependency in the Write binary
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/Theme.cpp:469-492,506-518`; `src/FilePanel.h:543-549`; `src/Makefile.am:92-126`.
+- **Evidence**: Both executables link `Theme.cpp`; Write does not link `FilePanel.cpp`. The shared area resolver compares a class-name string then casts to `FilePanel` to consult three member pointers. S0's full vptr build exposed the unresolved `FilePanel` type information in `Theme.o`; the normal build in this stage succeeded. The shell's request dispatch at line 516 is a message, not that downcast.
+- **Impact**: An otherwise useful sanitizer configuration cannot link the companion binary; the shared layer also knows the private widget layout of a class not present there.
+- **Suggested fix**: Ask the owning container for an optional area via a small shared interface or FOX message, as with the image-owner policy. Leave companion windows on their existing fixed dialog palette.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0 sanitizer/linker lead; S11/S18 also track `MessageBox.o`. S0's separate line-515 null-shell warning had no demonstrated null-producing caller among the dialog, menu and toolbar paths reviewed; not counted as a crash.
+
+### S10-029 - Picker contrast treats a transparent background as its hidden RGB colour
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/Theme.cpp:414-432`; `src/ColorTools.cpp:398-403,452-454,534-536`; `src/ColorSelector.cpp:148-170,184-211`.
+- **Evidence**: The contrast-background well accepts alpha and displays the colour over white and black. The grade and text suggestion composite only the *foreground*; the background luminance ignores alpha. White text over transparent black is therefore graded as white on black (21:1), even though white on the white half has 1:1 contrast.
+- **Impact**: The picker can recommend white text and report an AAA pass without knowing the surface beneath a transparent background.
+- **Suggested fix**: Require an opaque comparison background, or composite onto a named base and show the grade for that resulting colour. Do not issue an unqualified grade for an unknown backing surface.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-008 concerns which opaque surface the **editor** samples; this finding concerns the standalone picker.
+
+### S10-030 - Reading a theme with many properties repeatedly rescans its whole metadata string
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `src/Theme.cpp:258-265`; `src/Preferences.cpp:182-189,215-219,562-566`.
+- **Evidence**: For each property the loop counts all ampersands again and uses `section('&', i)` to find that record starting at the beginning. The library enumerator invokes this parser even when it ultimately retains only a deferred reference.
+- **Impact**: Many short properties on one otherwise valid line take quadratic scanning work while opening Preferences. No wall-clock delay was extrapolated from the source.
+- **Suggested fix**: Advance a single record cursor while preserving key/value validation, all-or-nothing commit and legacy migration.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-023 is a separate inner palette decoder; S9-022 concerns a size-limit mismatch, not parsing cost.

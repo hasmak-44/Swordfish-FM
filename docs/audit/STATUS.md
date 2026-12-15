@@ -5,10 +5,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Active stage**: S10 (theming), started 2026-12-15 09:19 UTC.
-  Baseline `69b03c20`; reviewed through `ColorTools.h`.
-  Resume at `src/Theme.cpp:1`. Editor save and picker locale checks ran in disposable profiles.
+  Baseline `69b03c20`; reviewed through `Theme.cpp`.
+  Resume at `src/Theme.h:1`. Isolated readbacks include an unreadable saved gradient and font ownership loss.
   [S10 findings](findings/S10-theming.md);
-  independent severity review pending for S10-001, S10-011, S10-012 and S10-018.
+  independent severity review pending for S10-001, S10-011, S10-012, S10-018, S10-025 and S10-027.
 - **Last completed stage**: S9 (settings: `Preferences`, `KeyBindings`,
   `KeyBindingsDialog`, `ProfileBackup`, `FontDialog`). All ten files
   (9,608 lines) reviewed against `69b03c20`, including caller checks and
