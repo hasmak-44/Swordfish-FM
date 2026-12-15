@@ -1,0 +1,251 @@
+# S16 - Tests (`tests/`)
+
+Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, from 12:14 UTC.
+Audit only: no application, test, build or packaging changes.
+
+## Coverage
+
+In progress. `tests/` has 35 files (24,011 lines): 15 `run-*.sh` runners,
+13 C++ test programs, 6 Python scripts and one shell stand-in. None changed
+between the baseline and the start of this stage. S0 leads tagged S16 are
+in [`tools/S0-summary.md`](../tools/S0-summary.md).
+
+Probes ran on a clean `git archive 69b03c20` extraction in
+`/tmp/audit-s16/src` (configure and preprocessing only unless stated).
+
+## Findings
+
+### S16-001 - With `--enable-release`, six runners compile out every assertion and still report PASS
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `configure.ac:267-271`; flag reuse in
+  `tests/run-file-copy-regression.sh:18,23`,
+  `tests/run-launch-error-regression.sh:18,23`,
+  `tests/run-portable-profile-regression.sh:19,24`,
+  `tests/run-custom-actions-ui-regression.sh:38,43`,
+  `tests/run-search-window-regression.sh:37,42`,
+  `tests/run-theme-workflow-regression.sh:37,42`; the matching test sources
+  include `<cassert>` with no `#undef NDEBUG`
+  (`tests/custom-actions-ui-regression.cpp:27`,
+  `tests/search-window-regression.cpp:9`,
+  `tests/theme-workflow-regression.cpp:20`, and the others at their include
+  block)
+- **Evidence**: These runners copy the configured `CXXFLAGS` line from
+  `src/Makefile` into the test compile. `./configure --enable-release`
+  puts `-DNDEBUG` in that line. On a clean baseline extraction:
+  `CXXFLAGS = -O3 -Wall -ffast-math -fomit-frame-pointer -fno-strict-aliasing -DNDEBUG  -I/usr/include/fox-1.6 -DHAVE_XFT_H -DHAVE_XRANDR_H=1 -DSTARTUP_NOTIFICATION -DXFE_AUTOMOUNTER`.
+  Preprocessing two tests with the runner's own flag extraction gave
+  `launch-error: preprocess=0 __assert_fail_calls=0 void0_stmts=6` and
+  `file-copy: preprocess=0 __assert_fail_calls=0 void0_stmts=82`; with the
+  default flags `launch-error` keeps its calls (`__assert_fail_calls=7`).
+  The six affected tests hold 2,932 `assert(` calls and every check
+  except a few helpers uses them. A simple pattern search finds at least
+  262 of those calls that also carry the fixture setup or the action under
+  test, for example
+  `assert(mkdir(root.text(), 0700) == 0)` at
+  `tests/search-window-regression.cpp:515`, so those steps disappear too.
+  `tests/archive-folder-regression.cpp:13` already has `#undef NDEBUG`
+  before `<cassert>`, and `debian/rules:10` uses `--enable-minimalflags`,
+  which puts `-DNDEBUG` in `CPPFLAGS` (not read by the runners).
+- **Impact**: After a release-style configure, these runners print their
+  PASS lines without checking anything, or fail later in confusing ways
+  because skipped setup left fixtures missing. A regression can be
+  "verified" by a test that never ran its assertions.
+- **Suggested fix**: Add `#undef NDEBUG` before `<cassert>` in every test
+  (as `archive-folder` does), or have runners strip `-DNDEBUG` from the
+  copied flags. Move side effects out of `assert()` arguments.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Clean-extraction configure and preprocessing probe
+  (output above).
+- **Related**: S16-003.
+
+### S16-002 - GUI runners link whatever `src/*.o` files exist, without building or checking them
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `tests/run-archive-folder-regression.sh:10-17`,
+  `tests/run-file-copy-regression.sh:10-17`,
+  `tests/run-launch-error-regression.sh:10-17`,
+  `tests/run-portable-profile-regression.sh:11-18`,
+  `tests/run-custom-actions-ui-regression.sh:30-37`,
+  `tests/run-folder-expansion-regression.sh:31-38`,
+  `tests/run-search-window-regression.sh:29-36`,
+  `tests/run-theme-workflow-regression.sh:29-36`
+- **Evidence**: Each runner globs `"$native"/src/*.o` (or `$root`), drops a
+  hard-coded list of objects that have their own `main` or belong to
+  `swfw`, and links the rest with the test. None runs `make` or checks
+  that the objects match the sources (only `run-preview-regression.sh:8`
+  builds first). An object left behind by a removed source file is linked
+  too: `run-folder-expansion-regression.sh:35` already has to skip
+  `XFileArchive.o`, `XFileImage.o` and `XFilePackage.o`, whose sources no
+  longer exist, while the seven other runners do not skip them. The
+  handover and the repository memory both tell agents to rebuild `src/`
+  first because of this.
+- **Impact**: After a source edit without `make`, the GUI suites test the
+  old code and pass. A leftover object from an older checkout can add
+  duplicate symbols (link failure in seven runners) or silently replace
+  current behaviour. A new program with its own `main` in `src/` breaks
+  all eight runners until each exclusion list is edited.
+- **Suggested fix**: Run `make -C "$native/src" swordfish` (or fail on
+  `make -q`) before linking, and take the object list from the Makefile's
+  `swordfish_OBJECTS` instead of a glob plus exclusions.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Code reading; leftover names checked against
+  `git ls-tree 69b03c20 src/`.
+- **Related**: S16-003, S16-004.
+
+### S16-003 - The application link recipe is copied into eight runners and has drifted
+
+- **Severity**: Medium
+- **Category**: Prune
+- **Location**: the eight runners listed in S16-002, link commands at
+  `run-archive-folder-regression.sh:18-28`,
+  `run-file-copy-regression.sh:18-28`, `run-launch-error-regression.sh:18-27`,
+  `run-portable-profile-regression.sh:19-29`,
+  `run-custom-actions-ui-regression.sh:38-47`,
+  `run-folder-expansion-regression.sh:39-48`,
+  `run-search-window-regression.sh:37-47`,
+  `run-theme-workflow-regression.sh:37-46`; `src/Makefile.am:89,139`
+- **Evidence**: The same 15-20 lines (strip `main`, glob objects, scrape
+  `CXXFLAGS`, detect Xrandr, list libraries) are repeated, with
+  differences that are not explained:
+  - compiler: `${CXX:-g++}` in five, plain `g++` in three
+    (folder-expansion, search-window, theme-workflow);
+  - `-Wall`: present in six, absent in search-window and theme-workflow;
+  - configured flags: used in seven, read but not used in folder-expansion
+    (S16-004);
+  - build directory: a `native` argument in six, `$root` only in
+    folder-expansion and theme-workflow, so those two can't test an
+    out-of-tree build;
+  - exclusions: the three extra names only in folder-expansion.
+  All eight hard-code `-lutil -lfontconfig -lpng -lFOX-1.6 -lX11 -lfreetype
+  -lXft -lxcb -lxcb-util -lX11-xcb -ldl` instead of using the Makefile's
+  `LIBS`, `LDFLAGS` and `@LIBINTL@` (`src/Makefile.am:89`). `LDFLAGS` is
+  therefore ignored, so a sanitizer or custom-prefix build can't be
+  linked without editing the scripts, and a non-glibc system that needs
+  `libintl` can't link at all. The libarchive workaround in the handover
+  (`/tmp/swordfish-build-deps`) has to be passed through environment
+  variables for the same reason.
+- **Impact**: Every build change (new library, new program, new flag)
+  must be repeated in eight places, and the copies already disagree.
+- **Suggested fix**: One shared helper (for example `tests/link-app.sh`
+  sourced by each runner) or a `check` target in `src/Makefile.am` that
+  links tests with `$(swordfish_OBJECTS)`, `$(LDADD)`, `$(LIBS)` and
+  `$(LDFLAGS)`.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Code reading; differences listed from the baseline
+  files.
+- **Related**: S16-001, S16-002, S16-004; S0 "S16 leads".
+
+### S16-004 - The folder-expansion runner builds its test without the configured flags and needs an installed prefix
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `tests/run-folder-expansion-regression.sh:6-11`, `:35`,
+  `:39-48`; `tests/folder-expansion-regression.cpp:976-990`;
+  `src/Properties.h:90-94`
+- **Evidence**: The runner reads `configured_flags` (line 39) but uses them
+  only to detect Xrandr; the compile at line 44 has no `-DSTARTUP_NOTIFICATION`
+  or other configured defines. The test includes `Properties.h`, whose
+  `PropertiesBox` has three extra members under `STARTUP_NOTIFICATION`,
+  so the test sees a different class layout than `Properties.o` (an ODR
+  violation). It works only because the test uses `PropertiesBox` through
+  `dynamic_cast` and a virtual `delete`
+  (`folder-expansion-regression.cpp:1622-1629`). The same omission is why
+  S0's sanitizer run failed to link (no `-fsanitize` flags reach the
+  compile, not only missing `LDFLAGS`). The test also sets
+  `execpath = $prefix/bin/swordfish` (lines 981, 990), so the icon argument
+  must lie at `PREFIX/share/swordfish/icons/default-theme`; the default
+  (line 6) is the system-installed `/usr/share/swordfish/...`, so without
+  an argument it tests whatever icons an older installation left there.
+  The file is not executable (mode 100644) and uses `$root`, not a build
+  directory.
+- **Impact**: Fragile builds (any configured define that changes a class
+  used by the test causes undefined behaviour), no sanitizer coverage
+  for the largest tree/list test, and silent use of stale installed icons.
+- **Suggested fix**: Pass `"${configured_flags[@]}"` and `-I"$native"` like
+  the other runners, default the icon directory to a temporary prefix
+  that links the worktree's `icons/default-theme`, and drop the three
+  stale exclusions once S16-002 is fixed.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading.
+- **Related**: S16-002, S16-003; S0 lead `run-folder-expansion-regression.sh:39-44`.
+
+### S16-005 - Runner interfaces are inconsistent and there is no single entry point
+
+- **Severity**: Low
+- **Category**: Conflict
+- **Location**: `tests/run-*.sh` (15 files); `.gitignore:19-20`;
+  `Makefile.am:93-112`
+- **Evidence**:
+  - Executable bit: 9 of 15 runners are mode 100644 (`command-link`,
+    `file-copy`, `folder-expansion`, `launch-error`, `network-discovery`,
+    `portable-deb`, `portable-profile`, `preview`, `theme-workflow`);
+    6 are 100755. Docs call them variously with `bash`, `sh` or directly.
+  - First argument: native build directory in six runners, icon
+    directory in folder-expansion, `.deb` path in portable-deb, and
+    nothing in the other seven.
+  - Scratch location: `/tmp` in nine; inside the source tree in four
+    (`tests/.custom-actions-run-*`, `.custom-actions-ui-run-*`,
+    `.portable-profile-run-*`, `.system integration-%-run-*`).
+    `.gitignore` covers only the first two, so a killed run leaves the
+    other two as untracked folders.
+  - Time limits: none in nine runners (archive-folder, file-copy,
+    launch-error, portable-profile, custom-actions, search-engine,
+    system-integration and the two Docker runners), fixed 20-240 s in the
+    other six; no way to scale them (S0 saw three sanitizer timeouts).
+  - `ulimit -c 0` in six runners only.
+  - There is no `make check` or wrapper that runs the suite and reports a
+    combined status; the handover lists 5 of the 15 runners.
+- **Impact**: New contributors and agents can't tell how to run the suite,
+  hung GUI tests in the untimed runners block until killed, and
+  interrupted runs litter the worktree.
+- **Suggested fix**: Make all runners executable with one shell, one
+  argument convention (`[build-dir]`), `/tmp` scratch, a
+  `SWORDFISH_TEST_TIMEOUT_SCALE` factor, and add `tests/run-all.sh` (or
+  `make check`) that runs the runnable set and prints a summary.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: `git ls-tree 69b03c20 tests/` modes and code reading.
+- **Related**: S14-039 (docs say there is no test harness); S0 "S16 leads".
+
+### S16-006 - The search-window libselinux fixture tests a `find` launch that no longer exists and needs a specific host `find`
+
+- **Severity**: Low
+- **Category**: Stale
+- **Location**: `tests/run-search-window-regression.sh:17-28`;
+  `tests/search-window-regression.cpp:4145-4156`
+- **Evidence**: The runner builds an unversioned `libselinux.so.1`, runs
+  the host's `find` with it and requires the loader warning
+  (`grep -q 'no version information available'`, line 27), then prints
+  `PASS: reproduced the reported libselinux version warning...`. The test
+  then sets `LD_LIBRARY_PATH` to that folder and checks that a filename
+  search returns `match.txt` (`PASS: filename search works with
+  incompatible host libraries...`). The fixture was added for 0.0.3, when
+  the search window ran `find -P`/`find -L` through `execvp`
+  (`src/SearchWindow.cpp:803-807,1007` at `64dfde39`; history line 1058).
+  Commit `d640421e` (1 December 2026) replaced that with `SearchEngine`,
+  which reads folders in-process (`src/SearchEngine.cpp:430`); a
+  baseline-wide search finds no remaining `find` launch in `src/`. The
+  search check can therefore no longer fail for the reason it was written.
+  Line 27 is a precondition on the host, not on Swordfish: on a system
+  whose `find` is not linked against libselinux, `set -e` stops the whole
+  runner before any Swordfish test. The following
+  `xf_hostcommandoutput` checks (lines 4158-4165) still test the
+  environment restoration and remain useful.
+- **Impact**: A host-specific failure can block the largest search/UI
+  suite, and one PASS line claims coverage that no longer exists.
+- **Suggested fix**: Drop the runner's `find` precondition and the
+  search part of the check, or replace it with a check that a host tool
+  launched by the search window (for example "Open with") gets the host
+  library path.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code and history reading; `git grep` for `find`
+  launches in `src/` at the baseline.
+- **Related**: S16-005.
