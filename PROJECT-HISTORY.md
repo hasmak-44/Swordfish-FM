@@ -1,6 +1,6 @@
 # Swordfish FM: project history and recovery guide
 
-Last updated: 14 December 2026; the latest release remains 0.0.5 RC1 (section 3.186).
+Last updated: 15 December 2026; the latest release remains 0.0.5 RC1 (section 3.186).
 Latest release (marked Latest on GitHub): `swordfish-0.0.5-rc1`, a release candidate.
 Latest stable release: `swordfish-0.0.4`.
 Previous stable release: `swordfish-0.0.3`.
@@ -6616,6 +6616,33 @@ window layouts. All passed.
   the scratch tree was removed. Next: **S12** in a fresh session at
   `src/FileSearch.cpp:1`, per [STATUS.md](docs/audit/STATUS.md). The source
   freeze remains in effect.
+
+### 3.198. Code audit S12: search, text and commands (15 December 2026)
+
+- Reviewed all 20 scoped files (10,204 lines) at `69b03c20`, including callers.
+  [S12-search-text-commands.md](docs/audit/findings/S12-search-text-commands.md)
+  records **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
+  Independent review confirmed all seven initially High/Critical findings;
+  four were raised to Critical for data loss/corruption. Reviewer model
+  identifier unavailable.
+- Frozen-source probes reproduced failed saves permitting document disposal,
+  destructive partial writes, a 4 GiB + 3 byte file loading as three bytes,
+  stale-buffer and zero-width regex replacement corruption, and a SIGCHLD
+  crash after closing the registered editor window while another survives.
+  The print command's unquoted filename is independently source-confirmed;
+  no shell-injection probe was run.
+- Other evidence covers excessive command-window polling, hidden rather than
+  deleted command windows, incorrect archive suffix switching and altered
+  desktop-entry arguments. The isolated editor build succeeded; the general
+  regression suite was not rerun, per protocol.
+- All audit checkpoints were committed and pushed to `origin/portable-layout`;
+  no application, test, build or packaging source changed. Existing generated
+  Autotools/translation changes remain unstaged. Probe processes finished and
+  the S12 scratch tree was removed. No package, tag or release was created.
+- Next: **S13**, fresh session at `src/Places.cpp:1`, per
+  [STATUS.md](docs/audit/STATUS.md). S17 should also reread the editor's
+  data-loss paths. Fixes remain deferred until the final report and an agreed
+  action plan.
 
 ## 4. The archive-command / false idle-timeout bug
 

@@ -1,6 +1,6 @@
 # S12 - Search, text and commands
 
-Baseline: `69b03c20` (0.0.5 RC1). Started 15 December 2026, 10:20 UTC.
+Baseline: `69b03c20` (0.0.5 RC1). Session: 15 December 2026, 10:20-10:33 UTC.
 Audit only: no application, test, build or packaging changes.
 Final: **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
 
@@ -195,7 +195,7 @@ Final: **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
 - **Severity**: Medium
 - **Category**: Stability
 - **Location**: `src/WriteWindow.cpp:43-56,107-115,2114-2165`;
-  `src/WriteWindow.h:226-230`
+  `src/WriteWindow.h:232-233`
 - **Evidence**: `FXTextCommand::size()` returns `sizeof(FXTextCommand)+ndel`;
   insert records allocate `nins` bytes and replacement records allocate
   `ndel+nins`. The nominal 1 MB trimming threshold therefore does not count
@@ -546,7 +546,7 @@ Final: **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
 ## Additional checks and existing findings
 
 - S11-010's filter-history overflow also occurs while restoring the editor's
-  registry history: `WriteWindow.cpp:1081` passes `histent.length()+1` as the
+  registry history: `WriteWindow.cpp:1083` passes `histent.length()+1` as the
   destination capacity for a 128-byte row. This is another path to the same
   fixed-buffer defect, not a separate count.
 - S9-026, S9-035 and S9-070 already cover Write's separate shortcut registry,
@@ -554,7 +554,8 @@ Final: **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
   checked and not duplicated here.
 - `TextWindow.cpp/.h` has no additional confirmed defect after checking its
   FOX child ownership and call sites. Its unused `ID_CLOSE` and duplicate
-  constructor layout are minor consolidation candidates for S18.
+  constructor layout are minor consolidation candidates for S18. The Help
+  caller's font leak is already S5-024.
 - `PreviewWorker.cpp` was read in full. Its decoder work is isolated in the
   helper with parent-supplied memory/CPU/output/time limits. No additional
   confirmed worker defect was established; allocation/codec failure details
@@ -583,3 +584,6 @@ Final: **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
 - Reproductions and exact result lines are recorded in the corresponding
   findings. The SIGCHLD probe used GDB; the CLI checks ran without DISPLAY.
   No general regression suite was rerun, per the audit protocol.
+- All probe/Xvfb processes finished. The S12 scratch tree was removed after
+  verification. Existing generated Autotools/translation changes remain
+  untouched and unstaged.

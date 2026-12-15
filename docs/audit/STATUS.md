@@ -4,24 +4,20 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S12 (search, text and commands), **in progress**.
-  Session started **2026-12-15 10:20 UTC** against `69b03c20`.
-  Read `FileSearch.cpp/.h` and `SearchEngine.cpp/.h` in full, with caller
-  checks. Findings: [S12-search-text-commands.md](findings/S12-search-text-commands.md).
-  All 20 scoped files (10,204 lines) read. Editor/archive probes reproduced
-  save-loss, large-file truncation, replacement corruption, undo accounting
-  and suffix-switch errors. Resume with remaining caller checks and findings;
-  25 findings recorded. Independent High/Critical review is in progress.
-  No application, build, test or packaging changes. Existing generated
-  Autotools and translation changes are preserved unstaged.
-- **Last completed stage**: S11 (dialogs). All eight scoped `.cpp`/`.h`
-  pairs reviewed in full, with caller checks.
-  [S11-dialogs.md](findings/S11-dialogs.md) records 27 findings:
-  **0 Critical, 2 High, 19 Medium, 6 Low**. Independent review of the four
-  initially High findings confirmed S11-001 and S11-003, downgraded S11-002
-  and S11-004 to Medium and disputed none. Reviewer model identifier
-  unavailable. S11-001 to S11-004 and S11-006 were reproduced on a frozen
-  build under Xvfb. The S11 scratch directory was removed.
+- **Current stage**: S13 (places, network and desktop integration), **not started**.
+  Start in a fresh session at `src/Places.cpp:1` against `69b03c20`;
+  follow the [protocol](README.md).
+- **Last completed stage**: S12 (search, text and commands). All 20 scoped
+  files (10,204 lines) reviewed in full, with caller checks.
+  [S12-search-text-commands.md](findings/S12-search-text-commands.md)
+  records **25 findings: 5 Critical, 2 High, 12 Medium, 6 Low**.
+  Independent review confirmed all seven initially High/Critical findings,
+  raising four from High to Critical; none disputed. Reviewer model identifier
+  unavailable. Frozen-object Xvfb probes reproduced editor save-loss,
+  large-file truncation, replacement corruption, SIGCHLD crash, command-window
+  polling/close defects and archive suffix errors. Scratch files were removed.
+  No application, build, test or packaging changes; existing generated
+  Autotools and translation changes remain preserved unstaged.
 
 ## Stage plan
 
@@ -42,7 +38,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S9 | Settings: `Preferences`, `KeyBindings`, `KeyBindingsDialog`, `ProfileBackup`, `FontDialog` | 9.6k | Done; second review complete |
 | S10 | Theming: `ThemeEditor`, `ColorSelector`, `ColorTools`, `Theme`, `SystemIcons`, `BackgroundImage`, `BackgroundEffect` | 10.8k | Done; second review complete |
 | S11 | Dialogs: `FileDialog`, `Properties`, `RenameDialog`, `MessageBox`, `DialogBox`, `InputDialog`, `BrowseInputDialog`, `ExecuteBox` | 9.9k | Done; High findings reviewed |
-| S12 | Search, text and commands: `FileSearch`, `SearchEngine`, `WriteWindow`, `XFileWrite`, `TextWindow`, `CommandWindow`, `HistInputDialog`, `ArchInputDialog`, `Preview`, `PreviewWorker`, `DragPreview` | 10.2k | Not started |
+| S12 | Search, text and commands: `FileSearch`, `SearchEngine`, `WriteWindow`, `XFileWrite`, `TextWindow`, `CommandWindow`, `HistInputDialog`, `ArchInputDialog`, `Preview`, `PreviewWorker`, `DragPreview` | 10.2k | Done; High/Critical findings reviewed |
 | S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Not started |
 | S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Not started |
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Not started |
@@ -66,6 +62,9 @@ After S19: agree an action plan with the user. No fixes before then.
   cast UB (S6); `swfw` links dialog/theme code that references main-window
   classes (S11/S10/S18); `CommandWindow::create` leaks a font per command
   window (S12); two FOX handlers with no message-map entry (S5, S4).
+- S17: include the editor's load/save and replacement paths
+  (`WriteWindow.cpp:1171-1327,1788-1827,2259-2343`), now independently
+  confirmed as data-loss/corruption findings S12-002 through S12-006.
 
 ## Session log
 
@@ -84,4 +83,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-14 | S9 | Codespace | — | 19:45-20:39 | All ten settings files (9,608 lines), caller checks and isolated Xvfb probes. S9-001 through S9-070: 3 Critical, 5 High, 47 Medium, 15 Low. Independent review: 5 ratings confirmed, 10 downgraded, none disputed. Documentation only; generated changes preserved unstaged. | `264b57e3`, `1f9ef60d`, `deae061d`, `aad38c75`, `72b67440`, `c1f8b471`, `044b86ae`, `9250c453`, `9fa011bf`, `61d98563`, (this commit) |
 | 2026-12-15 | S10 | Codespace | — | 09:19–09:54 | All 13 files (10,785 lines); S10-001 through S10-051. Final: 0 Critical, 3 High, 27 Medium, 21 Low. All seven initial Highs independently reviewed: three confirmed, four downgraded, none disputed. Frozen build and isolated readbacks; documentation only. | `c821e0b2` through `02dcef95`, (this commit) |
 | 2026-12-15 | S11 | Codespace | — | 09:57–10:20 | All eight files (9,950 lines); S11-001 through S11-027. Final: 0 Critical, 2 High, 19 Medium, 6 Low. Four initial Highs independently reviewed: two confirmed, two downgraded, none disputed. Reproduced the swfw root-button crash, multi-file Properties Enter crash, unconditional mode change and bulk-rename `/` move on a frozen build; documentation only. | `c8f3d271`, `4d06301f`, (this commit) |
-| 2026-12-15 | S12 | Codespace | — | 10:20– | Started search, text and commands review; frozen baseline, documentation only. | (this commit) |
+| 2026-12-15 | S12 | Codespace | — | 10:20–10:33 | All 20 files (10,204 lines); S12-001 through S12-025. Final: 5 Critical, 2 High, 12 Medium, 6 Low. All seven initially High/Critical findings independently confirmed, four raised to Critical. Frozen editor build and focused Xvfb/CLI probes; documentation only, scratch removed. | `15a25eb1`, `199be97f`, `5124e144`, `3e0e4b3e`, (this commit) |
