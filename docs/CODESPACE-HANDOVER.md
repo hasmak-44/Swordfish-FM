@@ -97,6 +97,14 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**WP-02 verification checkpoint (15 December 2026).** The tracked configure,
+shared suite, CI and independent review corrections are pushed through
+`8d2b357e`. Use the commands above; the first suite snapshot failed on both
+builds. Check the [fix log](audit/FIX-LOG.md) for the corrected results
+before closing either package. Do not confuse a successful push, passing
+focused test or review verdict with a passing suite. M-205 remains
+incremental across the affected packages.
+
 **WP-01 source checkpoint (15 December 2026).** `f23ca6e2` retired `swfw`,
 migrated saved editor commands on registry reads and peer updates and
 protected Undo/Redo. Pushed and verified. See the [fix log](audit/FIX-LOG.md)

@@ -7044,6 +7044,20 @@ window layouts. All passed.
   results and verify corrected runners on both builds before closing.
   No tag or release.
 
+### 3.213. WP-02 reviewed runners and CI (15 December 2026)
+
+- Pushed and verified the unified runner `0d511ec3`, native debug and
+  release matrix `85efbdd5` and review corrections `8d2b357e` on
+  `origin/portable-layout`. Use [the test guide](tests/README.md).
+  The original serial attempt failed (15/18 debug, 16/18 release);
+  release also exposed an early Custom Toolbar popup responder.
+- [FIX-LOG.md](docs/audit/FIX-LOG.md) records all 13 WP-02 rows, real
+  failure controls, source-distribution checks and six review findings.
+  Fixed the required tools, stale generated header, compiler query,
+  positive helper discovery, queued-source and startup overlap cases.
+  Independent follow-up found no significant issues. Both packages
+  remain open for complete verification. No tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -406,7 +406,7 @@ package. The effort letters are the report's; no time estimates are given.
 | Package | Status |
 |---------|--------|
 | WP-01 | Reviewed source `f23ca6e2` pushed; [focused checks passed](FIX-LOG.md); full debug and release verification pending WP-02 |
-| WP-02 | In progress: direct configure fixed at `71562678`; runner and CI work needed to finish WP-01 |
+| WP-02 | Verification foundation pushed through `8d2b357e`; [independent review and controls](FIX-LOG.md#wp-02---verification-foundation) complete; full runs pending. M-205 incremental |
 | WP-03 to WP-23 | Not started |
 
 ## 11. Decisions (15 December 2026)

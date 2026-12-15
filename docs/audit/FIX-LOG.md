@@ -143,11 +143,28 @@ adds a real key-binding dialog test, not the remaining coverage.
 
 ## WP-02 - Verification foundation
 
-**Build-input checkpoint `71562678` pushed and verified. Package open.**
+**Checkpoints `71562678` (build), `0d511ec3` (runners), `85efbdd5`
+(CI) and `8d2b357e` (review corrections) pushed and verified. Package open.**
+The [test guide](../../tests/README.md)
+lists the required host tools and individual commands.
 
 | ID | Package | Class | Check | Baseline | Checkpoint | Commit | Independent review |
 |----|---------|-------|-------|----------|------------|--------|--------------------|
-| M-211 | WP-02 | B | Direct configure, build and stage-install | Missing `swfa.desktop.in.in`, exit 1 | Clean debug and release passed | 71562678 | Pending |
+| M-203 | WP-02 | B | Stale source, header and leftover object controls | Passed with old object; extra object broke link | Rebuilt changed object; ignored unlisted object | 0d511ec3, 8d2b357e | Refresh generated header first |
+| M-204 | WP-02 | B | Configured compile/link and conditional objects | Eight separate link recipes | Shared recipe with configured flags and libraries | 0d511ec3 | Isolated compiler query |
+| M-205 | WP-02 | B | Compare S16-011 coverage inventory and CI | No suite job; untested areas | Editor removed, bindings tested, matrix added; **partial** | f23ca6e2, 85efbdd5, 8d2b357e | Restored actual positive helper coverage |
+| M-206 | WP-02 | B | Default GUI invocations and results | Six cases omitted | Six fresh-profile cases registered; both full runs required | 0d511ec3 | Dispatch confirmed |
+| M-211 | WP-02 | B | Direct configure, build and stage-install | Missing `swfa.desktop.in.in`, exit 1 | Clean debug and release passed | 71562678 | No outstanding hold |
+| M-213 | WP-02 | B | Release preprocessing and deliberate `file-copy` setup failure | Zero assertion calls | Assertion active; existing folder aborts, exit 134 | 0d511ec3 | No outstanding hold |
+| L-175 | WP-02 | B | `folder-expansion` build command and prefix | Missing configured defines; installed icons | Native defines and temporary prefix with checkout icons | 0d511ec3 | No outstanding hold |
+| L-176 | WP-02 | B | Runner modes, usage and injected failures | Nine non-executable; no suite | 16 executable scripts including summary runner; failures propagated | 0d511ec3, 8d2b357e | Explicit unsuitable-fixture result |
+| L-177 | WP-02 | B | Search host dependencies and result paths | Required a host `find` loader warning | Removed obsolete precondition; native search and host checks retained | 0d511ec3 | No outstanding hold |
+| L-178 | WP-02 | B | Separate `preview` build with linker flag | In-source rebuild and hard-coded compiler | Selected worker, eight decodes, cache and timeout passed | 0d511ec3 | No outstanding hold |
+| L-179 | WP-02 | B | Deadlines, worker barrier, settings polls and process timeout | Unbounded waits and 1.2 s absence checks | Timed out deliberately (124); observed completed polls and blocked scan | 0d511ec3, 8d2b357e | Corrected queued removal and peer overlap |
+| L-180 | WP-02 | B | Withhold decoder, compiler, image or second device | Unchecked prerequisites | Explicit unavailable result (77); required skips fail suite | 0d511ec3, 8d2b357e | Added SVG and archive tools |
+| L-181 | WP-02 | B | Custom Actions UI display and connection | Explicit network listener | Authenticated local Xvfb, `-nolisten tcp` | 0d511ec3 | No outstanding hold |
+
+### Build and distribution
 
 The baseline tracked configure claimed 0.0.4-beta2 and referenced removed
 desktop files. The reviewed application sources were exported to a private
@@ -165,6 +182,118 @@ Neither shipped the editor. A separate `--enable-minimalflags` build
 compiled the native programs outside the source tree. This does not claim
 to fix the top-level out-of-tree polkit rule (L-189, WP-23).
 
+After the runner changes, `make distdir` preserved all 43 test files,
+the diagnostic script, all icon resources and symlink targets. It contained
+neither `config.h` nor configured icon Makefiles. Configured a distributed
+tree with `--enable-release` and passed its Custom Actions model regression.
+
+### Verification controls and pattern sweep
+
+- **M-203, M-204, L-175, L-178**: the baseline launch test returned success
+  with a changed application source and stale object. Adding an unlisted
+  duplicate of the entry object produced multiple definitions. Ran both
+  controls on the separate `--enable-minimalflags` build with
+  `LDFLAGS=-Wl,--as-needed`: touching `FileDict.cpp` rebuilt the object and
+  relinked, the extra object was ignored, and `make -q` then passed. Checked
+  the actual compiler, startup-notification defines, archive and linker
+  flags. No objects created in the source tree. With `--disable-sn` and
+  `--disable-dependency-tracking`, touching `SearchEngine.h` left ordinary
+  `make -q` satisfied; the regression rules detected it, rebuilt and then
+  reported current. Checked the three-argument launch variant with `-Werror`.
+  A separate control forced `config.status` output while refreshing the
+  Makefile. This initially confused the compiler query; the corrected
+  private result file gave `gcc`, `g++` and a passing model test.
+- **M-213**: the baseline release launch and copy tests lost their
+  `__assert_fail` calls. Production objects retain the configured flags.
+  The regression units append `-UNDEBUG` after both `CPPFLAGS` and
+  `CXXFLAGS`; the forced assertion header rejects a remaining `NDEBUG`.
+  Checked this guard directly, and passed an existing directory to the
+  actual copy test under both release and minimal flags. Each failed its
+  `mkdir` assertion before display startup. The deadline header follows
+  FOX, avoiding the include-order diagnostic in S19-FU-004.
+- **L-176, L-180, L-181**: checked all 15 individual scripts, four Python
+  entry points, all 21 public focus/benchmark selectors and the shared
+  Xvfb path. The full runner rejected inherited focus, internal restore
+  and substituted decoder settings. A different native checkout was
+  rejected. Six injected failures in a disposable harness (Python skip,
+  exit 77, zero-status `SKIP:`, extra skip beside the optional root test,
+  zero-status `UNAVAILABLE:` and a later GUI child failure) produced
+  12 passed, **6 failed**, exit 1. A real timed-out child exited 124.
+  Checked private scratch and second-device cleanup, missing-tool
+  diagnostics and Xvfb with a space and percent sign in the test path.
+- **L-177, L-179, R3**: retained exact native search results and host
+  environment restoration without the obsolete `find` dependency.
+  Exercised cancellation and source removal while the scan worker was
+  held at a barrier. Real portable-window absence checks wait for two
+  successive new shared-lock acquisitions per process: the first poll
+  must return and rearm before the second. The settings guard exercised
+  `/dev/full`, read-only and inaccessible directories, a file-size limit
+  and directory/FIFO/link-loop collisions in separate children. Checked
+  error reporting, retained data and cleanup, not just exit status.
+- **M-205 remains open**: the editor and key-binding exposure changed in
+  WP-01. Package commands (WP-04), theme removal (WP-03), Properties
+  (WP-07), backup controls (WP-11), remaining dialogs (WP-19) and Custom
+  Actions edge cases (WP-21) still need their own regressions. Existing
+  backup helper tests do not exercise the Preferences controls.
+
+### First unified run and independent review
+
+The first **pre-checkpoint** run, serial at scale 1, returned failure on
+both builds: debug **15/18**, release **16/18**. Both hit a cancellation
+notice split across display lines. Debug measured 174 ms in the folder
+test against 150 ms, then failed a nested Scripts popup assertion. Release
+passed that folder case but the Custom Toolbar responder fired before a
+right-click menu appeared. Both builds ran the real 200,000-result search
+limit and theme dialog checks. Neither completed the four additional Custom
+Actions scenarios. Neither is a closing run.
+
+The copy check removes display line breaks but still checks the Error title
+and actual wording. The Scripts responder waits for the owned popup and
+still verifies the launched script's exact arguments. The focused run
+passed all three paths (main, panel context and search context). A Fluxbox
+abort during shutdown after the focused test was not reflected in the
+original exit code. The wrapper now allows outstanding client removals to
+finish and reports unexpected WM exits. The toolbar responder waits for
+the real menu, retaining all six radio-state checks. The normal folder
+event bound remains 150 ms.
+
+Independent review found six gaps:
+
+1. `librsvg2-dev` did not ensure `rsvg-convert`. Require `librsvg2-bin`
+   in CI, check both runners and no longer omit the SVG assertions.
+2. Makefile refresh messages corrupted the compiler names (reproduced and
+   corrected before `0d511ec3`, as above).
+3. A touched `config.h.in` was still newer than the generation stamp after
+   a passing model run. Refresh top-level `config.h` and `swordfishrc`
+   **before** building objects. Repeated with a newer template, then
+   missing header; verified regeneration, identical contents and rebuild.
+4. Search-window did not preflight `tar`, `gzip`, `zip`, `unzip` and
+   Python. Withheld each prerequisite in turn in all three affected
+   runners; each missing executable was named and returned 77.
+5. The system-integration fixture under `/tmp` could only test rejection.
+   Run its disposable bundle under a private home, require actual positive
+   discovery and retain the negative tests. Confirmed success and, with
+   an unsuitable home, explicit unavailability and cleanup.
+6. The original source-removal test removed a file before discovery. The
+   corrected scan pauses after both matching directories are counted and
+   queued, then removes one and denies access to the other. The worker
+   retains both matches and reports only the inaccessible directory.
+
+Also replaced the three-second peer-save overlap assumption. The test
+holds an exclusive settings lock and a pending save until the starting
+process requests that same lock. The real startup and SVG cache cases
+passed under Xvfb/Openbox. Independent follow-up on the `8d2b357e` tree:
+**no significant issues found**. This is a review verdict, not a substitute
+for the complete local and hosted suite results.
+
+The release Custom Actions UI run at `8d2b357e` passed the original
+scenario, including the toolbar choices, and the environment assertions.
+The new WM check then correctly **failed** the run: Fluxbox 1.3.7 aborted
+with "fluxbox took longer than expected to shutdown" (status 134). Only
+the first scenario completed cleanly. Keep the failure visible; verify the
+same maximization, pointer and menu checks with the Openbox window manager
+used by the other GUI runners.
+
 ## Supplemental observations (outside the 470)
 
 - **S19-FU-001, WP-16**: see the [layout evidence](findings/S19-post-report.md).
@@ -173,10 +302,10 @@ to fix the top-level out-of-tree polkit rule (L-189, WP-23).
   The script installs the Swordfish and LibRaw notices separately. The
   portable check found no equivalent libarchive notice in `usr/share/doc`.
   Verify and include the pinned source-build notices before distribution.
-- **S19-FU-003, WP-02**: removing the configured Makefiles from Git did not
+- **S19-FU-003, WP-02, resolved in `0d511ec3`**: removing the configured Makefiles from Git did not
   remove them from `make distdir`. The root manifest copied `config.h` and
   the entire icon tree, including five configured Makefiles with absolute
-  build paths. Check the distribution manifest alongside the new runners.
+  build paths. The distribution comparison above verifies their removal.
 - **S19-FU-004, WP-03**: including `<chrono>` before FOX in a GCC 13
   `-Wall` syntax check of `ThemeEditor.cpp` exposed `ThemeEditor::save(FXbool)`
   hiding `FXTopWindow::save(FXStream&) const`. The application does not
