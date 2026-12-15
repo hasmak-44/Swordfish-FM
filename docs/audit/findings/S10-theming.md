@@ -1,0 +1,144 @@
+# S10 - Theming
+
+Baseline: `69b03c20` (0.0.5 RC1). Locations below refer to that commit.
+Findings are recorded here, not fixed in the application.
+
+### S10-001 - Edit current can reopen the old appearance under the newly saved theme's name
+
+- **Severity**: High
+- **Category**: Conflict
+- **Location**: `src/ThemeEditor.cpp:3398-3401,3496-3528,3995-4003`; `src/Preferences.cpp:2501-2510`.
+- **Evidence**: The editor copies `themes` into `choices`. Save updates the named row in both lists and Preferences also updates its special current row (`Themes[0]`). The editor does not update `choices[0]`. Its next Edit current resolves row zero, then takes the *name and overwrite index* from the newly active registry entry.
+- **Impact**: In the same editor session, a user can save a theme, choose Edit current to make one further change, and overwrite that very theme with the pre-save appearance plus the new change. Reopening the entire editor first avoids it. No loss is alleged on merely opening Edit current.
+- **Suggested fix**: Refresh the editor's current row from the successfully activated theme, or have Edit current request the current appearance directly from Preferences.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:702,709`. Distinct from the library boundary issue S9-001.
+
+### S10-002 - Cancelling Save silently applies pending edits to the mockup
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ThemeEditor.cpp:3564-3573,3864-3870,3958-3995,4027-4035`.
+- **Evidence**: `save()` calls `applyDraft()` before the overwrite/copy question, name dialog, validation or persistence. It clears the pending and redo steps and copies draft to applied even if the user subsequently cancels. Discard pending then has equal draft/applied states to work with.
+- **Impact**: Cancelling a save writes nothing to disk but changes the editor's undo/redo history and removes the documented Discard pending option.
+- **Suggested fix**: Stage the candidate and retained history without mutating editor state; commit the state transition only after a successful save.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:708-709`.
+
+### S10-003 - The first panel included in a mockup image can be unioned with uninitialised bounds
+
+- **Severity**: Medium
+- **Category**: Stability
+- **Location**: `src/ThemeEditor.cpp:153-168,1236,1288-1294,1741-1745`.
+- **Evidence**: The two region members have no initialisers. FOX 1.6's `FXRectangle()` has an empty body (`FXRectangle.h:46` in the installed headers). The first `includeRegion` tests `bounds.w` and `bounds.h` before assigning the first rectangle. A positive garbage extent takes the union branch, which also reads `bounds.x/y`; the all-panels region then copies the result.
+- **Impact**: The editor has no defined starting bounds for positioning a file-panels or all-panels background. A zero-filled allocation can hide the problem. No crash is needed for the uninitialised read.
+- **Suggested fix**: Initialise both members to `(0,0,0,0)` before including any visible panel.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/ThemeEditor.cpp:1541-1564` consumes the resulting region.
+
+### S10-004 - Hide private names leaves some file-list names visible
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ThemeEditor.cpp:1517-1534`; `src/FileList.cpp:7216-7236,8157,8760-8767`.
+- **Evidence**: The mockup replaces column zero with a placeholder; for every other column it replaces text only if it contains `/`. The file list supplies the owner, group and link target as separate configured columns. For example, a link target displayed as `-> notes.txt` has no slash, so it is painted verbatim.
+- **Impact**: Someone sharing a mockup screenshot after enabling Hide private names and paths can still reveal a filename or account name in details view.
+- **Suggested fix**: Mask sensitive columns by column ID, including relative link targets, rather than detecting paths by punctuation. Test with reordered columns and a single-component link target.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:705`; `tests/theme-workflow-regression.cpp:1352-1356` captures a private preview but does not check these fields.
+
+### S10-005 - First colour and Fill colour edit the last selected gradient stop
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ThemeEditor.cpp:2468,2486,2532-2533,2730-2748`; `src/IconList.cpp:2252-2256,2298-2305`.
+- **Evidence**: First colour, Fill colour and the selected gradient stop's Colour button all send `ID_STOP_COLOR`. The handler uses the current stop. Only Second colour sets a particular stop (index 1). Press Second colour, then First colour: both point to index 1. Solid fill is painted from stop zero.
+- **Impact**: One pattern colour changes twice, or changing the apparent solid fill has no visible effect because a different stop was edited.
+- **Suggested fix**: Give first/fill, second, and selected-stop edits distinct targets; do not use the gradient selection to identify the first fill colour.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:716-717`.
+
+### S10-006 - Comparing with the original does not prevent hidden draft edits
+
+- **Severity**: Medium
+- **Category**: Conflict
+- **Location**: `src/ThemeEditor.cpp:3593-3601,3687-3697,3847-3855,3892-3936,4027-4037`.
+- **Evidence**: Compare switches the canvas to `original`, but the property sheet still reads `draft`. Edit is disabled while Inherit remains enabled (`onUpdate` defaults to enabled for that ID). Inherit and the reset commands change the draft without leaving Compare.
+- **Impact**: The displayed preview and property sheet can disagree, and a user can change or save a draft override they cannot see until unchecking Compare.
+- **Suggested fix**: Make comparison consistently read-only, including inheritance/reset, and show properties of the theme being displayed.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:707` tells users to uncheck Compare to continue editing.
+
+### S10-007 - Off-screen gallery items keep an idle timer scanning the entire list
+
+- **Severity**: Medium
+- **Category**: Speed
+- **Location**: `src/ThemeEditor.cpp:2223-2257,2585-2599,3026-3075`.
+- **Evidence**: Both thumbnail loaders mark `remaining` for *any* unloaded item before testing visibility. They only decode visible items. If one item stays off screen, the timeout runs again in 100 ms and walks the preview vectors even with no change in viewport or content. The background editor scans both pattern and texture lists.
+- **Impact**: A large gallery incurs repeated GUI-thread scans at rest, proportional to the number of entries rather than the visible tiles.
+- **Suggested fix**: Stop when there is no visible pending work; schedule another bounded batch when scrolling, resizing, changing tabs or refreshing the gallery.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S0 did not benchmark gallery idle time; this is a code-path finding, not a measured CPU percentage.
+
+### S10-008 - Readability can grade the wrong background for address text
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ThemeEditor.cpp:1583-1586,1843-1853,1884-1903,3604-3624`; `src/Theme.cpp:91-95`.
+- **Evidence**: Without an explicit address background, both the preview field and the live field use `main.field`. The contrast routine instead seeds the address samples from `colorFor("address","background")`, a shaded bar colour, and does not add the solid field colour. The displayed grade and the black/white recommendation use that result.
+- **Impact**: Dark text on an equally dark field can pass the advisor if the surrounding address bar is light. Changing only the inherited field colour does not correct the calculation.
+- **Suggested fix**: Use the effective painted text surface for each node (including inherited field colours) in both sampling and cache invalidation.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `src/Theme.cpp:199-238` distinguishes the field and shaded background roles.
+
+### S10-009 - Replacing an active background image at the same path leaves stale preview pixels
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/ThemeEditor.cpp:1539-1565,1755-1760,3282-3322,3832-3840`.
+- **Evidence**: `renderOverlay` caches by reference, mode, scope, region, opacity, asset root and window dimensions, not by file version. It saves the key even when loading fails. Replacing the currently selected library image keeps all these inputs unchanged; `setTheme` invalidates the canvas but not that cache.
+- **Impact**: The gallery can show the new file while the mockup and its contrast sampling still use the old image, or no image after a previous read failure.
+- **Suggested fix**: Invalidate the affected overlay and contrast samples on a successful replacement or explicit refresh; do not indefinitely cache failed loads.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: The gallery itself clears its icons at `src/ThemeEditor.cpp:3077-3087`.
+
+### S10-010 - Reusing a gradient name leaves two contradictory presets in the open editor
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `src/ThemeEditor.cpp:2504-2512,2940-2958,3842-3845`.
+- **Evidence**: Saving a named gradient replaces one map entry (`gradient.<name>`) but unconditionally appends a visible label and effect. Saving the same name twice leaves two choices with different values; reconstructing the dialog shows only the last one.
+- **Impact**: The same name can apply a different gradient depending on which duplicate row is clicked.
+- **Suggested fix**: Update the existing named row, or reject duplicate names explicitly. Keep recent entries distinct.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `docs/manual/index.html:716`.
+
+**Tool-lead dispositions (ThemeEditor):** `areaKeys` at line 3662 is indexed
+from the tree-item data populated at lines 3447-3454: the outer loop is
+bounded by the array length and each area's property list fits its 32-slot
+stride. No out-of-bounds producer was found. The increment at line 2630 is
+bounded and short-circuits before indexing past the items; the parallel
+vectors are populated per item. The negative `numsortheader` check at line
+1870 is dead (`FXuint`; `src/IconList.h:259,782-785`); there is no signed
+"unsorted" sentinel in the setter. Remove that redundant comparison rather
+than treating it as evidence of a negative index or crash.
