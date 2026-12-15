@@ -4,8 +4,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S16 (tests), **not started**. Begin in a fresh
-  session at `tests/`. Baseline `69b03c20`.
+- **Current stage**: S16 (tests), **in progress**. Started 2026-12-15
+  12:14 UTC. Resume point: start of `tests/` (inventory first). Baseline
+  `69b03c20`.
 - **Last completed stage**: S15 (vendored `st/` and `libsn/`). Both trees
   were diffed against upstream st 0.9.2 and startup-notification 0.12 and
   against later upstream history, and their callers and build integration
@@ -45,7 +46,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S13 | Places, network and desktop integration: `Places`, `NetworkDiscovery`, `RemoteDirectory`, `ConnectDialog`, `SystemIntegration` | 9.0k | Done; High findings reviewed |
 | S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Done; High findings reviewed |
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Done; High finding reviewed |
-| S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Not started |
+| S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | In progress |
 | S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode | ~8k | Not started |
 | S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Not started |
 | S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
