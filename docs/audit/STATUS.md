@@ -8,9 +8,11 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   packaging, `debian/`, build system, desktop/man/policy files,
   `swordfish-open`, `.github/` and repository-root strays), **in progress**
   (session started 2026-12-15 11:12 UTC). Custom Actions, `automount/`,
-  the portable scripts and the release workflow reviewed (S14-001 to
-  S14-029 recorded; S14-025 High awaits independent review); next:
-  `packaging/deb-portable/` from line 1. Findings:
+  the portable scripts, the release workflow, both Debian packagings, the
+  build system, desktop/man/policy files, `swordfish-open` and root strays
+  reviewed (S14-001 to S14-040 recorded; S14-025 reviewed and lowered to
+  Medium; S14-030 High awaits independent review); next: apply that
+  review, then stage wrap-up. Findings:
   [S14-custom-actions-packaging-build.md](findings/S14-custom-actions-packaging-build.md).
   Baseline `69b03c20`.
 - **Last completed stage**: S13 (places, network and desktop integration).

@@ -46,6 +46,38 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
   refuses to run inside the portable environment. The workflow verifies
   the bonus-theme download by SHA-256, and it never packages
   `portable-data`. `linuxdeploy` is pinned by checksum per architecture.
+- Read in full: `packaging/deb-portable/` (`build-deb.sh`, `control.in`,
+  `templates`, `postinst`, `postrm`, desktop file, README) and `debian/`
+  (`control`, `rules`, `source/format`, lintian overrides, `changelog`,
+  `copyright`). The portable-deb README discloses its departures from
+  Debian policy (files outside dpkg, `/usr/local/bin`, a single user,
+  bundled libraries without security updates, settings removed on a plain
+  remove), so they are design choices, not findings.
+- Build system read in full: `configure.ac`, `Makefile.am`,
+  `src/Makefile.am`, `automount/Makefile.am`, `autogen.sh`, `iconlinks.sh`,
+  `install-swordfish-system.sh`, `po/POTFILES.in` and `po/Makevars`. Every
+  `src/st` and `src/libsn` source file is listed in `src/Makefile.am`.
+- Also read: `swordfish.desktop.in.in`, `swfw.desktop.in.in`,
+  `org.swordfish.root.policy.in.in`, the man pages, `swordfish-open`,
+  `swordfishrc.in` (header and file types), `BUGS`, `TODO`, `NEWS`,
+  `README`, `INSTALL`, `RELEASE-NOTES.txt`, `.gitignore`, the root file
+  listing and `.github/copilot-instructions.md`.
+- Probes, on a clean `git archive 69b03c20` extraction: the tracked
+  `configure` (S14-032); `autogen.sh` followed by an out-of-tree configure
+  and policy build (S14-033); `desktop-file-validate` on the generated and
+  portable desktop files (S14-036); and `xgettext` over source files missing
+  from `POTFILES.in`, compared with `po/swordfish.pot` (S14-034).
+- Verified as sound: `build-deb.sh` checks the archive name, `AppRun`, the
+  top-level folder and the ELF architecture before packaging. `postrm` removes the command link only
+  when it points at the recorded copy. `RELEASE-NOTES.txt` matches
+  0.0.5 RC1. The design patch under `docs/` is documented as applying only
+  to the tree it was written for. `banner.jpg` and `logo.jpg` are used by
+  `README.md`.
+- Not findings: `sfm_icons_official_3sets.zip` (3.7 MB, unreferenced) is
+  kept in the root at the user's request. `ltmain.sh` is tracked although
+  `configure.ac` has no `LT_INIT`, and `.gitignore` keeps a negation for
+  `src/*.desktop.in.orig` files that no longer exist; both are covered by
+  the generated-file cleanup in S14-032.
 
 ## Findings
 
@@ -231,7 +263,7 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
 - **Effort**: M
 - **Confidence**: High
 - **Verification**: Baseline `git grep`.
-- **Related**: S15 translations.
+- **Related**: S14-034.
 
 ### S14-009 - Includes sit in the middle of `CustomActions.cpp`, and `readString` cannot fail
 
@@ -573,34 +605,54 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
 
 ### S14-025 - Portable bundles ship file decoders from end-of-life Debian 10
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Security
 - **Location**: `portable/Dockerfile:1-15`, `:18-62`;
   `portable/build-portable.sh:9`;
-  `portable/build-portable-in-container:140-162`;
-  `.github/workflows/portable-release.yml:98`, `:137`;
-  `src/FileList.cpp:5966-5974`; `src/PreviewWorker.cpp:235`
-- **Evidence**: The release workflow builds with the default
-  `debian:buster-slim` image and points apt at `archive.debian.org`
-  (Debian 10 LTS ended in June 2024). `linuxdeploy` then bundles that
-  release's `ffmpegthumbnailer` and its FFmpeg libraries, poppler,
-  librsvg, gdk-pixbuf loaders, libwebp, libpng, libjpeg and lcms2. The
-  file list requests previews for visible items automatically, and the
-  preview worker feeds those files to the bundled decoders without
-  sandboxing. Only LibRaw, libarchive and zstd are built from pinned
-  current sources. `portable/README.md:13-20` explains the glibc 2.28
-  choice but not that these parsers no longer receive security updates.
-- **Impact**: Opening a folder of downloaded media, PDFs or SVGs in a
-  thumbnail view hands untrusted content to parsers with known
-  vulnerabilities that will not be fixed.
+  `portable/build-portable-in-container:60-110`, `:130-170`;
+  `.github/workflows/portable-release.yml:95-98`, `:135-138`;
+  `src/FileList.cpp:6175-6195`, `:8675-8676`;
+  `src/PreviewWorker.cpp:166-186`, `:193-222`, `:235`, `:243-267`, `:272`;
+  `portable/README.md:13-20`
+- **Evidence**: The release workflow does not override the default
+  `debian:buster-slim` image, and it checks the result with the
+  `debian-buster-slim` builder image. The Dockerfile points apt at
+  `archive.debian.org`; Debian 10 LTS ended on 30 June 2024. The build
+  installs that release's `ffmpegthumbnailer` (with FFmpeg), Poppler,
+  librsvg, GdkPixbuf with its loaders, libjpeg, libwebp, libpng and
+  lcms2, and deploys the preview worker, the thumbnailer and the loader
+  modules with their libraries. The only libraries built from
+  checksum-pinned source releases are LibRaw 0.21.5, libarchive 3.8.11
+  and zstd 1.6.0. Showing a folder in Thumbnails view, or in Icons view
+  with previews on (the default), requests previews for its files
+  without any further user action. The worker then parses PDFs, SVGs,
+  WebP, raster images and videos with those libraries. The worker is a
+  separate process with 512 MiB address-space, 8-second CPU, 16 MiB
+  output and 12-second wall-clock limits (`src/Preview.cpp:144-148`,
+  `:181-197`). `portable/README.md:537-540` says these are reliability
+  limits, not a sandbox. The portable README explains the glibc 2.28
+  choice but does not say that these libraries no longer get security
+  updates. Only the deb concept README (`packaging/deb-portable/README.md:77-78`)
+  says so.
+- **Impact**: Untrusted files in a browsed folder reach parsers that are
+  outside regular Debian security maintenance. Any vulnerability found
+  in them from now on will not be fixed in the bundle. The bundle's
+  exposure therefore grows over time, and users are not told.
 - **Suggested fix**: Decide on the trade-off with the user. Options: build
-  the decoder libraries from current pinned sources (as for LibRaw and
+  the decoder libraries from pinned current sources (as for LibRaw and
   libarchive), move to a supported base (raising the glibc minimum), or
-  sandbox the preview worker. In any case, document the exposure.
+  confine the preview worker. In any case, document the exposure in
+  `portable/README.md`.
 - **Effort**: L
 - **Confidence**: Medium
-- **Verification**: Build-script and code reading; no specific CVE was
-  reproduced. Independent review pending.
+- **Verification**: Build-script and code reading. No published bundle was
+  inspected, and no specific CVE was matched against the archived package
+  versions. Independent review (reviewer model identifier unavailable):
+  confirmed with changes. Severity lowered from High to Medium because
+  end of life alone does not demonstrate a reachable unfixed
+  vulnerability. FreeType was dropped from the inventory (fonts come from
+  the host), the previews trigger was cited precisely, and the worker's
+  resource limits were added.
 - **Related**: S2/S3 preview pipeline.
 
 ### S14-026 - A failed preview-loader cache stops the portable app from starting
@@ -687,3 +739,297 @@ policy files, `swordfish-open`, `.github/`, repository-root strays.
 - **Confidence**: High
 - **Verification**: Workflow reading.
 - **Related**: none
+
+### S14-030 - The portable deb's root-run `chown` can be redirected by the install user
+
+- **Severity**: High
+- **Category**: Security
+- **Location**: `packaging/deb-portable/debian/postinst:193-217`
+  (`install_copy`), `:31-54` (`as_user`, `detect_user`), `:106-136`
+  (`check_parent`), `:238-245` (upgrade path)
+- **Evidence**: `postinst` runs as root. For any folder outside `/opt`,
+  `check_parent` only accepts a parent folder that the install user can
+  write to. `install_copy` then runs, as root,
+  `mktemp -d "$parent/.Swordfish-Portable.installing.XXXXXX"` followed by
+  a separate `chown "$INSTALL_USER:<group>" "$staging"`. GNU `chown`
+  follows symbolic links by default (`chown --help`: "--dereference
+  affect the referent of each symbolic link (this is the default)"). The
+  new folder is empty, and its parent belongs to the user, so the user
+  can remove it and put a symbolic link with the same name in its place
+  between the two commands. Root then gives that user ownership of
+  whatever the link points to. The install user is the `sudo` or `pkexec`
+  caller or, failing that, the owner of the active graphical session.
+  Upgrades and reinstalls reuse the recorded `OWNER` without asking. The
+  root fallback `mv -- "$old/portable-data" "$staging/portable-data"`
+  (`:213`) also writes through the same user-controlled path.
+- **Impact**: When the recorded owner is not already an administrator
+  (for example, an administrator installs from `su -` or a text console
+  while a standard user has the desktop session, or a standard user
+  authenticates with the root password in `pkexec`), that user can turn
+  any later install, upgrade or `dpkg-reconfigure` into ownership of a
+  root-owned file of their choice, for example `/etc/passwd`. Winning the
+  race needs only a file-change watch on a folder the user owns. When the
+  owner is already an administrator, nothing is gained.
+- **Suggested fix**: Create the staging folder as the user
+  (`as_user mktemp -d …`) so root never changes ownership in a
+  user-writable folder. Otherwise, use `chown -h` and check the result
+  with `stat` before relying on it. Keep root-only fallbacks out of
+  user-writable paths.
+- **Effort**: S
+- **Confidence**: Medium
+- **Verification**: Code reading and the `chown` default shown above. No
+  race was exercised. Independent review pending.
+- **Related**: S14-031.
+
+### S14-031 - Smaller portable-deb issues: a foreign command link is replaced and the README shows a wrong version
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `packaging/deb-portable/debian/postinst:218-223`;
+  `packaging/deb-portable/README.md:9`, `:56`;
+  `packaging/deb-portable/build-deb.sh:47`
+- **Evidence**: `install_copy` replaces `/usr/local/bin/swordfish-portable`
+  whenever it is a symbolic link, wherever it points, although it refuses
+  to touch a regular file. `postrm` correctly removes the link only when
+  it points at the recorded copy. The README's install example names
+  `swordfish-portable_0.0.5.rc1-1_amd64.deb`. `build-deb.sh` produces
+  `0.0.5~rc1-1`, which the same README uses at `:56`.
+- **Impact**: An administrator's own link (for example to another
+  portable copy) is silently retargeted. Users copying the example command
+  get "file not found".
+- **Suggested fix**: Replace the link only when it is missing or already
+  points at a copy this package recorded. Correct the example file name.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading.
+- **Related**: S14-030.
+
+### S14-032 - On a fresh checkout, the tracked `configure` fails, and the docs tell users to run it
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `configure:611`, `:13897`; `src/Makefile.in`;
+  `icons/Makefile:277`, `:305-306` (and `icons/apps`, `icons/apps-scalable`,
+  `icons/default-theme` `Makefile`); `install-swordfish-system.sh:4-8`;
+  `README:75-84`; `INSTALL:15`; `.gitignore` (`Makefile`)
+- **Evidence**: The baseline tracks generated Autotools output from an
+  older tree. `configure` reports `PACKAGE_VERSION='0.0.4-beta2'` and still
+  lists `swfa.desktop.in`, `swfi.desktop.in`, `swfp.desktop.in` and
+  removed icon-theme Makefiles. `src/Makefile.in` lacks the
+  `$(ARCHIVE_LIBS)` link added in `src/Makefile.am`. Four configure
+  *outputs* (`icons/**/Makefile`) are tracked, although `.gitignore` lists
+  `Makefile`, and contain `abs_top_builddir = /workspaces/Swordfish-FM`.
+  `ltmain.sh` (180 KB) is tracked although `configure.ac` has no
+  `LT_INIT`, and `.gitignore` keeps a negation for `src/*.desktop.in.orig`
+  files that no longer exist.
+  In a clean `git archive 69b03c20` extraction, `./configure` stopped with
+  `config.status: error: cannot find input file: `swfa.desktop.in.in'`
+  (`configure exit=1`). After `sh autogen.sh` it succeeded
+  (`configure exit=0`, `PACKAGE_VERSION = 0.0.5-rc1`). The legacy `README`
+  "Install from sources" section and `INSTALL` say to run `./configure`
+  directly. `install-swordfish-system.sh` runs `autogen.sh` only when
+  `configure` is missing, so it always uses the stale one. The portable
+  and Debian builds are unaffected because they run `autoreconf -fi`.
+- **Impact**: Building from a clone or GitHub's generated source archive
+  by the documented steps fails, and the install script fails the same
+  way. Every local build also rewrites these tracked files, which keeps
+  the worktree permanently dirty (the handover has to warn about it).
+- **Suggested fix**: Stop tracking generated Autotools files and configure
+  outputs (or regenerate and commit them at each release, but not both
+  ways). Make the install script always run `autogen.sh`, and point the
+  legacy README at the `autogen.sh`, `configure`, `make` sequence.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Clean-extraction configure probe (output above).
+- **Related**: S14-033.
+
+### S14-033 - Out-of-tree builds fail at the polkit policy, which is also installed twice
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `Makefile.am:121-140`, `:147-162`
+- **Evidence**: The rule for `org.swordfish.root.policy.in` reads
+  `org.swordfish.root.policy.in.in` by a bare relative name instead of
+  `$<`/`$(srcdir)`. In a regenerated baseline configured from a separate
+  `b/` folder (pkexec found: `checking for pkexec >= 0.102... 124 found`),
+  `make org.swordfish.root.policy` printed
+  `/bin/bash: line 1: org.swordfish.root.policy.in.in: No such file or directory`
+  and `make: *** [Makefile:1534: org.swordfish.root.policy.in] Error 1`.
+  The policy is installed once through `polkit_action_DATA` into
+  `$(datadir)/polkit-1/actions` and again by `install-data-hook` with
+  `cp` into `$(prefix)/share/polkit-1/actions`. `uninstall-hook` removes
+  only the second copy. `dist-hook` runs `update-po` in the source tree, so
+  `make dist` rewrites tracked `.po` files and cannot run from a read-only
+  tree (`distcheck`).
+- **Impact**: VPATH builds and `make distcheck` fail whenever pkexec is
+  installed. With a non-default `--datadir`, two policy copies are
+  installed and one is left behind on uninstall.
+- **Suggested fix**: Use `$(srcdir)/org.swordfish.root.policy.in.in` (or
+  `$<`), drop the hook copy in favour of `polkit_action_DATA`, and do not
+  update translations from `dist-hook`.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: VPATH probe (output above); `Makefile.am` reading.
+- **Related**: S14-032, S14-035.
+
+### S14-034 - Ten source files are missing from `po/POTFILES.in`, so 429 messages cannot be translated
+
+- **Severity**: Medium
+- **Category**: i18n
+- **Location**: `po/POTFILES.in`; `src/ThemeEditor.cpp`,
+  `src/ArchiveDirectory.cpp`, `src/ColorTools.cpp`,
+  `src/ProfileBackup.cpp`, `src/Execution.cpp`,
+  `src/RemoteDirectory.cpp`, `src/BackgroundImage.cpp`,
+  `src/ExtractProgress.cpp`, `src/FileDict.cpp`, `src/moderncontrols.cpp`;
+  `po/swordfish.pot:11`
+- **Evidence**: These files contain marked `_("…")` strings but are not
+  listed. Running `xgettext` with the project's `Makevars` keywords over
+  them found
+  `messages in the 10 files: 460 absent from swordfish.pot: 429`. The
+  template is dated `POT-Creation-Date: 2026-10-02 16:50+0000`. The Theme
+  Editor alone has 284 marked calls. `POTFILES.in` also lists
+  `swordfish.desktop.in` and `swfw.desktop.in`, which exist only after
+  configure, so `update-po` depends on a configured tree.
+- **Impact**: The Theme Editor, archive folders, settings backups,
+  remote folders, colour tools and launch errors stay English in every
+  language, however complete the translations are.
+- **Suggested fix**: Add the files to `POTFILES.in` (and a check that
+  every source file containing `_(` is listed), then refresh the
+  template and catalogues.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Baseline `xgettext` comparison (output above).
+- **Related**: S14-008, S9-064.
+
+### S14-035 - `configure` requires an unused library but not the `msgfmt` support the build needs
+
+- **Severity**: Low
+- **Category**: Build
+- **Location**: `configure.ac:205-224`; `Makefile.am:125-137`;
+  `debian/control:19`, `:32`
+- **Evidence**: When `pkexec` is found on the *build* machine,
+  `configure` requires `polkit-gobject-1`, but no Makefile uses
+  `POLKIT_CFLAGS` or `POLKIT_LIBS`. Its only effect is that the `-dev`
+  package also ships `/usr/share/gettext/its/polkit.its`, which
+  `msgfmt --xml` needs to build the policy. `configure` never checks that
+  the chosen `msgfmt` can find those rules. With conda's `msgfmt` first in
+  `PATH` the build fails at `make` ("cannot locate ITS rules"). Whether
+  the policy is installed at all depends on the build host's `pkexec`, so
+  the Debian package lists `pkexec` as a build dependency.
+- **Impact**: Confusing dependency requirements and late build failures
+  that depend on the host.
+- **Suggested fix**: Replace the library check with a test that
+  `$(MSGFMT) --xml` can process the policy template. Make policy
+  installation an explicit `--enable`/`--disable` option.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Baseline search for `POLKIT_`; `dpkg -S` showed
+  `libpolkit-gobject-1-dev: /usr/share/gettext/its/polkit.its`;
+  `docs/audit/tools/S0-summary.md` records the conda failure.
+- **Related**: S14-033.
+
+### S14-036 - The system menu entry cannot receive folders and uses an inconsistent name
+
+- **Severity**: Low
+- **Category**: UX
+- **Location**: `swordfish.desktop.in.in:2-6`;
+  `packaging/deb-portable/swordfish-portable.desktop:3`, `:7`;
+  `src/main.cpp:531-535`
+- **Evidence**: `main` accepts folders and `file://` URIs, and the portable
+  entry passes `%U`. The installed `swordfish.desktop` has
+  `Exec=swordfish` with no field code and no
+  `MimeType=inode/directory;`, so desktops cannot open a folder with it or
+  offer it as the folder handler. It is named `SwordFish`, while the
+  portable entry and the README say "Swordfish FM". `desktop-file-validate`
+  reports only a category hint for both entries.
+- **Impact**: The system-wide install cannot be set as the default file
+  manager, and "Open With" cannot pass it a folder.
+- **Suggested fix**: Use `Exec=swordfish %U`, add
+  `MimeType=inode/directory;`, and use the same product name in all entries.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Built desktop files from the regenerated baseline;
+  `desktop-file-validate`.
+- **Related**: S13 desktop integration.
+
+### S14-037 - `swordfish-open` stops at the first file that fails and its man page is incomplete
+
+- **Severity**: Low
+- **Category**: Docs
+- **Location**: `swordfish-open:2`, `:38-53`; `swordfish-open.1`
+- **Evidence**: Under `set -e`, a failing `xdg-open`/`gio open` ends the
+  loop, so later files are not opened. The man page says the script uses
+  `xdg-open` and returns 2 without arguments. It does not mention the
+  `gio` fallback, exit status 127 when neither exists, or that the exit
+  status of the first failing opener is returned.
+- **Impact**: Opening several files stops at the first one that has no
+  handler, and the documentation does not describe the behaviour.
+- **Suggested fix**: Continue the loop and report a combined status, then
+  document the fallback and exit codes.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading.
+- **Related**: none
+
+### S14-038 - `debian/copyright` attributes the MIT-licensed `st/` code to Xfe under GPL
+
+- **Severity**: Low
+- **Category**: Packaging
+- **Location**: `debian/copyright:6-9`; `st/x.c:4-35`; `st/st.c:1`
+- **Evidence**: The vendored terminal code carries the MIT/X Consortium
+  licence with its own copyright holders. `debian/copyright` has no
+  `Files: st/*` stanza, so `Files: *` assigns it to Roland Baudin, the Xfe
+  contributors and the Swordfish FM contributors under GPL-2+.
+- **Impact**: The package's licence information is inaccurate.
+- **Suggested fix**: Add an `st/*` stanza with the holders and MIT text
+  from `st/x.c`.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: File reading.
+- **Related**: S15 (`st/` provenance).
+
+### S14-039 - Inherited and agent-facing documents give stale instructions
+
+- **Severity**: Low
+- **Category**: Docs
+- **Location**: `BUGS:1-7`; `TODO`; `README:65-92`;
+  `.github/copilot-instructions.md:25`, `:50`; `AGENTS.md:55`
+- **Evidence**: `BUGS` tells users to report bugs to the Xfe SourceForge
+  project or to its author's personal e-mail. `TODO` and the legacy
+  `README` describe Xfe and Xfw. `.github/copilot-instructions.md` says
+  "there is no dedicated unit-test or lint harness" and "There is no
+  repo-defined `test` or `lint` target". AGENTS.md says the repository
+  "does not appear to include a dedicated automated test harness".
+  `tests/` contains 35 files, including the regression runners that
+  `Makefile.am` ships.
+- **Impact**: Users report Swordfish problems to the Xfe author, and
+  agents skip existing regression runners.
+- **Suggested fix**: Point `BUGS` at this repository's issues, mark or
+  trim the Xfe-only documents, and list the regression runners in the
+  agent instructions.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: File reading.
+- **Related**: S16 (tests).
+
+### S14-040 - The automounter reads its setting with `grep` and sends untranslated notifications
+
+- **Severity**: Low
+- **Category**: Broken
+- **Location**: `automount/xfe-automount.cpp:128-140`, `:546-565`
+- **Evidence**: The "open a window" option is read once at startup by
+  running `grep automount_open` on the user's `xferc` and comparing the
+  whole output with `"automount_open=1\n"`. The system `swordfishrc`
+  default is ignored. Any second matching line, or a value written with
+  spaces, makes the option false. An empty `XDG_CONFIG_HOME` is used as
+  `/swordfish/xferc`. `send_notification` calls `notify_init` for every
+  mount and formats `"Device mounted on %s"` without translation.
+- **Impact**: The setting can silently fail to apply, and notifications
+  are English in every locale.
+- **Suggested fix**: Read the setting through the same registry rules as
+  the application, or pass it on the command line. Call `notify_init`
+  once and translate the message.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Code reading.
+- **Related**: S14-020.
