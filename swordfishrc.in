@@ -33,17 +33,14 @@ list_background_effect=fill=gradient colors=#135563,#0A2A33,#05141A direction=ve
 # These shortcuts can be changed by copying them to ~/.config/swordfish/swordfishrc
 #
 
-# Common default key bindings for all Xfe applications
+# Global default key bindings
 # Note : ESC and Return key bindings are hardcoded
 select_all=Ctrl-A
 copy=Ctrl-C
 search=Ctrl-F
-search_prev=Shift-Ctrl-G
-search_next=Ctrl-G
 go_home=Ctrl-H
 invert_selection=Ctrl-I
 open=Ctrl-O
-print=Ctrl-P
 quit=Ctrl-Q
 paste=Ctrl-V
 close=Ctrl-W
@@ -95,17 +92,6 @@ restore_from_trash=Alt-Del
 delete=Shift-Del
 empty_trash_can=Ctrl-Del
 copy_names=Ctrl-Shift-N
-
-
-# Key bindings specific to X File Write (Xfw)
-word_wrap=Ctrl-K
-goto_line=Ctrl-L
-new=Ctrl-N
-replace=Ctrl-R
-save=Ctrl-S
-line_numbers=Ctrl-T
-upper_case=Shift-Ctrl-U
-lower_case=Ctrl-U
 redo=Ctrl-Y
 undo=Ctrl-Z
 

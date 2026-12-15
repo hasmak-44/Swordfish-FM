@@ -142,7 +142,7 @@ static void checkLaunchEnvironment(FXApp& app, const FXString& fixture)
     assert(external[10] == (host + "/gio-modules").text() &&
            external[11] == "unset" && external[12] == "/usr/bin:/bin");
 
-    const FXString helper = fixture + "/swfw";
+    const FXString helper = fixture + "/swordfish-open";
     const FXString helperReport = fixture + "/bundled-launch-env.txt";
     {
         std::ofstream file(helper.text());
@@ -151,7 +151,7 @@ static void checkLaunchEnvironment(FXApp& app, const FXString& fixture)
     }
     assert(chmod(helper.text(), 0700) == 0);
 #ifdef STARTUP_NOTIFICATION
-    assert(runcmd(xf_quote(helper), "swfw", fixture, startDirectory, false, "") == 0);
+    assert(runcmd(xf_quote(helper), "swordfish-open", fixture, startDirectory, false, "") == 0);
 #else
     assert(runcmd(xf_quote(helper), fixture, startDirectory) == 0);
 #endif
@@ -161,7 +161,7 @@ static void checkLaunchEnvironment(FXApp& app, const FXString& fixture)
     for (std::string line; std::getline(helperFile, line);) { bundled.push_back(line); }
     assert(bundled.size() == 3 && bundled[0] == (portable + "/config").text() &&
            bundled[1] == "1" && bundled[2] == portable.text());
-    puts("PASS: external launches receive host XDG settings and bundled Swordfish helpers retain portable settings");
+    puts("PASS: external launches receive host XDG settings and the Swordfish opener retains portable settings");
 }
 
 static FXTopWindow* dialog(FXApp& app, const char* title)

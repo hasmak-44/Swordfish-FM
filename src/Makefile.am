@@ -1,6 +1,6 @@
 AUTOMAKE_OPTIONS = subdir-objects
 
-bin_PROGRAMS = swordfish swfw swordfish-preview swordfish-network
+bin_PROGRAMS = swordfish swordfish-preview swordfish-network
 libexec_PROGRAMS = swordfish-command-link
 
 swordfish_command_link_SOURCES = swordfish-command-link.cpp
@@ -88,59 +88,6 @@ endif
 
 swordfish_LDADD = @LIBINTL@ -lutil $(ARCHIVE_LIBS)
 
-
-swfw_SOURCES = ../st/x.c \
-              BackgroundImage.cpp \
-              Theme.cpp \
-              ../st/st.c \
-              AppLogger.cpp \
-              Preview.cpp \
-              RemoteDirectory.cpp \
-              ArchiveDirectory.cpp \
-			  SystemIcons.cpp \
-              icons.cpp \
-			  startupnotification.cpp \
-			  xfeutils.cpp \
-			  ComboBox.cpp \
-			  ColorSelector.cpp \
-              ColorTools.cpp \
-			  CommandWindow.cpp \
-			  DialogBox.cpp \
- 			  DirHistBox.cpp \
-			  DirList.cpp \
-			  ExtractProgress.cpp \
-			  File.cpp \
-              FileDialog.cpp \
-			  FileDict.cpp \
-              FileList.cpp \
-			  FontDialog.cpp \
-			  HistInputDialog.cpp \
-			  IconList.cpp \
-              InputDialog.cpp \
-			  MessageBox.cpp \
-              OverwriteBox.cpp \
-			  PathLinker.cpp \
-			  StringList.cpp \
-			  TextLabel.cpp \
-              WriteWindow.cpp \
-              XFileWrite.cpp
-
-if STARTUPNOTIFY
-swfw_SOURCES += ../libsn/sn-common.c  \
-              ../libsn/sn-launchee.c \
-              ../libsn/sn-launcher.c \
-              ../libsn/sn-list.c \
-              ../libsn/sn-monitor.c \
-              ../libsn/sn-util.c \
-              ../libsn/sn-xmessages.c \
-              ../libsn/sn-xutils.c
-endif
-
-swfw_LDADD = @LIBINTL@ -lutil $(ARCHIVE_LIBS)
-
-				
-
-
 localedir = $(datadir)/locale
 
 AM_CPPFLAGS = -I. -I$(top_srcdir) -I$(top_srcdir)/intl \
@@ -225,6 +172,4 @@ EXTRA_DIST =  ../libsn/sn-common.h	\
 			  TextLabel.h \
 			  TextWindow.h \
               Transfer.h \
-			  WriteWindow.h \
-			  XFileExplorer.h \
-			  XFileWrite.h
+			  XFileExplorer.h

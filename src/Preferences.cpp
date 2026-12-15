@@ -3998,21 +3998,9 @@ long PreferencesBox::onCmdChangeKeyBindings(FXObject*, FXSelector, void*)
     str = _("Close window") + TAB + key;
     glbBindingsDict->insert("close", str.text());
 
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "print", "Ctrl-P");
-    str = _("Print file") + TAB + key;
-    glbBindingsDict->insert("print", str.text());
-
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "search", "Ctrl-F");
     str = _("Search") + TAB + key;
     glbBindingsDict->insert("search", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "search_prev", "Ctrl-Shift-G");
-    str = _("Search previous") + TAB + key;
-    glbBindingsDict->insert("search_prev", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "search_next", "Ctrl-G");
-    str = _("Search next") + TAB + key;
-    glbBindingsDict->insert("search_next", str.text());
 
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "vert_panels", "Ctrl-Shift-F1");
     str = _("Vertical panels") + TAB + key;
@@ -4031,6 +4019,14 @@ long PreferencesBox::onCmdChangeKeyBindings(FXObject*, FXSelector, void*)
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "refresh", "Ctrl-R");
     str = _("Refresh panels") + TAB + key;
     xfeBindingsDict->insert("refresh", str.text());
+
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "undo", "Ctrl-Z");
+    str = _("Undo") + TAB + key;
+    xfeBindingsDict->insert("undo", str.text());
+
+    key = getApp()->reg().readStringEntry("KEYBINDINGS", "redo", "Ctrl-Y");
+    str = _("Redo") + TAB + key;
+    xfeBindingsDict->insert("redo", str.text());
 
     key = getApp()->reg().readStringEntry("KEYBINDINGS", "new_symlink", "Ctrl-J");
     str = _("Create new symbolic link") + TAB + key;
@@ -4173,56 +4169,10 @@ long PreferencesBox::onCmdChangeKeyBindings(FXObject*, FXSelector, void*)
     str = _("New tab") + TAB + key;
     xfeBindingsDict->insert("new_tab", str.text());
 
-    // Key bindings specific to X File Write (Xfw)
-    if (xfwBindingsDict == NULL)
-    {
-        xfwBindingsDict = new FXStringDict();
-    }
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "new", "Ctrl-N");
-    str = _("Create new document") + TAB + key;
-    xfwBindingsDict->insert("new", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "save", "Ctrl-S");
-    str = _("Save changes to file") + TAB + key;
-    xfwBindingsDict->insert("save", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "goto_line", "Ctrl-L");
-    str = _("Goto line") + TAB + key;
-    xfwBindingsDict->insert("goto_line", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "undo", "Ctrl-Z");
-    str = _("Undo last change") + TAB + key;
-    xfwBindingsDict->insert("undo", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "redo", "Ctrl-Y");
-    str = _("Redo last change") + TAB + key;
-    xfwBindingsDict->insert("redo", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "replace", "Ctrl-R");
-    str = _("Replace string") + TAB + key;
-    xfwBindingsDict->insert("replace", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "word_wrap", "Ctrl-K");
-    str = _("Toggle word wrap mode") + TAB + key;
-    xfwBindingsDict->insert("word_wrap", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "line_numbers", "Ctrl-T");
-    str = _("Toggle line numbers mode") + TAB + key;
-    xfwBindingsDict->insert("line_numbers", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "lower_case", "Ctrl-U");
-    str = _("Toggle lower case mode") + TAB + key;
-    xfwBindingsDict->insert("lower_case", str.text());
-
-    key = getApp()->reg().readStringEntry("KEYBINDINGS", "upper_case", "Ctrl-Shift-U");
-    str = _("Toggle upper case mode") + TAB + key;
-    xfwBindingsDict->insert("upper_case", str.text());
-
     // Display the key bindings dialog box
     if (bindingsbox == NULL)
     {
-        bindingsbox = new KeyBindingsBox(this, glbBindingsDict, xfeBindingsDict, xfwBindingsDict);
+        bindingsbox = new KeyBindingsBox(this, glbBindingsDict, xfeBindingsDict);
     }
 
     bindingsbox->execute(PLACEMENT_OWNER);
@@ -4270,15 +4220,14 @@ long PreferencesBox::onCmdRestoreKeyBindings(FXObject*, FXSelector, void*)
     getApp()->reg().writeStringEntry("KEYBINDINGS", "thumbnails", "Ctrl-F7");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "go_work", "Shift-F2");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "close", "Ctrl-W");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "print", "Ctrl-P");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "search", "Ctrl-F");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "search_prev", "Ctrl-Shift-G");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "search_next", "Ctrl-G");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "vert_panels", "Ctrl-Shift-F1");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "horz_panels", "Ctrl-Shift-F2");
 
     // Key bindings specific to X File Explorer (Xfe)
     getApp()->reg().writeStringEntry("KEYBINDINGS", "refresh", "Ctrl-R");
+    getApp()->reg().writeStringEntry("KEYBINDINGS", "undo", "Ctrl-Z");
+    getApp()->reg().writeStringEntry("KEYBINDINGS", "redo", "Ctrl-Y");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "new_symlink", "Ctrl-J");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "properties", "F9");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "dirpanel_places", "Ctrl-F9");
@@ -4316,18 +4265,6 @@ long PreferencesBox::onCmdRestoreKeyBindings(FXObject*, FXSelector, void*)
     getApp()->reg().writeStringEntry("KEYBINDINGS", "hidden_dirs", "Ctrl-F5");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "filter", "Ctrl-D");
     getApp()->reg().writeStringEntry("KEYBINDINGS", "new_tab", "Shift-F1");
-
-    // Key bindings specific to X File Write (Xfw)
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "new", "Ctrl-N");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "save", "Ctrl-S");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "goto_line", "Ctrl-L");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "undo", "Ctrl-Z");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "redo", "Ctrl-Y");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "replace", "Ctrl-R");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "word_wrap", "Ctrl-K");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "line_numbers", "Ctrl-T");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "lower_case", "Ctrl-U");
-    getApp()->reg().writeStringEntry("KEYBINDINGS", "upper_case", "Ctrl-Shift-U");
 
     // Finally, update the registry
     getApp()->reg().write();

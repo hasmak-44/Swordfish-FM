@@ -13,7 +13,6 @@
 #include <time.h>
 #include <libgen.h>
 #include <stdlib.h>
-#include <sys/statvfs.h>
 #if defined(linux)
 #include <sys/statfs.h>
 #include <linux/magic.h>
@@ -61,7 +60,6 @@ void xf_recordRename(const FXString& source, const FXString& target, FXbool over
     if (renameRecorder) renameRecorder(source, target, overwritten);
 }
 
-// Get available space on the file system where the file is located
 FXString xf_devicebusy(const FXString& mountpoint)
 {
     FXString users;
@@ -117,20 +115,6 @@ FXString xf_devicebusy(const FXString& mountpoint)
     message += "\n\n";
     message += _("Please close all applications using the device and try again.");
     return mountpoint + "\n\n" + message;
-}
-
-FXlong xf_getavailablespace(const FXString& filepath)
-{
-    struct statvfs stat;
-
-    if (statvfs(FXPath::directory(filepath).text(), &stat) != 0)
-    {
-        // An error has occurred
-        return -1;
-    }
-
-    // The available size is f_bsize * f_bavail
-    return stat.f_bsize * stat.f_bavail;
 }
 
 // Keep a restored window size and position inside the screen, e.g. on 1024x600 netbooks
@@ -426,7 +410,7 @@ FXHotKey xf_parseaccel(const FXString& string)
 
 
 // In a portable bundle, give a child process the host library path, but keep the bundle
-// tools (swordfish-open, swfw, ...) first on PATH, followed by the host PATH.
+// tools (swordfish-open, ...) first on PATH, followed by the host PATH.
 // Called in a forked child just before exec.
 void xf_restorehostenv()
 {

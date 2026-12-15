@@ -221,7 +221,6 @@ extern FXIcon* miniremovetabicon;
 extern FXIcon* miniservericon;
 
 extern FXIcon* xfeicon;
-extern FXIcon* xfwicon;
 
 extern FXIcon* cmymodeicon;
 extern FXIcon* dialmodeicon;

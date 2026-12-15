@@ -289,7 +289,7 @@ fi
 
 # Output
 AC_CONFIG_FILES([Makefile m4/Makefile po/Makefile.in swordfishrc swordfish.desktop.in
-          swfw.desktop.in automount/Makefile src/Makefile
+          automount/Makefile src/Makefile
           icons/Makefile
           icons/branding/Makefile
           icons/apps/Makefile

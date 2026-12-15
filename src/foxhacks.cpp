@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <vector>
 #include "DialogBox.h"
+#include "FileDict.h"
 
 #if defined(linux)
 #include <linux/fs.h>
@@ -205,6 +206,7 @@ bool mergePortableSettings(FXSettings& incoming, bool localChangesWin)
     }
     portableSettingsRegistryBaseline.setModified(false);
     local.setModified(modified);
+    if (changed) FileDict::migrateRetiredHelpers(local);
     return changed;
 }
 
@@ -912,6 +914,8 @@ bool FXRegistry::read()
     if (this == portableSettingsRegistry && portableSettingsRegistryLoaded &&
         xf_portablesettingschanged(conflict)) { return false; }
     if (this == portableSettingsRegistry) { xf_portablesettingsloaded(this); }
+    // Bootstrap and bookmark updates can reread the old profile before the first save.
+    if (ok) FileDict::migrateRetiredHelpers(*this);
     return ok;
 }
 

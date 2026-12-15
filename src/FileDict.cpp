@@ -147,8 +147,8 @@ void FileDict::migrateAssociationIconPaths(FXSettings& settings)
 static FXbool isRetiredHelper(FXString command)
 {
     const FXString program = FXPath::name(xf_commandprogram(command.trim()));
-    return program == "swfa" || program == "swfi" || program == "swfp" || program == "xfa" || program == "xfi" ||
-           program == "xfp";
+    return program == "swfa" || program == "swfi" || program == "swfp" || program == "swfw" || program == "run-swfw" ||
+           program == "xfa" || program == "xfi" || program == "xfp" || program == "xfw";
 }
 
 // Rewrites each open,view,edit command field that names a retired helper; returns true when the value changed

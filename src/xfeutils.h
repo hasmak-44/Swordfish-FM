@@ -638,7 +638,6 @@ static inline int xf_lstat(const char* path, struct stat* buf)
 
 
 FXString xf_mimetype(FXString);
-FXlong xf_getavailablespace(const FXString&);
 FXint xf_filesystemlocality(const FXString&);
 
 // OPTIONS/copy_intermediate: when copies are written to destination.part and renamed when complete

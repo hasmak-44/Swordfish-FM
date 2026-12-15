@@ -736,6 +736,41 @@ class PortableProfileTests(unittest.TestCase):
         self.assertIn("tab0=@portable/documents", saved)
         self.assertIn("lastdir=@portable/", saved)
 
+    def test_retired_editor_settings_migrate_on_startup(self):
+        for local_defaults in (True, False):
+            with self.subTest(local_defaults=local_defaults):
+                bundle = self.bundle(f"editor upgrade {local_defaults}")
+                config = bundle / "portable-data/config/swordfish/xferc"
+                config.parent.mkdir(parents=True)
+                if local_defaults:
+                    shutil.copy2(bundle / "usr/share/swordfish/swordfishrc", config.with_name("swordfishrc"))
+                # An already migrated bookmark list must not trigger an early registry save.
+                config.write_text("[OPTIONS]\nwelcome_completed=1\nlegacy_bookmarks=0\n"
+                                  "\n[PROGS]\ntxteditor=swfw\n"
+                                  "\n[FILETYPES]\nnotes=xfw,less,swfw;Notes;a.png;b.png;;\n"
+                                  "\n[USER_ASSOCIATIONS]\nnotes=swfw,,other-editor\n"
+                                  "\n[EDIT_ASSOCIATIONS]\nnotes=/old/run-swfw\nlog=other-editor\n")
+                process, window = self.start(bundle)
+                self.normal_quit(process, window)
+                saved = configparser.ConfigParser(interpolation=None)
+                saved.read(config)
+                self.assertEqual(saved["PROGS"]["txteditor"], "swordfish-open")
+                self.assertEqual(saved["FILETYPES"]["notes"], "swordfish-open,less,swordfish-open;Notes;a.png;b.png;;")
+                self.assertEqual(saved["USER_ASSOCIATIONS"]["notes"], ",,other-editor")
+                self.assertNotIn("notes", saved["EDIT_ASSOCIATIONS"])
+                self.assertEqual(saved["EDIT_ASSOCIATIONS"]["log"], "other-editor")
+
+    def test_retired_editor_settings_migrate_from_peer(self):
+        bundle = self.bundle("editor peer")
+        config = self.profile(bundle / "portable-data", "Peer", self.root / "peer-ran")
+        config.write_text(config.read_text() + "\n[PROGS]\ntxteditor=custom-editor\n")
+        process, window = self.start(bundle)
+        self.publish_peer_setting(config, "PROGS", "txteditor", "run-swfw")
+        self.normal_quit(process, window)
+        saved = configparser.ConfigParser(interpolation=None)
+        saved.read(config)
+        self.assertEqual(saved["PROGS"]["txteditor"], "swordfish-open")
+
     def test_legacy_icon_theme_path_migrates_after_profile_copy(self):
         source = self.bundle("legacy source")
         destination = self.bundle("legacy destination")

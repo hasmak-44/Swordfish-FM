@@ -1,4 +1,4 @@
-dist_man_MANS = swordfish.1 swfw.1 swordfish-open.1 swordfish-network.1 swordfish-preview.1
+dist_man_MANS = swordfish.1 swordfish-open.1 swordfish-network.1 swordfish-preview.1
 
 if XFEAUTOMOUNTER
 SUBDIRS = po m4 src automount icons
@@ -114,7 +114,7 @@ EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-
                  $(top_srcdir)/icons/*
 
 desktopdir = $(prefix)/share/applications
-desktop_in_files = swordfish.desktop.in swfw.desktop.in
+desktop_in_files = swordfish.desktop.in
 desktop_DATA = $(desktop_in_files:.desktop.in=.desktop)
 bin_SCRIPTS = swordfish-open
 
@@ -129,8 +129,6 @@ endif
 do_subst = sed -e 's,[@]bindir[@],$(bindir),g'
 
 swordfish.desktop: swordfish.desktop.in Makefile
-	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
-swfw.desktop: swfw.desktop.in Makefile
 	$(AM_V_GEN)$(MSGFMT) --desktop -d $(top_srcdir)/po --template $< -o $@
 
 org.swordfish.root.policy: org.swordfish.root.policy.in Makefile
@@ -148,7 +146,6 @@ install-data-hook:
 	$(MKDIR_P) $(DESTDIR)$(rcdir)
 	$(MKDIR_P) $(DESTDIR)$(rcdir)/icons/default-theme
 	test -f $(DESTDIR)$(rcdir)/swordfishrc || touch $(DESTDIR)$(rcdir)/swordfishrc
-	test -f $(DESTDIR)$(rcdir)/swfwrc || touch $(DESTDIR)$(rcdir)/swfwrc
 	bash $(top_srcdir)/iconlinks.sh $(top_srcdir) $(DESTDIR)$(rcdir)
 if INSTALL_POLKIT_ACTIONS
 	$(MKDIR_P) $(DESTDIR)$(pkdir)

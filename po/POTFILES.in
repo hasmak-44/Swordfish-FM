@@ -29,9 +29,7 @@ src/RenameDialog.cpp
 src/TabButtons.cpp
 src/TextWindow.cpp
 src/Transfer.cpp
-src/WriteWindow.cpp
 src/XFileExplorer.cpp
-src/XFileWrite.cpp
 src/foxhacks.cpp
 src/help.h
 src/main.cpp
@@ -39,5 +37,4 @@ src/startupnotification.cpp
 src/xfeutils.cpp
 automount/xfe-automount.cpp
 swordfish.desktop.in
-swfw.desktop.in
 org.swordfish.root.policy.in.in

@@ -476,7 +476,7 @@ FXbool xf_editFiles(FXWindow* owner, const vector_FXString& paths, const FXStrin
         appLog(APP_LOG_FILE_OPERATIONS, "file-edit", paths[i]);
         FXString launch = commands[i];
         FXString program = FXPath::name(xf_commandprogram(launch));
-        if (program != "swordfish-open" && program != "swfw" && program != "xfw")
+        if (program != "swordfish-open")
         {
             launch = xf_hostcommand(launch);
         }

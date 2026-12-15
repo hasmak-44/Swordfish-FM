@@ -100,9 +100,4 @@ fi
 
 export SWORDFISH_STARTUP_T0="$startup_t0"
 
-program=swordfish
-case "$(basename -- "$0")" in
-    run-swfw) program=swfw ;;
-esac
-
-exec "$app_root/usr/bin/$program" "$@"
+exec "$app_root/usr/bin/swordfish" "$@"

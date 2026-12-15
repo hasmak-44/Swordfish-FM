@@ -663,7 +663,7 @@ FileList::FileList(FXWindow* focuswin, FXComposite* p, FXuint* ic, FXuint nc,
 
 #if defined(linux)
     // Initialize the fsdevices, mtdevices and updevices lists
-    // if it was not done in DirList (useful for XFileWrite)
+    // if it was not done in DirList
     struct mntent* mnt;
     if (fsdevices == NULL)
     {

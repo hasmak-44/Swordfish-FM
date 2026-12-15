@@ -6,6 +6,7 @@
 #include "FileList.h"
 #include "XFileExplorer.h"
 #include "Preferences.h"
+#include "KeyBindingsDialog.h"
 #include "ThemeEditor.h"
 #include "ColorTools.h"
 #include "ColorSelector.h"
@@ -800,6 +801,96 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
 class ThemeWorkflowRegression
 {
 public:
+    static void fileManagerBindings(FXApp& app, XFileExplorer& window)
+    {
+        PreferencesBox preferences(&window);
+        preferences.create();
+        ActionTimer inspect([&] {
+            KeyBindingsBox* dialog = dynamic_cast<KeyBindingsBox*>(app.getModalWindow());
+            assert(dialog);
+            FXTabBook* tabs = dynamic_cast<FXTabBook*>(findClass(dialog, "FXTabBook"));
+            assert(tabs);
+            auto row = [](IconList* list, const FXString& key) {
+                for (FXint i = 0; i < list->getNumItems(); ++i)
+                    if (list->getItemText(i).section('\t', 1) == key) return i;
+                return -1;
+            };
+            auto assign = [&](IconList* list, const FXString& action, FXint code, FXbool global,
+                              const FXString& binding, FXbool conflict) {
+                const FXint index = row(list, action);
+                assert(index >= 0);
+                list->selectItem(index);
+                const FXString original = list->getItemText(index);
+                bool rejected = false;
+                ActionTimer dismiss([&] {
+                    MessageBox* error = dynamic_cast<MessageBox*>(app.getModalWindow());
+                    assert(conflict && error && error->getText().contains("already used in the Swordfish section"));
+                    assert(error->getText().contains(binding));
+                    rejected = true;
+                    if (!global) screenshot(error, code == KEY_z ? "binding-conflict-undo" : "binding-conflict-redo");
+                    error->handle(error, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+                });
+                ActionTimer edit([&] {
+                    KeyBindingsDialog* input = dynamic_cast<KeyBindingsDialog*>(app.getModalWindow());
+                    assert(input);
+                    if (global && code == KEY_z) screenshot(input, "binding-modify");
+                    FXEvent key = {};
+                    key.code = code;
+                    key.state = CONTROLMASK | (binding.contains("Shift") ? SHIFTMASK : 0);
+                    input->onCmdKeyPress(NULL, 0, &key);
+                    app.addTimeout(&dismiss, 1, 100);
+                    input->handle(input, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+                });
+                app.addTimeout(&edit, 1, 50);
+                if (global) dialog->onCmdDefineGlbKeyBindings(NULL, 0, NULL);
+                else dialog->onCmdDefineXfeKeyBindings(NULL, 0, NULL);
+                app.removeTimeout(&dismiss, 1);
+                assert(rejected == conflict);
+                if (conflict) assert(list->getItemText(index) == original);
+                else assert(list->getItemText(index).rafter('\t') == binding);
+            };
+            for (FXint page : {1, 0})
+            {
+                tabs->setCurrent(page, true);
+                IconList* list = dynamic_cast<IconList*>(findClass(tabs->childAtIndex(2 * page + 1), "IconList"));
+                assert(list);
+                assign(list, page ? "refresh" : "go_back", KEY_z, !page, "Ctrl-Z", true);
+                assign(list, page ? "refresh" : "go_back", KEY_y, !page, "Ctrl-Y", true);
+                if (page) assert(row(list, "undo") >= 0 && row(list, "redo") >= 0);
+                if (getenv("SWORDFISH_THEME_SCREENSHOTS"))
+                {
+                    if (page) list->makeItemVisible(row(list, "undo"));
+                    pump(app);
+                    screenshot(dialog, page ? "bindings-swordfish" : "bindings-global");
+                }
+            }
+            assert(tabs->numChildren() == 4);
+            if (getenv("SWORDFISH_THEME_SCREENSHOTS"))
+            {
+                dialog->resize(620, 460);
+                tabs->setCurrent(1, true);
+                pump(app);
+                screenshot(dialog, "bindings-swordfish-narrow");
+                tabs->setCurrent(0, true);
+                pump(app);
+                screenshot(dialog, "bindings-global-narrow");
+                dialog->resize(800, 600);
+                pump(app);
+                screenshot(dialog, "bindings-global-restored");
+            }
+            IconList* global = dynamic_cast<IconList*>(findClass(tabs->childAtIndex(1), "IconList"));
+            assert(global && row(global, "search") >= 0);
+            assign(global, "go_back", KEY_p, true, "Ctrl-P", false);
+            assign(global, "go_back", KEY_g, true, "Ctrl-G", false);
+            assign(global, "go_back", KEY_g, true, "Ctrl-Shift-G", false);
+            assert(row(global, "print") < 0 && row(global, "search_prev") < 0 && row(global, "search_next") < 0);
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, KeyBindingsBox::ID_CANCEL), NULL);
+        });
+        app.addTimeout(&inspect, 1, 100);
+        preferences.onCmdChangeKeyBindings(NULL, 0, NULL);
+        puts("PASS: Undo and Redo block conflicts; retired Print and Find shortcuts can be reassigned");
+    }
+
     static void dialogs(FXApp& app, XFileExplorer& window)
     {
         checkDialogLayout(app, window);
@@ -3614,15 +3705,20 @@ int main(int argc, char** argv)
         }
         app.reg().deleteEntry("FILETYPES", "portable-icon-test");
         {
-            // Saved commands for the retired swfa/swfi/swfp helpers fall back to the desktop default
+            // Saved commands for retired Swordfish helpers fall back to the desktop default
             FXSettings saved;
             saved.writeStringEntry("FILETYPES", "deb", "xfp,xfp,xfp;DEB Package;deb_32x32.png;deb_16x16.png;;");
             saved.writeStringEntry("FILETYPES", "png", "<imgviewer>,/usr/bin/swfi -r,gimp;PNG;a.png;b.png;;");
             saved.writeStringEntry("FILETYPES", "txt", "<txteditor>,<txtviewer>,swfw;Text;a.png;b.png;;");
+            saved.writeStringEntry("FILETYPES", "old-write", "xfw,xfw,xfw;Old Write;a.png;b.png;;");
             saved.writeStringEntry("USER_ASSOCIATIONS", "zip", "swfa,,xarchiver");
             saved.writeStringEntry("USER_ASSOCIATIONS", "rpm", "xfp,swfp,");
+            saved.writeStringEntry("USER_ASSOCIATIONS", "txt", "xfw,,");
             saved.writeStringEntry("EDIT_ASSOCIATIONS", "jpg", "\"swfi\" --edit");
             saved.writeStringEntry("EDIT_ASSOCIATIONS", "c", "swfw");
+            saved.writeStringEntry("EDIT_ASSOCIATIONS", "old-write", "\"/usr/bin/xfw\" --edit");
+            saved.writeStringEntry("EDIT_ASSOCIATIONS", "portable", "\"/old bundle/run-swfw\" --edit");
+            saved.writeStringEntry("EDIT_ASSOCIATIONS", "custom", "my-swfw --edit");
             saved.writeStringEntry("PROGS", "imgviewer", "swfi");
             saved.writeStringEntry("PROGS", "archiver", "xfa");
             saved.writeStringEntry("PROGS", "txteditor", "swfw");
@@ -3632,14 +3728,20 @@ int main(int argc, char** argv)
             assert(FXString(saved.readStringEntry("FILETYPES", "png", "")) ==
                    "<imgviewer>,swordfish-open,gimp;PNG;a.png;b.png;;");
             assert(FXString(saved.readStringEntry("FILETYPES", "txt", "")) ==
-                   "<txteditor>,<txtviewer>,swfw;Text;a.png;b.png;;");
+                   "<txteditor>,<txtviewer>,swordfish-open;Text;a.png;b.png;;");
+            assert(FXString(saved.readStringEntry("FILETYPES", "old-write", "")) ==
+                   "swordfish-open,swordfish-open,swordfish-open;Old Write;a.png;b.png;;");
             assert(FXString(saved.readStringEntry("USER_ASSOCIATIONS", "zip", "")) == ",,xarchiver");
             assert(!saved.existingEntry("USER_ASSOCIATIONS", "rpm"));
+            assert(!saved.existingEntry("USER_ASSOCIATIONS", "txt"));
             assert(!saved.existingEntry("EDIT_ASSOCIATIONS", "jpg"));
-            assert(FXString(saved.readStringEntry("EDIT_ASSOCIATIONS", "c", "")) == "swfw");
+            assert(!saved.existingEntry("EDIT_ASSOCIATIONS", "c"));
+            assert(!saved.existingEntry("EDIT_ASSOCIATIONS", "old-write"));
+            assert(!saved.existingEntry("EDIT_ASSOCIATIONS", "portable"));
+            assert(FXString(saved.readStringEntry("EDIT_ASSOCIATIONS", "custom", "")) == "my-swfw --edit");
             assert(FXString(saved.readStringEntry("PROGS", "imgviewer", "")) == "swordfish-open");
             assert(FXString(saved.readStringEntry("PROGS", "archiver", "")) == "swordfish-open");
-            assert(FXString(saved.readStringEntry("PROGS", "txteditor", "")) == "swfw");
+            assert(FXString(saved.readStringEntry("PROGS", "txteditor", "")) == "swordfish-open");
         }
         assert(xf_resolveportablepath("@portable/../../outside") == "@portable/../../outside");
         { std::ofstream outside((fixture + "/outside.png").text()); outside << "outside"; }
@@ -3716,6 +3818,7 @@ int main(int argc, char** argv)
     if (getenv("SWORDFISH_TEST_CHOOSER_ONLY"))
         std::_Exit(0);
 
+    ThemeWorkflowRegression::fileManagerBindings(app, *window);
     if (getenv("SWORDFISH_TEST_DIALOG_LAYOUT_ONLY"))
     {
         ThemeWorkflowRegression::dialogs(app, *window);

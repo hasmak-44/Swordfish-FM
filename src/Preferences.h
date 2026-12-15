@@ -348,7 +348,6 @@ private:
     KeyBindingsBox* bindingsbox = NULL;
     FXStringDict* glbBindingsDict = NULL;
     FXStringDict* xfeBindingsDict = NULL;
-    FXStringDict* xfwBindingsDict = NULL;
 
     PreferencesBox()
     {

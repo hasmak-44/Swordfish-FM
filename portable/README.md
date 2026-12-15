@@ -33,9 +33,7 @@ much slower.
 
 The output is `build/Swordfish-Portable`, with a compressed archive at
 `build/Swordfish-Portable.tar.gz`. The folder can be copied directly and
-started with `build/Swordfish-Portable/AppRun`. The `run-swfw` launcher starts the Swordfish Write text editor.
-The bundle also provides the original Xfe name `xfw` as a compatibility alias
-for saved settings and file associations.
+started with `build/Swordfish-Portable/AppRun`.
 
 ## Alternative app icons
 
@@ -655,6 +653,13 @@ can edit a file. Other types also ask rather than guessing or editing binary
 data in the text editor. Edit With can save an extension-specific editing
 choice, separate from normal Open associations and desktop defaults. Its saving
 checkbox is unchecked each time. Missing editors are reported before asking.
+
+Swordfish Write is no longer bundled. Saved `swfw`, `run-swfw` and `xfw`
+associations fall back to `swordfish-open` or the remaining configured
+application. If `swfw.desktop` was your desktop default for text files,
+select an installed editor in your desktop settings. A root window uses
+root's own settings. You can also enter `x-terminal-emulator -e nano` under
+Edit With if both programs are installed.
 
 Programs run without script confirmation; scripts use Always run, Ask (the
 default), or Don't run for normal opening. An explicit Execute remains available

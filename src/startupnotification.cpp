@@ -36,7 +36,7 @@ static std::map<pid_t, LaunchedCommand> launchedCommands;
 static FXbool bundledProgram(const FXString& program)
 {
     const FXString name = FXPath::name(xf_commandprogram(program));
-    return name == "swordfish" || name == "swordfish-open" || name == "swfw" || name == "xfw";
+    return name == "swordfish" || name == "swordfish-open";
 }
 
 static int launchCommand(const FXString& command, const FXString& program

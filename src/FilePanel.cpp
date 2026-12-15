@@ -3016,7 +3016,7 @@ static std::vector<DesktopApplication> mediaApplications(const FXString& name, F
 static FXbool hostProgram(const FXString& command)
 {
     const FXString program = FXPath::name(xf_commandprogram(command));
-    return program != "swordfish-open" && program != "swfw" && program != "xfw";
+    return program != "swordfish-open";
 }
 
 // Media folders open in place; media files stream to a player or the browser.
@@ -6878,8 +6878,7 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
                     FileDict::setUserCommand(getApp()->reg(), associationExtension, basecmd);
                 }
             }
-            if (editing && FXPath::name(cmdname) != "swordfish-open" &&
-                FXPath::name(cmdname) != "swfw" && FXPath::name(cmdname) != "xfw")
+            if (editing && FXPath::name(cmdname) != "swordfish-open")
             {
                 fullcmd = xf_hostcommand(fullcmd);
             }
