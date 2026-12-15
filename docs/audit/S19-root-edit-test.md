@@ -89,40 +89,37 @@ that check before it is rated.
 
 ## Systems with only a terminal editor (nano, vim)
 
-The tester expects systems without a graphical editor to have nano or a
-similar terminal editor. Checked in the Codespace on 15 December 2026, in a
-`/tmp` setup with isolated XDG directories (since removed), not on the tester's machine:
+In an existing terminal, run `nano "my file.txt"`; Ctrl+O, Enter saves and
+Ctrl+X exits. This worked in a Codespace pseudo-terminal. Having nano installed
+does not automatically make it a desktop editor. The installed nano package
+here supplied no `.desktop` file. These checks were separate from the owner's
+four root-window tests.
 
-- **Typed `nano` in Edit With.** Swordfish starts programs with
-  `sh -c` and passes its own stdin, without a terminal (`launchCommand`,
-  `src/startupnotification.cpp:42-90`). nano started that way with stdin not
-  a terminal exited with status 1 and printed `Standard input is not a
-  terminal`; the file was unchanged. By code, Swordfish then shows "Application
-  failed to run" with that text (`handleCommandExit`); not run in the GUI.
-- **nano as the desktop default.** Debian's `nano` package installs no
-  `.desktop` file (`dpkg -L nano`), so `xdg-mime` cannot name it, and Edit
-  shows "No application is configured".
-- **Editors with `Terminal=true` desktop files** (for example `vim.desktop`)
-  are hidden from the Open With / Edit With list (`readDesktopApplication`,
-  `src/HistInputDialog.cpp:248`; the list uses `xf_installedApplications()`
-  with `includeUnlisted = false`). As the desktop default they do open in a
-  terminal through `swordfish-open`: GLib 2.80 `gio open` ran
-  `xterm -e vim FILE`, and generic `xdg-open` (xdg-utils
-  1.1.3-4.1ubuntu3) ran `x-terminal-emulator -e /usr/bin/vim FILE`. With no
-  terminal installed they fail instead: `gio` with "Unable to find terminal
-  required for application" (exit 2), `xdg-open` with
-  "x-terminal-emulator: not found" (exit 4).
-- **Manual route (by code, not tested):** Edit With, or the Preferences text
-  editor setting, with a command such as `x-terminal-emulator -e nano`. This
-  runs through the same `sh -c` launch with the file path appended.
-- Swordfish's built-in `st` terminal (`xf_runst`) is used only for the su/sudo
-  password prompt (`src/MessageBox.cpp:483`, `src/XFileExplorer.cpp:6613`)
-  and cannot host an editor.
+| Path | RC1 behaviour |
+|---|---|
+| File panel **Edit** (F4), no saved edit command for the extension | `xf_editFiles` first runs `xdg-mime query filetype`, even before reading the text editor preference. Without `xdg-mime`, Swordfish reports "Unable to determine file type" and opens **Edit With** after dismissal. It never reaches `swordfish-open` (`src/Execution.cpp:437-455`, `src/xfeutils.cpp:2827-2840`, `src/FilePanel.cpp:5602-5606`). |
+| **Edit** using `swordfish-open` | `xf_prepareAssociation` requires `xdg-mime` to return a file type and a default `.desktop` ID before launching the wrapper. A successful query without a usable default triggers the "No application is configured" dialog, not the missing-tool error (`src/Execution.cpp:47-65,467-486`, `src/xfeutils.cpp:2842-2885`). |
+| `swordfish-open` invoked directly | The wrapper prefers `xdg-open` and uses `gio open` if `xdg-open` is absent (`swordfish-open:38-53`). This fallback does **not** replace Swordfish's earlier `xdg-mime` checks. |
+| **Edit With** > **Custom command...** | Swordfish appends the quoted filename and runs the command without allocating a terminal (`src/FilePanel.cpp:6834-6890`, `src/startupnotification.cpp:42-80`). A direct command saved for the extension skips the initial MIME query on subsequent **Edit** requests. |
 
-If `swfw` is retired, a system with only terminal editors therefore needs a
-terminal emulator plus either a documented manual command or a "run in
-terminal" option in Edit With / Open With. This is a design point for the
-retirement plan, not a defect in the current code.
+**Observed in Xvfb, 15 December 2026:** GIO reported `vim.desktop` as the
+`text/plain` default. With no `xdg-mime`, F4 on a `.txt` file produced the
+file-type error and then **Edit With**. Entering just `nano` there produced
+"Application error"; the log recorded exit 1, `Standard input is not a
+terminal`. Running `swordfish-open` separately reached GIO, which exited 2
+with "Unable to find terminal required for application".
+
+**Standalone opener checks only:** with `vim.desktop` (`Terminal=true`),
+stand-in terminals recorded `xterm -e vim FILE` from GIO and
+`x-terminal-emulator -e /usr/bin/vim FILE` from generic `xdg-open`.
+These checks did not open Vim for editing. Swordfish filters `Terminal=true`
+entries out of the application picker (`src/HistInputDialog.cpp:248,730`).
+
+For the retirement plan, document the existing terminal route or, where
+supported, **Edit With** > **Custom command...** > `x-terminal-emulator -e nano`.
+The latter requires a compatible emulator and was not tested here. Swordfish
+does not use its internal `st` terminal for Edit (`src/MessageBox.cpp:483`,
+`src/XFileExplorer.cpp:6613`).
 
 ## Effect on the retirement question
 
