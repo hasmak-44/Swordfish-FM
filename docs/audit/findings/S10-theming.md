@@ -547,3 +547,81 @@ than treating it as evidence of a negative index or crash.
 - **Confidence**: High
 - **Verification**: Unverified
 - **Related**: S0 unused sections; `tests/custom-actions-ui-regression.cpp:4821`.
+
+### S10-042 - Replacing an individual library graphic discards the old file before the copy completes
+
+- **Severity**: High
+- **Category**: Broken
+- **Location**: `src/BackgroundImage.cpp:274-295`; `src/IconList.cpp:2084-2109`; `src/ThemeEditor.cpp:987-991,1022-1029,1059-1066,1091-1096,2889-2892,3293-3295`.
+- **Evidence**: Direct image, pattern and texture replacements use `FXFile::copyFiles(..., true)` against the live destination. The source is checked first and the UI skips the same inode, but neither stages the write. Tracing a **successful** replacement of two different one-pixel PNGs in a disposable library showed FOX unlinking `S10-probe.png`, then opening that same name with `O_CREAT|O_TRUNC`.
+- **Impact**: A later create, copy or write failure can leave a previously valid user graphic missing or partial. Only a user asset selected for replacement is at issue; built-ins are protected. The trace establishes the ordering, not a simulated disk failure.
+- **Suggested fix**: Stage and fully close a replacement beside its destination, then rename it into place. Preserve folder-import rollback for cancellation and keep the existing same-file and protected-asset checks.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: Folder imports explicitly supply `FolderImportChanges` and keep backups (`ThemeEditor.cpp:897-959,1074,1094-1095`); individual and multiple **file** imports do not. History 3.100 and 3.111.
+
+### S10-043 - Reapplying a live background can keep the old pixels after a successful replacement
+
+- **Severity**: Medium
+- **Category**: Broken
+- **Location**: `src/BackgroundImage.cpp:385-408,412-454`; `src/XFileExplorer.cpp:4275-4278`.
+- **Evidence**: The live layer returns early when its settings and widget pointers match. It keeps the decoded source of smaller images until the reference or asset root changes. A real user-library import and overlay readback gave `live image: before=#FF0000 disk=#0000FF same-reference=#FF0000 reselected=#0000FF`. The failed-load flag likewise suppresses retries while the layer configuration is unchanged.
+- **Impact**: Reapplying the same settings after correcting a background image need not update the main window. Toggling to a different reference and back reloads it.
+- **Suggested fix**: Give asset changes an explicit generation/invalidation signal that clears both decoded source and rendered overlay and allows a failed load to retry.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-009 is the editor's **separate** mockup cache. The live panel union starts with `(0,0,0,0)` at line 198 and does not have the uninitialised bounds of S10-003.
+
+### S10-044 - A 64-pixel gallery thumbnail decodes the full original on the GUI thread
+
+- **Severity**: Medium
+- **Category**: Speed
+- **Location**: `src/BackgroundImage.cpp:20-27,247-263,367-376`; `src/ThemeEditor.cpp:3045-3056`.
+- **Evidence**: `preview` calls the full-size PNG/JPEG loader with `IMAGE_KEEP`, then scales/composites into a 64-pixel tile. The input limit permits 32 million pixels (128 MB of four-byte pixels for one decoded original). The gallery loads up to four visible previews sequentially in one timeout.
+- **Impact**: Browsing a folder of valid large photographs can require full decodes and substantial temporary memory to paint a handful of thumbnails. The bound is per decode, not four originals necessarily resident at once.
+- **Suggested fix**: Bound decode work for thumbnails separately from full-size validation/import; use a thumbnail decoder or worker and publish only completed small images on the UI thread.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-007 concerns idle scanning when **nothing** is decoded. S0's JPEG marker warning is not evidence that all JPEGs fail: the two `fgetc` calls at line 33 consume distinct bytes. A checked seek instead of `rewind` would make a seek failure explicit.
+
+### S10-045 - Panel-only backgrounds reserve and clear a full-window pixel buffer
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `src/BackgroundImage.cpp:194-203,307-321,426-450`.
+- **Evidence**: Although the renderer clips the work to `region`, it first allocates/zeroes `w*h` pixels, where callers pass the whole anchor's width and height. A 3840 by 2160 window requires 33,177,600 bytes of pixel storage even if the image is limited to one small panel.
+- **Impact**: The scoped mode saves some sampling work but not the backing storage or initialisation on resize. The byte count is calculated, not a measured RSS result.
+- **Suggested fix**: Store a region-sized overlay with an explicit origin and translate in `blend`, preserving window-fixed alignment and transparent fit margins.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: S10-043 concerns freshness, not the allocation size.
+
+### S10-046 - A cached background still creates a fresh display image for each exposed gap
+
+- **Severity**: Low
+- **Category**: Speed
+- **Location**: `src/BackgroundImage.cpp:488-502,505-539`; `src/moderncontrols.cpp:2358-2368`.
+- **Evidence**: After finding the overlay, every `drawBackgroundImage` allocates and fills a pixel buffer, blends the overlay, creates a FOX image, draws it, and destroys it. The packer calls that path separately for each visible gap, with another overlay/scope lookup each time.
+- **Impact**: Small, frequent exposed regions repeatedly allocate client and display resources despite unchanged background pixels. No frame-rate claim is made.
+- **Suggested fix**: Reuse bounded paint storage or cache composited surfaces by overlay generation and base colour; pass the already resolved overlay/origin through a single paint.
+- **Effort**: M
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: Keep the existing gap clipping; this is not a recommendation to redraw child-covered regions.
+
+### S10-047 - Background movement tracking retains entries for destroyed widgets
+
+- **Severity**: Low
+- **Category**: Stability
+- **Location**: `src/BackgroundImage.cpp:146-160,405-409,455-471`; `src/moderncontrols.cpp:2362-2368`.
+- **Evidence**: Each painted packer's address is used as a key in the process-wide origins map. Entries are cleared on layer changes or overlay rebuild, not on widget destruction. Moving to a new address adds a new entry; reuse of an old address consults its previous coordinates.
+- **Impact**: Creating/removing panel widgets while the same overlay stays active can retain stale entries and trigger needless descendant updates. The key itself is not dereferenced as a destroyed widget.
+- **Suggested fix**: Tie the last origin to the live widget or unregister it on destruction; retain invalidation on layer changes.
+- **Effort**: S
+- **Confidence**: High
+- **Verification**: Unverified
+- **Related**: `trackBackgroundOrigin` has one production caller, the packer paint override.

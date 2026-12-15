@@ -5,10 +5,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 ## Current position
 
 - **Active stage**: S10 (theming), started 2026-12-15 09:19 UTC.
-  Baseline `69b03c20`; reviewed through `SystemIcons.h`.
-  Resume at `src/BackgroundImage.cpp:1`. Verified the installed hicolor index and cached versus fresh SVG pixels.
+  Baseline `69b03c20`; reviewed through `BackgroundImage.cpp`.
+  Resume at `src/BackgroundImage.h:1`. Live overlay replacement and single-file copy ordering verified.
   [S10 findings](findings/S10-theming.md);
-  independent severity review pending for S10-001, S10-011, S10-012, S10-018, S10-025 and S10-027.
+  independent severity review pending for S10-001, S10-011, S10-012, S10-018, S10-025, S10-027 and S10-042.
 - **Last completed stage**: S9 (settings: `Preferences`, `KeyBindings`,
   `KeyBindingsDialog`, `ProfileBackup`, `FontDialog`). All ten files
   (9,608 lines) reviewed against `69b03c20`, including caller checks and
