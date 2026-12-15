@@ -30,14 +30,13 @@ Important references:
 
 ## Build, validation, and smoke checks
 
-This repo is primarily built with autotools; there is no dedicated unit-test or lint harness in the checked-in sources.
-
-Use the project root for normal local builds:
+Use a clean source tree for each build. Run `./autogen.sh` when changing
+Autotools inputs; the tracked `configure` must also work directly.
 
 ```sh
-./autogen.sh
 ./configure
 make
+tests/run-all.sh
 ```
 
 Common variants:
@@ -55,7 +54,7 @@ Portable Linux bundle:
 ```
 
 Validation guidance:
-- There is no repo-defined `test` or `lint` target to run. Treat a successful `make` as the baseline validation step.
+- See [tests/README.md](../tests/README.md) for prerequisites and focused runners. Run `tests/run-all.sh` on clean debug and release builds before closing each audit package. Check the exit status and list unavailable checks.
 - For a focused smoke check after a change, rebuild the app and launch the binary from `src/` (for example `./src/swordfish`) in an X11 session, or use the portable bundle if the change is packaging-related.
 - If you change build metadata, install metadata, resource links, or icon/theme assets, verify the related `Makefile.am`, generated build files, and any affected desktop/package integration files before concluding the change is safe.
 

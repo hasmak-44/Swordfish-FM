@@ -89,8 +89,11 @@ pkdir = $(prefix)/share/polkit-1/actions
 # into thousands of hardlinked copies; keep them as symlinks.
 am__tar = $${TAR-tar} --format=posix -cf - "$$tardir"
 
-EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-system.sh iconlinks.sh config.h i18n.h org.swordfish.root.policy.in.in \
+EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-system.sh iconlinks.sh i18n.h org.swordfish.root.policy.in.in \
              portable/AppRun portable/Dockerfile portable/build-portable-in-container portable/build-portable.sh portable/README.md \
+             portable/network-discovery-diagnostic.py \
+             tests/README.md tests/run-all.sh tests/lib/runner.sh tests/lib/with-wm.sh \
+             tests/lib/regression.mk tests/lib/Assertions.h tests/lib/TestDeadline.h tests/lib/FailureFixtures.h \
              tests/preview-regression.cpp tests/run-preview-regression.sh \
              tests/network-discovery-regression.cpp tests/run-network-discovery-regression.sh \
              tests/folder-expansion-regression.cpp tests/run-folder-expansion-regression.sh \
@@ -111,7 +114,9 @@ EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-
              tests/fake-remote-directory.py tests/fake-swordfish-network.sh tests/native-directory-helper-regression.py \
              tests/portable-launcher-regression.py textures/generate-textures.py icons/preferences/render-icons.py \
              ABOUT-NLS TODO BUGS swordfishrc.in *.desktop.in.in \
-                 $(top_srcdir)/icons/*
+             icons/system-icon-map.txt icons/apps/*/apps/*.png icons/apps-scalable/*.svg \
+             icons/branding/masters icons/default-theme/*.png icons/desktop_menu_primary \
+             icons/panel_tray_alternative icons/panel_tray_primary
 
 desktopdir = $(prefix)/share/applications
 desktop_in_files = swordfish.desktop.in

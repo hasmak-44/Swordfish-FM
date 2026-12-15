@@ -38,12 +38,13 @@ Swordfish FM is a fork of the XFE/X11 file manager, with the main application co
 
 ## Build and validation
 
-Use the repo root for normal local builds:
+Use a clean source tree for each build. Run `./autogen.sh` when changing
+Autotools inputs; the tracked `configure` must also work directly.
 
 ```sh
-./autogen.sh
 ./configure
 make
+tests/run-all.sh
 ```
 
 Useful variants:
@@ -60,7 +61,10 @@ For the portable Linux bundle:
 ./portable/build-portable.sh
 ```
 
-This repo does not appear to include a dedicated automated test harness; for validation, prefer a clean build and a focused smoke check around the change.
+See [tests/README.md](tests/README.md) for prerequisites, individual
+`tests/run-<name>-regression.sh [build-dir]` checks and optional fixtures.
+Before closing an audit package, run the suite on both clean debug and
+release builds. Check the exit status and record every unavailable check.
 
 ## Code layout
 

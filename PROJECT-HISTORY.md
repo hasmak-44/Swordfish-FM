@@ -7197,21 +7197,24 @@ details. Do not hand-edit generated `configure`, `Makefile.in`, `aclocal.m4`
 or `config.h`; regenerate them. Do not automatically commit unrelated generated
 or translation changes.
 
-### Checked-in focused regressions
+### Checked-in regressions
 
-There is no single universal unit-test/lint runner. These targeted tests exist:
+Run the [complete suite](tests/README.md) on debug and release builds.
+Targeted checks are also available:
 
 ```sh
-bash tests/run-folder-expansion-regression.sh /absolute/path/to/Swordfish-Portable/usr/share/swordfish/icons/default-theme
+tests/run-all.sh
+tests/run-folder-expansion-regression.sh
 python3 tests/native-directory-helper-regression.py ./src/swordfish-network
-bash tests/run-network-discovery-regression.sh
-bash tests/run-preview-regression.sh
+tests/run-network-discovery-regression.sh
+tests/run-preview-regression.sh
 /usr/bin/python3 tests/network-discovery-diagnostic-test.py
 ```
 
 They require the development toolchain and appropriate Xvfb/decoder tools.
-The folder test links existing application objects, so build first and use a
-complete installed/portable icon directory, not an assumed complete source theme.
+The runners build the objects they link. The folder test uses a private
+prefix with the checkout theme; its optional argument selects a configured
+build directory, not installed icons.
 
 Coverage includes:
 

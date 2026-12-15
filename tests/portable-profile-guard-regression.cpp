@@ -2,6 +2,7 @@
 #include <fx.h>
 #include "xfeutils.h"
 #include "ProfileBackup.h"
+#include "lib/FailureFixtures.h"
 #include <cassert>
 #include <cerrno>
 #include <cstdarg>
@@ -353,20 +354,59 @@ static void externallyCreated(const FXString& work)
     assert(!settings.write() && xf_portablesettingschanged(problem) && contents(path) == copied);
 }
 
+static void blockedWrites(const FXString& work)
+{
+    using namespace FailureFixtures;
+    FXSettings settings;
+    settings.writeStringEntry("SETTINGS", "choice", "new");
+    FXString full = work + "/full";
+    create(full.text(), Obstacle::Full);
+    assert(!settings.unparseFile(full));
+    for (Obstacle type : {Obstacle::ReadOnly, Obstacle::Unsearchable})
+    {
+        FXString blocked = work + "/blocked";
+        create(blocked.text(), type);
+        assert(!settings.unparseFile(blocked + "/settings"));
+        assert(rmdir(blocked.text()) == 0);
+    }
+}
+
+static void shortWrite(const FXString& work)
+{
+    FXString path = setup(work, "write-limit");
+    put(path, original);
+    FXRegistry settings("xfe", "SwordFish");
+    xf_watchportablesettings(&settings);
+    assert(settings.read());
+    settings.writeStringEntry("SETTINGS", "choice", "stale");
+    {
+        FailureFixtures::FileSizeLimit limit(2);
+        assert(!settings.write());
+    }
+    FXString problem;
+    assert(xf_portablesettingschanged(problem) && problem.contains("Cannot write"));
+    FXString temporary = path + "_" + FXStringVal((FXint)getpid());
+    assert(access(temporary.text(), F_OK) != 0 && errno == ENOENT);
+    assert(contents(path) == original);
+}
+
+template<FailureFixtures::Obstacle type>
 static void writeFailure(const FXString& work)
 {
-    FXString path = setup(work, "write-failure");
+    FXString path = setup(work, ("write-failure-" + FXStringVal((FXint)type)).text());
     put(path, original);
     FXRegistry settings("xfe", "SwordFish");
     xf_watchportablesettings(&settings);
     assert(settings.read());
     FXString temporary = path + "_" + FXStringVal((FXint)getpid());
-    assert(mkdir(temporary.text(), 0700) == 0);
+    FailureFixtures::create(temporary.text(), type);
+    struct stat before, after;
+    assert(lstat(temporary.text(), &before) == 0);
     settings.writeStringEntry("SETTINGS", "choice", "stale");
     FXString problem;
     assert(!settings.write() && xf_portablesettingschanged(problem));
     assert(problem.contains("Cannot write") && contents(path) == original);
-    assert(rmdir(temporary.text()) == 0);
+    assert(lstat(temporary.text(), &after) == 0 && before.st_ino == after.st_ino && before.st_mode == after.st_mode);
 }
 
 static void temporaryCollision(const FXString& work)
@@ -735,7 +775,12 @@ int main(int argc, char** argv)
     run(root, "save-record failure is reported after preserving the written settings", saveRecordFailure);
     run(root, "first save and external deletion", missingFile);
     run(root, "external creation before first save", externallyCreated);
-    run(root, "temporary write failure is reported", writeFailure);
+    using FailureFixtures::Obstacle;
+    run(root, "full device and inaccessible directories reject settings writes", blockedWrites);
+    run(root, "short temporary writes leave the original intact", shortWrite);
+    run(root, "temporary directory collision is reported", writeFailure<Obstacle::Directory>);
+    run(root, "temporary FIFO collision is reported without blocking", writeFailure<Obstacle::Fifo>);
+    run(root, "temporary symlink loop is preserved", writeFailure<Obstacle::Loop>);
     run(root, "existing temporary settings are not overwritten or removed", temporaryCollision);
     run(root, "copy races just before replacement", beforeExchange);
     run(root, "copy races just after replacement", afterExchange);

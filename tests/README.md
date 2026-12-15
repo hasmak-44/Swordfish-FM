@@ -1,0 +1,121 @@
+# Swordfish regression tests
+
+Use an unprivileged Linux account. From a fresh source tree:
+
+```sh
+./configure --enable-debug
+make -j2
+tests/run-all.sh
+```
+
+Repeat in a second clean tree with `./configure --enable-release`. Do not
+change flags in a build full of old objects. Regenerate with `./autogen.sh`
+when changing the Autotools inputs, not as a workaround for broken tracked
+templates. In Codespaces put `/usr/bin` first in `PATH` and stage builds
+under `/tmp`.
+
+The suite runs serially. It includes the standalone Python checks, native
+directory helper, Docker command-link test, real preview decoders and GUI
+checks under private, local-only Xvfb displays. Allow several minutes, a
+writable `/dev/shm` on a separate device, and at least 220,000 free inodes
+for the search fixtures. Do not overlap GUI runs or compete with a build
+when measuring responsiveness.
+
+## Requirements
+
+- Native build dependencies: see `debian/control` in the repository.
+  On Ubuntu 24.04, `apt-get build-dep .` from the checkout reads this list.
+  Use FOX 1.6 and libarchive with encrypted ZIP support.
+- Bash, GNU make and coreutils, binutils (`objcopy`), Python 3, `zip`,
+  `ffmpegthumbnailer`, `lsblk` and `mcookie` (util-linux), `strace` with
+  `--kill-on-exit`, Xvfb and `xvfb-run`, `xauth`, `xdotool`, `xprop`
+  (x11-utils), libXtst, Openbox, Fluxbox and fonts. ImageMagick `import`
+  is needed for optional window captures outside the theme suite.
+- Docker and a local image with `sh`, `g++` and coreutils. The command-link
+  check uses the architecture's portable builder image by default. To use a
+  different compiler image, e.g. in CI:
+
+  ```sh
+  docker pull gcc:13-bookworm
+  export SWORDFISH_TEST_IMAGE=gcc:13-bookworm
+  ```
+
+  The helper runs as root **only inside the disposable container**, with
+  networking off and the source mounted read-only.
+
+An individual script returns 77 for a missing prerequisite, 2 for invalid
+usage, and nonzero for a failure or timeout. `run-all.sh` fails on any
+failed or unexpectedly skipped check. Its summary lists two optional
+fixtures separately when not requested:
+
+- `SWORDFISH_TEST_ROOT=1` enables the portable-profile root-window test.
+  Use only in an attended session with `sudo -A` configured.
+- `SWORDFISH_TEST_DEB=/absolute/path/to/package.deb` enables the portable
+  Debian install/reinstall/removal test in Docker. That runner takes the
+  `.deb` path **instead of** a build directory.
+
+## Individual runs
+
+Use `tests/run-<name>-regression.sh [build-dir]` or
+`tests/run-all.sh [build-dir]`. The default is the source root. For a
+separate configured build, run the scripts from its own source checkout:
+
+```sh
+tests/run-file-copy-regression.sh /tmp/swordfish-build
+tests/run-folder-expansion-regression.sh /tmp/swordfish-build
+SWORDFISH_TEST_WM=1 tests/run-custom-actions-ui-regression.sh
+SWORDFISH_TEST_DROPS_ONLY=1 tests/run-search-window-regression.sh
+```
+
+The runners use the selected Makefile's compiler, flags, libraries, object
+list and generated defaults. They build what they link, enable assertions
+in the test code even for release builds and use the checkout icons. No
+installation is needed. Custom Actions UI accepts an optional second
+argument for an alternate default theme. Only the individual preview
+runner accepts `PREVIEW_TEST_WORKER` to substitute a decoder.
+
+Scratch directories are created below `SWORDFISH_TEST_TMPDIR`, `TMPDIR`
+or `/tmp` and removed on exit. `SWORDFISH_TEST_TIMEOUT_SCALE` (integer
+1-999, default 1) scales runner limits and shared test deadlines for slow
+machines or instrumented builds. It does not alter production timeouts.
+Record the scale with the results; a scaled timing check is not evidence
+of meeting the unscaled bound.
+
+## GUI cases and captures
+
+Set **one** of the following suffixes with the prefix `SWORDFISH_TEST_`
+to `1` for an individual run. Some stop after the named check, including
+its prerequisites. Others select a fresh scenario. The full runner refuses
+these selectors, including the benchmark and internal restore modes.
+
+| Runner | Suffixes |
+| --- | --- |
+| `custom-actions-ui` | `MAIN_TOOLBAR_ONLY`, `UNDO_REDO_ONLY`, `OVERFLOW_ONLY`, `APPEARANCE_ONLY`, `SCRIPTS_ONLY`, `ENVIRONMENT_ONLY`, `ZOOM_AREAS_ONLY`, `WHEEL_ONLY`, `DIALOG_LAYOUT_ONLY` |
+| `theme-workflow` | `CHOOSER_ONLY`, `DIALOG_LAYOUT_ONLY` |
+| `search-window` | `SEARCH_ONLY`, `ICON_SIZES_ONLY`, `CTRL_WHEEL_ONLY`, `INLINE_RENAME_ONLY`, `SEARCH_ACTIONS_ONLY`, `DELETE_ONLY`, `DROPS_ONLY`, `COLUMNS_ONLY`, `TAB_RESTORE_ONLY`, `SEARCH_LIMIT`, `SEARCH_PERF` |
+
+Without selectors the runners also exercise the launch environment, area
+zoom, fine wheel zoom, both dialog layouts and the 200,000-result search
+limit, each in a new profile. `SEARCH_PERF` is an opt-in benchmark.
+`SWORDFISH_TEST_WM=1` adds Fluxbox to Custom Actions UI (used by the full
+suite) or Openbox to search-window. Portable profiles always use Openbox.
+`SWORDFISH_TEST_DEBUG=1` runs native GUI tests under GDB.
+
+For screenshots, set an existing output directory in
+`SWORDFISH_THEME_SCREENSHOTS` or `SWORDFISH_TEST_` followed by
+`CUSTOM_ACTIONS_SCREENSHOTS`, `UNDO_REDO_SCREENSHOTS`, `SCRIPT_SCREENSHOTS`,
+`TRANSFER_SCREENSHOTS`, `MISSING_PATH_SCREENSHOTS` or `ICON_SIZE_SCREENSHOTS`.
+`SWORDFISH_TEST_DELETE_DIALOG_SCREENSHOT` takes a **file** name. Use
+`SWORDFISH_TEST_DIALOG_HOST_THEME=light` or `dark` for the theme dialog
+checks; `SWORDFISH_TEST_LIGHT_PROGRESS` and `SWORDFISH_TEST_COLUMNS_DARK`
+select alternate transfer/column palettes.
+
+## Adding a regression
+
+Use the shared build fragment and `TestDeadline` for bounded condition
+waits. Exercise a real failure in a private fixture, not just the success
+case. `lib/FailureFixtures.h` supplies a full device, inaccessible folders,
+directory/FIFO collisions, link loops and a scoped file-size limit; use
+the limit in an isolated child. For removal during a scan, see the barrier
+in `search-engine-regression.cpp`. Register new checks in the default
+sequence and `Makefile.am`, and check their failure and success exit codes.

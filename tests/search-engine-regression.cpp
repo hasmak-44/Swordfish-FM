@@ -12,39 +12,69 @@
 #include <sys/time.h>
 #include <glib.h>
 #include "SearchEngine.h"
+#include "lib/TestDeadline.h"
 
 static int failures = 0;
 
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
 
 static std::string root;
-static std::atomic<bool> scanAtEnd(false), scanMayFinish(false);
+static std::atomic<bool> scanBlocked(false), resumeScan(false);
 
-static void blockScanEnd()
+static void blockScan()
 {
-    scanAtEnd = true;
-    while (!scanMayFinish) g_usleep(1000);
+    TestDeadline deadline(15000);
+    scanBlocked = true;
+    while (!resumeScan)
+    {
+        deadline.check("test to release the search worker");
+        g_usleep(1000);
+    }
+}
+
+static void waitForBlockedScan()
+{
+    TestDeadline deadline(10000);
+    while (!scanBlocked)
+    {
+        deadline.check("search worker to reach the scan hook");
+        g_usleep(1000);
+    }
+}
+
+static SearchProgress finish(SearchEngine& engine, std::vector<std::string>& found)
+{
+    TestDeadline deadline(60000);
+    for (;;)
+    {
+        SearchProgress progress = engine.take(found);
+        if (progress.finished) return progress;
+        deadline.check("search completion");
+        g_usleep(2000);
+    }
 }
 
 static void touch(const std::string& rel, size_t size = 0, time_t mtime = 0)
 {
     std::string path = root + "/" + rel;
     int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (size && ftruncate(fd, (off_t)size) != 0)
+    if (fd < 0)
     {
-        perror("ftruncate");
+        perror(path.c_str());
+        exit(EXIT_FAILURE);
     }
-    close(fd);
+    if (size) CHECK(ftruncate(fd, (off_t)size) == 0);
+    CHECK(close(fd) == 0);
     if (mtime)
     {
         struct timeval tv[2] = { { mtime, 0 }, { mtime, 0 } };
-        utimes(path.c_str(), tv);
+        CHECK(utimes(path.c_str(), tv) == 0);
     }
 }
 
 static void folder(const std::string& rel)
 {
-    mkdir((root + "/" + rel).c_str(), 0755);
+    CHECK(mkdir((root + "/" + rel).c_str(), 0755) == 0);
 }
 
 static std::vector<std::string> run(SearchQuery q, std::string* error = NULL)
@@ -62,13 +92,16 @@ static std::vector<std::string> run(SearchQuery q, std::string* error = NULL)
         {
             *error = err;
         }
+        else
+        {
+            fprintf(stderr, "Search failed to start: %s\n", err.c_str());
+            ++failures;
+        }
         return found;
     }
-    for (int i = 0; i < 2000 && !engine.take(found).finished; i++)
-    {
-        g_usleep(5000);
-    }
-    engine.take(found);
+    SearchProgress progress = finish(engine, found);
+    if (error) *error = progress.error;
+    else CHECK(progress.error.empty());
     for (std::string& path : found)
     {
         path = path.substr(root.size() + 1);
@@ -102,10 +135,14 @@ static bool nameMatches(const char* text, const char* name, bool matchcase = fal
     return result;
 }
 
-int main()
+int main(int argc, char** argv)
 {
-    char tmpl[] = "/tmp/sf-search-XXXXXX";
-    root = mkdtemp(tmpl);
+    if (argc != 2)
+    {
+        fprintf(stderr, "Expected the private search fixture directory\n");
+        return 2;
+    }
+    root = argv[1];
 
     // Name matching: words in any order, wildcards, case folding (also non-ASCII) and regex
     CHECK(nameMatches("report", "Annual Report 2024.pdf"));
@@ -208,7 +245,7 @@ int main()
     EXPECT(l, "docs/notes.txt");
     l.text = "docs";
     EXPECT(l, "docs,photos/docs-link");
-    if (access("/proc/sys/kernel/hostname", R_OK) == 0)
+    CHECK(access("/proc/sys/kernel/hostname", R_OK) == 0);
     {
         folder("system-links");
         CHECK(symlink("/proc/sys/kernel", (root + "/system-links/kernel").c_str()) == 0);
@@ -232,10 +269,9 @@ int main()
     e.types = SearchQuery::TYPE_AUDIO;
     CHECK(e.hasCriteria());
 
-    // Unreadable folders are reported (root can read everything, so skip then)
-    if (geteuid() != 0)
+    // Unreadable folders are reported (the runner requires an unprivileged user).
     {
-        chmod((root + "/locked").c_str(), 0);
+        CHECK(chmod((root + "/locked").c_str(), 0) == 0);
         SearchEngine engine;
         std::string err;
         SearchQuery u;
@@ -243,13 +279,10 @@ int main()
         u.text = "report";
         CHECK(engine.start(u, err));
         std::vector<std::string> found;
-        while (!engine.take(found).finished)
-        {
-            g_usleep(5000);
-        }
+        finish(engine, found);
         std::vector<std::string> bad = engine.unreadable();
         CHECK(engine.unreadableCount() == 1 && bad.size() == 1 && bad[0] == root + "/locked");
-        chmod((root + "/locked").c_str(), 0755);
+        CHECK(chmod((root + "/locked").c_str(), 0755) == 0);
 
         folder("denied");
         for (int i = 0; i < 1003; ++i)
@@ -261,10 +294,7 @@ int main()
         u.root = root + "/denied";
         CHECK(engine.start(u, err));
         found.clear();
-        while (!engine.take(found).finished)
-        {
-            g_usleep(5000);
-        }
+        finish(engine, found);
         CHECK(engine.unreadableCount() == 1003);
         CHECK(engine.unreadable().size() == 1000);
         for (int i = 0; i < 1003; ++i)
@@ -292,21 +322,19 @@ int main()
     folder("early");
     touch("early/needle");
     {
-        SearchEngine::setScanHooks(NULL, NULL, blockScanEnd);
+        SearchEngine::setScanHooks(NULL, NULL, blockScan);
         SearchEngine engine;
         SearchQuery early;
         early.root = root + "/early";
         early.text = "needle";
         std::string err;
         CHECK(engine.start(early, err));
-        gint64 deadline = g_get_monotonic_time() + 5000000;
-        while (!scanAtEnd && g_get_monotonic_time() < deadline) g_usleep(1000);
-        CHECK(scanAtEnd);
+        waitForBlockedScan();
         std::vector<std::string> found;
         SearchProgress progress = engine.take(found);
         CHECK(!progress.finished && found.size() == 1 && found[0] == root + "/early/needle");
-        scanMayFinish = true;
-        while (engine.running() && g_get_monotonic_time() < deadline) g_usleep(1000);
+        resumeScan = true;
+        finish(engine, found);
         CHECK(!engine.running());
         SearchEngine::setScanHooks(NULL, NULL, NULL);
     }
@@ -328,14 +356,8 @@ int main()
         big.text = "f*";
         std::string err;
         CHECK(engine.start(big, err));
-        SearchProgress p;
         std::vector<std::string> found;
-        do
-        {
-            g_usleep(2000);
-            p = engine.take(found);
-        }
-        while (!p.finished);
+        SearchProgress p = finish(engine, found);
         CHECK(found.size() == 10000);
         CHECK(p.found == 10000);
         CHECK(p.checked >= 10200);
@@ -357,52 +379,46 @@ int main()
                 ++failures;
                 break;
             }
-            close(fd);
+            CHECK(close(fd) == 0);
         }
-        if (dir >= 0) close(dir);
+        if (dir >= 0) CHECK(close(dir) == 0);
         SearchEngine engine;
         SearchQuery query;
         query.root = directory;
         query.text = "hit-";
         std::string err;
         CHECK(engine.start(query, err));
-        SearchProgress progress;
         std::vector<std::string> found;
-        do
-        {
-            g_usleep(2000);
-            progress = engine.take(found);
-        }
-        while (!progress.finished);
+        SearchProgress progress = finish(engine, found);
         CHECK(found.size() == 200000 && progress.found == 200000 && progress.limited);
     }
 
-    // Stop returns at once while a whole-system search is running
+    // The scan hook is a barrier, not a guess about when the worker starts.
+    // Remove a source during one scan; cancel the other with the source intact.
+    for (bool cancel : {false, true})
     {
+        scanBlocked = false;
+        resumeScan = false;
+        SearchEngine::setScanHooks(NULL, blockScan, NULL);
         SearchEngine engine;
         SearchQuery all;
-        all.root = "/";
-        all.text = "zzzz-none";
+        all.root = root + "/early";
+        all.text = "needle";
         std::string err;
         CHECK(engine.start(all, err));
-        g_usleep(20000);
-        gint64 t0 = g_get_monotonic_time();
-        engine.stop();
-        CHECK(g_get_monotonic_time() - t0 < 100000);
-        while (engine.running() && g_get_monotonic_time() - t0 < 5000000)
-        {
-            g_usleep(1000);
-        }
-        CHECK(!engine.running());
+        waitForBlockedScan();
+        if (cancel) engine.stop();
+        else CHECK(unlink((all.root + "/needle").c_str()) == 0);
+        CHECK(engine.running());
+        resumeScan = true;
         std::vector<std::string> found;
-        CHECK(engine.take(found).finished);
+        SearchProgress completed = finish(engine, found);
+        CHECK(!engine.running() && completed.error.empty() && found.empty());
+        if (cancel) CHECK(completed.checked == 0);
+        else touch("early/needle");
+        SearchEngine::setScanHooks(NULL, NULL, NULL);
     }
 
-    std::string cmd = "rm -rf '" + root + "'";
-    if (system(cmd.c_str()) != 0)
-    {
-        perror("cleanup");
-    }
     if (failures)
     {
         fprintf(stderr, "%d failure(s)\n", failures);

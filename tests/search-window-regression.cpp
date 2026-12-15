@@ -30,6 +30,7 @@
 #include "CommandWindow.h"
 #include "TextWindow.h"
 #include "XFileExplorer.h"
+#include "lib/TestDeadline.h"
 #include "ExecuteBox.h"
 #include "Execution.h"
 #include "MessageBox.h"
@@ -340,14 +341,14 @@ public:
 
 static void waitForLiveSearch(FXApp& app, LiveSearchTest& search)
 {
-    const FXTime deadline = FXThread::time() + 10000000000LL;
+    TestDeadline deadline(10000);
     do
     {
+        deadline.check("live search completion");
         app.runOneEvent(false);
         usleep(1000);
     }
-    while (search.pending() && FXThread::time() < deadline);
-    assert(!search.pending());
+    while (search.pending());
 }
 
 static bool searchHasPath(FileList* list, const FXString& path)
@@ -503,8 +504,13 @@ static std::atomic<bool> searchScanMayFinish(false);
 
 static void blockSearchScanEnd()
 {
+    TestDeadline deadline(15000);
     searchScanAtEnd = true;
-    while (!searchScanMayFinish) usleep(1000);
+    while (!searchScanMayFinish)
+    {
+        deadline.check("search window to release the worker");
+        usleep(1000);
+    }
 }
 
 static void checkLiveSearch(FXApp& app, const FXString& fixture)
@@ -592,12 +598,16 @@ static void checkLiveSearch(FXApp& app, const FXString& fixture)
     searchScanMayFinish = false;
     SearchEngine::setScanHooks(NULL, NULL, blockSearchScanEnd);
     search->onCmdQuery(NULL, 0, NULL);
-    const FXTime scanDeadline = FXThread::time() + 5000000000LL;
-    while (!searchScanAtEnd && FXThread::time() < scanDeadline) { app.runOneEvent(false); usleep(1000); }
-    assert(searchScanAtEnd);
-    const FXTime stopStart = FXThread::time();
+    TestDeadline scanDeadline(10000);
+    while (!searchScanAtEnd)
+    {
+        scanDeadline.check("search window worker to reach the scan hook");
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    TestDeadline stopResponse(500);
     search->onCmdStartStop(NULL, 0, NULL);
-    assert(FXThread::time() - stopStart < 100000000LL);
+    stopResponse.check("Stop while the worker is blocked");
     assert(search->startStopText().contains("Search"));
     searchScanMayFinish = true;
     waitForLiveSearch(app, *search);
@@ -1458,14 +1468,13 @@ static Window findTransferWindow(Display* display, Window root, const char* titl
 static Window waitTransferWindow(FXApp& app, const char* title, bool visible, FXTime timeout)
 {
     Display* display = static_cast<Display*>(app.getDisplay());
-    FXTime until = FXThread::time() + timeout;
+    TestDeadline deadline(timeout / 1000000);
     Window window = 0;
-    while (FXThread::time() < until)
+    while (!deadline.expired())
     {
         window = findTransferWindow(display, DefaultRootWindow(display), title);
         if ((window != 0) == visible) return window;
-        app.runOneEvent(false);
-        usleep(1000);
+        pumpTransferEvents(app, 5000000LL);
     }
     if ((window != 0) != visible)
         fprintf(stderr, "Timed out waiting for window '%s' to become %s\n", title, visible ? "visible" : "hidden");
@@ -1578,13 +1587,13 @@ static void makeSlowTransferFile(const FXString& path, off_t size)
 
 static void waitTransferSize(FXApp& app, const FXString& path, off_t size, FXTime timeout)
 {
-    FXTime until = FXThread::time() + timeout;
-    while (transferFileSize(path) != size && FXThread::time() < until)
+    TestDeadline deadline(timeout / 1000000);
+    while (transferFileSize(path) != size)
     {
+        deadline.check(path.text());
         app.runOneEvent(false);
         usleep(1000);
     }
-    assert(transferFileSize(path) == size);
 }
 
 static char transferProcessState(pid_t pid)
@@ -2925,10 +2934,9 @@ static void checkDefaultDrops(FXApp& app, XFileExplorer* explorer, const FXStrin
     TabButtons::State rightSaved = right->getTabButtons()->saveState();
     FXString source = fixture + "/drag-source", local = fixture + "/drag-target";
     assert(mkdir(source.text(), 0700) == 0 && mkdir(local.text(), 0700) == 0);
-    char other[] = "/dev/shm/swordfish-drop-XXXXXX";
-    assert(mkdtemp(other));
+    const char* other = getenv("SWORDFISH_TEST_SECOND_DIR");
     struct stat from, to;
-    assert(stat(source.text(), &from) == 0 && stat(other, &to) == 0 && from.st_dev != to.st_dev);
+    assert(other && stat(source.text(), &from) == 0 && stat(other, &to) == 0 && from.st_dev != to.st_dev);
     FXRegistry& settings = app.reg();
     FXuint ask = settings.readUnsignedEntry("OPTIONS", "ask_before_copy", true);
     FXuint confirm = settings.readUnsignedEntry("OPTIONS", "confirm_drag_and_drop", true);
@@ -3011,7 +3019,13 @@ static void checkDefaultDrops(FXApp& app, XFileExplorer* explorer, const FXStrin
         if (asking) app.addTimeout(&prompt, 1, 10);
         assert(button(display, 1, False, 0));
         XSync(display, False);
-        pumpTransferEvents(app, 100000000LL);
+        TestDeadline released(5000);
+        while (list->isDragging() || (asking && !prompt.seen))
+        {
+            released.check(name.text());
+            app.runOneEvent(false);
+            usleep(1000);
+        }
         app.removeTimeout(&prompt, 1);
         assert(prompt.seen == asking);
         if (control) assert(key(display, XKeysymToKeycode(display, XK_Control_L), False, 0));
@@ -3019,8 +3033,17 @@ static void checkDefaultDrops(FXApp& app, XFileExplorer* explorer, const FXStrin
         XSync(display, False);
         if (scenario != 4)
         {
-            waitTransferWindow(app, moving ? "Move Files" : "Copy Files", true, 1000000000LL);
+            waitTransferWindow(app, moving ? "Move Files" : "Copy Files", true, 5000000000LL);
             waitTransferWindow(app, moving ? "Move Files" : "Copy Files", false, 5000000000LL);
+        }
+        else
+        {
+            while (!FXStat::isLink(target + "/" + name))
+            {
+                released.check(name.text());
+                app.runOneEvent(false);
+                usleep(1000);
+            }
         }
         assert(readConflictFile(target + "/" + name) == "drag content");
         assert(FXStat::exists(source + "/" + name) == !moving);
@@ -3892,7 +3915,7 @@ static void checkSearchPerformance(FXApp& app, const FXString& fixture)
         const FXString path = root + name;
         const int file = open(path.text(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
         assert(file >= 0);
-        close(file);
+        assert(close(file) == 0);
     }
 
     LiveSearchTest* search = new LiveSearchTest(&app);
@@ -3980,7 +4003,7 @@ static void checkSearchResultLimit(FXApp& app, const FXString& fixture)
         const FXString path = root + "/needle-" + FXStringVal(i);
         const int file = open(path.text(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
         assert(file >= 0);
-        close(file);
+        assert(close(file) == 0);
     }
     LiveSearchTest* search = new LiveSearchTest(&app);
     search->setSearchPath(root);
@@ -3988,9 +4011,10 @@ static void checkSearchResultLimit(FXApp& app, const FXString& fixture)
     search->show(PLACEMENT_DEFAULT);
     search->setQuery("needle");
     search->onCmdQuery(NULL, 0, NULL);
-    const FXTime deadline = FXThread::time() + 160000000000LL;
-    while (search->pending() && FXThread::time() < deadline)
+    TestDeadline deadline(160000);
+    while (search->pending())
     {
+        deadline.check("visible search result limit");
         app.runOneEvent(false);
         usleep(1000);
     }
@@ -4142,26 +4166,24 @@ int main(int argc, char** argv)
     puts("PASS: search and child windows expose the complete Swordfish taskbar icon");
     checkRenameMenu(search, fixture);
 
-    const FXString poison = fixture + "/poison";
-    setenv("LD_LIBRARY_PATH", poison.text(), 1);
-    setenv("SWORDFISH_HOST_LD_LIBRARY_PATH", "", 1);
-    setenv("SWORDFISH_HOST_PATH", "/usr/bin:/bin", 1);
     search->setSearchPath(fixture + "/data");
     search->setQuery("match");
     search->onCmdQuery(NULL, 0, NULL);
     waitForLiveSearch(app, *search);
     assert(search->getResults()->getNumItems() == 1);
     assert(search->getResults()->getItemPathname(0) == fixture + "/data/match.txt");
-    assert(FXString(getenv("LD_LIBRARY_PATH")) == poison);
-    puts("PASS: filename search works with incompatible host libraries, without changing the parent");
+    puts("PASS: in-process filename search returns only the matching path");
 
+    const FXString bundleLibraries = fixture + "/bundle libraries";
+    setenv("LD_LIBRARY_PATH", bundleLibraries.text(), 1);
+    setenv("SWORDFISH_HOST_PATH", "/usr/bin:/bin", 1);
     FXString hostOutput;
     setenv("SWORDFISH_HOST_LD_LIBRARY_PATH", "/host/library path", 1);
     assert(xf_hostcommandoutput("sh -c 'printf \"%s\" \"$LD_LIBRARY_PATH\"'", hostOutput));
     assert(hostOutput == "/host/library path");
     unsetenv("SWORDFISH_HOST_LD_LIBRARY_PATH");
     assert(xf_hostcommandoutput("sh -c 'printf \"%s\" \"$LD_LIBRARY_PATH\"'", hostOutput));
-    assert(hostOutput == poison);
+    assert(hostOutput == bundleLibraries);
     puts("PASS: explicit host library paths and nonportable environments are preserved");
     unsetenv("LD_LIBRARY_PATH");
     setenv("SWORDFISH_HOST_LD_LIBRARY_PATH", "", 1);

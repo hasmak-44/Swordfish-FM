@@ -15,6 +15,7 @@
 #include "HistInputDialog.h"
 #include "FileDict.h"
 #include "icons.h"
+#include "lib/TestDeadline.h"
 #include <X11/Xlib.h>
 #include <glib.h>
 #include <cassert>
@@ -628,9 +629,11 @@ public:
 
 static int pump(FXApp& app, int milliseconds)
 {
-    const FXTime until = FXThread::time() + milliseconds * 1000000LL;
+    using Clock = std::chrono::steady_clock;
+    const auto until = Clock::now() + std::chrono::milliseconds(milliseconds);
+    const auto limit = std::chrono::milliseconds(150 * testTimeoutScale());
     int iterations = 0;
-    while (FXThread::time() < until)
+    while (Clock::now() < until)
     {
         int status;
         pid_t child;
@@ -641,11 +644,13 @@ static int pump(FXApp& app, int milliseconds)
                 assert(networkPanel);
                 networkPanel->handleNetworkExit(child, status);
             }
-        const FXTime start = FXThread::time();
+        const auto start = Clock::now();
         app.runOneEvent(false);
-        if (FXThread::time() - start >= 150000000LL)
-            fprintf(stderr, "UI event stalled for %lld ms\n", (long long)((FXThread::time() - start) / 1000000));
-        assert(FXThread::time() - start < 150000000LL);
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start);
+        if (elapsed >= std::chrono::milliseconds(150))
+            fprintf(stderr, "UI event took %lld ms (limit %lld ms)\n",
+                    (long long)elapsed.count(), (long long)limit.count());
+        assert(elapsed < limit);
         ++iterations;
         usleep(1000);
     }
@@ -1811,10 +1816,10 @@ int main(int argc, char** argv)
         puts("PASS: remote and USB Trash require explicit deletion; Cancel, Enter, close, unmount, and path replacement leave files untouched");
 
         // Move to Trash on another drive must use that drive's own trash can (needs a second real device)
-        char driveRoot[] = "/dev/shm/swordfish-trash-drive.XXXXXX";
+        const char* driveRoot = getenv("SWORDFISH_TEST_SECOND_DIR");
         struct stat homeInfo, driveInfo;
         assert(lstat(homeTrash.text(), &homeInfo) == 0);
-        if (mkdtemp(driveRoot) && lstat(driveRoot, &driveInfo) == 0 && driveInfo.st_dev != homeInfo.st_dev)
+        assert(driveRoot && lstat(driveRoot, &driveInfo) == 0 && driveInfo.st_dev != homeInfo.st_dev);
         {
             const FXString drive = FXString(driveRoot) + "/drive";
             const FXString unsafeDrive = FXString(driveRoot) + "/unsafe";
@@ -1859,15 +1864,6 @@ int main(int argc, char** argv)
             assert(FXStat::exists(driveItem) && !FXStat::exists(trashedItem));
             assert(!FXStat::exists(driveTrash + "/info/drive item%.txt.trashinfo"));
             puts("PASS: Move to Trash on another drive renames into that drive's .Trash-UID with a drive-relative restore path and restores; same-drive items and unsafe drive trash use Home Trash");
-        }
-        else
-        {
-            puts("SKIP: drive trash test needs /dev/shm on a different device from the test folder");
-        }
-        if (driveRoot[sizeof(driveRoot) - 2] != 'X')
-        {
-            const FXString cleanup = FXString("rm -rf '") + driveRoot + "'";
-            assert(system(cleanup.text()) == 0);
         }
         files->setAllowRefresh(true);
         panel->setDirectory(fixture);

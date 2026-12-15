@@ -18,6 +18,7 @@
 #include "InputDialog.h"
 #include "MessageBox.h"
 #include "icons.h"
+#include "lib/TestDeadline.h"
 #include <cassert>
 #include <algorithm>
 #include <cmath>
@@ -74,6 +75,17 @@ static void pump(FXApp& app)
     app.addTimeout(&timer, 1, 350);
     app.runModal();
     app.flush(true);
+}
+
+static void waitForProgressiveGallery(FXApp& app, FXIconList* gallery)
+{
+    assert(gallery->getNumItems() == 1 && gallery->getItemText(0) == "..");
+    TestDeadline ready(10000);
+    while (gallery->getNumItems() != 41 || !gallery->isItemEnabled(1))
+    {
+        ready.check("40 progressive gallery entries and the first thumbnail");
+        pump(app);
+    }
 }
 
 static FXWindow* findClass(FXWindow* parent, const FXString& name)
@@ -413,14 +425,15 @@ static std::vector<unsigned long> windowPixels(FXWindow* window)
 }
 
 // A full theme apply repaints the whole window; slow Xvfb hosts may need more than one pump.
-static FXbool showsPixelSoon(FXApp& app, FXWindow* window, FXColor color)
+static FXbool showsPixelSoon(FXApp& app, FXWindow* window, FXColor color, bool expected = true)
 {
-    for (FXint attempt = 0; attempt < 10; ++attempt)
+    TestDeadline ready(5000);
+    while (!ready.expired())
     {
-        if (windowShowsPixel(window, color)) return true;
+        if (windowShowsPixel(window, color) == expected) return true;
         pump(app);
     }
-    return windowShowsPixel(window, color);
+    return windowShowsPixel(window, color) == expected;
 }
 
 static void checkManual(FXApp& app, FXObject* target, FXSelector selector, FXObject* sender, bool theme)
@@ -2331,9 +2344,7 @@ public:
             assert(gallery->findItem("Natural Stone") >= 0 && gallery->findItem("River 1") < 0 && !up->isEnabled());
             assert(findLabel(page, "Textures"));
             activateItem(gallery, "Progressive");
-            assert(gallery->getNumItems() == 1 && gallery->getItemText(0) == "..");
-            pump(app);
-            assert(gallery->getNumItems() == 41 && gallery->isItemEnabled(1));
+            waitForProgressiveGallery(app, gallery);
             activateItem(gallery, "..");
             activateItem(gallery, "Natural Stone");
             pump(app);
@@ -2475,8 +2486,15 @@ public:
                 app.addTimeout(&confirmFolderReport, 1, 150);
                 destination->handle(destination, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
             });
+            TestDeadline conflictReady(10000);
             ActionTimer skipFolderFileConflicts([&] {
                 DialogBox* conflict = dynamic_cast<DialogBox*>(app.getModalWindow());
+                if (conflict && conflict->getTitle() == "Importing folder")
+                {
+                    conflictReady.check("Graphic name already exists");
+                    app.addTimeout(&skipFolderFileConflicts, 1, 20);
+                    return;
+                }
                 assert(conflict && conflict->getTitle() == "Graphic name already exists");
                 FXButton* skipAll = findButton(conflict, "Skip all");
                 assert(skipAll);
@@ -2744,9 +2762,7 @@ public:
             BackgroundEffect shape = BackgroundEffect::parse(editor.getDraft().effect);
             assert(shape.patternImage.empty() && shape.pattern == 5);
             activateItem(gallery, "Progressive");
-            assert(gallery->getNumItems() == 1 && gallery->getItemText(0) == "..");
-            pump(app);
-            assert(gallery->getNumItems() == 41 && gallery->isItemEnabled(1));
+            waitForProgressiveGallery(app, gallery);
             activateItem(gallery, "..");
             activateItem(gallery, "Geometric");
             ActionTimer namePattern([&] {
@@ -2932,9 +2948,7 @@ public:
             assert(gallery->findItem("No image") > gallery->findItem("Photographs") && gallery->findItem("Photographs") >= 0);
             screenshot(dialog, "background-image-folders");
             activateItem(gallery, "Progressive");
-            assert(gallery->getNumItems() == 1 && gallery->getItemText(0) == "..");
-            pump(app);
-            assert(gallery->getNumItems() == 41 && gallery->isItemEnabled(1));
+            waitForProgressiveGallery(app, gallery);
             activateItem(gallery, "..");
             activateItem(gallery, "Photographs");
             pump(app);
@@ -3152,13 +3166,13 @@ public:
         FXint previousHeight = tree->getHeight();
         window.resize(window.getWidth() - 50, window.getHeight() - 60);
         pump(app);
-        assert(tree->getHeight() != previousHeight && windowShowsPixel(tree, rose));
+        assert(tree->getHeight() != previousHeight && showsPixelSoon(app, tree, rose));
         window.applyTheme(patterned);
         pump(app);
-        assert(liveBackground() == liveBeforeImage && !windowShowsPixel(tree, rose));
+        assert(liveBackground() == liveBeforeImage && showsPixelSoon(app, tree, rose, false));
         window.applyTheme(imageTheme);
         pump(app);
-        assert(liveBackground() == rose && windowShowsPixel(tree, rose));
+        assert(liveBackground() == rose && showsPixelSoon(app, tree, rose));
         {
             // One image spans the window: each pane shows the part under its own position
             FXString rampSource = data + "/image-ramp.png";

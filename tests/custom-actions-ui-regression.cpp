@@ -23,6 +23,7 @@
 #include "DirPanel.h"
 #include "DirList.h"
 #include "Places.h"
+#include "lib/TestDeadline.h"
 #include <algorithm>
 #include <cassert>
 #include <cerrno>
@@ -69,24 +70,34 @@ static void mouseClick(FXWindow* window, int button, int x = 2, int y = 2)
     assert(system(command.text()) == 0);
 }
 
-static void mouseHover(FXWindow* window)
-{
-    window->getApp()->flush(true);
-    FXString command = "xdotool mousemove --window " + FXStringVal((FXulong)window->id()) +
-                       " " + FXStringVal(window->getWidth() / 2) + " " + FXStringVal(window->getHeight() / 2);
-    assert(system(command.text()) == 0);
-    pump(*window->getApp(), 600);
-}
-
-// Copy and move run in an independent worker process
 static bool waitFor(FXApp& app, const std::function<bool()>& done)
 {
-    for (int waited = 0; waited < 300; ++waited)
+    TestDeadline deadline(15000);
+    while (!deadline.expired())
     {
         if (done()) { return true; }
         pump(app, 50);
     }
     return done();
+}
+
+static void mouseHover(FXWindow* window)
+{
+    FXApp& app = *window->getApp();
+    app.flush(true);
+    FXString command = "xdotool mousemove --window " + FXStringVal((FXulong)window->id()) +
+                       " " + FXStringVal(window->getWidth() / 2) + " " + FXStringVal(window->getHeight() / 2);
+    assert(system(command.text()) == 0);
+    if (FXMenuCascade* cascade = dynamic_cast<FXMenuCascade*>(window))
+    {
+        FXPopup* popup = cascade->getMenu();
+        if (!waitFor(app, [&]() { return popup->shown(); }))
+        {
+            fprintf(stderr, "Timed out opening submenu '%s' after hover\n", cascade->getText().text());
+            abort();
+        }
+    }
+    else pump(app, 600);
 }
 
 static void checkLaunchEnvironment(FXApp& app, const FXString& fixture)
@@ -1981,6 +1992,7 @@ static void selectScriptInputs(FilePanel* panel, const std::vector<FXString>& na
 class ScriptContextAutomation : public FXObject
 {
     FXApp& app;
+    TestDeadline ready{5000};
     FilePanel* panel;
     FXString path;
     bool run;
@@ -1999,7 +2011,12 @@ public:
         {
             if (menu->shown() && menu->getOwner() == panel) { root = menu; break; }
         }
-        assert(root);
+        if (!root)
+        {
+            ready.check("file panel Scripts context menu");
+            app.addTimeout(this, 1, 20);
+            return 1;
+        }
         FXMenuCascade* tools = scriptCascade(root, "Tools"); assert(tools);
         checkScriptMenuContrast(app, tools);
         mouseHover(tools);
@@ -2030,8 +2047,7 @@ public:
         if (run)
         {
             mouseClick(command, 1, command->getWidth() / 2, command->getHeight() / 2);
-            pump(app, 200);
-            assert(!root->shown());
+            assert(waitFor(app, [&]() { return !root->shown(); }));
         }
         else
         {
@@ -2047,6 +2063,7 @@ public:
 class ScriptSearchAutomation : public FXObject
 {
     FXApp& app;
+    TestDeadline ready{5000};
     FileSearch* panel;
     FXString path;
 public:
@@ -2058,7 +2075,12 @@ public:
         FXMenuPane* root = NULL;
         for (FXMenuPane* menu : widgets<FXMenuPane>(app.getRootWindow()))
             if (menu->shown() && menu->getOwner() == panel) { root = menu; break; }
-        assert(root);
+        if (!root)
+        {
+            ready.check("search Scripts context menu");
+            app.addTimeout(this, 1, 20);
+            return 1;
+        }
         FXMenuCascade* scripts = scriptCascade(root, "Scripts"); assert(scripts);
         assert(themeContrast(scripts->getSelTextColor(), scripts->getSelBackColor()) >= 4.5);
         mouseHover(scripts);
@@ -2067,8 +2089,7 @@ public:
         assert(command && command->getTarget() == panel);
         assert(themeContrast(command->getSelTextColor(), command->getSelBackColor()) >= 4.5);
         mouseClick(command, 1, command->getWidth() / 2, command->getHeight() / 2);
-        pump(app, 200);
-        assert(!root->shown());
+        assert(waitFor(app, [&]() { return !root->shown(); }));
         handled = true;
         return 1;
     }
@@ -2205,8 +2226,7 @@ static void checkScriptMenus(FXApp& app, XFileExplorer* window)
         {
             assert(command->getY() + command->getHeight() <= parent->getHeight());
             mouseClick(command, 1, command->getWidth() / 2, command->getHeight() / 2);
-            pump(app, 250);
-            assert(!scriptsMenu->shown());
+            assert(waitFor(app, [&]() { return !scriptsMenu->shown(); }));
         }
         else
         {
@@ -2282,8 +2302,7 @@ static void checkScriptMenus(FXApp& app, XFileExplorer* window)
         ScriptContextAutomation automation(app, panel, scriptPath, true);
         app.addTimeout(&automation, 1, 250);
         mouseClick(list, 3, clickX, clickY);
-        pump(app, 300);
-        assert(automation.handled);
+        assert(waitFor(app, [&]() { return automation.handled; }));
     };
     rightClickContext(left, FXString::null);
     verifyOutput(leftDirectory, {});
@@ -2616,7 +2635,8 @@ static void checkToolbarOverflow(FXApp& app, XFileExplorer* window, const FXStri
     {
         settle();
         window->resize(window->getWidth() + width - bar->getWidth(), 650);
-        settle();
+        TestDeadline deadline(5000);
+        do { settle(); } while (bar->getWidth() != width && !deadline.expired());
         if (bar->getWidth() != width)
             fprintf(stderr, "Requested toolbar width %d; actual %d, window %d, dock %d, x %d\n",
                     width, bar->getWidth(), window->getWidth(), bar->getParent()->getWidth(), bar->getX());

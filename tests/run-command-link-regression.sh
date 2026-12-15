@@ -1,7 +1,8 @@
-#!/bin/sh
-set -eu
+#!/bin/bash
+source "$(dirname -- "$0")/lib/runner.sh"
+init_runner "$@"
+require_tools docker
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 # Same name as portable/build-portable.sh gives its builder image for this machine
 case "$(uname -m)" in
     x86_64) arch=amd64 ;;
@@ -11,13 +12,13 @@ case "$(uname -m)" in
     *) arch=$(uname -m) ;;
 esac
 image=${SWORDFISH_TEST_IMAGE:-swordfish-portable-builder:debian-buster-slim-$arch}
-if ! docker image inspect "$image" >/dev/null 2>&1; then
-    printf 'Docker image %s not found: run portable/build-portable.sh first, or set SWORDFISH_TEST_IMAGE.\n' "$image" >&2
-    exit 2
+if ! run_for 30 docker image inspect "$image" >/dev/null; then
+    printf 'UNAVAILABLE: build Docker image %s with portable/build-portable.sh or set SWORDFISH_TEST_IMAGE.\n' "$image" >&2
+    exit 77
 fi
 
 # All privileged writes are confined to an ephemeral container, never the host.
-docker run --rm -i --network none --user 0:0 \
+run_for 120 docker run --rm -i --network none --user 0:0 \
     --volume "$root:/source:ro" "$image" sh -s <<'TEST'
 set -eu
 g++ -std=c++11 -Wall -Wextra -Werror /source/src/swordfish-command-link.cpp -o /tmp/helper

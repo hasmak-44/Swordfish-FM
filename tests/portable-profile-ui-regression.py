@@ -18,10 +18,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = Path(sys.argv.pop(1)).resolve() if len(sys.argv) > 1 else ROOT
+TIMEOUT_SCALE = int(os.environ.get("SWORDFISH_TEST_TIMEOUT_SCALE", "1"))
 
 
 def wait_for(predicate, description, timeout=15):
-    deadline = time.monotonic() + timeout
+    deadline = time.monotonic() + timeout * TIMEOUT_SCALE
     while time.monotonic() < deadline:
         result = predicate()
         if result:
@@ -63,6 +64,7 @@ class PortableProfileTests(unittest.TestCase):
         self.processes = []
         self.restarted = []
         self.main_windows = {}
+        self.poll_traces = {}
         self.logs = []
 
     def tearDown(self):
@@ -105,7 +107,7 @@ class PortableProfileTests(unittest.TestCase):
             shutil.copy2(ROOT / "icons" / theme / "index.theme", directory / "index.theme")
         (share / "icons/default-theme").symlink_to(ROOT / "icons/default-theme")
         shutil.copy2(ROOT / "icons/system-icon-map.txt", share / "icons/system-icon-map.txt")
-        shutil.copy2(ROOT / "swordfishrc", share / "swordfishrc")
+        shutil.copy2(NATIVE / "swordfishrc", share / "swordfishrc")
         shutil.copy2(ROOT / "portable/AppRun", bundle / "AppRun")
         return bundle
 
@@ -166,7 +168,7 @@ class PortableProfileTests(unittest.TestCase):
         subprocess.run(["xdotool", "key", "--clearmodifiers", *keys],
                        env=self.env, check=True, timeout=10)
 
-    def start(self, bundle, launcher=None, arguments=None, trace_file=None):
+    def start(self, bundle, launcher=None, arguments=None, trace_file=None, observe_polls=False):
         existing = set(self.windows("SwordFish"))
         log = (self.root / f"launch-{len(self.logs)}.log").open("w+")
         self.logs.append(log)
@@ -174,13 +176,20 @@ class PortableProfileTests(unittest.TestCase):
             arguments = [str(self.home)]
         command = [str(launcher or bundle / "AppRun"), *arguments]
         if trace_file is not None:
+            self.assertFalse(observe_polls)
             tracer = shutil.which("strace")
             self.assertIsNotNone(tracer, "strace is required to verify themed icon loading")
             command = [tracer, "-f", "-e", "trace=openat", "-o", str(trace_file), "--", *command]
+        elif observe_polls:
+            trace = self.root / f"poll-{len(self.logs)}.trace"
+            command = ["strace", "--kill-on-exit", "-y", "-e", "trace=flock",
+                       "-o", str(trace), "--", *command]
         process = subprocess.Popen(
             command,
             env=self.env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         self.processes.append(process)
+        if observe_polls:
+            self.poll_traces[process] = trace
         def application_window():
             if process.poll() is not None:
                 log.flush()
@@ -190,6 +199,23 @@ class PortableProfileTests(unittest.TestCase):
         self.main_windows[process.pid] = window
         self.assertIsNone(process.poll())
         return process, window
+
+    def check_next_poll(self, *processes):
+        # The next shared lock after a fresh poll proves that the first check
+        # returned and rearmed its timer. A conflict stops the timer.
+        def count(process):
+            text = self.poll_traces[process].read_text()
+            return len(re.findall(r"/xferc\.lock>, LOCK_SH\)\s+= 0$", text, re.MULTILINE))
+
+        targets = {process: count(process) + 2 for process in processes}
+
+        def polled():
+            for process in processes:
+                self.assertIsNone(process.poll())
+                self.assertFalse(self.windows("Portable settings changed", process.pid))
+            return all(count(process) >= target for process, target in targets.items())
+
+        wait_for(polled, "each window to finish a fresh portable settings poll")
 
     def choose(self, process, key):
         notice = self.window("Portable settings changed", process.pid)
@@ -398,16 +424,13 @@ class PortableProfileTests(unittest.TestCase):
     def test_another_window_save_synchronizes_without_conflict(self):
         bundle = self.bundle("shared")
         config = self.profile(bundle / "portable-data", "Shared", self.root / "shared-ran")
-        first, first_window = self.start(bundle)
+        first, first_window = self.start(bundle, observe_polls=True)
         initial = config.read_bytes()
-        second, second_window = self.start(bundle)
-        time.sleep(1.2)
+        second, second_window = self.start(bundle, observe_polls=True)
+        self.check_next_poll(first, second)
         self.assertEqual(config.read_bytes(), initial)
-        self.assertFalse(self.windows("Portable settings changed", first.pid))
-        self.assertFalse(self.windows("Portable settings changed", second.pid))
         self.normal_quit(first, first_window)
-        time.sleep(1.2)
-        self.assertFalse(self.windows("Portable settings changed", second.pid))
+        self.check_next_poll(second)
         self.send(second_window, "ctrl+q")
         self.assertEqual(second.wait(timeout=10), 0)
         self.assertTrue(config.exists())
@@ -432,10 +455,10 @@ class PortableProfileTests(unittest.TestCase):
         writer.start()
         try:
             self.assertTrue(ready.wait(5))
-            process, window = self.start(bundle)
+            process, window = self.start(bundle, observe_polls=True)
             writer.join(timeout=10)
-            time.sleep(1.2)
-            self.assertFalse(self.windows("Portable settings changed", process.pid))
+            self.assertFalse(writer.is_alive())
+            self.check_next_poll(process)
             self.normal_quit(process, window)
         finally:
             writer.join(timeout=10)
@@ -447,7 +470,7 @@ class PortableProfileTests(unittest.TestCase):
         config = self.profile(bundle / "portable-data", "Shared", self.root / "shared-ran")
         config.write_text(config.read_text().replace("welcome_completed=1", "welcome_completed=1\nroot_warn=0"))
         config.chmod(0o600)
-        first, first_window = self.start(bundle)
+        first, first_window = self.start(bundle, observe_polls=True)
         launcher = self.root / "root-launcher"
         environment = {key: self.env[key] for key in
                        ("HOME", "DISPLAY", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
@@ -464,8 +487,7 @@ class PortableProfileTests(unittest.TestCase):
             self.assertEqual(config.stat().st_uid, os.getuid())
             self.assertEqual(config.stat().st_mode & 0o777, 0o600)
             self.assertEqual(config.with_name(config.name + ".saved").stat().st_mode & 0o777, 0o444)
-            time.sleep(1.2)
-            self.assertFalse(self.windows("Portable settings changed", first.pid))
+            self.check_next_poll(first)
             self.normal_quit(first, first_window)
             self.assertEqual(config.stat().st_uid, os.getuid())
         finally:
@@ -479,19 +501,14 @@ class PortableProfileTests(unittest.TestCase):
     def test_peer_preference_updates_merge_in_open_windows(self):
         bundle = self.bundle("shared")
         config = self.profile(bundle / "portable-data", "Shared", self.root / "shared-ran")
-        first, first_window = self.start(bundle)
-        second, second_window = self.start(bundle)
+        first, first_window = self.start(bundle, observe_polls=True)
+        second, second_window = self.start(bundle, observe_polls=True)
         self.publish_peer_setting(config, "OPTIONS", "log_level", 1)
-        time.sleep(1.2)
-        self.assertFalse(self.windows("Portable settings changed", first.pid))
-        self.assertFalse(self.windows("Portable settings changed", second.pid))
+        self.check_next_poll(first, second)
         self.publish_peer_setting(config, "OPTIONS", "log_level", 4)
-        time.sleep(1.2)
-        self.assertFalse(self.windows("Portable settings changed", first.pid))
-        self.assertFalse(self.windows("Portable settings changed", second.pid))
+        self.check_next_poll(first, second)
         self.normal_quit(first, first_window)
-        time.sleep(1.2)
-        self.assertFalse(self.windows("Portable settings changed", second.pid))
+        self.check_next_poll(second)
         self.normal_quit(second, second_window)
         settings = configparser.ConfigParser(interpolation=None)
         with config.open() as stream:
@@ -525,13 +542,12 @@ class PortableProfileTests(unittest.TestCase):
     def test_normal_self_saves_do_not_trigger_notice(self):
         bundle = self.bundle("normal")
         config = self.profile(bundle / "portable-data", "Normal", self.root / "normal-ran")
-        process, window = self.start(bundle)
+        process, window = self.start(bundle, observe_polls=True)
         for _ in range(2):
             editor = self.editor(window, process.pid)
             self.send(editor, "Return")
             wait_for(lambda: not self.windows("Custom Actions", process.pid), "editor to close")
-            time.sleep(1.2)
-            self.assertFalse(self.windows("Portable settings changed", process.pid))
+            self.check_next_poll(process)
         self.normal_quit(process, window)
         self.assertIn("Normal Action", config.read_text())
 

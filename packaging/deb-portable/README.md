@@ -53,7 +53,7 @@ the maintainer field.
 For an isolated Debian install, reinstall and removal regression check:
 
 ```sh
-sh tests/run-portable-deb-regression.sh /tmp/deb/swordfish-portable_0.0.5~rc1-1_amd64.deb
+tests/run-portable-deb-regression.sh /tmp/deb/swordfish-portable_0.0.5~rc1-1_amd64.deb
 ```
 
 The check uses Docker and may download the `debian:bookworm-slim` image. It

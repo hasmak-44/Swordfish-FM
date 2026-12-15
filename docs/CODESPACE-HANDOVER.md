@@ -41,29 +41,34 @@ it.
 
 ## Build and regression checks
 
-The normal native build is:
+Use a separate clean source export under `/tmp` for each configuration.
+Keep `/usr/bin` before Conda in `PATH` for the polkit gettext rules. The
+normal native build and suite are:
 
 ```sh
-./autogen.sh
-./configure
+./configure --enable-debug
 make
+tests/run-all.sh
 ```
 
-The repository has focused shell regression runners rather than a single test
-target. Use the relevant subset for the changed code:
+Use `./autogen.sh` when changing the Autotools inputs. Direct `./configure`
+from a fresh checkout must work without it. Repeat with `--enable-release`
+before closing each package. See [tests/README.md](../tests/README.md)
+for dependencies, captures and focused checks, for example:
 
 ```sh
-bash tests/run-search-window-regression.sh
-bash tests/run-folder-expansion-regression.sh /path/to/installed/default-theme
-bash tests/run-theme-workflow-regression.sh
-bash tests/run-custom-actions-ui-regression.sh
-bash tests/run-portable-profile-regression.sh .
+tests/run-search-window-regression.sh
+tests/run-folder-expansion-regression.sh
+tests/run-theme-workflow-regression.sh
+SWORDFISH_TEST_WM=1 tests/run-custom-actions-ui-regression.sh
+tests/run-portable-profile-regression.sh
 ```
 
-The folder-expansion runner needs an installed icon directory. The portable
-profile runner uses Xvfb/openbox and exercises the real launcher/profile. GUI
-suites can be lengthy; run them separately when a combined wrapper obscures the
-exit status. Record exact outcomes, not just emitted PASS lines.
+The optional first argument is the configured native build directory for
+this checkout, not an installed theme. The folder test uses checkout icons.
+Run GUI suites serially without competing builds. Record exit status, timing
+scale and unavailable fixtures, not just PASS lines. Do not opt in to the
+sudo root-window test unattended.
 
 Some Codespaces may have the libarchive runtime but lack `libarchive-dev` and
 its pkg-config metadata. If a previous session extracted development files to

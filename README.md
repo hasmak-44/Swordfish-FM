@@ -60,6 +60,12 @@ Copyright (C) Roland Baudin and contributors.
 
 > If **XFE** is the root, **Swordfish FM** aims to be the evolution.
 
+## Native regression tests
+
+After `./configure` and `make`, run `tests/run-all.sh` as a normal user.
+See the [test guide](tests/README.md) for dependencies, individual checks,
+debug and release builds, and optional fixtures.
+
 ## Portable Linux release
 
 A portable Linux build lets you run Swordfish without installing it into the

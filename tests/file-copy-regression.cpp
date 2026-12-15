@@ -41,7 +41,15 @@ public:
     {
         MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
         if (!dialog) { app.addTimeout(this, 1, 10); return 1; }
-        assert(dialog->getTitle() == "Error" && dialog->getText().contains(expected));
+        // MessageBox inserts line breaks based on the length of the fixture path.
+        FXString text = dialog->getText();
+        text.substitute("\n", "");
+        if (dialog->getTitle() != "Error" || !text.contains(expected))
+        {
+            fprintf(stderr, "Expected Error containing '%s', got '%s': %s\n",
+                    expected.text(), dialog->getTitle().text(), text.text());
+            abort();
+        }
         seen = true;
         dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
         return 1;
@@ -204,6 +212,9 @@ static int copyFile(FXApp* app, const FXString& source, const FXString& target,
 
 int main(int argc, char* argv[])
 {
+    assert(argc == 2);
+    FXString root(argv[1]);
+    assert(mkdir(root.text(), 0700) == 0);
     FXApp app("SwordfishCopyRegression", "Swordfish");
     app.init(argc, argv);
     app.create();
@@ -219,9 +230,6 @@ int main(int argc, char* argv[])
     captureProgressDialog(app, progress);
     progress.hide();
 
-    char directory[] = "/tmp/swordfish-file-copy-XXXXXX";
-    assert(mkdtemp(directory));
-    FXString root(directory);
     checkLogRotation(root);
     FXString source = root + "/source.bin";
     FXString target = root + "/destination.bin";
@@ -323,13 +331,12 @@ int main(int argc, char* argv[])
     unsetenv("SWORDFISH_HOST_PATH");
 
     struct stat localInfo, secondInfo;
-    assert(stat(root.text(), &localInfo) == 0 && stat("/dev/shm", &secondInfo) == 0);
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second && stat(root.text(), &localInfo) == 0 && stat(second, &secondInfo) == 0);
     FXString uris = "# selected files\r\n" + xf_filetouri(source) + "\r\n";
     assert(xf_defaultdropaction(uris, root) == DRAG_MOVE);
-    if (localInfo.st_dev != secondInfo.st_dev)
+    assert(localInfo.st_dev != secondInfo.st_dev);
     {
-        char second[] = "/dev/shm/swordfish-copy-XXXXXX";
-        assert(mkdtemp(second));
         FXString movedTarget = FXString(second) + "/move.bin";
         for (FXuint mode : {COPY_INTERMEDIATE_NEVER, COPY_INTERMEDIATE_LOCAL, COPY_INTERMEDIATE_ALWAYS})
         {

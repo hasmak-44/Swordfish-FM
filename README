@@ -57,8 +57,10 @@
  libgdk-pixbuf2.0-dev on older releases), librsvg2-dev, libpoppler-glib-dev,
  libcairo2-dev, libwebp-dev, libraw-dev and ffmpegthumbnailer.
  Install the swordfish-preview helper together with the main program.
+ After configuring and building, run tests/run-all.sh as a normal user.
+ See tests/README.md for prerequisites and individual runner options.
  A focused preview regression is available with:
-   bash tests/run-preview-regression.sh
+   tests/run-preview-regression.sh
  It requires xvfb-run and exercises the real decoders, asynchronous cache,
  invalidation, failure handling and time limits.
 

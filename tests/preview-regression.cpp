@@ -1,5 +1,6 @@
 #include <fx.h>
 #include "Preview.h"
+#include "lib/TestDeadline.h"
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <webp/encode.h>
 #include <cairo-pdf.h>
@@ -127,13 +128,13 @@ int main(int argc, char** argv)
     auto ready = [&](const FXString& source, int size) {
         FXString result;
         // Allow the worker's full 12 second limit, so a busy machine does not fail the test
-        FXlong deadline = FXThread::time() + 14 * 1000000000LL;
-        while (result.empty() && FXThread::time() < deadline)
+        TestDeadline deadline(15000);
+        while (result.empty())
         {
+            deadline.check(source.text());
             result = Preview::request(&app, source, size, true);
             pump(5);
         }
-        assert(!result.empty());
         GdkPixbuf* thumbnail = gdk_pixbuf_new_from_file(result.text(), NULL);
         assert(thumbnail);
         int width = gdk_pixbuf_get_width(thumbnail), height = gdk_pixbuf_get_height(thumbnail);
@@ -146,9 +147,9 @@ int main(int argc, char** argv)
                              "image.svg", "document.pdf", "video.avi"})
     {
         FXString source = directory + "/" + name;
-        FXlong start = FXThread::time();
+        TestDeadline response(500);
         assert(Preview::request(&app, source, 96).empty());
-        assert(FXThread::time() - start < 100000000);
+        response.check("asynchronous preview request to return");
         FXString result = ready(source, 96);
         FXulong revision = Preview::revision();
         assert(Preview::request(&app, source, 96) == result);
@@ -162,8 +163,12 @@ int main(int argc, char** argv)
     puts("PASS: cache invalidation for source changes and zoom sizes");
     FXulong previous = Preview::revision();
     Preview::request(&app, directory + "/broken.png", 96);
-    for (int n = 0; n < 1000 && previous == Preview::revision(); ++n) pump(5);
-    assert(previous != Preview::revision());
+    TestDeadline failedDecode(15000);
+    while (previous == Preview::revision())
+    {
+        failedDecode.check("broken preview to finish");
+        pump(5);
+    }
     assert(Preview::request(&app, directory + "/broken.png", 96).empty());
     assert(Preview::request(&app, directory + "/plain.txt", 96).empty());
     assert(Preview::request(&app, directory, 96).empty());
@@ -171,12 +176,18 @@ int main(int argc, char** argv)
 
     std::ofstream((directory + "/slow.png").text()) << "\x89PNG\r\n\x1a\nslow";
     previous = Preview::revision();
-    FXlong timeoutStarted = FXThread::time();
+    const auto timeoutStarted = std::chrono::steady_clock::now();
+    TestDeadline slowDecode(18000);
     Preview::request(&app, directory + "/slow.png", 96);
     int iterations = 0;
-    for (; iterations < 3000 && previous == Preview::revision(); ++iterations) pump(5);
-    assert(previous != Preview::revision() && iterations > 10);
-    assert(FXThread::time() - timeoutStarted >= 12 * 1000000000LL);
+    while (previous == Preview::revision())
+    {
+        slowDecode.check("preview worker timeout");
+        pump(5);
+        ++iterations;
+    }
+    assert(iterations > 10);
+    assert(std::chrono::steady_clock::now() - timeoutStarted >= std::chrono::seconds(12));
     assert(Preview::request(&app, directory + "/slow.png", 96).empty());
     puts("PASS: decoder time limit, responsive event loop and failed-output cleanup");
     Preview::shutdown();

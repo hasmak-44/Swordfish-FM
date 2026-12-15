@@ -53,7 +53,11 @@ int main(int argc, char** argv)
     app.addTimeout(&answerer, 1, 20);
 
     const int before = launchLogs();
+#ifdef STARTUP_NOTIFICATION
     assert(runcmd("echo launch-error-detail >&2; exit 3", "sh", "/tmp", "/tmp", false, "") == 0);
+#else
+    assert(runcmd("echo launch-error-detail >&2; exit 3", "/tmp", "/tmp") == 0);
+#endif
     assert(launchLogs() == before);
     printf("PASS: the launch error log is not visible in /tmp, so a killed app cannot leave it behind\n");
 

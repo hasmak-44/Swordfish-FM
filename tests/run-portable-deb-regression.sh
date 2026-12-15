@@ -1,19 +1,22 @@
-#!/bin/sh
-set -eu
+#!/bin/bash
+source "$(dirname -- "$0")/lib/runner.sh"
 
 if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
     echo "usage: $0 /path/to/swordfish-portable.deb" >&2
     exit 2
 fi
 
+init_runner
+require_tools docker dpkg-deb realpath
 deb=$(realpath -- "$1")
-case "$(dpkg-deb -f "$deb" Architecture)" in
+arch=$(dpkg-deb -f "$deb" Architecture)
+case "$arch" in
     i386) platform=linux/386 ;;
     armhf) platform=linux/arm/v7 ;;
     arm64) platform=linux/arm64 ;;
     *) platform=linux/amd64 ;;
 esac
-docker run --rm --network none --platform "$platform" \
+run_for 300 docker run --rm --network none --platform "$platform" \
     --mount "type=bind,src=$deb,dst=/tmp/swordfish-portable.deb,readonly" \
     debian:bookworm-slim sh -eu -c '
         useradd -m tester
