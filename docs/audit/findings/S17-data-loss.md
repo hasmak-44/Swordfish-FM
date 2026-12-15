@@ -1,8 +1,9 @@
 # S17 — independent second read: data loss
 
-Baseline `69b03c20`. Static evidence, not runtime reproductions. The first
-pass records the decisions that can change user data before comparison with
-the earlier reports. The examples describe ordinary file-manager operations.
+Baseline `69b03c20`. The S17 reader (`gpt-6.3-astra`) differed from the
+readers recorded in local session usage for S2–S4. Evidence comes from
+static application traces and an isolated FOX widget check for S17-008,
+not end-to-end reproductions.
 
 ### S17-001 — Replacing a containing folder can delete the input itself
 
@@ -164,6 +165,11 @@ the earlier reports. The examples describe ordinary file-manager operations.
 - **Location**: `src/Properties.cpp:120-132,2350-2361,1508-1509,1590-1591`, `src/File.cpp:2664-2695,2862-2893`
 - **Evidence**: Selecting Files only and then clearing Recursively disables
   the radio buttons but does not reset their separate data target.
+  An isolated FOX 1.6 check under Xvfb used a check button and a radio
+  button bound to an integer option. After an option update and the
+  same enable/disable logic, `(recursive, enabled, checked, filter)`
+  went from `(0,0,0,0)` to `(1,1,1,1)` to `(0,0,1,1)` (1 = Files only
+  in the probe). This checked widget state, not filesystem changes.
   Properties passes the check states even when disabled (also `:1713-1714,1800-1801`).
   On a folder the non-recursive branches require **both** `!rec` and
   `!fileonly`. With Files only retained, the recursive helpers run instead.
@@ -510,14 +516,15 @@ The table uses the first-pass IDs even where severity differs.
 |---|---|---|
 | 001 | [S2-005](S2-file-operations.md) | Related removal-before-creation pattern, but loss of the input itself is a separate case. |
 | 002 | [S2-001](S2-file-operations.md) | Different outcome: an ordinary file inside a linked directory, not a special destination. |
-| 003 | [S2-008](S2-file-operations.md) | Same missed close error; include the subsequent cross-filesystem source removal when ranking it. |
-| 004, 005 | [S2-004, S2-007](S2-file-operations.md) | Same enumeration and cancellation defects. The latter affects permanent deletion, not only progress display. |
+| 003 | [S2-008](S2-file-operations.md) | S2 rated the missed close error Medium. S17 follows the false success through removal of the move source. |
+| 004, 005 | [S2-004, S2-007](S2-file-operations.md) | Same enumeration and cancellation defects. S2 rated the latter Low; S17 weighs the inability to interrupt permanent deletion. |
 | 006 | [S4-011](S4-file-panel.md), [S6-010](S6-tree.md) | One argument error in two callers. |
 | 007, 008 | [S2-006](S2-file-operations.md), [S11-003](S11-dialogs.md) | Distinct from enumeration failure and unchanged multi-selection defaults: wrong per-child mask calculation and unintended descent. |
 | 009 | [S4-009](S4-file-panel.md) | Different consumer of the missing final-name result: Undo, not the search row. |
-| 010 | [S3-022](S3-file-list.md) | Same suffix helper. An underscore in a parent, not the basename, can put the payload outside Trash; the earlier restore qualification does not cover this case. |
-| 011 | [S4-010](S4-file-panel.md), [S6-009](S6-tree.md), [S3-013](S3-file-list.md) | Group the shared writer and its callers. The worker checks an open failure but not a buffered write failure. |
-| 012, 013 | [S3-006](S3-file-list.md), [S4-009](S4-file-panel.md) | Same wrong-path defects, with different causes: label parsing versus rename outcome. |
+| 010 | [S3-022](S3-file-list.md) | S3's Low covers display and basename changes. An underscore in a parent can put the payload outside Trash; the earlier restore qualification does not cover this case. |
+| 011 | [S4-010](S4-file-panel.md), [S6-009](S6-tree.md), [S3-013](S3-file-list.md) | S4 rated this High; S6 rated it Medium given manual recovery. Group the shared writer and its callers, including the worker's missed buffered write failures. |
+| 012 | [S3-006](S3-file-list.md) | S3 rated the wrong path High and already noted permanent deletion. S17 ranks that consequence as data loss, not a new defect. |
+| 013 | [S4-009](S4-file-panel.md) | Same search-row update after an ambiguous rename result, independent of label parsing. |
 | 014 | [S4-003, S4-004](S4-file-panel.md), [S6-006, S6-008](S6-tree.md) | Related shared clipboard state; mixed additive actions can change the operation even without a headerless external paste. |
 | 015, 016 | [S4-016, S4-015](S4-file-panel.md) | Same external extractor and single-stream issues respectively. S4's command probe was not repeated. |
 | 017 | [S2-015](S2-file-operations.md) | Separate cancellation point: conflict dialog after staging, not progress cancellation during publication. |
@@ -544,4 +551,4 @@ The table uses the first-pass IDs even where severity differs.
   after conflict Rename, not Undo or the resulting search row.
   `tests/archive-folder-regression.cpp:525-550` checks preserved contents
   on Cancel and a numbered copy on Rename, not what Edit a Copy opens.
-  No new runtime probe, elevated launch, build or suite rerun in S17.
+  No Swordfish build, elevated launch or suite rerun in S17.

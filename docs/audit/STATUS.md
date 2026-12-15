@@ -8,8 +8,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   **in progress** from 2026-12-15 12:53 UTC. Baseline `69b03c20`.
   [S17-data-loss.md](findings/S17-data-loss.md): independent pass recorded
   through S17-024, including root-window routing and the editor. Earlier
-  findings cross-referenced after `84f0de07`. Next: incorporate the
-  independent review of the 22 initial High/Critical ratings.
+  findings cross-referenced after `84f0de07`. An isolated FOX 1.6/Xvfb
+  check confirmed the retained radio state in S17-008; scratch removed.
+  Next: incorporate the independent review of the 22 initial High/Critical
+  ratings (reviewer `claude-opus-5.5`).
 - **Last completed stage**: S16 (tests). All 15 runners, the nine smaller
   C++ programs and the Python scripts were read in full, and the four
   large GUI programs by structure. Test coverage was compared with the
