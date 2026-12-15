@@ -5,17 +5,31 @@ readers recorded in local session usage for S2–S4. Evidence comes from
 static application traces and an isolated FOX widget check for S17-008,
 not end-to-end reproductions.
 
+**24 findings: 3 Critical, 8 High, 13 Medium.** Independent reviewer
+`claude-opus-5.5` checked the 22 initially Critical or High findings
+against RC1. The individual verdicts confirm four ratings and lower 18;
+none disputes the underlying behaviour. These totals use the per-ID
+verdicts because the reviewer's summary counts did not match its table.
+The two original Medium findings (009 and 024) were not submitted.
+
+All three Critical findings are in swfw: dismissing an overwrite prompt
+can authorize replacement (019), a failed save can still discard the
+buffer (020), and Replace Next followed by Replace All can corrupt text
+(023). The comparison below separates earlier findings from new cases.
+
 ### S17-001 — Replacing a containing folder can delete the input itself
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/File.cpp:1960-2015,1896-1924,2294-2389`
 - **Evidence**: Copy To or Move To accepts a writable folder (`src/FilePanel.cpp:3974-4004,4172-4258`).
   For a file `work/notes/notes` and destination `work`, the final target is
   `work/notes`. It is neither identical to the file nor below it. The
   conflict dialog warns of deleting the folder but also offers to replace
-  it with the source (`src/OverwriteBox.cpp:63-67`). Both paths recursively
-  remove that folder before opening or renaming the file inside it. The
+  it with the source (`src/OverwriteBox.cpp:63-67`). With overwrite
+  confirmation off, replacement is automatic (`src/File.cpp:476,940-943`).
+  Both paths recursively remove that folder before opening or renaming
+  the file inside it. The
   worker checks source and destination parent identity, not containment
   (`src/Transfer.cpp:713-757,925-927`).
 - **Impact**: Replace loses the original and cannot produce the promised
@@ -26,19 +40,22 @@ not end-to-end reproductions.
   (`src/File.cpp:2549-2583`).
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: Critical to High;
+  unusual name and containment combination, with a deletion warning by default).
 - **Related**: S17-002
 
 ### S17-002 — Replace can write inside a linked folder instead of replacing the link
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/File.cpp:1891-1924,1194-1206,1225-1234,1352-1353`
-- **Evidence**: In a folder merge a regular incoming file can conflict
-  with a symbolic link to a folder. `resolveConflict` compares the link
-  itself (`:912-954`), and the dialog identifies it as a link
-  (`src/OverwriteBox.cpp:45-47,63-72`). `copyrec` retains it for staged
-  replacement. But `copyfile` tests the resolved entry with `xf_isdirectory`
+- **Evidence**: A regular incoming file can conflict with a symbolic link
+  to a folder at the final name, during a merge, a top-level copy or an
+  `EXDEV` move (`src/File.cpp:1987-2015,2323-2331,2483-2488`).
+  `resolveConflict` compares the link itself (`:912-954`), and the
+  dialog identifies it as a link
+  (`src/OverwriteBox.cpp:45-47,63-72`). `copyrec` leaves the link in
+  place. But `copyfile` tests the resolved entry with `xf_isdirectory`
   (`src/xfeutils.cpp:2240-2244`, `src/xfeutils.h:575-603`), appends the
   source basename **again**, and only then tests for a link. There is no
   second conflict or identity check on that child.
@@ -50,12 +67,13 @@ not end-to-end reproductions.
   destination folder.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: Critical to High;
+  overwrite requires a same-named child, otherwise the copy is misplaced).
 - **Related**: Project history §3.143 (intended symlink replacement).
 
 ### S17-003 — A late output error can still authorize removal of the move source
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/File.cpp:1537-1585,1669-1701,2473-2512`
 - **Evidence**: On the native write path, EOF without a loop error sets
@@ -72,13 +90,14 @@ not end-to-end reproductions.
   source removal. Sync before destructive cross-filesystem moves.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: Critical to High;
+  requires a write failure reported only at close, not during the write loop).
 - **Related**: Project history §3.145 accepts the direct-overwrite limitation,
   not deletion of the source after a failed write.
 
 ### S17-004 — A directory read error looks like a complete copy
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/File.cpp:1746-1819,1856-1879,596-618`
 - **Evidence**: `copydir` treats every null `readdir` result as end of
@@ -93,13 +112,14 @@ not end-to-end reproductions.
   the source folder and error, and propagate failure before finalization.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  uncommon mid-read failure, with the unread originals still available).
 - **Related**: The size pass at `src/File.cpp:239-259` also cannot establish
   that enumeration finished.
 
 ### S17-005 — Deleting a folder disables later file-level cancellation
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/File.cpp:2022-2045,2069-2095,2130-2164`
 - **Evidence**: `ISDIR` is function-static. Opening a directory sets it
@@ -115,12 +135,13 @@ not end-to-end reproductions.
   Use per-call state for the label.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  deletion was already authorized and entering a subfolder still checks Cancel).
 - **Related**: `src/File.cpp:636-642,795-805,3423-3445`
 
 ### S17-006 — Both Restore commands pass the restore flag as a byte count
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/FilePanel.cpp:5238`, `src/DirPanel.cpp:5114`, `src/File.h:264-265`
 - **Evidence**: Both calls pass `(pathname, origpathname, "", true)`.
@@ -135,7 +156,8 @@ not end-to-end reproductions.
   callers, or expose a named restore operation.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  the restored contents survive in the wrong folder).
 - **Related**: Recursive moves already pass the sixth argument at
   `src/File.cpp:1773`.
 
@@ -149,18 +171,19 @@ not end-to-end reproductions.
   that exact result through each level to `::chmod`; they read child
   metadata but never use its mode as the base for the operation.
 - **Impact**: Clearing one bit can also erase unrelated differences
-  between children, for example making executable and non-executable
-  files alike. Only Set should assign an identical mode.
+  between children. For example, clearing group write on a `0775`
+  folder can turn a `0600` child into `0755`. Only Set should assign
+  an identical mode.
 - **Suggested fix**: Pass the command and mask down and compute the
   result against each included item's own mode.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by `claude-opus-5.5`).
 - **Related**: S17-008
 
 ### S17-008 — A disabled Files only filter can still cause recursion
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/Properties.cpp:120-132,2350-2361,1508-1509,1590-1591`, `src/File.cpp:2664-2695,2862-2893`
 - **Evidence**: Selecting Files only and then clearing Recursively disables
@@ -174,12 +197,15 @@ not end-to-end reproductions.
   On a folder the non-recursive branches require **both** `!rec` and
   `!fileonly`. With Files only retained, the recursive helpers run instead.
 - **Impact**: An actual mode or ownership change intended only for the
-  folder can affect files below it and skip the folder.
+  folder can affect files below it and skip the folder. Conversely,
+  a retained Folders only filter skips selected regular files in a
+  mixed selection (`src/File.cpp:2631-2636,2826-2831`).
 - **Suggested fix**: Make `rec` alone determine descent. Ignore recursive
   filters when it is false, including for individual file selections.
 - **Effort**: S
-- **Confidence**: Medium
-- **Verification**: Unverified
+- **Confidence**: High
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  needs a specific filter selection followed by clearing Recursively).
 - **Related**: S17-007
 
 ### S17-009 — Choosing Rename to keep both still blocks Undo
@@ -203,7 +229,7 @@ not end-to-end reproductions.
 
 ### S17-010 — A duplicate Trash name can change the destination directory
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/xfeutils.cpp:794-820`
 - **Evidence**: The collision loop calls `rbefore('_')` on the full path,
@@ -214,17 +240,19 @@ not end-to-end reproductions.
   (`src/FilePanel.cpp:5032-5039`, `src/DirPanel.cpp:4994-5001`).
 - **Impact**: With a writable parent the item can disappear from its original
   location without appearing in Trash. With an unwritable parent the move
-  can fail instead. This does not establish that the bytes were deleted.
+  can fail instead, leaving orphan metadata if the record was written.
+  The loop skips occupied candidates; it does not overwrite them.
 - **Suggested fix**: Build each candidate from the immutable files directory,
   original basename and counter. Never split the parent path.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  the move either fails or relocates the item without deleting its contents).
 - **Related**: S17-011
 
 ### S17-011 — Trash proceeds without a usable restore record
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/xfeutils.cpp:825-873`, `src/FilePanel.cpp:5003-5010,5032-5039`, `src/DirPanel.cpp:4959-4966,4994-5001`
 - **Evidence**: The panels discard the status of `xf_create_trashinfo`
@@ -239,12 +267,13 @@ not end-to-end reproductions.
   moving in every caller. Remove incomplete records and report the error.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  the original path can be lost but the payload is recoverable by hand).
 - **Related**: S17-006, S17-010
 
 ### S17-012 — A tab in a filename can redirect permanent deletion
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/FileList.cpp:8087,8113-8114,8757-8767,7246-7253,6691-6711`
 - **Evidence**: An ordinary row puts the stored name directly into the
@@ -261,12 +290,13 @@ not end-to-end reproductions.
   row and escape column delimiters for display only.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: Critical to High;
+  requires both a tab and an existing sibling named exactly like the prefix).
 - **Related**: S17-013
 
 ### S17-013 — Skip during inline rename retargets a search result
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/FileSearch.cpp:1827-1834`, `src/FilePanel.cpp:4724-4734,4759-4776`
 - **Evidence**: `File::rename` returns true on Skip, uses a local numbered
@@ -281,12 +311,13 @@ not end-to-end reproductions.
   final pathname. Update the row only after an actual rename.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  data loss needs a later destructive action on the retargeted row).
 - **Related**: S17-009
 
 ### S17-014 — Adding a cut selection can turn a prior Copy into Move
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Conflict
 - **Location**: `src/XFileExplorer.cpp:1813-1834,6902-6928`, `src/FilePanel.cpp:1652-1696,1500-1517`
 - **Evidence**: Copy A, then add B with the additive Cut shortcut before
@@ -302,17 +333,20 @@ not end-to-end reproductions.
   change of operation when appending.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  operation depends on request order, but the data survives at the destination).
 - **Related**: The ordinary clipboard update locks serialization at
   `src/FilePanel.cpp:9924,10017`.
 
 ### S17-015 — External extraction overwrites existing files without asking
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/FilePanel.cpp:7866-7899,8227-8269,8348-8353,8404-8438,8508-8542`
 - **Evidence**: Drop, Extract To, Extract to Folder and Extract Here
-  request automatic replacement, for example `unzip -o`. Creating the
+  request automatic replacement, for example `unzip -o`. Single-stream
+  `zstd -df` also forces replacement of an existing decompressed file
+  (`src/FilePanel.cpp:8217,8394,8498`). Creating the
   named folder accepts `EEXIST`. `File::extract` checks the directory,
   then `ExtractProgress` runs the command there (`src/File.cpp:2997-3021`,
   `src/ExtractProgress.cpp:166-195`). There is no File conflict dialog in
@@ -324,12 +358,13 @@ not end-to-end reproductions.
   workflow before publishing, including when a proposed folder exists.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: Critical to High;
+  silent loss of edits requires an existing file at an extractor output name).
 - **Related**: Project history §3.164; S17-017
 
 ### S17-016 — Single-stream archive commands use the input as the output template
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/FilePanel.cpp:7984-8017,8038-8070,8190-8225,8257-8269,8384-8403,8488-8507`
 - **Evidence**: For `.gz`, creation passes the selected input to gzip,
@@ -346,12 +381,14 @@ not end-to-end reproductions.
   stream. Verify the actual output before declaring success.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
-- **Related**: `src/ArchInputDialog.cpp:50` (“New archive name”).
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  the transformed contents survive under another name. Forced overwrite
+  by zstd is counted under S17-015).
+- **Related**: `src/ArchInputDialog.cpp:50` (“New archive name”); S17-015.
 
 ### S17-017 — Edit a Copy can open the pre-existing file after Cancel
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Broken
 - **Location**: `src/ArchiveDirectory.cpp:1261-1278,1734,1753-1775,2162-2172`, `src/FilePanel.cpp:8146-8155`
 - **Evidence**: A conflict alone qualifies as extraction success before
@@ -365,13 +402,14 @@ not end-to-end reproductions.
   destination. Open the editor only for a successfully placed copy.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  opening the wrong document does not itself overwrite it).
 - **Related**: Project history §3.165; `extractAll` also ignores conflict
   outcomes (`src/ArchiveDirectory.cpp:2185-2195`).
 
 ### S17-018 — The editor's file chooser offers a root action it cannot handle
 
-- **Severity**: High
+- **Severity**: Medium
 - **Category**: Stability
 - **Location**: `src/FileDialog.cpp:1102-1114,1175-1185`, `src/MessageBox.cpp:281-292,384-397`
 - **Evidence**: Failed New Folder or New File from a chooser can present
@@ -387,7 +425,8 @@ not end-to-end reproductions.
   file-manager launch handler. Keep an ordinary error dialog in swfw.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: High to Medium;
+  requires a creation failure in the chooser followed by the root action).
 - **Related**: `src/WriteWindow.cpp:1806-1813,1867-1876`
 
 ### S17-019 — Closing the overwrite question authorizes Save As
@@ -396,6 +435,8 @@ not end-to-end reproductions.
 - **Category**: Broken
 - **Location**: `src/WriteWindow.cpp:1814-1823,1877-1885`
 - **Evidence**: Both overwrite checks reject only `BOX_CLICKED_NO`.
+  `question` passes title and border options, but the owner-based
+  constructor adds `DECOR_CLOSE` (`src/MessageBox.cpp:216-222,560-568`).
   Close and unconsumed Escape dispatch Cancel (`src/DialogBox.cpp:167-180,491-492`),
   mapped to `ID_CLICKED_CANCEL` (`src/MessageBox.cpp:37-38,375-378,502-504`).
   The modal result is 4, not No (2) or Yes (1) (`src/MessageBox.h:23-26`).
@@ -406,7 +447,7 @@ not end-to-end reproductions.
   document open for every other response.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by `claude-opus-5.5`).
 - **Related**: S17-020, S17-021
 
 ### S17-020 — A failed save still permits closing or replacing the buffer
@@ -425,12 +466,12 @@ not end-to-end reproductions.
   explicit discard or successful save should allow the caller to proceed.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by `claude-opus-5.5`).
 - **Related**: S17-021
 
 ### S17-021 — Saving truncates the only disk copy before preparing output
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/WriteWindow.cpp:1282-1326`
 - **Evidence**: FOX 1.6 `FXIO.h:95,102` defines Writing as
@@ -445,18 +486,22 @@ not end-to-end reproductions.
   then commit the replacement before marking the buffer clean.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: Critical to High;
+  detected write failures leave a modified buffer available for Save As
+  unless S17-020 discards it. A late close error can still go unnoticed).
 - **Related**: S17-020
 
 ### S17-022 — A partial load becomes a clean document at the original path
 
-- **Severity**: Critical
+- **Severity**: High
 - **Category**: Broken
 - **Location**: `src/WriteWindow.cpp:1172-1207,1224-1253,1831-1838`
 - **Evidence**: `FXFile::size()` returns `FXlong` (FOX 1.6 `FXFile.h:78`),
   narrowed to `int`. The single read only rejects a negative count.
-  A positive short read or a large file whose size narrows to a small
-  positive value therefore installs only a prefix, sets the filename
+  With a 32-bit `int`, sizes from 2 GiB to just below 4 GiB narrow to
+  negative values on this build and normally fail allocation. A file
+  of 4 GiB plus 100 bytes instead narrows to 100. That case or a
+  positive short read installs only a prefix, sets the filename
   and marks it clean. Save writes the current buffer length (`:1261,1306`).
 - **Impact**: An ordinary edit and Save after that load can permanently
   discard the unread suffix. Opening alone does not modify the disk file.
@@ -465,7 +510,8 @@ not end-to-end reproductions.
   buffer on error or premature EOF.
 - **Effort**: M
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Downgraded (by `claude-opus-5.5`: Critical to High;
+  requires a short read or a size that wraps to a usable count, then a save).
 - **Related**: S17-021
 
 ### S17-023 — Replace Next mixes live match positions with stale text
@@ -480,12 +526,14 @@ not end-to-end reproductions.
   the first `a` with `XX` in `a a-a`, then choose Replace All for `a`.
   The live separator is now at byte 4, where the snapshot has `a`.
 - **Impact**: Even a literal replacement can change unrelated characters
-  between matches. Saving persists the corruption.
+  between matches. Saving persists the corruption. If the live text
+  grows enough, the copied span can also extend past the original
+  snapshot. Undo helps only if the user notices the change.
 - **Suggested fix**: Obtain a fresh text snapshot for each accepted dialog
   action, keeping the search, substitution and span copies on one version.
 - **Effort**: S
 - **Confidence**: High
-- **Verification**: Unverified
+- **Verification**: Confirmed (by `claude-opus-5.5`).
 - **Related**: `src/WriteWindow.cpp:2329-2339`
 
 ### S17-024 — Root-window launch errors leave the busy cursor active
@@ -510,7 +558,11 @@ not end-to-end reproductions.
 
 The observations above were committed through `84f0de07` before opening
 the earlier reports. These are **not 24 additional defects** for S19.
-The table uses the first-pass IDs even where severity differs.
+The table uses the first-pass IDs even where severity differs. S19 should
+reconcile the ratings rather than automatically replacing earlier ones.
+In particular, S4-016 and S12-003/004 were Critical; S17-015 and
+S17-021/022 are High. S17-004, 006, 013, 016 and 018 are Medium where
+the corresponding earlier reports rated them High.
 
 | S17 | Earlier reports | Consolidation notes |
 |---|---|---|
@@ -523,7 +575,7 @@ The table uses the first-pass IDs even where severity differs.
 | 009 | [S4-009](S4-file-panel.md) | Different consumer of the missing final-name result: Undo, not the search row. |
 | 010 | [S3-022](S3-file-list.md) | S3's Low covers display and basename changes. An underscore in a parent can put the payload outside Trash; the earlier restore qualification does not cover this case. |
 | 011 | [S4-010](S4-file-panel.md), [S6-009](S6-tree.md), [S3-013](S3-file-list.md) | S4 rated this High; S6 rated it Medium given manual recovery. Group the shared writer and its callers, including the worker's missed buffered write failures. |
-| 012 | [S3-006](S3-file-list.md) | S3 rated the wrong path High and already noted permanent deletion. S17 ranks that consequence as data loss, not a new defect. |
+| 012 | [S3-006](S3-file-list.md) | S3 already noted permanent deletion. Review reduced S17's initial Critical to High, matching S3. |
 | 013 | [S4-009](S4-file-panel.md) | Same search-row update after an ambiguous rename result, independent of label parsing. |
 | 014 | [S4-003, S4-004](S4-file-panel.md), [S6-006, S6-008](S6-tree.md) | Related shared clipboard state; mixed additive actions can change the operation even without a headerless external paste. |
 | 015, 016 | [S4-016, S4-015](S4-file-panel.md) | Same external extractor and single-stream issues respectively. S4's command probe was not repeated. |

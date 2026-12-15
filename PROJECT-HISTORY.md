@@ -6772,6 +6772,37 @@ window layouts. All passed.
   model), fresh session, per [STATUS.md](docs/audit/STATUS.md). Fixes remain
   deferred until the final report and an agreed action plan.
 
+### 3.203. Code audit S17: independent data-loss review (15 December 2026)
+
+- At `69b03c20`, independently traced copy, move, paste, conflicts, Undo,
+  deletion, Trash and Restore, permissions, archives, root-window actions
+  and swfw load, save and replacement. The first pass was committed through
+  `84f0de07` before comparison with prior reports.
+- [S17-data-loss.md](docs/audit/findings/S17-data-loss.md) records
+  **24 findings: 3 Critical, 8 High, 13 Medium**. Independent review by
+  `claude-opus-5.5` of all 22 initial Critical/High findings confirmed
+  four ratings, lowered 18 and disputed none, counted by individual verdict.
+- All three Critical findings concern swfw. Dismissing the overwrite
+  question can allow Save As without Yes (019). A failed save need not
+  prevent closing or replacing the buffer (020), and Replace Next followed
+  by Replace All can corrupt unrelated text (023). The last two match
+  S12-002 and S12-005; keep S12-006 separate.
+- Other cases include replacing a folder containing the input (001),
+  copying into a linked folder instead of replacing the link (002), and
+  recursive Add/Clear changing unrelated permission bits (007). S17-003
+  follows S2-008's missed close error through cross-filesystem source
+  removal. The report maps overlaps and rating differences for S19.
+- Evidence was static except for an isolated FOX 1.6/Xvfb check: clearing
+  Recursively left Files only disabled but checked (008). This tested
+  widget state, not permission changes. Scratch removed. Checked finding
+  IDs, verdicts, links, baseline references and documentation diffs.
+- Audit checkpoints committed and pushed to `origin/portable-layout`.
+  No application, test, build or packaging changes, suite rerun, tag or
+  release. Existing generated Autotools and translation changes remain
+  unstaged. Next: **S18** in a fresh session per
+  [STATUS.md](docs/audit/STATUS.md). Fixes remain deferred until the final
+  report and an agreed action plan.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

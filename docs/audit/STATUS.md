@@ -4,38 +4,21 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **Current stage**: S17 (independent second read of data-loss code),
-  **in progress** from 2026-12-15 12:53 UTC. Baseline `69b03c20`.
-  [S17-data-loss.md](findings/S17-data-loss.md): independent pass recorded
-  through S17-024, including root-window routing and the editor. Earlier
-  findings cross-referenced after `84f0de07`. An isolated FOX 1.6/Xvfb
-  check confirmed the retained radio state in S17-008; scratch removed.
-  Next: incorporate the independent review of the 22 initial High/Critical
-  ratings (reviewer `claude-opus-5.5`).
-- **Last completed stage**: S16 (tests). All 15 runners, the nine smaller
-  C++ programs and the Python scripts were read in full, and the four
-  large GUI programs by structure. Test coverage was compared with the
-  `src/` modules and with every S1-S15 Critical and High finding.
-  [S16-tests.md](findings/S16-tests.md) records **13 findings: 0 Critical,
-  0 High, 5 Medium, 8 Low**, so no independent review was needed. Main
-  results:
-  - With `--enable-release`, six runners compile out every `assert` and
-    still report PASS (S16-001).
-  - GUI runners link whatever `src/*.o` exist, and the copied link
-    recipes have drifted (S16-002, S16-003).
-  - The swfw editor, package commands, settings backup and several
-    dialogs have no tests, including every S12 Critical area (S16-011).
-  - About 510 lines of GUI checks run only behind undocumented switches,
-    which the default runs never set (S16-012).
-  - Transfer locks use a fixed `/tmp/swordfish-transfer-<uid>` folder
-    that tests leave behind and another local user can block (S16-013,
-    Low).
-
-  On a clean debug build the theme-workflow, search-window and
-  folder-expansion runners passed with no compiler warnings, and their
-  printed PASS lines were compared with the source. Scratch was removed.
-  No application, test, build or packaging changes; existing generated
-  Autotools and translation changes remain preserved unstaged.
+- **Next stage**: S18 (cross-cutting review), **not started**. Begin in a
+  fresh session at baseline `69b03c20` using the protocol above.
+- **Last completed stage**: S17 (independent second read of data-loss code).
+  [S17-data-loss.md](findings/S17-data-loss.md) records **24 findings:
+  3 Critical, 8 High, 13 Medium**. Independent review of all 22 initial
+  Critical/High findings confirmed four ratings, lowered 18 and disputed
+  none. All three Critical findings concern swfw: overwrite dismissal
+  (019), discarding edits after a failed save (020) and stale replacement
+  text (023).
+- The independent pass was committed through `84f0de07` before comparing
+  prior reports. Use the comparison table for S19: do not add all 24 to
+  earlier counts or drop the separate zero-width replacement issue S12-006.
+- Static application traces plus an isolated FOX 1.6/Xvfb check of the
+  retained filter in S17-008. Scratch removed; no suite rerun or application,
+  test, build or packaging changes. Generated changes remain unstaged.
 
 ## Stage plan
 
@@ -61,7 +44,7 @@ Line counts are `.cpp` + `.h` at the baseline. Each stage is sized for about
 | S14 | Custom Actions (`CustomActions`, `CustomActionsUI`); `automount/`; `portable/`; `packaging/`; `debian/`; build system (`configure.ac`, `Makefile.am`s, `autogen.sh`, `iconlinks.sh`, install script); desktop/man/policy files; `swordfish-open`; `.github/`; repository root strays | ~8k | Done; High findings reviewed |
 | S15 | Vendored code: `st/`, `libsn/` (provenance, local changes, still needed, build warnings) | 10.6k | Done; High finding reviewed |
 | S16 | Tests: stale, broken, duplicated or missing coverage; runner consistency | 24k | Done |
-| S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode and editor | ~8k | In progress |
+| S17 | Independent second read of data-loss code by a different model: delete/trash, copy/move/paste, overwrite, archive, permissions, root mode and editor | ~8k | Done; High/Critical findings reviewed |
 | S18 | Cross-cutting: duplication across files, conflicts, orphans tree-wide, performance hotspots, simplification themes | — | Not started |
 | S19 | Final report `REPORT.md`: consolidate, deduplicate, rank; confirm all High/Critical verification status | — | Not started |
 
@@ -88,7 +71,6 @@ After S19: agree an action plan with the user. No fixes before then.
 
 | Date (UTC) | Stage | Codespace | Model | Start–end | Covered | Commit |
 |---|---|---|---|---|---|---|
-| 2026-12-15 | S17 | Codespace | gpt-6.3-astra | 12:53– | Opening checkpoint; frozen C++ sources match `69b03c20` | (this commit) |
 | 2026-12-13 | Setup | laughing-spoon | claude-opus-5.5 | 20:18–20:33 | Protocol, stage plan | (this commit) |
 | 2026-12-13 | S0 | laughing-spoon (4-core) | claude-opus-5.5 | 20:37–21:50 | All S0 tooling; every runnable test passes on the baseline | `bc8552f8`–(this commit) |
 | 2026-12-14 | S1 | Codespace (2-core) | — | 10:30–11:11 | Detailed review of all scoped files; S1-001–S1-026; independent second review of the four initially High findings (three retained High, S1-013 downgraded to Medium) | `26e561b1`–(this commit) |
@@ -107,3 +89,4 @@ After S19: agree an action plan with the user. No fixes before then.
 | 2026-12-15 | S14 | Codespace | — | 11:12–11:41 | Custom Actions, `automount/`, `portable/`, both Debian packagings, build system, desktop/man/policy files, `swordfish-open`, `.github/` and root strays; S14-001 through S14-040. Final: 0 Critical, 1 High, 8 Medium, 30 Low, 1 Info. Independent review lowered S14-025 from High to Medium and confirmed S14-030 High with corrections; reviewer model identifier unavailable. Frozen-source and clean-extraction probes; no application, test, build or packaging changes; generated Autotools and translation changes preserved unstaged; scratch removed. | `a9f31e4a`, `22c32717`, `0c3cfee3`, `25bd1a0d`, (this commit) |
 | 2026-12-15 | S15 | Codespace | — | 11:45–12:03 | Vendored `st/` (6,459 lines) and `libsn/` (4,212 lines): upstream diffs, caller and build tracing, warning comparison; S15-001 through S15-009. Final: 0 Critical, 0 High, 3 Medium, 4 Low, 2 Info. Independent review lowered S15-001 from High to Medium; reviewer model identifier unavailable. Frozen-source `st` probe under Xvfb (inherited `atexit` in the child, SIGHUP to root sudo); documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `af96f1c8`, `019bb1ab`, `ad918696`, (this commit) |
 | 2026-12-15 | S16 | Codespace | — | 12:14–12:55 | `tests/` (35 files, 24,011 lines): all runners, smaller C++ programs and Python scripts in full, the four large GUI programs by structure, and coverage against `src/` and S1-S15 Critical/High findings; S16-001 through S16-013. Final: 0 Critical, 0 High, 5 Medium, 8 Low; no review needed. Release-configure, Xvfb TCP and network-runner probes; on a clean debug build, the theme-workflow, search-window and folder-expansion runners passed with no warnings and their PASS output was compared with the source. Documentation only; generated Autotools and translation changes preserved unstaged; scratch removed. | `613d70cf`, `27a7fadd`, `737838bb`, `de02d626`, `1a229e64`, (this commit) |
+| 2026-12-15 | S17 | Codespace | gpt-6.3-astra | 12:53–13:05 | Independent data-loss review including swfw; S17-001 through S17-024. Final: 3 Critical, 8 High, 13 Medium. `claude-opus-5.5` reviewed all 22 initially Critical/High: four ratings confirmed, 18 downgraded, none disputed. Prior reports compared after the independent pass; isolated FOX filter check, scratch removed. Documentation only. | `b32d56d6`, `571c2d07`, `0560a19a`, `84f0de07`, `c585b069`, `e6fb70a9`, (this commit) |
