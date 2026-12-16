@@ -18,6 +18,7 @@
 #include <sys/time.h>
 #include <mntent.h>
 #include <dirent.h>
+#include <limits.h>
 
 #include <fx.h>
 #include <fxkeys.h>
@@ -53,6 +54,8 @@
 #include "FilePanel.h"
 #include "ArchiveDirectory.h"
 
+extern FXMainWindow* mainWindow;
+
 namespace
 {
 static FXbool removeStageTree(const FXString& path)
@@ -60,58 +63,146 @@ static FXbool removeStageTree(const FXString& path)
     struct stat info;
     if (lstat(path.text(), &info) != 0) return errno == ENOENT;
     if (!S_ISDIR(info.st_mode)) return unlink(path.text()) == 0 || errno == ENOENT;
+    if (chmod(path.text(), 0700) != 0 && errno != EPERM) return false;
     DIR* directory = opendir(path.text());
     if (!directory) return false;
-    FXbool removed = true;
-    while (dirent* entry = readdir(directory))
+    int failure = 0;
+    for (;;)
     {
+        errno = 0;
+        dirent* entry = readdir(directory);
+        if (!entry)
+        {
+            if (errno && !failure) failure = errno;
+            break;
+        }
         if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
-        removed &= removeStageTree(path + PATHSEPSTRING + entry->d_name);
+        if (!removeStageTree(path + PATHSEPSTRING + entry->d_name) && !failure) failure = errno;
     }
-    closedir(directory);
-    return removed && (rmdir(path.text()) == 0 || errno == ENOENT);
+    if (closedir(directory) != 0 && !failure) failure = errno;
+    if (failure)
+    {
+        errno = failure;
+        return false;
+    }
+    return rmdir(path.text()) == 0 || errno == ENOENT;
 }
 
-static FXString resolvedPackageIdentity(const FXString& package, FXuint format)
+static FXbool finishExtractionStage(FXWindow* owner, const FXString& stage, FXbool result)
 {
-    int pipes[2];
-    if (pipe(pipes) != 0) return FXString::null;
-    pid_t child = fork();
-    if (child < 0)
-    {
-        close(pipes[0]);
-        close(pipes[1]);
-        return FXString::null;
-    }
-    if (child == 0)
-    {
-        close(pipes[0]);
-        dup2(pipes[1], STDOUT_FILENO);
-        dup2(pipes[1], STDERR_FILENO);
-        close(pipes[1]);
-        if (format == RPM_PKG)
-            execlp("rpm", "rpm", "-qp", "--qf", "%{NAME}", package.text(), (char*)NULL);
-        else
-            execlp("dpkg-deb", "dpkg-deb", "-f", package.text(), "Package", (char*)NULL);
-        _exit(127);
-    }
-    close(pipes[1]);
-    FXString result;
-    char buffer[4096];
-    ssize_t count;
-    while ((count = read(pipes[0], buffer, sizeof(buffer))) > 0) result.append(buffer, count);
-    close(pipes[0]);
-    int status;
-    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return FXString::null;
-    result.trim();
-    if (result.empty()) return FXString::null;
-    for (const char* text = result.text(); *text; ++text)
-        if (*text == '\n' || *text == '\r' || *text == '/' || *text == '\\' || *text == ';' || *text == '|' ||
-            *text == '`' || *text == '$')
-            return FXString::null;
-    return result;
+    if (removeStageTree(stage)) return result;
+    const int failure = errno;
+    appLog(APP_LOG_ERRORS, "archive-extraction-stage-cleanup-failed", stage + ": " + strerror(failure));
+    MessageBox::error(owner, BOX_OK, _("Error"), _("Can't remove extraction staging folder %s: %s"),
+                      stage.text(), strerror(failure));
+    return false;
 }
+
+#if defined(linux)
+static void stopChildGroup(pid_t process, const char* event)
+{
+    int status;
+    pid_t result;
+    do { result = waitpid(process, &status, WNOHANG); } while (result < 0 && errno == EINTR);
+    if (result == 0 && kill(-process, SIGKILL) != 0 && errno != ESRCH)
+        appLog(APP_LOG_ERRORS, event, strerror(errno));
+    else if (result < 0 && errno != ECHILD)
+        appLog(APP_LOG_ERRORS, event, strerror(errno));
+}
+
+static FXbool startPackageLookup(const FXString& package, FXuint format, pid_t& process, int& fd)
+{
+    int resultPipe[2];
+    if (pipe(resultPipe) != 0) return false;
+    int flags = fcntl(resultPipe[0], F_GETFL);
+    if (flags < 0 || fcntl(resultPipe[0], F_SETFL, flags | O_NONBLOCK) < 0 ||
+        fcntl(resultPipe[0], F_SETFD, FD_CLOEXEC) < 0 || fcntl(resultPipe[1], F_SETFD, FD_CLOEXEC) < 0)
+    {
+        int error = errno;
+        close(resultPipe[0]);
+        close(resultPipe[1]);
+        errno = error;
+        return false;
+    }
+    process = fork();
+    if (process < 0)
+    {
+        int error = errno;
+        close(resultPipe[0]);
+        close(resultPipe[1]);
+        errno = error;
+        return false;
+    }
+    if (!process)
+    {
+        close(resultPipe[0]);
+        if (setpgid(0, 0) != 0) _exit(127);
+        signal(SIGCHLD, SIG_DFL);
+        int outputPipe[2];
+        if (pipe(outputPipe) != 0) _exit(127);
+        pid_t child = fork();
+        if (child < 0) _exit(127);
+        if (!child)
+        {
+            close(outputPipe[0]);
+            if (dup2(outputPipe[1], STDOUT_FILENO) < 0) _exit(127);
+            if (outputPipe[1] != STDOUT_FILENO) close(outputPipe[1]);
+            if (format == RPM_PKG)
+                execlp("rpm", "rpm", "-qp", "--qf", "%{NAME}", "--", package.text(), (char*)NULL);
+            else
+                execlp("dpkg-deb", "dpkg-deb", "-f", package.text(), "Package", (char*)NULL);
+            _exit(127);
+        }
+        close(outputPipe[1]);
+        char output[257], buffer[4096];
+        size_t used = 0;
+        FXbool tooLong = false;
+        ssize_t count;
+        do
+        {
+            count = read(outputPipe[0], buffer, sizeof(buffer));
+            if (count > 0)
+            {
+                size_t room = sizeof(output) - used;
+                size_t copy = FXMIN(room, (size_t)count);
+                memcpy(output + used, buffer, copy);
+                used += copy;
+                if (copy < (size_t)count) tooLong = true;
+            }
+        } while (count > 0 || (count < 0 && errno == EINTR));
+        close(outputPipe[0]);
+        int status = 0;
+        pid_t waited;
+        do { waited = waitpid(child, &status, 0); } while (waited < 0 && errno == EINTR);
+        char result = count == 0 && !tooLong && used <= 256 && waited == child &&
+                      WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 'S' : 'F';
+        if (write(resultPipe[1], &result, 1) == 1 && result == 'S' && used)
+        {
+            size_t written = 0;
+            while (written < used)
+            {
+                ssize_t n = write(resultPipe[1], output + written, used - written);
+                if (n > 0) written += n;
+                else if (n < 0 && errno == EINTR) continue;
+                else break;
+            }
+        }
+        _exit(0);
+    }
+    if (setpgid(process, process) != 0 && errno != EACCES && errno != ESRCH)
+    {
+        int error = errno;
+        kill(process, SIGKILL);
+        close(resultPipe[0]);
+        close(resultPipe[1]);
+        errno = error;
+        return false;
+    }
+    close(resultPipe[1]);
+    fd = resultPipe[0];
+    return true;
+}
+#endif
 
 static FXbool extractExternalArchive(FXWindow* owner, const FXString& archive, const FXString& destination)
 {
@@ -184,16 +275,17 @@ static FXbool extractExternalArchive(FXWindow* owner, const FXString& archive, c
             {
                 File publisher(owner, _("Extract Archive"), COPY);
                 publisher.create();
+                publisher.setSourceDisplay(stage, archive);
                 success = publisher.copy(output, destination, "1 kB", (FXulong)info.st_size,
-                                         xf_getcurrenttime()) != 0;
+                                         xf_getcurrenttime()) != 0 && !publisher.hasSkipped() &&
+                          !publisher.isCancelled();
             }
         }
-        removeStageTree(stage);
-        return success;
+        return finishExtractionStage(owner, stage, success);
     }
     else
     {
-        removeStageTree(stage);
+        finishExtractionStage(owner, stage, false);
         MessageBox::warning(owner, BOX_OK, _("Warning"), _("This archive format cannot be extracted here"));
         return false;
     }
@@ -207,22 +299,58 @@ static FXbool extractExternalArchive(FXWindow* owner, const FXString& archive, c
         success = false;
         File publisher(owner, _("Extract Archive"), COPY);
         publisher.create();
+        publisher.setSourceDisplay(stage, archive);
         DIR* directory = opendir(stage.text());
         if (directory)
         {
-            while (dirent* entry = readdir(directory))
+            FXbool copiedAny = false;
+            FXbool allCopied = true;
+            for (;;)
             {
+                errno = 0;
+                dirent* entry = readdir(directory);
+                if (!entry)
+                {
+                    if (errno)
+                    {
+                        MessageBox::error(owner, BOX_OK, _("Error"), _("Can't read extraction staging folder %s: %s"),
+                                          stage.text(), strerror(errno));
+                        allCopied = false;
+                    }
+                    break;
+                }
                 if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
                 FXString source = stage + PATHSEPSTRING + entry->d_name;
                 struct stat info;
-                FXulong size = stat(source.text(), &info) == 0 ? (FXulong)info.st_size : 0;
-                if (publisher.copy(source, destination, "1 kB", size, xf_getcurrenttime()) != 0) success = true;
+                if (lstat(source.text(), &info) != 0)
+                {
+                    MessageBox::error(owner, BOX_OK, _("Error"), _("Can't read extracted item %s: %s"),
+                                      source.text(), strerror(errno));
+                    allCopied = false;
+                    break;
+                }
+                if (publisher.copy(source, destination, "1 kB", (FXulong)info.st_size, xf_getcurrenttime()) == 0)
+                    allCopied = false;
+                else copiedAny = true;
+                if (publisher.isCancelled())
+                {
+                    allCopied = false;
+                    break;
+                }
             }
-            closedir(directory);
+            if (closedir(directory) != 0)
+            {
+                MessageBox::error(owner, BOX_OK, _("Error"), _("Can't close extraction staging folder %s: %s"),
+                                  stage.text(), strerror(errno));
+                allCopied = false;
+            }
+            success = copiedAny && allCopied && !publisher.hasSkipped() && !publisher.isCancelled();
         }
+        else
+            MessageBox::error(owner, BOX_OK, _("Error"), _("Can't read extraction staging folder %s: %s"),
+                              stage.text(), strerror(errno));
     }
-    removeStageTree(stage);
-    return success;
+    return finishExtractionStage(owner, stage, success);
 }
 }
 
@@ -242,7 +370,6 @@ static FXbool extractExternalArchive(FXWindow* owner, const FXString& archive, c
 
 
 // Global Variables
-extern FXMainWindow* mainWindow;
 extern FXString homedir;
 extern FXString xdgdatahome;
 
@@ -327,6 +454,10 @@ FXDEFMAP(FilePanel) FilePanelMap[] =
     FXMAPFUNC(SEL_CLIPBOARD_GAINED, 0, FilePanel::onClipboardGained),
     FXMAPFUNC(SEL_CLIPBOARD_REQUEST, 0, FilePanel::onClipboardRequest),
     FXMAPFUNC(SEL_TIMEOUT, FilePanel::ID_STOP_LIST_REFRESH_TIMER, FilePanel::onCmdStopListRefreshTimer),
+#if defined(linux)
+    FXMAPFUNC(SEL_TIMEOUT, FilePanel::ID_ARCHIVE_SAVE_TIMER, FilePanel::onArchiveSaveTimeout),
+    FXMAPFUNC(SEL_TIMEOUT, FilePanel::ID_PACKAGE_LOOKUP_TIMER, FilePanel::onPackageLookupTimeout),
+#endif
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_DIRECTORY_UP, FilePanel::onCmdDirectoryUp),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_FILTER, FilePanel::onCmdItemFilter),
     FXMAPFUNC(SEL_COMMAND, FilePanel::ID_FILTER_CURRENT, FilePanel::onCmdItemFilter),
@@ -674,8 +805,7 @@ static pid_t archiveMountProcess(const FXString& mountpoint, FXString& archive)
 
 // After archivemount saved changes, make sure the new archive is intact. Otherwise put
 // the original back (archivemount keeps it as ARCHIVE.orig) and keep the rejected copy.
-static void archiveVerifySave(FXWindow* owner, const FXString& archive, const struct stat& before,
-                              const FXString& signature)
+void FilePanel::archiveVerifySave(const FXString& archive, const struct stat& before, const FXString& signature)
 {
     struct stat after;
     if (stat(archive.text(), &after) == 0 && after.st_ino == before.st_ino && after.st_size == before.st_size &&
@@ -705,25 +835,89 @@ static void archiveVerifySave(FXWindow* owner, const FXString& archive, const st
     else
     {
         FXString tar = archiveFindProgram("tar");
-        FXString output;
-        if (!tar.empty() && !xf_hostcommandoutput(xf_quote(tar) + " -tf " + xf_quote(archive) + " >/dev/null", output))
+        if (!tar.empty() && hasbackup)
         {
-            // Only trust the failure if the original could be listed (a decompressor may be missing)
-            FXString origoutput;
-            if (hasbackup && xf_hostcommandoutput(xf_quote(tar) + " -tf " + xf_quote(backup) + " >/dev/null", origoutput))
+            int fds[2];
+            if (pipe(fds) != 0)
             {
-                problem = output.empty() ? FXString(_("the saved archive can't be read")) : output;
+                MessageBox::error(this, BOX_OK, _("Error"), _("Can't verify archive %s: %s"),
+                                  archive.text(), strerror(errno));
+                return;
             }
+            int flags = fcntl(fds[0], F_GETFL);
+            if (flags < 0 || fcntl(fds[0], F_SETFL, flags | O_NONBLOCK) < 0 ||
+                fcntl(fds[0], F_SETFD, FD_CLOEXEC) < 0 || fcntl(fds[1], F_SETFD, FD_CLOEXEC) < 0)
+            {
+                int error = errno;
+                ::close(fds[0]);
+                ::close(fds[1]);
+                MessageBox::error(this, BOX_OK, _("Error"), _("Can't verify archive %s: %s"),
+                                  archive.text(), strerror(error));
+                return;
+            }
+            FXString check = xf_hostcommand(xf_quote(tar) + " -tf " + xf_quote(archive));
+            FXString original = xf_hostcommand(xf_quote(tar) + " -tf " + xf_quote(backup));
+            FXString command = "output=$(" + check + " 2>&1 >/dev/null); result=$?; "
+                               "if [ \"$result\" -eq 0 ]; then printf S; elif " + original +
+                               " >/dev/null 2>&1; then printf 'F%s' \"$output\"; else printf S; fi";
+            pid_t child = fork();
+            if (child < 0)
+            {
+                int error = errno;
+                ::close(fds[0]);
+                ::close(fds[1]);
+                MessageBox::error(this, BOX_OK, _("Error"), _("Can't verify archive %s: %s"),
+                                  archive.text(), strerror(error));
+                return;
+            }
+            if (!child)
+            {
+                ::close(fds[0]);
+                if (setpgid(0, 0) != 0) _exit(127);
+                if (fds[1] == STDOUT_FILENO)
+                {
+                    if (fcntl(fds[1], F_SETFD, 0) < 0) _exit(127);
+                }
+                else
+                {
+                    if (dup2(fds[1], STDOUT_FILENO) < 0) _exit(127);
+                    ::close(fds[1]);
+                }
+                execl("/bin/sh", "sh", "-c", command.text(), (char*)NULL);
+                _exit(127);
+            }
+            if (setpgid(child, child) != 0 && errno != EACCES && errno != ESRCH)
+            {
+                int error = errno;
+                kill(child, SIGKILL);
+                ::close(fds[0]);
+                ::close(fds[1]);
+                MessageBox::error(this, BOX_OK, _("Error"), _("Can't verify archive %s: %s"),
+                                  archive.text(), strerror(error));
+                return;
+            }
+            ::close(fds[1]);
+            ArchiveVerification verification = { archive, before, after, child, fds[0], FXString::null };
+            archiveVerifications.push_back(verification);
         }
+        return;
     }
     if (problem.empty())
     {
         return;
     }
+    archiveVerifyProblem(archive, before, problem);
+}
 
+void FilePanel::archiveVerifyProblem(const FXString& archive, const struct stat& before, const FXString& problem)
+{
+    FXString backup = archive + ".orig";
+    struct stat orig;
+    FXbool hasbackup = lstat(backup.text(), &orig) == 0 && S_ISREG(orig.st_mode) && orig.st_ino == before.st_ino &&
+                       orig.st_dev == before.st_dev;
     if (!hasbackup)
     {
-        MessageBox::error(owner, BOX_OK, _("Error"),
+        MessageBox::error(this, BOX_OK, _("Error"),
                           _("Changes to archive %s may not have been saved correctly: %s.\n\n"
                             "No backup of the original archive was found."),
                           archive.text(), problem.text());
@@ -738,14 +932,15 @@ static void archiveVerifySave(FXWindow* owner, const FXString& archive, const st
     if ((xf_existfile(archive) && rename(archive.text(), rejected.text()) != 0) ||
         rename(backup.text(), archive.text()) != 0)
     {
-        MessageBox::error(owner, BOX_OK, _("Error"),
+        MessageBox::error(this, BOX_OK, _("Error"),
                           _("Changes to archive %s were not saved correctly: %s.\n\n"
                             "The original archive could not be restored automatically: %s\n"
                             "It is kept as %s."),
                           archive.text(), problem.text(), strerror(errno), backup.text());
         return;
     }
-    MessageBox::error(owner, BOX_OK, _("Error"),
+    refreshPanelsShowing(FXPath::directory(archive));
+    MessageBox::error(this, BOX_OK, _("Error"),
                       _("Changes to archive %s were not saved correctly: %s.\n\n"
                         "The original archive was restored. The changed copy was kept as %s."),
                       archive.text(), problem.text(), rejected.text());
@@ -1506,12 +1701,25 @@ void FilePanel::create()
 // Destructor
 FilePanel::~FilePanel()
 {
+#if defined(linux)
+    getApp()->removeTimeout(this, ID_ARCHIVE_SAVE_TIMER);
+    for (const ArchiveVerification& verification : archiveVerifications)
+    {
+        stopChildGroup(verification.process, "archive-verification-stop-failed");
+        ::close(verification.fd);
+    }
+    getApp()->removeTimeout(this, ID_PACKAGE_LOOKUP_TIMER);
+    for (const PackageLookup& lookup : packageLookups)
+    {
+        stopChildGroup(lookup.process, "package-lookup-stop-failed");
+        ::close(lookup.fd);
+    }
+#endif
     delete tabbuttons;
     delete list;
-    delete current;
-    delete next;
     delete statuslabel;
     delete filterlabel;
+    delete closefilter;
     delete statusbar;
     delete panelsep;
     delete pathlink;
@@ -1527,7 +1735,6 @@ FilePanel::~FilePanel()
     delete operationdialogrename;
     delete operationdialogmultiple;
     delete pathtext;
-    delete closefilter;
 }
 
 
@@ -8296,9 +8503,11 @@ long FilePanel::onCmdEditArchiveCopy(FXObject*, FXSelector, void*)
     browse.setSelectMode(SELECT_FILE_ANY);
     if (!browse.execute()) return 1;
 
+    const FXString chosen = browse.getFilename();
     FXString target;
-    if (!ArchiveDirectory::extract(dialogOwner(), {source}, browse.getFilename(), &target)) return 1;
-    refreshPanelsShowing(FXPath::directory(target));
+    FXbool saved = ArchiveDirectory::extract(dialogOwner(), {source}, chosen, &target);
+    refreshPanelsShowing(FXPath::directory(chosen));
+    if (!saved) return 1;
 
     vector_FXString paths;
     paths.push_back(target);
@@ -8319,8 +8528,7 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
     if (requiresMountedShare()) return 1;
     if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
-    FXString name, ext1, ext2, cmd, dir, archive;
-    File* f;
+    FXString dir, archive;
 
     // File selection dialog
     FileDialog browse(dialogOwner(), _("Select a Destination Folder"));
@@ -8336,81 +8544,7 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
     l->getNumSelectedItems(&item);
     if (l->getItem(item))
     {
-        // Archive name and extensions
-        name = l->getItemFilename(item);
-
-        ext1 = name.rafter('.', 1).lower();
-        ext2 = name.rafter('.', 2).lower();
         archive = l->getItemPathname(item);
-        name = xf_quote(archive);
-
-        // Handle different archive formats
-        if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") || (ext2 == "tar.z"))
-        {
-            cmd = "tar -axvf ";
-        }
-        else if ((ext1 == "tgz") || (ext1 == "tbz2") || (ext1 == "tbz") || (ext1 == "txz") || (ext1 == "taz") ||
-                 (ext1 == "tzst"))
-        {
-            cmd = "tar -axvf ";
-        }
-        else if (ext1 == "tar")
-        {
-            cmd = "tar -xvf ";
-        }
-        else if (ext1 == "gz")
-        {
-            cmd = "gunzip -v ";
-        }
-        else if (ext1 == "bz2")
-        {
-            cmd = "bunzip2 -v ";
-        }
-        else if (ext1 == "zst")
-        {
-            cmd = "zstd -df ";
-        }
-        else if (ext1 == "xz")
-        {
-            cmd = "unxz -v ";
-        }
-        else if (ext1 == "z")
-        {
-            cmd = "uncompress -v ";
-        }
-        else if (ext1 == "zip")
-        {
-            cmd = "unzip -o ";
-        }
-        else if (ext1 == "7z")
-        {
-            cmd = "7z x -y ";
-        }
-        else if (ext1 == "rar")
-        {
-            cmd = "unrar x -o+ ";
-        }
-        else if (ext1 == "lzh")
-        {
-            cmd = "lha -xf ";
-        }
-        else if (ext1 == "ace")
-        {
-            cmd = "unace x ";
-        }
-        else if (ext1 == "arj")
-        {
-            cmd = "arj x -y ";
-        }
-        else
-        {
-            cmd = "tar -axvf ";
-        }
-
-        // Final extract command
-        cmd += name + " ";
-
-
         // Extract archive
         if (browse.execute())
         {
@@ -8470,8 +8604,7 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
     if (requiresMountedShare()) return 1;
     if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
-    FXString name, pathname, ext1, ext2, cmd, dirname, dirpath, cdir;
-    File* f;
+    FXString name, ext1, ext2, dirname, dirpath, cdir;
 
     int item;
     l->getNumSelectedItems(&item);
@@ -8515,76 +8648,7 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
             return 0;
         }
 
-        // Archive pathname
         FXString archive = l->getItemPathname(item);
-        pathname = xf_quote(archive);
-
-        // Handle different archive formats
-        if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") || (ext2 == "tar.z"))
-        {
-            cmd = "tar -axvf ";
-        }
-        else if ((ext1 == "tgz") || (ext1 == "tbz2") || (ext1 == "tbz") || (ext1 == "txz") || (ext1 == "taz") ||
-                 (ext1 == "tzst"))
-        {
-            cmd = "tar -axvf ";
-        }
-        else if (ext1 == "tar")
-        {
-            cmd = "tar -xvf ";
-        }
-        else if (ext1 == "gz")
-        {
-            cmd = "gunzip -v ";
-        }
-        else if (ext1 == "bz2")
-        {
-            cmd = "bunzip2 -v ";
-        }
-        else if (ext1 == "zst")
-        {
-            cmd = "zstd -df ";
-        }
-        else if (ext1 == "xz")
-        {
-            cmd = "unxz -v ";
-        }
-        else if (ext1 == "z")
-        {
-            cmd = "uncompress -v ";
-        }
-        else if (ext1 == "zip")
-        {
-            cmd = "unzip -o ";
-        }
-        else if (ext1 == "7z")
-        {
-            cmd = "7z x -y ";
-        }
-        else if (ext1 == "rar")
-        {
-            cmd = "unrar x -o+ ";
-        }
-        else if (ext1 == "lzh")
-        {
-            cmd = "lha -xf ";
-        }
-        else if (ext1 == "ace")
-        {
-            cmd = "unace x ";
-        }
-        else if (ext1 == "arj")
-        {
-            cmd = "arj x -y ";
-        }
-        else
-        {
-            cmd = "tar -axvf ";
-        }
-
-        // Final extract command
-        cmd += pathname + " ";
-
         extractExternalArchive(dialogOwner(), archive, dirpath);
         refreshPanelsShowing(dirpath);
     }
@@ -8602,8 +8666,7 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
     if (requiresMountedShare()) return 1;
     if (rejectInArchive()) return 1;
     FileList* l = current->targetList();
-    FXString name, ext1, ext2, cmd, cdir;
-    File* f;
+    FXString cdir;
 
     int item;
     l->getNumSelectedItems(&item);
@@ -8612,80 +8675,7 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
         cdir = (l->getListType() & FILELIST_SEARCH) ? FXPath::directory(l->getItemPathname(item)) : l->getDirectory();
         if (xf_iswritable(cdir))
         {
-            // Archive name and extensions
-            name = l->getItemFilename(item);
-            ext1 = name.rafter('.', 1).lower();
-            ext2 = name.rafter('.', 2).lower();
             FXString archive = l->getItemPathname(item);
-            name = xf_quote(archive);
-
-            // Handle different archive formats
-            if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") ||
-                (ext2 == "tar.z"))
-            {
-                cmd = "tar -axvf ";
-            }
-            else if ((ext1 == "tgz") || (ext1 == "tbz2") || (ext1 == "tbz") || (ext1 == "txz") || (ext1 == "taz") ||
-                     (ext1 == "tzst"))
-            {
-                cmd = "tar -axvf ";
-            }
-            else if (ext1 == "tar")
-            {
-                cmd = "tar -xvf ";
-            }
-            else if (ext1 == "gz")
-            {
-                cmd = "gunzip -v ";
-            }
-            else if (ext1 == "bz2")
-            {
-                cmd = "bunzip2 -v ";
-            }
-            else if (ext1 == "zst")
-            {
-                cmd = "zstd -df ";
-            }
-            else if (ext1 == "xz")
-            {
-                cmd = "unxz -v ";
-            }
-            else if (ext1 == "z")
-            {
-                cmd = "uncompress -v ";
-            }
-            else if (ext1 == "zip")
-            {
-                cmd = "unzip -o ";
-            }
-            else if (ext1 == "7z")
-            {
-                cmd = "7z x -y ";
-            }
-            else if (ext1 == "rar")
-            {
-                cmd = "unrar x -o+ ";
-            }
-            else if (ext1 == "lzh")
-            {
-                cmd = "lha -xf ";
-            }
-            else if (ext1 == "ace")
-            {
-                cmd = "unace x ";
-            }
-            else if (ext1 == "arj")
-            {
-                cmd = "arj x -y ";
-            }
-            else
-            {
-                cmd = "tar -axvf ";
-            }
-
-            // Final extract command
-            cmd += name + " ";
-
             extractExternalArchive(dialogOwner(), archive, cdir);
             refreshPanelsShowing(cdir);
         }
@@ -8703,6 +8693,168 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
 
 
 #if defined(linux)
+class ArchiveSaveWarning : public MessageBox
+{
+    FilePanel* watcher;
+public:
+    ArchiveSaveWarning(FilePanel* owner, const FXString& archive) :
+        MessageBox(owner, _("Warning"),
+                   FXStringFormat(_("Archive %s is still being saved. Don't move or delete it until saving has finished."),
+                                  archive.text()), bigwarningicon, BOX_OK), watcher(owner)
+    {
+    }
+
+    void dismiss()
+    {
+        watcher->forgetArchiveSaveWarning(this);
+        delete this;
+    }
+
+    long handle(FXObject* sender, FXSelector selector, void* data) override
+    {
+        if (FXSELTYPE(selector) == SEL_CLOSE ||
+            (FXSELTYPE(selector) == SEL_COMMAND &&
+             (FXSELID(selector) == ID_CLICKED_OK || FXSELID(selector) == ID_CANCEL)))
+        {
+            dismiss();
+            return 1;
+        }
+        return MessageBox::handle(sender, selector, data);
+    }
+};
+
+void FilePanel::watchArchiveSave(pid_t process, const FXString& archive, const struct stat& before,
+                                 const FXString& signature, FXbool verify, FXuint warningMs)
+{
+    ArchiveSave save = { process, archive, before, signature,
+                         FXThread::time() + (FXTime)warningMs * 1000000LL, verify, false, NULL };
+    archiveSaves.push_back(save);
+    if (archiveSaves.size() == 1) getApp()->addTimeout(this, ID_ARCHIVE_SAVE_TIMER, 100);
+}
+
+void FilePanel::forgetArchiveSaveWarning(ArchiveSaveWarning* warning)
+{
+    for (ArchiveSave& save : archiveSaves)
+        if (save.warning == warning) save.warning = NULL;
+}
+
+long FilePanel::onArchiveSaveTimeout(FXObject*, FXSelector, void*)
+{
+    for (size_t i = 0; i < archiveSaves.size(); ++i)
+    {
+        if (!archiveSaves[i].process) continue;
+        errno = 0;
+        int result = kill(archiveSaves[i].process, 0);
+        int error = errno;
+        if (result != 0 && error == ESRCH)
+            archiveSaves[i].process = 0;
+        else if (result != 0 && error != EPERM)
+            appLog(APP_LOG_ERRORS, "archive-save-process-check-failed", strerror(error));
+    }
+    for (size_t i = 0; i < archiveSaves.size(); ++i)
+    {
+        ArchiveSave save = archiveSaves[i];
+        if (!save.process)
+        {
+            FXbool stillSaving = false;
+            for (const ArchiveSave& other : archiveSaves)
+            {
+                if (other.archive != save.archive) continue;
+                if (other.process) stillSaving = true;
+                if (!save.verify && other.verify) save = other;
+            }
+            if (stillSaving) continue;
+            for (ArchiveSave& other : archiveSaves)
+                if (other.archive == save.archive && other.warning) other.warning->dismiss();
+            archiveSaves.erase(std::remove_if(archiveSaves.begin(), archiveSaves.end(),
+                                             [&](const ArchiveSave& other) { return other.archive == save.archive; }),
+                               archiveSaves.end());
+            refreshPanelsShowing(FXPath::directory(save.archive));
+            if (save.verify) archiveVerifySave(save.archive, save.before, save.signature);
+            if (!archiveSaves.empty() || !archiveVerifications.empty())
+                getApp()->addTimeout(this, ID_ARCHIVE_SAVE_TIMER, 100);
+            return 1;
+        }
+    }
+    for (size_t i = 0; i < archiveSaves.size(); ++i)
+    {
+        ArchiveSave save = archiveSaves[i];
+        if (!save.process) continue;
+        if (!save.warned && FXThread::time() >= save.deadline)
+        {
+            archiveSaves[i].warned = true;
+            ArchiveSaveWarning* warning = new ArchiveSaveWarning(this, save.archive);
+            archiveSaves[i].warning = warning;
+            warning->create();
+            warning->show(PLACEMENT_OWNER);
+            if (!archiveSaves.empty() || !archiveVerifications.empty())
+                getApp()->addTimeout(this, ID_ARCHIVE_SAVE_TIMER, 100);
+            return 1;
+        }
+    }
+    for (size_t i = 0; i < archiveVerifications.size(); ++i)
+    {
+        ArchiveVerification& verification = archiveVerifications[i];
+        char buffer[4096];
+        ssize_t count = -1;
+        int error = 0;
+        for (int n = 0; n < 8; ++n)
+        {
+            count = ::read(verification.fd, buffer, sizeof(buffer));
+            if (count > 0)
+            {
+                if (verification.output.length() < 16384)
+                    verification.output.append(buffer, FXMIN((FXint)count, 16384 - verification.output.length()));
+            }
+            else if (count < 0 && errno == EINTR) continue;
+            else
+            {
+                if (count < 0 && errno != EAGAIN && errno != EWOULDBLOCK) error = errno;
+                break;
+            }
+        }
+        if (count != 0 && !error) continue;
+        FXbool stillSaving = false;
+        for (const ArchiveSave& save : archiveSaves)
+            if (save.archive == verification.archive) stillSaving = true;
+        if (stillSaving && !error) continue;
+        ArchiveVerification completed = verification;
+        ::close(completed.fd);
+        archiveVerifications.erase(archiveVerifications.begin() + i);
+        struct stat current;
+        if (error || completed.output.empty() ||
+            (completed.output[0] != 'S' && completed.output[0] != 'F'))
+        {
+            MessageBox::error(this, BOX_OK, _("Error"), _("Can't verify archive %s: %s"),
+                              completed.archive.text(), error ? strerror(error) : _("verification did not complete"));
+        }
+        else if (stat(completed.archive.text(), &current) != 0 ||
+                 current.st_dev != completed.checked.st_dev || current.st_ino != completed.checked.st_ino ||
+                 current.st_size != completed.checked.st_size ||
+                 current.st_mtim.tv_sec != completed.checked.st_mtim.tv_sec ||
+                 current.st_mtim.tv_nsec != completed.checked.st_mtim.tv_nsec ||
+                 current.st_ctim.tv_sec != completed.checked.st_ctim.tv_sec ||
+                 current.st_ctim.tv_nsec != completed.checked.st_ctim.tv_nsec)
+        {
+            MessageBox::error(this, BOX_OK, _("Error"),
+                              _("Archive %s changed while it was being verified. No automatic recovery was attempted."),
+                              completed.archive.text());
+        }
+        else if (completed.output[0] == 'F')
+        {
+            FXString problem = completed.output.mid(1, completed.output.length() - 1).trim();
+            archiveVerifyProblem(completed.archive, completed.before,
+                                 problem.empty() ? FXString(_("the saved archive can't be read")) : problem);
+        }
+        if (!archiveSaves.empty() || !archiveVerifications.empty())
+            getApp()->addTimeout(this, ID_ARCHIVE_SAVE_TIMER, 100);
+        return 1;
+    }
+    if (!archiveSaves.empty() || !archiveVerifications.empty())
+        getApp()->addTimeout(this, ID_ARCHIVE_SAVE_TIMER, 100);
+    return 1;
+}
+
 // Install/Upgrade package
 long FilePanel::onCmdPkgInstall(FXObject*, FXSelector, void*)
 {
@@ -8751,52 +8903,109 @@ long FilePanel::onCmdPkgInstall(FXObject*, FXSelector, void*)
 }
 
 
-// Uninstall package based on its name (package version is ignored)
-long FilePanel::onCmdPkgUninstall(FXObject*, FXSelector, void*)
+FXbool FilePanel::lookupPackageIdentity(const FXString& path, FXuint format, FXuint timeoutMs)
 {
-    if (requiresMountedShare()) return 1;
-    if (rejectInArchive()) return 1;
-    FXString name, dir, cdir;
-    File* f;
-
-    cdir = current->list->getDirectory();
-
-    int itm;
-    current->list->getNumSelectedItems(&itm);
-    if (current->list->getItem(itm))
+    pid_t process;
+    int fd;
+    if (!startPackageLookup(path, format, process, fd))
     {
-        name = current->list->getItemText(itm).text();
-        name = name.section('\t', 0);
-        FXString path = current->list->getItemPathname(itm);
-        FXuint format = getApp()->reg().readUnsignedEntry("SETTINGS", "package_format", DEB_PKG);
-        FXString identity = resolvedPackageIdentity(path, format);
-        if (identity.empty())
+        MessageBox::error(this, BOX_OK, _("Error"), _("Can't read package identity from %s: %s"),
+                          path.text(), strerror(errno));
+        return false;
+    }
+    PackageLookup lookup = { path, format, process, fd, FXThread::time() + (FXTime)timeoutMs * 1000000LL,
+                             FXString::null };
+    packageLookups.push_back(lookup);
+    if (packageLookups.size() == 1) getApp()->addTimeout(this, ID_PACKAGE_LOOKUP_TIMER, 100);
+    return true;
+}
+
+
+long FilePanel::onPackageLookupTimeout(FXObject*, FXSelector, void*)
+{
+    for (size_t i = 0; i < packageLookups.size(); ++i)
+    {
+        PackageLookup& lookup = packageLookups[i];
+        char buffer[258];
+        ssize_t count;
+        int error = 0;
+        do
         {
-            MessageBox::error(this, BOX_OK, _("Error"),
-                              _("The package identity could not be read from %s"), path.text());
+            count = read(lookup.fd, buffer, sizeof(buffer));
+            if (count > 0) lookup.output.append(buffer, count);
+            else if (count < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) error = errno;
+        } while (count > 0);
+        FXbool timedOut = count != 0 && FXThread::time() >= lookup.deadline;
+        if (count < 0 && !error && !timedOut) continue;
+
+        PackageLookup completed = lookup;
+        packageLookups.erase(packageLookups.begin() + i);
+        if (timedOut || error) stopChildGroup(completed.process, "package-lookup-stop-failed");
+        ::close(completed.fd);
+        if (!packageLookups.empty()) getApp()->addTimeout(this, ID_PACKAGE_LOOKUP_TIMER, 100);
+
+        FXString identity = completed.output.empty() ? FXString::null :
+                            completed.output.mid(1, completed.output.length() - 1).trim();
+        FXbool valid = !timedOut && !error && completed.output.length() <= 257 &&
+                       !completed.output.empty() && completed.output[0] == 'S' &&
+                       !identity.empty() && identity[0] != '-';
+        for (FXint j = 0; valid && j < identity.length(); ++j)
+        {
+            char c = identity[j];
+            valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                    (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '+';
+        }
+        if (!valid)
+        {
+            if (timedOut)
+                MessageBox::error(this, BOX_OK, _("Error"), _("Reading the package identity timed out: %s"),
+                                  completed.path.text());
+            else if (error)
+                MessageBox::error(this, BOX_OK, _("Error"), _("Can't read package identity from %s: %s"),
+                                  completed.path.text(), strerror(error));
+            else
+                MessageBox::error(this, BOX_OK, _("Error"),
+                                  _("The package identity could not be read from %s"), completed.path.text());
             return 1;
         }
         if (MessageBox::question(this, BOX_OK_CANCEL, _("Confirm Package Removal"),
                                  _("Uninstall package %s?"), identity.text()) != BOX_CLICKED_OK)
             return 1;
-
-        // Wait cursor
         getApp()->beginWaitCursor();
-
-        // File object
-        f = new File(this, _("Package Uninstall"), PKG_UNINSTALL);
+        File* f = new File(this, _("Package Uninstall"), PKG_UNINSTALL);
         f->create();
-
-        // Uninstall package
-        f->pkgUninstall(identity, format);
-
+        f->pkgUninstall(identity, completed.format);
         getApp()->endWaitCursor();
         delete f;
+        onCmdRefresh(0, 0, 0);
+        return 1;
     }
+    if (!packageLookups.empty()) getApp()->addTimeout(this, ID_PACKAGE_LOOKUP_TIMER, 100);
+    return 1;
+}
 
-    // Force panel refresh
-    onCmdRefresh(0, 0, 0);
 
+// Uninstall package based on its name (package version is ignored)
+long FilePanel::onCmdPkgUninstall(FXObject*, FXSelector, void*)
+{
+    if (requiresMountedShare()) return 1;
+    if (rejectInArchive()) return 1;
+    int itm;
+    current->list->getNumSelectedItems(&itm);
+    if (current->list->getItem(itm))
+    {
+        FXString path = current->list->getItemPathname(itm);
+        FXString extension = FXPath::extension(path).lower();
+        FXuint format;
+        if (extension == "rpm") format = RPM_PKG;
+        else if (extension == "deb") format = DEB_PKG;
+        else
+        {
+            MessageBox::error(this, BOX_OK, _("Error"), _("Unsupported package format: %s"), extension.text());
+            return 1;
+        }
+        lookupPackageIdentity(path, format);
+    }
     return 1;
 }
 
@@ -9297,6 +9506,40 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
         return 0;
     }
 
+    FXString program = archiveFindProgram("fusermount");
+    if (program.empty())
+    {
+        program = archiveFindProgram("fusermount3");
+    }
+    if (program.empty())
+    {
+        MessageBox::error(this, BOX_OK, _("Error"), _("The fusermount program is not installed"));
+        return 0;
+    }
+    FXString cmd = archiveHostEnv() + xf_quote(program) + " -u " + xf_quote(mountpoint) + " 2>&1";
+
+    // archivemount saves changes after the folder is unmounted; remember the archive to check it afterwards
+    FXString mountedArchive;
+    pid_t mountpid = archiveMountProcess(mountpoint, mountedArchive);
+    struct stat before = {};
+    FXbool verify = mountpid > 0 && stat(mountedArchive.text(), &before) == 0;
+    FXString signature = verify ? archiveSignature(mountedArchive) : FXString::null;
+
+    char cwd[PATH_MAX], resolvedMount[PATH_MAX];
+    if (!getcwd(cwd, sizeof(cwd)) || !realpath(mountpoint.text(), resolvedMount))
+    {
+        MessageBox::error(this, BOX_OK, _("Error"), _("Can't determine the current folder: %s"), strerror(errno));
+        return 0;
+    }
+    FXString cwdPath(cwd), mountPath(resolvedMount);
+    if (cwdPath == mountPath || cwdPath.left(mountPath.length() + 1) == mountPath + "/")
+    {
+        MessageBox::error(this, BOX_OK, _("Error"),
+                          _("Can't close archive mount %s while the current working folder is inside it."),
+                          mountpoint.text());
+        return 0;
+    }
+
     // Move every view out of the folder, otherwise it is busy and can't be unmounted
     FXString parent = FXPath::directory(mountpoint);
     FXString prefix = mountpoint + "/";
@@ -9320,32 +9563,6 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
         dirpanel->setDirectory(parent, true);
     }
 
-    FXString program = archiveFindProgram("fusermount");
-    if (program.empty())
-    {
-        program = archiveFindProgram("fusermount3");
-    }
-    if (program.empty())
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("The fusermount program is not installed"));
-        return 0;
-    }
-    FXString cmd = archiveHostEnv() + xf_quote(program) + " -u " + xf_quote(mountpoint) + " 2>&1";
-
-    // archivemount saves changes after the folder is unmounted; remember the archive to check it afterwards
-    FXString mountedArchive;
-    pid_t mountpid = archiveMountProcess(mountpoint, mountedArchive);
-    struct stat before;
-    FXbool verify = mountpid > 0 && stat(mountedArchive.text(), &before) == 0;
-    FXString signature = verify ? archiveSignature(mountedArchive) : FXString::null;
-
-    int ret = chdir(ROOTDIR);
-    if (ret < 0)
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s"), ROOTDIR);
-        return 0;
-    }
-
     getApp()->beginWaitCursor();
     File* f = new File(this, _("Close archive mount..."), UNMOUNT);
     f->create();
@@ -9355,38 +9572,11 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
     f->mount(mountpoint, _("Closing archive mount, please wait:"), cmd, &output, &status);
     delete f;
 
-    // Poll until archivemount has finished writing the archive. Keep FOX event handling
-    // responsive and stop at a bounded deadline instead of sleeping in the GUI thread.
-    FXbool saving = false;
-    if (status == 0 && mountpid > 0)
-    {
-        int waitStatus = 0;
-        pid_t waited = 0;
-        for (int i = 0; i < 600 && waited == 0; i++)
-        {
-            waited = waitpid(mountpid, &waitStatus, WNOHANG);
-            if (waited < 0 && errno != EINTR) break;
-            if (waited == 0)
-            {
-                getApp()->runOneEvent(true);
-                usleep(100000);
-            }
-        }
-        saving = waited == 0 && kill(mountpid, 0) == 0;
-    }
-
-    ret = chdir(startlocation.text());
     getApp()->endWaitCursor();
 
-    if (saving)
+    if (status == 0 && mountpid > 0)
     {
-        MessageBox::warning(this, BOX_OK, _("Warning"),
-                            _("Archive %s is still being saved. Don't move or delete it until saving has finished."),
-                            mountedArchive.text());
-    }
-    else if (status == 0 && verify)
-    {
-        archiveVerifySave(this, mountedArchive, before, signature);
+        explorer->getLeftPanel()->watchArchiveSave(mountpid, mountedArchive, before, signature, verify);
     }
 
     if (status != 0)
@@ -9402,6 +9592,7 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
 
     current->list->boostRefresh(5);
     onCmdRefresh(0, 0, 0);
+    refreshPanelsShowing(parent);
     return 1;
 }
 

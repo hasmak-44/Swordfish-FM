@@ -97,6 +97,13 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**WP-04 complete (16 December 2026).** Final local debug and release suites
+passed 18/18; the user accepted the baseline-test exception recorded in
+[the fix log](audit/FIX-LOG.md#wp-04-completion-16-december-2026).
+Independent code and visual reviews passed. Preserve generated catalogs and
+untracked policy files. WP-03 is next only after the user checks in; the
+newly logged transfer-engine race belongs to WP-05.
+
 **WP-04 in progress (15 December 2026).** `86749ba0` is the reviewed
 [archive worker and index checkpoint](audit/FIX-LOG.md#archive-workers-and-indexes)
 (18/18 on both CI builds). `10d59468` is the

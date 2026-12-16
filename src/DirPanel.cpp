@@ -3486,6 +3486,20 @@ long DirPanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
         ext1 = archdialog->getText().rafter('.', 1).lower();
         ext2 = archdialog->getText().rafter('.', 2).lower();
 
+        if ((ext1 == "gz" || ext1 == "bz2" || ext1 == "zst" || ext1 == "xz" || ext1 == "z") &&
+            ext2 != "tar." + ext1)
+        {
+            MessageBox::warning(this, BOX_OK, _("Warning"),
+                                _("A single-file compression format cannot archive a folder. Choose a tar archive instead."));
+            if (chdir(startlocation.text()) < 0)
+            {
+                MessageBox::error(this, BOX_OK, _("Error"), _("Can't enter folder %s: %s"),
+                                  startlocation.text(), strerror(errno));
+                return 0;
+            }
+            return 1;
+        }
+
         // Handle different archive formats
         if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") || (ext2 == "tar.z"))
         {
@@ -3499,26 +3513,6 @@ long DirPanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
         else if (ext1 == "tar")
         {
             cmd = "tar -cvf " + archive + " ";
-        }
-        else if (ext1 == "gz")
-        {
-            cmd = "gzip -v ";
-        }
-        else if (ext1 == "bz2")
-        {
-            cmd = "bzip2 -v ";
-        }
-        else if (ext1 == "zst")
-        {
-            cmd = "zstd ";
-        }
-        else if (ext1 == "xz")
-        {
-            cmd = "xz -v ";
-        }
-        else if (ext1 == "z")
-        {
-            cmd = "compress -v ";
         }
         else if (ext1 == "zip")
         {

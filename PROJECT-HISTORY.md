@@ -7156,6 +7156,42 @@ window layouts. All passed.
   continuation steps are recorded in the repository; GitHub workflow
   logs remain subject to GitHub retention.
 
+### 3.222. WP-04 completion (16 December 2026)
+
+- Final debug and release suites each passed 18/18, exit 0, scale 1. The
+  attended root-window and optional Debian-install fixtures were unavailable.
+  Independent code and visual reviews passed. The user accepted pushing
+  without baseline test runs for package identity and legacy close; see the
+  [fix log](docs/audit/FIX-LOG.md#wp-04-completion-16-december-2026).
+- Package lookup and archive-save verification run asynchronously to keep
+  the GUI responsive. A transfer-engine race was logged for WP-05.
+  Preserve the modified generated catalogs and untracked policy files.
+  No tag, release or package was published. WP-03 awaits user check-in.
+
+### 3.221. WP-04 continuation (16 December 2026)
+
+- The user prioritized a fast, responsive interface for the rare legacy
+  archive-mount case; warnings must not block it. A modeless warning and
+  its automatic dismissal passed focused debug checks. The user accepted
+  that other operations are not blocked while the archive is being saved.
+- Review found that the subsequent integrity check could itself stall the
+  GUI. Asynchronous verification and its slow-tool regression are local
+  work in progress, not yet accepted. Failed screenshot captures remain
+  invalid. Full debug and release suites and independent review remain.
+- WP-04 remains open. `66ae7404` is the latest committed checkpoint;
+  subsequent source and test changes are local and have not been pushed.
+  Preserve the pre-existing generated catalogs and untracked policy files.
+- The earlier clean debug suite passed 18/18, but it predates the latest
+  staging and polling changes. The latest focused debug runner passed;
+  the old polling interval failed the new queued-chore control. Release and
+  final full-suite validation remain outstanding.
+- Independent review identified remaining legacy archive-close and
+  verification gaps. The attempted screenshot evidence was invalid and
+  did not pass review. See the [fix log](docs/audit/FIX-LOG.md#wp-04-continuation-not-yet-closed-16-december-2026)
+  before continuing; do not close, commit or push this work as passed yet.
+- Temporary builds and logs under `/tmp` may disappear with the Codespace.
+  No tag, release or package was published.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

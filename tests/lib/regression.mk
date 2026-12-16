@@ -48,7 +48,8 @@ else
     test_targets += swordfish-network$(EXEEXT)
     test_ldflags = -Wl,--wrap=syscall -Wl,--wrap=rename -Wl,--wrap=link -Wl,--wrap=open
   else ifeq ($(TEST),search-window)
-    test_ldflags = -Wl,--wrap=_ZN2FX5FXApp15beginWaitCursorEv -Wl,--wrap=_ZN2FX5FXApp13endWaitCursorEv
+    test_ldflags = -Wl,--wrap=_ZN2FX5FXApp15beginWaitCursorEv -Wl,--wrap=_ZN2FX5FXApp13endWaitCursorEv \
+                   -Wl,--wrap=readdir -Wl,--wrap=closedir -Wl,--wrap=setmntent
   endif
 endif
 

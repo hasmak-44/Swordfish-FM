@@ -579,7 +579,7 @@ static void checkPublicationFallback(FXWindow* owner, Answerer& answerer, const 
         assert(!ArchiveDirectory::extract(owner, {(path + "/" + name).c_str()}, dest.c_str()));
         answerer.seen.substitute("\n", "");
         assert(!exists(dest + "/" + name) && !leftovers(dest) && answerer.seen.contains(name));
-        if (!strcmp(name, "folder")) assert(answerer.seen.contains("create the folder first and merge"));
+        if (!strcmp(name, "folder")) assert(answerer.seen.contains("Choose another destination"));
         else assert(answerer.seen.contains(strerror(EOPNOTSUPP)));
         answerer.seen.clear();
     }

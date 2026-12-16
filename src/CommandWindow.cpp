@@ -130,6 +130,33 @@ CommandWindow::CommandWindow(FXApp* a, const FXString& name, FXString strcmd, in
     closed = false;
 }
 
+CommandWindow::CommandWindow(FXApp* a, const FXString& name, const std::vector<FXString>& args, int nblines, int nbcols,
+                             FXbool quiet) :
+    DialogBox(a, name, DECOR_TITLE | DECOR_MINIMIZE | DECOR_MAXIMIZE | DECOR_CLOSE | DECOR_BORDER | DECOR_STRETCHABLE,
+              0, 0, 0, 0, 6, 6, 6, 6, 4, 4)
+{
+    quietSuccess = quiet;
+    arguments = args;
+
+    FXHorizontalFrame* buttonbox = new DialogButtonBox(this, LAYOUT_SIDE_BOTTOM | LAYOUT_FILL_X | PACK_UNIFORM_WIDTH);
+    new FXButton(buttonbox, _("Cl&ose"), NULL, this, ID_CLOSE, BUTTON_DEFAULT | LAYOUT_RIGHT | FRAME_GROOVE,
+                 0, 0, 0, 0, 20, 20, 5, 5);
+    FXButton* cancelbutton = new FXButton(buttonbox, _("&Cancel"), NULL, this, ID_KILLPROCESS,
+                                          BUTTON_INITIAL | BUTTON_DEFAULT | LAYOUT_RIGHT | FRAME_GROOVE,
+                                          0, 0, 0, 0, 20, 20, 5, 5);
+    FXHorizontalFrame* textbox = new FXHorizontalFrame(this,
+                                                       LAYOUT_SIDE_TOP | LAYOUT_FILL_X | LAYOUT_FILL_Y | FRAME_NONE,
+                                                       0, 0, 0, 0, 0, 0, 0, 0);
+    text = new FXText(textbox, NULL, 0, TEXT_READONLY | TEXT_WORDWRAP | LAYOUT_FILL_X | LAYOUT_FILL_Y);
+    text->setVisibleRows(nblines);
+    text->setVisibleColumns(nbcols);
+    appendText(_("Please wait...\n\n"));
+    cancelbutton->setFocus();
+    pid = -1;
+    killed = false;
+    closed = false;
+}
+
 
 // Make window
 void CommandWindow::create()
@@ -149,13 +176,52 @@ void CommandWindow::create()
     if (!quietSuccess) show(PLACEMENT_OWNER);
 
     // Execute command
-    if (execCmd(command.text()) < 0)
+    if ((arguments.empty() ? execCmd(command.text()) : execArgs(arguments)) < 0)
     {
         FXString error;
         error.format(_("\nUnable to start command: %s\n"), strerror(errno));
         appendText(error.text());
         show(PLACEMENT_OWNER);
     }
+}
+
+int CommandWindow::execArgs(const std::vector<FXString>& args)
+{
+    if (args.empty()) { errno = EINVAL; return -1; }
+    if (pipe(pipes) == -1) return -1;
+    pid = fork();
+    if (pid == -1)
+    {
+        int error = errno;
+        ::close(pipes[0]);
+        ::close(pipes[1]);
+        errno = error;
+        return -1;
+    }
+    if (pid == 0)
+    {
+        if (dup2(pipes[0], STDIN_FILENO) < 0 || dup2(pipes[1], STDOUT_FILENO) < 0 ||
+            dup2(pipes[1], STDERR_FILENO) < 0)
+        {
+            dprintf(STDERR_FILENO, _("Can't duplicate pipes: %s\n"), strerror(errno));
+            _exit(EXIT_FAILURE);
+        }
+        ::close(pipes[0]);
+        ::close(pipes[1]);
+        setpgid(0, 0);
+        xf_restorehostenv();
+        std::vector<char*> argv;
+        for (const FXString& arg : args) argv.push_back(const_cast<char*>(arg.text()));
+        argv.push_back(NULL);
+        execvp(argv[0], argv.data());
+        dprintf(STDERR_FILENO, _("Unable to execute command: %s\n"), strerror(errno));
+        _exit(EXIT_FAILURE);
+    }
+    ::close(pipes[1]);
+    pipes[1] = -1;
+    commandChildren[pid] = this;
+    getApp()->addChore(this, ID_WATCHPROCESS);
+    return 0;
 }
 
 

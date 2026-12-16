@@ -3,7 +3,7 @@ source "$(dirname -- "$0")/lib/runner.sh"
 init_runner "$@"
 require_user
 require_second_device
-require_tools xdotool python3 tar gzip zip unzip
+require_tools xdotool python3 tar gzip bzip2 xz zstd zip unzip
 if [[ -n ${SWORDFISH_TEST_TRANSFER_SCREENSHOTS:-}${SWORDFISH_TEST_MISSING_PATH_SCREENSHOTS:-}${SWORDFISH_TEST_ICON_SIZE_SCREENSHOTS:-} ]]; then
     require_tools import
 fi

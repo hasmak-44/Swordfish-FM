@@ -3411,29 +3411,15 @@ int File::pkgInstall(const FXString name, const FXString cmd)
 // Uninstall package
 int File::pkgUninstall(const FXString name, FXuint format)
 {
-    pid_t child = fork();
-    if (child < 0)
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Unable to start package removal: %s"), strerror(errno));
-        return 0;
-    }
-    if (child == 0)
-    {
-        if (format == RPM_PKG)
-            execlp("rpm", "rpm", "-e", "--", name.text(), (char*)NULL);
-        else
-            execlp("dpkg", "dpkg", "-r", "--", name.text(), (char*)NULL);
-        dprintf(STDERR_FILENO, _("Unable to start package manager: %s\n"), strerror(errno));
-        _exit(127);
-    }
-    int status;
-    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Package %s could not be removed"), name.text());
-        return 0;
-    }
-    MessageBox::information(this, BOX_OK, _("Success"), _("Package %s was removed"), name.text());
+    std::vector<FXString> args;
+    args.push_back(format == RPM_PKG ? "rpm" : "dpkg");
+    args.push_back(format == RPM_PKG ? "-e" : "-r");
+    args.push_back(name);
+    CommandWindow* cmdwin = new CommandWindow(getApp(), _("Uninstall Package"), args, 10, 80, true);
+    cmdwin->create();
+    FXString msg;
+    msg.format(_("Uninstalling package: %s\n"), name.text());
+    cmdwin->appendText(msg.text());
     return 1;
 }
 

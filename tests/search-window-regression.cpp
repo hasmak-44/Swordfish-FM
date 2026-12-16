@@ -11,9 +11,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <glib.h>
 #include <limits.h>
+#include <mntent.h>
 #include <sys/file.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -60,9 +62,56 @@ static FXString crossDeviceSource;
 static int crossDeviceRenames;
 static bool trackWaitCursor;
 static int waitCursorBalance;
+static bool failStageRead;
+static bool failStageClose;
+static FXString fakeMountTable;
 
 extern "C" void __real__ZN2FX5FXApp15beginWaitCursorEv(FXApp*);
 extern "C" void __real__ZN2FX5FXApp13endWaitCursorEv(FXApp*);
+extern "C" struct dirent* __real_readdir(DIR*);
+extern "C" int __real_closedir(DIR*);
+extern "C" FILE* __real_setmntent(const char*, const char*);
+
+extern "C" FILE* __wrap_setmntent(const char* path, const char* mode)
+{
+    if (!fakeMountTable.empty() && strcmp(path, MTAB_PATH) == 0 && strcmp(mode, "r") == 0)
+        return __real_setmntent(fakeMountTable.text(), mode);
+    return __real_setmntent(path, mode);
+}
+
+static bool isExtractionStage(DIR* directory)
+{
+    char link[64], path[PATH_MAX];
+    snprintf(link, sizeof(link), "/proc/self/fd/%d", dirfd(directory));
+    ssize_t length = readlink(link, path, sizeof(path) - 1);
+    if (length < 0) return false;
+    path[length] = '\0';
+    return strncmp(path, "/tmp/swordfish-extract-", 23) == 0;
+}
+
+extern "C" struct dirent* __wrap_readdir(DIR* directory)
+{
+    if (failStageRead && isExtractionStage(directory))
+    {
+        failStageRead = false;
+        errno = EIO;
+        return NULL;
+    }
+    return __real_readdir(directory);
+}
+
+extern "C" int __wrap_closedir(DIR* directory)
+{
+    bool fail = failStageClose && isExtractionStage(directory);
+    int result = __real_closedir(directory);
+    if (fail && result == 0)
+    {
+        failStageClose = false;
+        errno = EIO;
+        return -1;
+    }
+    return result;
+}
 
 extern "C" void __wrap__ZN2FX5FXApp15beginWaitCursorEv(FXApp* app)
 {
@@ -3614,6 +3663,234 @@ public:
     }
 };
 
+class PanelArchiveAutomation : public FXObject
+{
+    FXApp& app;
+    FXString output;
+    FXbool accepted;
+public:
+    FXbool handled = false;
+    FXbool warned = false;
+    PanelArchiveAutomation(FXApp& application, const FXString& path, FXbool accept = true) :
+        app(application), output(path), accepted(accept) {}
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        if (ArchInputDialog* dialog = dynamic_cast<ArchInputDialog*>(app.getModalWindow()))
+        {
+            dialog->setText(output);
+            dialog->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+            handled = true;
+        }
+        else if (MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow()))
+        {
+            assert(dialog->getTitle() == "Warning");
+            dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+            warned = true;
+            handled = !accepted;
+        }
+        app.addTimeout(this, 1, 10);
+        return 1;
+    }
+    void finish() { app.removeTimeout(this, 1); }
+};
+
+static void checkTreeArchiveRejectsStream(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
+{
+    const FXString folder = fixture + "/tree-stream-folder";
+    const FXString output = fixture + "/tree-stream.gz";
+    assert(mkdir(folder.text(), 0700) == 0);
+    writeConflictFile(folder + "/keep.txt", "keep");
+    const int cwd = open(".", O_RDONLY | O_DIRECTORY);
+    assert(cwd >= 0);
+    DirPanel* tree = explorer->getDirPanel();
+    tree->setDirectory(folder, true);
+    assert(tree->getDirectory() == folder);
+    PanelArchiveAutomation reject(app, output, false);
+    app.addTimeout(&reject, 1, 10);
+    tree->onCmdAddToArch(NULL, 0, NULL);
+    reject.finish();
+    assert(fchdir(cwd) == 0 && close(cwd) == 0);
+    assert(reject.handled && reject.warned && !xf_existfile(output));
+    assert(readConflictFile(folder + "/keep.txt") == "keep");
+    puts("PASS: tree Add to Archive rejects a single-stream format for a folder");
+}
+
+class PackageRemovalResponder : public FXObject
+{
+    FXApp& app;
+    FXString expectedTitle;
+public:
+    FXuint dialogs = 0;
+    explicit PackageRemovalResponder(FXApp& application, const FXString& title = "Confirm Package Removal") :
+        app(application), expectedTitle(title) {}
+    ~PackageRemovalResponder() { app.removeTimeout(this, 1); }
+    void start() { app.addTimeout(this, 1, 10); }
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        if (MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow()))
+        {
+            assert(dialog->getTitle() == expectedTitle);
+            ++dialogs;
+            dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        }
+        app.addTimeout(this, 1, 10);
+        return 1;
+    }
+};
+
+#if defined(linux)
+static void checkLegacyArchiveClose(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
+{
+    const FXString root = fixture + "/legacy-close", mount = root + "/sample_archive";
+    const FXString archive = root + "/sample.zip", tools = root + "/tools", log = root + "/unmount.log";
+    assert(mkdir(root.text(), 0700) == 0 && mkdir(mount.text(), 0700) == 0 && mkdir(tools.text(), 0700) == 0);
+    writeConflictFile(archive, "PK original");
+    writeConflictFile(tools + "/fusermount",
+                      "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$SWORDFISH_TEST_UNMOUNT_LOG\"\n");
+    assert(chmod((tools + "/fusermount").text(), 0700) == 0);
+    const FXString table = root + "/mounts";
+    FILE* mtab = __real_setmntent(table.text(), "w");
+    assert(mtab);
+    struct mntent entry = {};
+    entry.mnt_fsname = const_cast<char*>(archive.text());
+    entry.mnt_dir = const_cast<char*>(mount.text());
+    entry.mnt_type = const_cast<char*>("fuse.archivemount");
+    entry.mnt_opts = const_cast<char*>("rw");
+    assert(addmntent(mtab, &entry) == 0 && endmntent(mtab) == 1);
+    pid_t child = fork();
+    assert(child >= 0);
+    if (!child)
+    {
+        execl("/proc/self/exe", "archivemount", archive.text(), mount.text(), (char*)NULL);
+        _exit(127);
+    }
+    FXString cmdline = FXString("/proc/") + FXStringVal((FXlong)child) + "/cmdline";
+    bool ready = false;
+    const FXTime readyDeadline = FXThread::time() + 5000000000LL;
+    while (!ready && FXThread::time() < readyDeadline)
+    {
+        FILE* file = fopen(cmdline.text(), "r");
+        char name[13] = {};
+        if (file) { ready = fread(name, 1, 13, file) == 13 && memcmp(name, "archivemount", 13) == 0; fclose(file); }
+        if (!ready) usleep(1000);
+    }
+    assert(ready);
+    const char* oldPath = getenv("SWORDFISH_HOST_PATH");
+    const bool hadPath = oldPath != NULL;
+    const FXString savedPath = hadPath ? oldPath : "";
+    assert(setenv("SWORDFISH_HOST_PATH", (tools + ":/usr/bin:/bin").text(), 1) == 0);
+    assert(setenv("SWORDFISH_TEST_UNMOUNT_LOG", log.text(), 1) == 0);
+    fakeMountTable = table;
+    FilePanel* panel = explorer->getCurrentPanel();
+    assert(panel->navigatePane(root));
+    FileList* list = panel->getList();
+    list->scan(true);
+    list->killSelection();
+    bool selected = false;
+    const FXTime selectDeadline = FXThread::time() + 5000000000LL;
+    while (!selected && FXThread::time() < selectDeadline)
+    {
+        for (int i = 0; i < list->getNumItems(); ++i)
+            if (list->getItemPathname(i) == mount)
+            {
+                list->setCurrentItem(i);
+                list->selectItem(i);
+                selected = true;
+                break;
+            }
+        if (!selected) { app.runOneEvent(false); usleep(1000); }
+    }
+    assert(selected);
+    FilePanel* other = panel == explorer->getLeftPanel() ? explorer->getRightPanel() : explorer->getLeftPanel();
+    assert(other->navigatePane(mount));
+    panel->setActive();
+    for (int i = 0; i < list->getNumItems(); ++i)
+        if (list->getItemPathname(i) == mount) list->selectItem(i);
+    assert(list->getNumSelectedItems() == 1);
+    const int cwd = open(".", O_RDONLY | O_DIRECTORY);
+    assert(cwd >= 0 && chdir(mount.text()) == 0);
+    {
+        PackageRemovalResponder error(app, "Error");
+        error.start();
+        assert(panel->onCmdArchiveClose(NULL, 0, NULL) == 0 && error.dialogs == 1);
+    }
+    char actual[PATH_MAX];
+    assert(getcwd(actual, sizeof(actual)) && FXString(actual) == mount && !xf_existfile(log));
+    assert(other->getDirectory() == mount);
+    assert(fchdir(cwd) == 0);
+    const FXTime started = FXThread::time();
+    assert(panel->onCmdArchiveClose(NULL, 0, NULL) == 1);
+    assert(FXThread::time() - started < 3000000000LL);
+    assert(readConflictFile(log) == (std::string("-u\n") + mount.text() + "\n"));
+    struct stat expectedCwd, actualCwd;
+    assert(fstat(cwd, &expectedCwd) == 0 && stat(".", &actualCwd) == 0);
+    assert(expectedCwd.st_dev == actualCwd.st_dev && expectedCwd.st_ino == actualCwd.st_ino);
+    assert(close(cwd) == 0);
+    assert(other->getDirectory() == root);
+    assert(other->navigatePane(root));
+    list->setAllowRefresh(false);
+    other->getList()->setAllowRefresh(false);
+    writeConflictFile(root + "/refresh-marker", "refresh");
+    assert(rename(archive.text(), (archive + ".orig").text()) == 0);
+    writeConflictFile(archive, "");
+    assert(kill(child, SIGTERM) == 0);
+    int status;
+    assert(waitpid(child, &status, 0) == child);
+    {
+        PackageRemovalResponder error(app, "Error");
+        error.start();
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (!error.dialogs && FXThread::time() < deadline) { app.runOneEvent(false); usleep(1000); }
+        assert(error.dialogs == 1);
+    }
+    assert(readConflictFile(archive) == "PK original");
+    for (FileList* pane : {list, other->getList()})
+    {
+        bool found = false;
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (!found && FXThread::time() < deadline)
+        {
+            for (int i = 0; i < pane->getNumItems(); ++i)
+                if (pane->getItemPathname(i) == root + "/refresh-marker") found = true;
+            if (!found) { app.runOneEvent(false); usleep(1000); }
+        }
+        assert(found);
+        pane->setAllowRefresh(true);
+    }
+    fakeMountTable.clear();
+    unsetenv("SWORDFISH_TEST_UNMOUNT_LOG");
+    if (hadPath) setenv("SWORDFISH_HOST_PATH", savedPath.text(), 1);
+    else unsetenv("SWORDFISH_HOST_PATH");
+    panel->setActive();
+    puts("PASS: legacy archive close uses a fake unmount, preserves cwd and verifies after the save exits");
+}
+#endif
+
+class TimeoutMarker : public FXObject
+{
+public:
+    FXbool fired = false;
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        fired = true;
+        return 1;
+    }
+};
+
+static MessageBox* findArchiveSaveWarning(FXWindow* window)
+{
+    MessageBox* box = dynamic_cast<MessageBox*>(window);
+    if (box && box->shown())
+    {
+        FXString text = box->getText();
+        text.substitute("\n", "");
+        if (text.contains("is still being saved")) return box;
+    }
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        if (MessageBox* found = findArchiveSaveWarning(child)) return found;
+    return NULL;
+}
+
 static void checkEditArchiveCopy(FXApp& app, FilePanel* panel, const FXString& archive, const FXString& folder,
                                  FXuint action)
 {
@@ -3666,14 +3943,14 @@ static void checkEditArchiveCopy(FXApp& app, FilePanel* panel, const FXString& a
 static void checkPartialArchiveRefresh(FXApp& app, XFileExplorer* explorer, const FXString& fixture, bool all)
 {
     const FXString root = fixture + (all ? "/partial-extract" : "/partial-copy");
-    const FXString archive = root + (all ? "/contents.data" : "/contents.tar"), destination = root + "/target";
+    const FXString archive = root + "/contents.tar", destination = root + "/target";
     assert(mkdir(root.text(), 0700) == 0 && mkdir(destination.text(), 0700) == 0);
     writeConflictFile(root + "/a", "incoming");
     writeConflictFile(root + "/b", "published");
     assert(system(("tar -cf " + xf_quote(archive) + " -C " + xf_quote(root) + " a b").text()) == 0);
     writeConflictFile(destination + "/a", "mine");
     FilePanel* source = explorer->getCurrentPanel();
-    FilePanel* target = explorer->getNextPanel();
+    FilePanel* target = source == explorer->getLeftPanel() ? explorer->getRightPanel() : explorer->getLeftPanel();
     const FXString previous = source->getDirectory(), previousTarget = target->getDirectory();
     assert(target->navigatePane(destination) && source->navigatePane(root));
     FileList* shown = target->getList();
@@ -4028,6 +4305,595 @@ static void checkSearchFileActions(FXApp& app, XFileExplorer* explorer, const FX
     puts("PASS: search file actions and archive operations use selected paths, not the active pane");
 }
 
+static void checkWp04ExternalArchiveActions(FXApp& app, XFileExplorer* explorer, const FXString& fixture)
+{
+    const char* initialHostPathValue = getenv("SWORDFISH_HOST_PATH");
+    const char* initialPathValue = getenv("PATH");
+    const FXbool hadInitialHostPath = initialHostPathValue != NULL;
+    const FXString initialHostPath = hadInitialHostPath ? initialHostPathValue : "";
+    const FXString initialPath = initialPathValue ? initialPathValue : "";
+    FXString testHostPath = initialHostPath;
+    if (!testHostPath.empty()) testHostPath += ":";
+    testHostPath += "/usr/bin:/bin";
+    if (!initialPath.empty()) testHostPath += ":" + initialPath;
+    assert(setenv("SWORDFISH_HOST_PATH", testHostPath.text(), 1) == 0);
+    FilePanel* panel = explorer->getCurrentPanel();
+    const FXString root = fixture + "/wp04-external";
+    const FXString source = root + "/source", drop = root + "/drop", skip = root + "/skip";
+    const FXString chosen = root + "/chosen";
+    assert(mkdir(root.text(), 0700) == 0 && mkdir(source.text(), 0700) == 0 &&
+           mkdir(drop.text(), 0700) == 0 && mkdir(skip.text(), 0700) == 0 && mkdir(chosen.text(), 0700) == 0);
+    const FXString member = root + "/archive-content.txt";
+    const FXString zip = source + "/ordinary.zip";
+    writeConflictFile(member, "archive bytes");
+    assert(system(("zip -q -j " + xf_quote(zip) + " " + xf_quote(member)).text()) == 0);
+
+    auto selectArchive = [&]()
+    {
+        assert(panel->navigatePane(source));
+        FileList* list = panel->getList();
+        list->scan(true);
+        list->killSelection();
+        for (int i = 0; i < list->getNumItems(); ++i)
+        {
+            if (list->getItemPathname(i) == zip)
+            {
+                list->setCurrentItem(i);
+                list->selectItem(i);
+                break;
+            }
+        }
+        assert(list->getNumSelectedItems() == 1);
+    };
+
+    writeConflictFile(drop + "/archive-content.txt", "keep drop");
+    ConflictResponder dropConflict(app);
+    dropConflict.choose(OverwriteBox::ID_CLICKED_RENAME);
+    dropConflict.start();
+    panel->extractArchiveFromDrop(drop, zip);
+    dropConflict.done();
+    assert(readConflictFile(drop + "/archive-content.txt") == "keep drop");
+    assert(readConflictFile(drop + "/archive-content (1).txt") == "archive bytes");
+
+    writeConflictFile(skip + "/archive-content.txt", "keep skip");
+    ConflictResponder skipConflict(app);
+    skipConflict.choose(OverwriteBox::ID_CLICKED_SKIP);
+    skipConflict.start();
+    panel->extractArchiveFromDrop(skip, zip);
+    skipConflict.done();
+    assert(readConflictFile(skip + "/archive-content.txt") == "keep skip");
+    assert(xf_existfile(zip));
+
+    const FXString failed = root + "/failed-stage-read";
+    assert(mkdir(failed.text(), 0700) == 0);
+    ErrorResponder stageError(app);
+    stageError.start();
+    failStageRead = true;
+    panel->extractArchiveFromDrop(failed, zip);
+    app.removeTimeout(&stageError, 1);
+    assert(!failStageRead && stageError.shown == 1);
+    assert(stageError.text.contains("Can't read extraction staging folder"));
+    assert(!xf_existfile(failed + "/archive-content.txt") && xf_existfile(zip));
+
+    ErrorResponder closeError(app);
+    closeError.start();
+    failStageClose = true;
+    panel->extractArchiveFromDrop(failed, zip);
+    app.removeTimeout(&closeError, 1);
+    assert(!failStageClose && closeError.shown == 1);
+    assert(closeError.text.contains("Can't close extraction staging folder"));
+    assert(readConflictFile(failed + "/archive-content.txt") == "archive bytes" && xf_existfile(zip));
+
+    const FXString archiveFolder = root + "/archive-folder";
+    const FXString folderArchive = root + "/folder-conflict.zip";
+    const FXString folderDestination = root + "/folder-destination";
+    assert(mkdir(archiveFolder.text(), 0700) == 0 && mkdir(folderDestination.text(), 0700) == 0);
+    writeConflictFile(archiveFolder + "/inside.txt", "archived folder item");
+    assert(system(("cd " + xf_quote(root) + " && zip -q -r " + xf_quote(folderArchive) +
+                   " archive-folder").text()) == 0);
+    assert(mkdir((folderDestination + "/archive-folder").text(), 0700) == 0);
+    writeConflictFile(folderDestination + "/archive-folder/inside.txt", "keep folder item");
+    ConflictResponder folderMerge(app);
+    folderMerge.choose(OverwriteBox::ID_CLICKED_OVERWRITE, false, true);
+    folderMerge.choose(OverwriteBox::ID_CLICKED_RENAME);
+    folderMerge.start();
+    panel->extractArchiveFromDrop(folderDestination, folderArchive);
+    folderMerge.done();
+    assert(readConflictFile(folderDestination + "/archive-folder/inside.txt") == "keep folder item");
+    assert(readConflictFile(folderDestination + "/archive-folder/inside (1).txt") == "archived folder item");
+
+    writeConflictFile(source + "/archive-content.txt", "keep here");
+    selectArchive();
+    ConflictResponder hereConflict(app);
+    hereConflict.choose(OverwriteBox::ID_CLICKED_RENAME);
+    hereConflict.start();
+    panel->onCmdExtractHere(NULL, 0, NULL);
+    hereConflict.done();
+    assert(readConflictFile(source + "/archive-content.txt") == "keep here");
+    assert(readConflictFile(source + "/archive-content (1).txt") == "archive bytes");
+    assert(xf_existfile(zip));
+
+    const FXString folder = source + "/ordinary";
+    assert(mkdir(folder.text(), 0700) == 0);
+    writeConflictFile(folder + "/archive-content.txt", "keep folder");
+    selectArchive();
+    ConflictResponder folderConflict(app);
+    folderConflict.choose(OverwriteBox::ID_CLICKED_RENAME);
+    folderConflict.start();
+    panel->onCmdExtractToFolder(NULL, 0, NULL);
+    folderConflict.done();
+    assert(readConflictFile(folder + "/archive-content.txt") == "keep folder");
+    assert(readConflictFile(folder + "/archive-content (1).txt") == "archive bytes");
+
+    writeConflictFile(chosen + "/archive-content.txt", "keep chosen");
+    selectArchive();
+    ArchiveDestinationAutomation destination(app, chosen, "Select a Destination Folder");
+    app.addTimeout(&destination, 1, 10);
+    ConflictResponder chosenConflict(app);
+    chosenConflict.choose(OverwriteBox::ID_CLICKED_RENAME);
+    chosenConflict.start();
+    panel->onCmdExtract(NULL, 0, NULL);
+    chosenConflict.done();
+    assert(destination.handled);
+    assert(readConflictFile(chosen + "/archive-content.txt") == "keep chosen");
+    assert(readConflictFile(chosen + "/archive-content (1).txt") == "archive bytes");
+    app.removeTimeout(&destination, 1);
+
+    const FXString longName = "a-very-long-archived-filename-that-needs-to-remain-readable-in-the-conflict-dialog.txt";
+    const FXString longMember = root + "/" + longName;
+    const FXString longArchive = source + "/long-name.zip";
+    const FXString longDestination = root + "/destination-with-a-long-name-for-the-extraction-conflict";
+    assert(mkdir(longDestination.text(), 0700) == 0);
+    writeConflictFile(longMember, "long archived content");
+    writeConflictFile(longDestination + "/" + longName, "keep long content");
+    assert(system(("zip -q -j " + xf_quote(longArchive) + " " + xf_quote(longMember)).text()) == 0);
+    ConflictResponder cancelConflict(app);
+    cancelConflict.choose(OverwriteBox::ID_CLICKED_CANCEL);
+    cancelConflict.start();
+    panel->extractArchiveFromDrop(longDestination, longArchive);
+    cancelConflict.done();
+    assert(cancelConflict.details.contains(longArchive) && !cancelConflict.details.contains("swordfish-extract-"));
+    assert(readConflictFile(longDestination + "/" + longName) == "keep long content");
+    assert(xf_existfile(longArchive));
+
+    const FXString streamSource = source + "/stream.txt";
+    writeConflictFile(streamSource, "single-stream bytes");
+    const char* codecs[] = {"gzip", "bzip2", "xz", "zstd -q"};
+    const char* decoders[] = {"gzip -dc", "bzip2 -dc", "xz -dc", "zstd -q -dc"};
+    const char* suffixes[] = {"gz", "bz2", "xz", "zst"};
+    for (size_t i = 0; i < 4; ++i)
+    {
+        FXString stream = source + "/stream.txt." + suffixes[i];
+        FXString output = root + "/decoded-" + suffixes[i];
+        assert(mkdir(output.text(), 0700) == 0);
+        assert(system((FXString(codecs[i]) + " -c " + xf_quote(streamSource) + " > " +
+                       xf_quote(stream)).text()) == 0);
+        panel->extractArchiveFromDrop(output, stream);
+        assert(readConflictFile(output + "/stream.txt") == "single-stream bytes");
+        assert(xf_existfile(stream));
+    }
+
+    for (size_t i = 0; i < 4; ++i)
+    {
+        assert(panel->navigatePane(source));
+        FileList* streamList = panel->getList();
+        streamList->scan(true);
+        streamList->killSelection();
+        for (int j = 0; j < streamList->getNumItems(); ++j)
+            if (streamList->getItemPathname(j) == streamSource)
+            {
+                streamList->setCurrentItem(j);
+                streamList->selectItem(j);
+            }
+        assert(streamList->getNumSelectedItems() == 1);
+        const FXString compressedOutput = root + "/chosen-name." + suffixes[i];
+        PanelArchiveAutomation createStream(app, compressedOutput);
+        app.addTimeout(&createStream, 1, 10);
+        panel->onCmdAddToArch(NULL, 0, NULL);
+        createStream.finish();
+        assert(createStream.handled && xf_existfile(compressedOutput) && xf_existfile(streamSource));
+        const FXString streamCopy = root + "/stream-output-" + suffixes[i];
+        assert(system((FXString(decoders[i]) + " " + xf_quote(compressedOutput) + " > " +
+                       xf_quote(streamCopy)).text()) == 0);
+        assert(readConflictFile(streamCopy) == "single-stream bytes");
+    }
+
+    const FXString second = source + "/second.txt";
+    writeConflictFile(second, "second source");
+    FileList* list = panel->getList();
+    list->scan(true);
+    list->killSelection();
+    for (int i = 0; i < list->getNumItems(); ++i)
+        if (list->getItemPathname(i) == streamSource || list->getItemPathname(i) == second)
+            list->selectItem(i);
+    assert(list->getNumSelectedItems() == 2);
+    const FXString rejected = root + "/multiple.xz";
+    PanelArchiveAutomation rejectMultiple(app, rejected, false);
+    app.addTimeout(&rejectMultiple, 1, 10);
+    panel->onCmdAddToArch(NULL, 0, NULL);
+    rejectMultiple.finish();
+    assert(rejectMultiple.handled && !xf_existfile(rejected));
+    assert(readConflictFile(streamSource) == "single-stream bytes" && xf_existfile(second));
+    puts("PASS: external extraction preserves file and folder conflicts; all four routes preserve existing files; gzip, bzip2, xz and zstd preserve inputs and destinations; single-stream outputs honor chosen names and reject multiple sources");
+
+#if defined(linux)
+    const FXString fakebin = root + "/fakebin", packages = root + "/packages", packageLog = root + "/package.log";
+    assert(mkdir(fakebin.text(), 0700) == 0 && mkdir(packages.text(), 0700) == 0);
+    const FXString dpkgDeb = fakebin + "/dpkg-deb", dpkg = fakebin + "/dpkg", rpm = fakebin + "/rpm";
+    writeConflictFile(dpkgDeb,
+                      "#!/bin/sh\ncase \"$2\" in "
+                      "*hang*) echo \"$$\" > \"$SWORDFISH_TEST_PACKAGE_MARKER\"; sleep 30;; "
+                      "*invalid*) printf '%s\\n' 'bad;identity';; "
+                      "*slow*) sleep 3; printf '%s\\n' verified-deb;; "
+                      "*) printf '%s\\n' verified-deb;; esac\n");
+    writeConflictFile(dpkg, "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$SWORDFISH_TEST_PACKAGE_LOG\"\n");
+    writeConflictFile(rpm, "#!/bin/sh\nif [ \"$1\" = -qp ]; then printf '%s\\n' verified-rpm; else printf '%s\\n' \"$@\" >> \"$SWORDFISH_TEST_PACKAGE_LOG\"; fi\n");
+    for (const FXString& tool : {dpkgDeb, dpkg, rpm}) assert(chmod(tool.text(), 0700) == 0);
+    const char* packagePathValue = getenv("PATH");
+    const char* packageHostPathValue = getenv("SWORDFISH_HOST_PATH");
+    const FXString packagePath = packagePathValue ? packagePathValue : "";
+    const FXString packageHostPath = packageHostPathValue ? packageHostPathValue : "";
+    FXString fakePath = fakebin + ":/usr/bin:/bin";
+    assert(setenv("PATH", fakePath.text(), 1) == 0);
+    assert(setenv("SWORDFISH_HOST_PATH", fakePath.text(), 1) == 0);
+    assert(setenv("SWORDFISH_TEST_PACKAGE_LOG", packageLog.text(), 1) == 0);
+    app.addSignal(SIGCHLD, explorer, XFileExplorer::ID_HARVEST);
+
+    auto uninstallPackage = [&](const FXString& filename, const FXString& expected, const FXString& dialogTitle)
+    {
+        const FXString package = packages + "/" + filename;
+        writeConflictFile(package, "fake package");
+        assert(panel->navigatePane(packages));
+        FileList* files = panel->getList();
+        files->scan(true);
+        files->killSelection();
+        FXbool selected = false;
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (!selected && FXThread::time() < deadline)
+        {
+            for (int i = 0; i < files->getNumItems(); ++i)
+                if (files->getItemPathname(i) == package)
+                {
+                    files->setCurrentItem(i);
+                    files->selectItem(i);
+                    selected = true;
+                    break;
+                }
+            if (!selected) { app.runOneEvent(false); usleep(1000); }
+        }
+        assert(selected);
+        unlink(packageLog.text());
+        PackageRemovalResponder confirm(app, dialogTitle);
+        confirm.start();
+        const FXTime started = FXThread::time();
+        panel->onCmdPkgUninstall(NULL, 0, NULL);
+        assert(FXThread::time() - started < 1000000000LL);
+        TimeoutMarker marker;
+        app.addChore(&marker, 1);
+        const FXTime confirmationDeadline = FXThread::time() + 10000000000LL;
+        while ((!confirm.dialogs || !marker.fired) && FXThread::time() < confirmationDeadline)
+        {
+            app.runOneEvent(false);
+            usleep(1000);
+        }
+        app.removeChore(&marker, 1);
+        assert(marker.fired);
+        assert(confirm.dialogs == 1);
+        std::string actual;
+        if (expected.empty())
+        {
+            assert(!xf_existfile(packageLog));
+        }
+        else
+        {
+            const FXTime commandDeadline = FXThread::time() + 5000000000LL;
+            while (FXThread::time() < commandDeadline)
+            {
+                app.runOneEvent(false);
+                if (xf_existfile(packageLog)) actual = readConflictFile(packageLog);
+                if (actual.find(expected.text()) != std::string::npos) break;
+                usleep(1000);
+            }
+            assert(actual == expected.text());
+        }
+    };
+    uninstallPackage("misleading-hyphenated_filename.deb", "-r\nverified-deb\n", "Confirm Package Removal");
+    uninstallPackage("misleading-package-version-9.rpm", "-e\nverified-rpm\n", "Confirm Package Removal");
+    uninstallPackage("invalid.deb", FXString::null, "Error");
+    uninstallPackage("slow.deb", "-r\nverified-deb\n", "Confirm Package Removal");
+
+    const FXString hangPackage = packages + "/hang.deb", packageMarker = root + "/package-marker";
+    writeConflictFile(hangPackage, "fake package");
+    assert(setenv("SWORDFISH_TEST_PACKAGE_MARKER", packageMarker.text(), 1) == 0);
+    FXComposite* packageParent = dynamic_cast<FXComposite*>(panel->getParent());
+    assert(packageParent);
+    FXuint packageColumns[] = { FileList::ID_COL_NAME };
+    FilePanel* packagePanel = new FilePanel(explorer, "PACKAGE TEST", packageParent, explorer->getDirPanel(),
+                                            packageColumns, 1);
+    packagePanel->Next(panel);
+    packagePanel->create();
+    auto waitPackageProcess = [&]() {
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (transferFileSize(packageMarker) <= 0 && FXThread::time() < deadline)
+        {
+            app.runOneEvent(false);
+            usleep(1000);
+        }
+        std::ifstream file(packageMarker.text());
+        long process = -1;
+        file >> process;
+        assert(process > 0);
+        return process;
+    };
+    auto assertPackageStopped = [&](long process) {
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        char state;
+        while ((state = transferProcessState(process)) != 0 && state != 'Z' && FXThread::time() < deadline)
+        {
+            app.runOneEvent(false);
+            usleep(1000);
+        }
+        assert(state == 0 || state == 'Z');
+    };
+    {
+        PackageRemovalResponder error(app, "Error");
+        error.start();
+        assert(packagePanel->lookupPackageIdentity(hangPackage, DEB_PKG, 500));
+        long process = waitPackageProcess();
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (!error.dialogs && FXThread::time() < deadline) { app.runOneEvent(false); usleep(1000); }
+        assert(error.dialogs == 1 && !app.hasTimeout(packagePanel, FilePanel::ID_PACKAGE_LOOKUP_TIMER));
+        assertPackageStopped(process);
+    }
+    assert(unlink(packageMarker.text()) == 0);
+    assert(packagePanel->lookupPackageIdentity(hangPackage, DEB_PKG, 10000));
+    long packageProcess = waitPackageProcess();
+    delete packagePanel;
+    assertPackageStopped(packageProcess);
+    unsetenv("SWORDFISH_TEST_PACKAGE_MARKER");
+    unsetenv("SWORDFISH_TEST_PACKAGE_LOG");
+    if (packagePath.empty()) unsetenv("PATH"); else setenv("PATH", packagePath.text(), 1);
+    if (packageHostPath.empty()) unsetenv("SWORDFISH_HOST_PATH");
+    else setenv("SWORDFISH_HOST_PATH", packageHostPath.text(), 1);
+    app.removeSignal(SIGCHLD);
+    puts("PASS: package lookup stays responsive, rejects invalid identities, times out and stops on panel teardown");
+#endif
+
+#if defined(linux)
+    FilePanel* watcher = explorer->getLeftPanel();
+    const FXString saveA = root + "/save-a.zip", saveB = root + "/save-b.zip";
+    struct stat beforeA = {}, beforeB = {};
+    for (const FXString& archive : {saveA, saveB}) writeConflictFile(archive, "PK original");
+    assert(stat(saveA.text(), &beforeA) == 0 && stat(saveB.text(), &beforeB) == 0);
+    for (const FXString& archive : {saveA, saveB})
+    {
+        assert(rename(archive.text(), (archive + ".orig").text()) == 0);
+        writeConflictFile(archive, "");
+    }
+    pid_t childA = fork();
+    assert(childA >= 0);
+    if (!childA) { for (;;) pause(); }
+    pid_t childB = fork();
+    assert(childB >= 0);
+    if (!childB) { for (;;) pause(); }
+    pid_t childC = fork();
+    assert(childC >= 0);
+    if (!childC) { for (;;) pause(); }
+    const FXTime started = FXThread::time();
+    watcher->watchArchiveSave(childA, saveA, beforeA, "zip", true, 4000);
+    watcher->watchArchiveSave(childB, saveB, beforeB, "zip", true, 10000);
+    watcher->watchArchiveSave(childC, saveA, beforeA, "zip", true, 10000);
+    assert(FXThread::time() - started < 200000000LL);
+    TimeoutMarker markers[200];
+    for (TimeoutMarker& marker : markers) app.addChore(&marker, 1);
+    const FXTime choresDeadline = FXThread::time() + 3000000000LL;
+    for (;;)
+    {
+        bool complete = true;
+        for (const TimeoutMarker& marker : markers) complete = complete && marker.fired;
+        if (complete) break;
+        assert(FXThread::time() < choresDeadline);
+        app.runOneEvent(false);
+    }
+    MessageBox* warning = NULL;
+    const FXTime warningDeadline = FXThread::time() + 6000000000LL;
+    while (!warning && FXThread::time() < warningDeadline)
+    {
+        app.runOneEvent(false);
+        warning = findArchiveSaveWarning(app.getRootWindow());
+        usleep(1000);
+    }
+    assert(warning && !app.getModalWindow());
+    TimeoutMarker whileWarned;
+    app.addChore(&whileWarned, 1);
+    const FXTime responsivenessDeadline = FXThread::time() + 1000000000LL;
+    while (!whileWarned.fired && FXThread::time() < responsivenessDeadline) app.runOneEvent(false);
+    assert(whileWarned.fired);
+    for (TimeoutMarker& marker : markers)
+    {
+        app.removeChore(&marker, 1);
+        assert(marker.fired);
+    }
+    assert(readConflictFile(saveA).empty() && readConflictFile(saveB).empty());
+    int status = 0;
+    assert(kill(childA, SIGTERM) == 0 && waitpid(childA, &status, 0) == childA);
+    const FXTime stillSavingDeadline = FXThread::time() + 400000000LL;
+    while (FXThread::time() < stillSavingDeadline) { app.runOneEvent(false); usleep(1000); }
+    assert(readConflictFile(saveA).empty());
+    assert(findArchiveSaveWarning(app.getRootWindow()) == warning);
+    assert(kill(childC, SIGTERM) == 0 && waitpid(childC, &status, 0) == childC);
+    {
+        PackageRemovalResponder error(app, "Error");
+        error.start();
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (!error.dialogs && FXThread::time() < deadline) { app.runOneEvent(false); usleep(1000); }
+        assert(error.dialogs == 1);
+    }
+    assert(readConflictFile(saveA) == "PK original" && readConflictFile(saveB).empty());
+    assert(!findArchiveSaveWarning(app.getRootWindow()));
+    assert(app.hasTimeout(watcher, FilePanel::ID_ARCHIVE_SAVE_TIMER));
+    assert(kill(childB, SIGTERM) == 0 && waitpid(childB, &status, 0) == childB);
+    {
+        PackageRemovalResponder error(app, "Error");
+        error.start();
+        const FXTime deadline = FXThread::time() + 5000000000LL;
+        while (!error.dialogs && FXThread::time() < deadline) { app.runOneEvent(false); usleep(1000); }
+        assert(error.dialogs == 1);
+    }
+    assert(readConflictFile(saveB) == "PK original");
+    assert(!app.hasTimeout(watcher, FilePanel::ID_ARCHIVE_SAVE_TIMER));
+    puts("PASS: concurrent legacy archive saves remain responsive and verify after completion, including after warning");
+
+    pid_t dismissedChild = fork();
+    assert(dismissedChild >= 0);
+    if (!dismissedChild) { for (;;) pause(); }
+    watcher->watchArchiveSave(dismissedChild, saveB, beforeB, "zip", false, 50);
+    warning = NULL;
+    const FXTime dismissDeadline = FXThread::time() + 5000000000LL;
+    while (!warning && FXThread::time() < dismissDeadline)
+    {
+        app.runOneEvent(false);
+        warning = findArchiveSaveWarning(app.getRootWindow());
+        usleep(1000);
+    }
+    assert(warning && !app.getModalWindow());
+    warning->handle(NULL, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+    assert(!findArchiveSaveWarning(app.getRootWindow()));
+    assert(kill(dismissedChild, SIGTERM) == 0 && waitpid(dismissedChild, &status, 0) == dismissedChild);
+    const FXTime stopDeadline = FXThread::time() + 5000000000LL;
+    while (app.hasTimeout(watcher, FilePanel::ID_ARCHIVE_SAVE_TIMER) && FXThread::time() < stopDeadline)
+    {
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    assert(!app.hasTimeout(watcher, FilePanel::ID_ARCHIVE_SAVE_TIMER));
+
+    const FXString verifyTools = root + "/verify-tools", slowArchive = root + "/slow-save.zip";
+    const FXString verifyMarker = root + "/verification-started";
+    assert(mkdir(verifyTools.text(), 0700) == 0);
+    writeConflictFile(verifyTools + "/tar",
+                      "#!/bin/sh\n"
+                      "if [ \"$2\" = \"$SWORDFISH_TEST_BAD_ARCHIVE\" ]; then\n"
+                      "  echo \"$$\" > \"$SWORDFISH_TEST_VERIFY_MARKER\"\n"
+                      "  sleep 3\n"
+                      "  echo damaged >&2\n"
+                      "  exit 1\n"
+                      "fi\n"
+                      "exit 0\n");
+    assert(chmod((verifyTools + "/tar").text(), 0700) == 0);
+    writeConflictFile(slowArchive, "PK original");
+    struct stat slowBefore;
+    assert(stat(slowArchive.text(), &slowBefore) == 0);
+    assert(rename(slowArchive.text(), (slowArchive + ".orig").text()) == 0);
+    writeConflictFile(slowArchive, "PK damaged archive");
+    assert(setenv("SWORDFISH_HOST_PATH", (verifyTools + ":/usr/bin:/bin").text(), 1) == 0);
+    assert(setenv("SWORDFISH_TEST_BAD_ARCHIVE", slowArchive.text(), 1) == 0);
+    assert(setenv("SWORDFISH_TEST_VERIFY_MARKER", verifyMarker.text(), 1) == 0);
+    app.addSignal(SIGCHLD, explorer, XFileExplorer::ID_HARVEST);
+    pid_t verifyChild = fork();
+    assert(verifyChild >= 0);
+    if (!verifyChild) { for (;;) pause(); }
+    watcher->watchArchiveSave(verifyChild, slowArchive, slowBefore, "zip", true, 10000);
+    assert(kill(verifyChild, SIGTERM) == 0 && waitpid(verifyChild, &status, 0) == verifyChild);
+    {
+        PackageRemovalResponder error(app, "Error");
+        error.start();
+        const FXTime deadline = FXThread::time() + 10000000000LL;
+        FXTime longest = 0;
+        while (!error.dialogs && FXThread::time() < deadline)
+        {
+            const FXTime eventStart = FXThread::time();
+            app.runOneEvent(false);
+            longest = FXMAX(longest, FXThread::time() - eventStart);
+            usleep(1000);
+        }
+        assert(error.dialogs == 1 && xf_existfile(verifyMarker));
+        assert(longest < 1500000000LL);
+    }
+    assert(readConflictFile(slowArchive) == "PK original");
+    assert(readConflictFile(slowArchive + ".failed") == "PK damaged archive");
+
+    const FXString changingArchive = root + "/changing-save.zip";
+    writeConflictFile(changingArchive, "PK original");
+    struct stat changingBefore;
+    assert(stat(changingArchive.text(), &changingBefore) == 0);
+    assert(rename(changingArchive.text(), (changingArchive + ".orig").text()) == 0);
+    writeConflictFile(changingArchive, "PK damaged archive");
+    assert(unlink(verifyMarker.text()) == 0);
+    assert(setenv("SWORDFISH_TEST_BAD_ARCHIVE", changingArchive.text(), 1) == 0);
+    verifyChild = fork();
+    assert(verifyChild >= 0);
+    if (!verifyChild) { for (;;) pause(); }
+    watcher->watchArchiveSave(verifyChild, changingArchive, changingBefore, "zip", true, 10000);
+    assert(kill(verifyChild, SIGTERM) == 0 && waitpid(verifyChild, &status, 0) == verifyChild);
+    {
+        PackageRemovalResponder error(app, "Error");
+        error.start();
+        const FXTime deadline = FXThread::time() + 10000000000LL;
+        while (!xf_existfile(verifyMarker) && FXThread::time() < deadline)
+        {
+            app.runOneEvent(false);
+            usleep(1000);
+        }
+        assert(xf_existfile(verifyMarker));
+        writeConflictFile(changingArchive, "PK user changed this archive while checking");
+        while (!error.dialogs && FXThread::time() < deadline) { app.runOneEvent(false); usleep(1000); }
+        assert(error.dialogs == 1);
+    }
+    assert(readConflictFile(changingArchive) == "PK user changed this archive while checking");
+    assert(readConflictFile(changingArchive + ".orig") == "PK original");
+    assert(!xf_existfile(changingArchive + ".failed"));
+
+    const FXString teardownArchive = root + "/teardown-save.zip";
+    writeConflictFile(teardownArchive, "PK original");
+    struct stat teardownBefore;
+    assert(stat(teardownArchive.text(), &teardownBefore) == 0);
+    assert(rename(teardownArchive.text(), (teardownArchive + ".orig").text()) == 0);
+    writeConflictFile(teardownArchive, "PK damaged archive");
+    assert(unlink(verifyMarker.text()) == 0);
+    assert(setenv("SWORDFISH_TEST_BAD_ARCHIVE", teardownArchive.text(), 1) == 0);
+    FXComposite* parent = dynamic_cast<FXComposite*>(watcher->getParent());
+    assert(parent);
+    FXuint columns[] = { FileList::ID_COL_NAME };
+    FilePanel* temporary = new FilePanel(explorer, "VERIFIER TEST", parent, explorer->getDirPanel(), columns, 1);
+    temporary->Next(watcher);
+    verifyChild = fork();
+    assert(verifyChild >= 0);
+    if (!verifyChild) { for (;;) pause(); }
+    temporary->watchArchiveSave(verifyChild, teardownArchive, teardownBefore, "zip", true, 10000);
+    assert(kill(verifyChild, SIGTERM) == 0 && waitpid(verifyChild, &status, 0) == verifyChild);
+    const FXTime teardownDeadline = FXThread::time() + 5000000000LL;
+    while (transferFileSize(verifyMarker) <= 0 && FXThread::time() < teardownDeadline)
+    {
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    assert(transferFileSize(verifyMarker) > 0);
+    std::ifstream verifierPidFile(verifyMarker.text());
+    long verifierPid = -1;
+    verifierPidFile >> verifierPid;
+    assert(verifierPid > 0 && transferProcessState(verifierPid) != 0);
+    delete temporary;
+    const FXTime terminationDeadline = FXThread::time() + 5000000000LL;
+    char verifierState;
+    while ((verifierState = transferProcessState(verifierPid)) != 0 && verifierState != 'Z' &&
+           FXThread::time() < terminationDeadline)
+    {
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+    assert(verifierState == 0 || verifierState == 'Z');
+    assert(readConflictFile(teardownArchive) == "PK damaged archive");
+    assert(readConflictFile(teardownArchive + ".orig") == "PK original");
+    app.removeSignal(SIGCHLD);
+    unsetenv("SWORDFISH_TEST_BAD_ARCHIVE");
+    unsetenv("SWORDFISH_TEST_VERIFY_MARKER");
+    puts("PASS: archive verification stays responsive, preserves later changes and stops on panel teardown");
+#endif
+    if (hadInitialHostPath) setenv("SWORDFISH_HOST_PATH", initialHostPath.text(), 1);
+    else unsetenv("SWORDFISH_HOST_PATH");
+}
+
 static void checkSearchPerformance(FXApp& app, const FXString& fixture)
 {
     const FXString root = fixture + "/search-performance";
@@ -4159,6 +5025,10 @@ static void checkSearchResultLimit(FXApp& app, const FXString& fixture)
 
 int main(int argc, char** argv)
 {
+    if (argc == 3 && strcmp(argv[0], "archivemount") == 0)
+    {
+        for (;;) pause();
+    }
     if (argc == 2 && FXString(argv[1]) == "--internal-transfer-worker")
         return swordfish_main(argc, argv);
     if (argc == 5 && FXString(argv[1]) == "--test-transfer-parent-close")
@@ -4538,6 +5408,13 @@ int main(int argc, char** argv)
     assert(xf_existfile(data + "/inline-context-renamed.txt"));
     puts("PASS: inline rename context menu exposes text editing, Cancel preserves the name, and Rename commits it");
     if (getenv("SWORDFISH_TEST_INLINE_RENAME_ONLY")) std::_Exit(0);
+    checkWp04ExternalArchiveActions(app, explorer, fixture);
+#if defined(linux)
+    app.addSignal(SIGCHLD, explorer, XFileExplorer::ID_HARVEST);
+    checkLegacyArchiveClose(app, explorer, fixture);
+    app.removeSignal(SIGCHLD);
+#endif
+    checkTreeArchiveRejectsStream(app, explorer, fixture);
     checkSearchFileActions(app, explorer, fixture);
     if (getenv("SWORDFISH_TEST_SEARCH_ACTIONS_ONLY")) std::_Exit(0);
     checkDeleteRefresh(explorer, fixture);

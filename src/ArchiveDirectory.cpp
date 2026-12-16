@@ -1344,7 +1344,7 @@ void runExtraction(std::shared_ptr<Extraction> job)
                     if (S_ISDIR(info.st_mode))
                     {
                         x.fail(top.first, _("This file system cannot safely publish a new folder. "
-                                            "Choose another destination or create the folder first and merge."));
+                                            "Choose another destination."));
                         continue;
                     }
                     moved = linkat(staging, top.first.c_str(), destination, top.second.c_str(), 0);

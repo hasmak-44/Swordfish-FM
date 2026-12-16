@@ -8,17 +8,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
-- **WP-04 in progress** (15 December 2026): [five archive worker and
-  index fixes](FIX-LOG.md#archive-workers-and-indexes) at `86749ba0`
-  and [format selection](FIX-LOG.md#add-to-archive-format-selection) at
-  `0f469de8` reviewed and tested in debug and release. **40 of 470
-  addressed; 430 remain**, including M-205 and three
-  [publication fixes](FIX-LOG.md#archive-publication-and-edit-a-copy)
-  at `10d59468`, independently reviewed with follow-ups pending
-  assessment. The publication and selector checkpoints each passed
-  18/18 debug and release in CI; full evidence and unavailable fixtures
-  are in the [fix log](FIX-LOG.md#archive-publication-and-edit-a-copy).
-  WP-04 is not closed.
+- **WP-04 complete** (16 December 2026): all 13 package issues addressed;
+  **47 of 470 addressed; 423 remain**, including incremental M-205.
+  Final local debug and release suites each passed 18/18, with the
+  user-accepted baseline-test exception and unavailable fixtures recorded
+  in the [fix log](FIX-LOG.md#wp-04-completion-16-december-2026).
+  A newly identified transfer-engine race is logged for WP-05.
 - **WP-01 closed, WP-02 foundation complete** (15 December 2026):
   21 editor issues retired and M-103 fixed at `f23ca6e2`; 12 verification
   issues addressed through `f229a7cc`. Independent reviews passed after

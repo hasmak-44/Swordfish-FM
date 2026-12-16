@@ -401,9 +401,9 @@ open across the plan, counting M-205 once.
 
 ## WP-04 - Archive extraction and package commands
 
-**In progress, 15 December 2026.** The archive-folder checkpoints below
-do not cover the ordinary external Extract commands. Full debug and
-release verification is required again before closing the package.
+**Completed locally, 16 December 2026**, with the baseline-test exception
+accepted by the user below. The archive-folder checkpoints below do not
+cover the ordinary external Extract commands.
 
 ### Archive workers and indexes
 
@@ -593,8 +593,9 @@ the light file-manager window behind the fixed-colour dialog.
 
 ### Ordinary extraction and single streams - baseline only
 
-**C-07 and H-12 remain open.** These use external programs, not the
-in-process archive-folder publication above. Sixteen isolated FOX controls
+**Baseline evidence, before the completion below.** C-07 and H-12 use
+external programs, not the in-process archive-folder publication above.
+Sixteen isolated FOX controls
 on `69b03c20` failed at their intended postconditions (exit 134 each):
 
 - Created `test archive.zip` containing `archive-content.txt` with
@@ -617,6 +618,101 @@ on `69b03c20` failed at their intended postconditions (exit 134 each):
   caused the ordinary list to report the path as `needle` before the
   command ran. Confirmed separately against the disk name (H-09).
   The corrected fixture retained spaces and `%` in the paths.
+
+### WP-04 completion (16 December 2026)
+
+Ordinary extraction, single streams, metadata-based package removal and
+legacy mount polling have been corrected and independently reviewed.
+
+- Final local debug and release suites: each 18/18 groups, exit 0, timeout
+  scale 1, elapsed 783.487 and 740.173 seconds respectively. Longest folder
+  GUI events were 91 and 65 ms (150 ms limit). The attended root-window
+  and optional Debian-install fixtures were unavailable in both.
+- The user accepted pushing without baseline test runs for C-11 and H-42.
+  Baseline code at `69b03c20` derives removal names from filenames and
+  sleeps in the legacy close loop; these are code observations, not
+  fail-before test results. Actual NFS, FUSE, 9p, `archivemount` and
+  `fusermount` fixtures were unavailable.
+- C-07 and H-12: the earlier 16 isolated baseline controls failed; the
+  final search-window tests cover four extraction routes, conflicts, four
+  stream formats and output names without removing inputs. C-11 tests use
+  fake managers and validated package metadata; H-42 uses a fake unmount,
+  concurrent saves and a delayed verifier. M-205 package-command coverage
+  is incremental; M-205 itself remains open.
+- Independent review found package identity lookup still blocked the GUI.
+  The local correction runs metadata tools asynchronously, validates their
+  output and stops the helper process group on timeout or panel destruction.
+  A focused debug run passed with the real SIGCHLD handler, a three-second
+  fake metadata command, invalid identity, a 500 ms injected timeout and
+  teardown while the helper was active. Production timeout is 30 seconds.
+  The independent follow-up found no significant issues in this correction.
+- Conflict dialogs now display the source archive rather than the temporary
+  staging folder. Independent visual review passed light- and dark-host
+  captures at default and narrow widths, including the ends of the long
+  paths and numbered rename preview. The tree-format warning also passed
+  independent review at default and narrow widths, including both scroll ends.
+- Publication follow-up: the fallback regression injects unsupported
+  exclusive rename and hard links, a competing name, and a pre-existing
+  folder merge. Actual NFS, FUSE and 9p mounts were unavailable here.
+  The merge workaround was removed from the error text: the shared
+  `File::fmove` engine checks a destination before a later replacing
+  `rename`, so a concurrently created child can still be overwritten.
+  This separate transfer-engine race needs a fix with `File.cpp` in WP-05;
+  the H-17 no-replace fallback itself uses `linkat` or reports an error.
+- The publication follow-up also checked that partial folder merges signal
+  changes through `File`'s change callback, that Skip and Cancel do not
+  generate a misleading copy error, and that late Cancel refreshes the
+  destination. Existing focused tests cover these routes. The syscall
+  wrapper deliberately asserts on calls other than `renameat2`; it is not
+  a general syscall-forwarding test.
+- A focused debug run passed with the real SIGCHLD handler, a three-second
+  fake integrity check and the unscaled 1.5-second per-event limit. It
+  restored a damaged save, preserved changes made during verification and
+  stopped the verifier process on panel destruction. The first teardown
+  attempt exposed a panel-destructor crash: it deleted non-owning self/peer
+  pointers and deleted the filter button after its parent. The local fix
+  removes those invalid deletes and destroys the button before its parent;
+  the focused teardown test then passed.
+- The user considers the legacy-mount case rare and prioritizes responsiveness.
+  Swordfish should not block other work while saving; a warning must not
+  block the interface. This does not prevent other programs or Swordfish
+  from accessing the archive while it is being saved.
+- The focused debug search-actions run passed after the nonmodal warning
+  was made to disappear when all saves for that archive finished. It also
+  covered a fake unmount, working-directory preservation, refresh in both
+  panes and rejecting standalone compression for a tree folder. This run
+  predates the new asynchronous integrity verification.
+- Review then found that the existing `tar -tf` integrity checks could
+  block the GUI after saving. The asynchronous verifier passed a focused
+  debug fake-tar check with a three-second delay, under a 1.5-second
+  maximum GUI-event limit, and restored the damaged archive. A later
+  focused run exercised process cleanup and the real SIGCHLD handler.
+  Independent review found no significant issues. Review also
+  found and prompted corrections for pane movement before close preflight
+  and Edit a Copy refresh after a failed or cancelled extraction.
+- Earlier screenshot attempts captured extraction progress rather than the
+  conflict dialog. Those captures are invalid; later captures and review
+  are recorded above.
+- A clean debug export of the preceding worktree passed all 18 suite groups,
+  exit 0, scale 1. The root-window and Debian install checks were unavailable.
+  That run predates the additional changes below and is not final evidence.
+- The focused debug search-actions runner passed with file and folder
+  conflicts, four stream formats, fake package managers and polling.
+  Staging directory read and close failures are now injected with link-time
+  wrappers, checked for explicit errors and preservation of the archive.
+  Long-name conflict cancellation is also covered.
+- The H-12 pattern sweep found that the tree's Add to Archive command also
+  offered standalone compression formats for folders, which those tools
+  cannot archive. The tree now rejects those choices with a warning; its
+  regression passed in both final suites.
+- An independent H-42 review identified the 100 ms delay after every GUI
+  event as a responsiveness defect. An interim event-loop correction passed
+  the queued-chore control, but was replaced with timeout-driven monitoring.
+  The fake mount fixture now covers close and post-save recovery without
+  performing a real unmount. `archivemount` and `fusermount` were not available.
+- Earlier screenshot attempts captured progress or incomplete crops and
+  are not evidence. The later independently reviewed captures are recorded
+  above; the experimental capture hooks remained outside the worktree.
 
 ## Supplemental observations (outside the 470)
 

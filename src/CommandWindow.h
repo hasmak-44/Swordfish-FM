@@ -2,6 +2,7 @@
 #define COMMANDWINDOW_H
 
 #include "DialogBox.h"
+#include <vector>
 
 
 class CommandWindow : public DialogBox
@@ -14,6 +15,7 @@ protected:
     FXText* text = NULL;
 
     FXString command;                                   // Command string
+    std::vector<FXString> arguments;
     FXbool killed = false;                              // True if the cancel button was pressed
     FXbool closed = false;                              // True if the closed button was pressed
     FXbool quietSuccess = false;
@@ -43,10 +45,13 @@ public:
 
     virtual ~CommandWindow();
     int execCmd(FXString);
+    int execArgs(const std::vector<FXString>&);
     static FXbool harvest(int child, int status);
     CommandWindow(FXWindow* owner, const FXString& name, FXString strcmd, int nblines, int nbcols,
                   FXbool quiet = false);
     CommandWindow(FXApp* a, const FXString& name, FXString strcmd, int nblines, int nbcols);
+    CommandWindow(FXApp* a, const FXString& name, const std::vector<FXString>& args, int nblines, int nbcols,
+                  FXbool quiet = false);
     long onCmdClose(FXObject*, FXSelector, void*);
     void setText(const char*);
     void appendText(const char* str);

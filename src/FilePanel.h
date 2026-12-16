@@ -2,6 +2,8 @@
 #define FILEPANEL_H
 
 #include <map>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <vector>
 
 #include "Properties.h"
@@ -20,6 +22,9 @@
 typedef std::map<FXString, int>   progsmap;
 
 class TabButtons;
+#if defined(linux)
+class ArchiveSaveWarning;
+#endif
 
 struct FileDropRequest
 {
@@ -93,6 +98,42 @@ protected:
     FXColor attenclr = FXRGB(0, 0, 0);
     FXbool sameFileType = false;                           // Flag indicating that two selected items have
                                                            // the same file type (files or directories)
+#if defined(linux)
+    struct ArchiveSave
+    {
+        pid_t process;
+        FXString archive;
+        struct stat before;
+        FXString signature;
+        FXTime deadline;
+        FXbool verify;
+        FXbool warned;
+        ArchiveSaveWarning* warning;
+    };
+    std::vector<ArchiveSave> archiveSaves;
+    struct ArchiveVerification
+    {
+        FXString archive;
+        struct stat before;
+        struct stat checked;
+        pid_t process;
+        int fd;
+        FXString output;
+    };
+    std::vector<ArchiveVerification> archiveVerifications;
+    struct PackageLookup
+    {
+        FXString path;
+        FXuint format;
+        pid_t process;
+        int fd;
+        FXTime deadline;
+        FXString output;
+    };
+    std::vector<PackageLookup> packageLookups;
+    void archiveVerifySave(const FXString&, const struct stat&, const FXString&);
+    void archiveVerifyProblem(const FXString&, const struct stat&, const FXString&);
+#endif
 
     // The list the file actions apply to and the window their dialogs belong to
     FileList* targetList() const
@@ -110,6 +151,15 @@ protected:
     FXbool checkTargetParents(FileList* l);
     void refreshAfterAction(FileList* l);
 public:
+
+#if defined(linux)
+    void watchArchiveSave(pid_t process, const FXString& archive, const struct stat& before,
+                          const FXString& signature, FXbool verify, FXuint warningMs = 60000);
+    void forgetArchiveSaveWarning(ArchiveSaveWarning*);
+    long onArchiveSaveTimeout(FXObject*, FXSelector, void*);
+    FXbool lookupPackageIdentity(const FXString&, FXuint, FXuint timeoutMs = 30000);
+    long onPackageLookupTimeout(FXObject*, FXSelector, void*);
+#endif
 
     FilePanel(FXWindow* owner, const char*, FXComposite*, DirPanel*, FXuint*, FXuint, FXuint name_size = 200,
               FXuint size_size = 60, FXuint type_size = 100, FXuint ext_size = 100, FXuint date_size = 150,
@@ -150,6 +200,10 @@ public:
     {
         ID_FILELIST=FXVerticalFrame::ID_LAST,
         ID_STOP_LIST_REFRESH_TIMER,
+#if defined(linux)
+        ID_ARCHIVE_SAVE_TIMER,
+        ID_PACKAGE_LOOKUP_TIMER,
+#endif
         ID_DIRECTORY_UP,
         ID_VIEW,
         ID_EDIT,
