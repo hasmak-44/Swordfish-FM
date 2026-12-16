@@ -901,12 +901,13 @@ static FXString numberedTarget(const FXString& target, FXbool directory)
     }
     FXString result;
     FXuint number = 0;
+    struct stat occupied;
     do
     {
         result = FXPath::directory(target) + PATHSEPSTRING + name +
                  " (" + FXStringVal(++number) + ")" + extension;
     }
-    while (xf_existfile(result));
+    while (xf_existfile(result) || lstat(result.text(), &occupied) == 0);
     return result;
 }
 
@@ -3408,19 +3409,31 @@ int File::pkgInstall(const FXString name, const FXString cmd)
 
 
 // Uninstall package
-int File::pkgUninstall(const FXString name, const FXString cmd)
+int File::pkgUninstall(const FXString name, FXuint format)
 {
-    // Make and show command window
-    CommandWindow* cmdwin = new CommandWindow(getApp(), _("Uninstall Package"), cmd, 10, 80);
-
-    cmdwin->create();
-
-    FXString msg;
-    msg.format(_("Uninstalling package: %s \n"), name.text());
-    cmdwin->appendText(msg.text());
-
-    // The command window object deletes itself after closing the window!
-
+    pid_t child = fork();
+    if (child < 0)
+    {
+        MessageBox::error(this, BOX_OK, _("Error"), _("Unable to start package removal: %s"), strerror(errno));
+        return 0;
+    }
+    if (child == 0)
+    {
+        if (format == RPM_PKG)
+            execlp("rpm", "rpm", "-e", "--", name.text(), (char*)NULL);
+        else
+            execlp("dpkg", "dpkg", "-r", "--", name.text(), (char*)NULL);
+        dprintf(STDERR_FILENO, _("Unable to start package manager: %s\n"), strerror(errno));
+        _exit(127);
+    }
+    int status;
+    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+    {
+        MessageBox::error(this, BOX_OK, _("Error"), _("Package %s could not be removed"), name.text());
+        return 0;
+    }
+    MessageBox::information(this, BOX_OK, _("Success"), _("Package %s was removed"), name.text());
     return 1;
 }
 

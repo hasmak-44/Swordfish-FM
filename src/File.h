@@ -280,7 +280,7 @@ public:
 #if defined(linux)
     int mount(const FXString, const FXString, const FXString, FXString* output = NULL, int* status = NULL);
     int pkgInstall(const FXString, const FXString);
-    int pkgUninstall(const FXString, const FXString);
+    int pkgUninstall(const FXString, FXuint format);
 
 #endif
     long onCmdCancel(FXObject*, FXSelector, void*);

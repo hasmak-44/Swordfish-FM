@@ -13,6 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <fcntl.h>
 #include <sys/time.h>
 #include <mntent.h>
@@ -51,6 +52,179 @@
 #include "PathLinker.h"
 #include "FilePanel.h"
 #include "ArchiveDirectory.h"
+
+namespace
+{
+static FXbool removeStageTree(const FXString& path)
+{
+    struct stat info;
+    if (lstat(path.text(), &info) != 0) return errno == ENOENT;
+    if (!S_ISDIR(info.st_mode)) return unlink(path.text()) == 0 || errno == ENOENT;
+    DIR* directory = opendir(path.text());
+    if (!directory) return false;
+    FXbool removed = true;
+    while (dirent* entry = readdir(directory))
+    {
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+        removed &= removeStageTree(path + PATHSEPSTRING + entry->d_name);
+    }
+    closedir(directory);
+    return removed && (rmdir(path.text()) == 0 || errno == ENOENT);
+}
+
+static FXString resolvedPackageIdentity(const FXString& package, FXuint format)
+{
+    int pipes[2];
+    if (pipe(pipes) != 0) return FXString::null;
+    pid_t child = fork();
+    if (child < 0)
+    {
+        close(pipes[0]);
+        close(pipes[1]);
+        return FXString::null;
+    }
+    if (child == 0)
+    {
+        close(pipes[0]);
+        dup2(pipes[1], STDOUT_FILENO);
+        dup2(pipes[1], STDERR_FILENO);
+        close(pipes[1]);
+        if (format == RPM_PKG)
+            execlp("rpm", "rpm", "-qp", "--qf", "%{NAME}", package.text(), (char*)NULL);
+        else
+            execlp("dpkg-deb", "dpkg-deb", "-f", package.text(), "Package", (char*)NULL);
+        _exit(127);
+    }
+    close(pipes[1]);
+    FXString result;
+    char buffer[4096];
+    ssize_t count;
+    while ((count = read(pipes[0], buffer, sizeof(buffer))) > 0) result.append(buffer, count);
+    close(pipes[0]);
+    int status;
+    while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return FXString::null;
+    result.trim();
+    if (result.empty()) return FXString::null;
+    for (const char* text = result.text(); *text; ++text)
+        if (*text == '\n' || *text == '\r' || *text == '/' || *text == '\\' || *text == ';' || *text == '|' ||
+            *text == '`' || *text == '$')
+            return FXString::null;
+    return result;
+}
+
+static FXbool extractExternalArchive(FXWindow* owner, const FXString& archive, const FXString& destination)
+{
+    if (!xf_isdirectory(destination) || !xf_iswritable(destination))
+    {
+        MessageBox::error(owner, BOX_OK, _("Error"), _("Can't write to %s"), destination.text());
+        return false;
+    }
+
+    char stageTemplate[] = "/tmp/swordfish-extract-XXXXXX";
+    char* stageName = mkdtemp(stageTemplate);
+    if (!stageName)
+    {
+        MessageBox::error(owner, BOX_OK, _("Error"), _("Can't create extraction staging folder: %s"), strerror(errno));
+        return false;
+    }
+    FXString stage(stageName);
+    FXString name = FXPath::name(archive);
+    FXString ext1 = FXPath::extension(name).lower();
+    FXString ext2 = name.rafter('.', 2).lower();
+    FXString command;
+
+    if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") ||
+        (ext2 == "tar.z") || ext1 == "tgz" || ext1 == "tbz2" || ext1 == "tbz" || ext1 == "txz" ||
+        ext1 == "taz" || ext1 == "tzst" || ext1 == "tar")
+    {
+        command = ext1 == "tar" ? "tar -xvf " : "tar -axvf ";
+    }
+    else if (ext1 == "zip")
+    {
+        command = "unzip -n ";
+    }
+    else if (ext1 == "7z")
+    {
+        command = "7z x -aos ";
+    }
+    else if (ext1 == "rar")
+    {
+        command = "unrar x -o- ";
+    }
+    else if (ext1 == "lzh")
+    {
+        command = "lha -xf ";
+    }
+    else if (ext1 == "ace")
+    {
+        command = "unace x ";
+    }
+    else if (ext1 == "arj")
+    {
+        command = "arj x -y ";
+    }
+    else if (ext1 == "gz" || ext1 == "bz2" || ext1 == "xz" || ext1 == "zst" || ext1 == "z")
+    {
+        FXString output = stage + PATHSEPSTRING + name.rbefore('.', 1);
+        if (ext1 == "gz") command = "gzip -dc -- " + xf_quote(archive) + " > " + xf_quote(output);
+        else if (ext1 == "bz2") command = "bzip2 -dc -- " + xf_quote(archive) + " > " + xf_quote(output);
+        else if (ext1 == "xz") command = "xz -dc -- " + xf_quote(archive) + " > " + xf_quote(output);
+        else if (ext1 == "zst") command = "zstd -q -d -c -- " + xf_quote(archive) + " > " + xf_quote(output);
+        else command = "uncompress -c " + xf_quote(archive) + " > " + xf_quote(output);
+
+        File extractor(owner, _("Extract Archive"), EXTRACT);
+        extractor.create();
+        FXbool success = extractor.extract(archive, stage, command) != 0;
+        if (success)
+        {
+            struct stat info;
+            if (stat(output.text(), &info) != 0) success = false;
+            else
+            {
+                File publisher(owner, _("Extract Archive"), COPY);
+                publisher.create();
+                success = publisher.copy(output, destination, "1 kB", (FXulong)info.st_size,
+                                         xf_getcurrenttime()) != 0;
+            }
+        }
+        removeStageTree(stage);
+        return success;
+    }
+    else
+    {
+        removeStageTree(stage);
+        MessageBox::warning(owner, BOX_OK, _("Warning"), _("This archive format cannot be extracted here"));
+        return false;
+    }
+
+    command += xf_quote(archive) + " ";
+    File extractor(owner, _("Extract Archive"), EXTRACT);
+    extractor.create();
+    FXbool success = extractor.extract(archive, stage, command) != 0;
+    if (success)
+    {
+        success = false;
+        File publisher(owner, _("Extract Archive"), COPY);
+        publisher.create();
+        DIR* directory = opendir(stage.text());
+        if (directory)
+        {
+            while (dirent* entry = readdir(directory))
+            {
+                if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+                FXString source = stage + PATHSEPSTRING + entry->d_name;
+                struct stat info;
+                FXulong size = stat(source.text(), &info) == 0 ? (FXulong)info.st_size : 0;
+                if (publisher.copy(source, destination, "1 kB", size, xf_getcurrenttime()) != 0) success = true;
+            }
+            closedir(directory);
+        }
+    }
+    removeStageTree(stage);
+    return success;
+}
+}
 
 
 // Duration (in ms) before we can stop refreshing the file list
@@ -7844,58 +8018,7 @@ void FilePanel::extractArchiveFromDrop(const FXString& targetdir, const FXString
         return;
     }
 
-    FXString name = FXPath::name(archive);
-    FXString ext1 = FXPath::extension(name).lower();
-    FXString ext2 = name.rafter('.', 2).lower();
-    FXString command;
-    if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst") ||
-        (ext2 == "tar.z"))
-    {
-        command = "tar -axvf ";
-    }
-    else if ((ext1 == "tgz") || (ext1 == "tbz2") || (ext1 == "tbz") || (ext1 == "txz") ||
-             (ext1 == "taz") || (ext1 == "tzst"))
-    {
-        command = "tar -axvf ";
-    }
-    else if (ext1 == "tar")
-    {
-        command = "tar -xvf ";
-    }
-    else if (ext1 == "zip")
-    {
-        command = "unzip -o ";
-    }
-    else if (ext1 == "7z")
-    {
-        command = "7z x -y ";
-    }
-    else if (ext1 == "rar")
-    {
-        command = "unrar x -o+ ";
-    }
-    else if (ext1 == "lzh")
-    {
-        command = "lha -xf ";
-    }
-    else if (ext1 == "ace")
-    {
-        command = "unace x ";
-    }
-    else if (ext1 == "arj")
-    {
-        command = "arj x -y ";
-    }
-    else
-    {
-        MessageBox::warning(this, BOX_OK, _("Warning"), _("This archive format cannot be extracted here"));
-        return;
-    }
-
-    command += xf_quote(archive) + " ";
-    File extractor(this, _("Extract Archive"), EXTRACT);
-    extractor.create();
-    extractor.extract(archive, targetdir, command);
+    extractExternalArchive(this, archive, targetdir);
     refreshPanelsShowing(targetdir);
 }
 
@@ -7987,7 +8110,35 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
         ext2 = dlg->getText().rafter('.', 2).lower();
 
         // Handle different archive formats
-        if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst"))
+        FXbool singleStream = (ext1 == "gz" || ext1 == "bz2" || ext1 == "xz" || ext1 == "zst") &&
+                              ext2 != "tar.gz" && ext2 != "tar.bz2" && ext2 != "tar.xz" && ext2 != "tar.zst";
+        if (singleStream)
+        {
+            if (l->getNumSelectedItems() != 1)
+            {
+                MessageBox::warning(dialogOwner(), BOX_OK, _("Warning"),
+                                    _("A single-stream archive needs exactly one selected file."));
+                return 0;
+            }
+            for (int u = 0; u < l->getNumItems(); u++)
+            {
+                if (l->isItemSelected(u))
+                {
+                    name = l->getItemFilename(u);
+                    if (actionlist) name = FXPath::relative(workdir, l->getItemPathname(u));
+                    else if (l->isInTrash()) name = l->getItemPathname(u);
+                    break;
+                }
+            }
+            if (!name.empty() && name[0] == '-') name.prepend("./");
+            items.push_back(name);
+            archive = xf_quote(dlg->getText());
+            if (ext1 == "gz") cmd = "gzip -c -- " + xf_quote(name) + " > " + archive;
+            else if (ext1 == "bz2") cmd = "bzip2 -c -- " + xf_quote(name) + " > " + archive;
+            else if (ext1 == "xz") cmd = "xz -c -- " + xf_quote(name) + " > " + archive;
+            else cmd = "zstd -q -c -- " + xf_quote(name) + " > " + archive;
+        }
+        else if ((ext2 == "tar.gz") || (ext2 == "tar.bz2") || (ext2 == "tar.xz") || (ext2 == "tar.zst"))
         {
             cmd = "tar -acvf " + archive + " ";
         }
@@ -8034,21 +8185,24 @@ long FilePanel::onCmdAddToArch(FXObject*, FXSelector, void* ptr)
             cmd = "tar -acvf " + archive + " ";
         }
 
-        for (int u = 0; u < l->getNumItems(); u++)
+        if (!singleStream)
         {
-            if (l->isItemSelected(u))
+            for (int u = 0; u < l->getNumItems(); u++)
             {
-                // Don't include '..' in the list
-                name = l->getItemFilename(u);
-                if (name != "..")
+                if (l->isItemSelected(u))
                 {
-                    if (actionlist) name = FXPath::relative(workdir, l->getItemPathname(u));
-                    else if (l->isInTrash()) name = l->getItemPathname(u);
-                    if (!name.empty() && name[0] == '-') name.prepend("./");
-                    items.push_back(name);
-                    cmd += " ";
-                    cmd = cmd + xf_quote(name);
-                    cmd += " ";
+                    // Don't include '..' in the list
+                    name = l->getItemFilename(u);
+                    if (name != "..")
+                    {
+                        if (actionlist) name = FXPath::relative(workdir, l->getItemPathname(u));
+                        else if (l->isInTrash()) name = l->getItemPathname(u);
+                        if (!name.empty() && name[0] == '-') name.prepend("./");
+                        items.push_back(name);
+                        cmd += " ";
+                        cmd = cmd + xf_quote(name);
+                        cmd += " ";
+                    }
                 }
             }
         }
@@ -8264,10 +8418,7 @@ long FilePanel::onCmdExtract(FXObject*, FXSelector, void*)
 
             if (xf_iswritable(dir))
             {
-                f = new File(dialogOwner(), _("Extract Archive"), EXTRACT);
-                f->create();
-                f->extract(archive, dir, cmd);
-                delete f;
+                extractExternalArchive(dialogOwner(), archive, dir);
                 refreshPanelsShowing(dir);
             }
             else
@@ -8434,10 +8585,7 @@ long FilePanel::onCmdExtractToFolder(FXObject*, FXSelector, void*)
         // Final extract command
         cmd += pathname + " ";
 
-        f = new File(dialogOwner(), _("Extract Archive"), EXTRACT);
-        f->create();
-        f->extract(archive, dirpath, cmd);
-        delete f;
+        extractExternalArchive(dialogOwner(), archive, dirpath);
         refreshPanelsShowing(dirpath);
     }
 
@@ -8538,10 +8686,7 @@ long FilePanel::onCmdExtractHere(FXObject*, FXSelector, void*)
             // Final extract command
             cmd += name + " ";
 
-            f = new File(dialogOwner(), _("Extract Archive"), EXTRACT);
-            f->create();
-            f->extract(archive, cdir, cmd);
-            delete f;
+            extractExternalArchive(dialogOwner(), archive, cdir);
             refreshPanelsShowing(cdir);
         }
         else
@@ -8611,7 +8756,7 @@ long FilePanel::onCmdPkgUninstall(FXObject*, FXSelector, void*)
 {
     if (requiresMountedShare()) return 1;
     if (rejectInArchive()) return 1;
-    FXString name, cmd, dir, cdir;
+    FXString name, dir, cdir;
     File* f;
 
     cdir = current->list->getDirectory();
@@ -8622,19 +8767,18 @@ long FilePanel::onCmdPkgUninstall(FXObject*, FXSelector, void*)
     {
         name = current->list->getItemText(itm).text();
         name = name.section('\t', 0);
-
-        // Command to perform
-        FXString ext = FXPath::extension(name);
-        if (comparecase(ext, "rpm") == 0)
+        FXString path = current->list->getItemPathname(itm);
+        FXuint format = getApp()->reg().readUnsignedEntry("SETTINGS", "package_format", DEB_PKG);
+        FXString identity = resolvedPackageIdentity(path, format);
+        if (identity.empty())
         {
-            name = name.section('-', 0);
-            cmd = "rpm -e " + name;
+            MessageBox::error(this, BOX_OK, _("Error"),
+                              _("The package identity could not be read from %s"), path.text());
+            return 1;
         }
-        else if (comparecase(ext, "deb") == 0)
-        {
-            name = name.section('_', 0);
-            cmd = "dpkg -r " + name;
-        }
+        if (MessageBox::question(this, BOX_OK_CANCEL, _("Confirm Package Removal"),
+                                 _("Uninstall package %s?"), identity.text()) != BOX_CLICKED_OK)
+            return 1;
 
         // Wait cursor
         getApp()->beginWaitCursor();
@@ -8644,7 +8788,7 @@ long FilePanel::onCmdPkgUninstall(FXObject*, FXSelector, void*)
         f->create();
 
         // Uninstall package
-        f->pkgUninstall(name, cmd);
+        f->pkgUninstall(identity, format);
 
         getApp()->endWaitCursor();
         delete f;
@@ -9211,15 +9355,24 @@ long FilePanel::onCmdArchiveClose(FXObject*, FXSelector, void*)
     f->mount(mountpoint, _("Closing archive mount, please wait:"), cmd, &output, &status);
     delete f;
 
-    // Wait until archivemount has finished writing the archive (up to 10 minutes for large archives)
+    // Poll until archivemount has finished writing the archive. Keep FOX event handling
+    // responsive and stop at a bounded deadline instead of sleeping in the GUI thread.
     FXbool saving = false;
     if (status == 0 && mountpid > 0)
     {
-        for (int i = 0; i < 6000 && kill(mountpid, 0) == 0; i++)
+        int waitStatus = 0;
+        pid_t waited = 0;
+        for (int i = 0; i < 600 && waited == 0; i++)
         {
-            usleep(100000);
+            waited = waitpid(mountpid, &waitStatus, WNOHANG);
+            if (waited < 0 && errno != EINTR) break;
+            if (waited == 0)
+            {
+                getApp()->runOneEvent(true);
+                usleep(100000);
+            }
         }
-        saving = kill(mountpid, 0) == 0;
+        saving = waited == 0 && kill(mountpid, 0) == 0;
     }
 
     ret = chdir(startlocation.text());
