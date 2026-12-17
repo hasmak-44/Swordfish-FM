@@ -7202,6 +7202,7 @@ window layouts. All passed.
   baseline because Preferences skipped the saved theme. Focused theme
   workflow runs passed on clean debug and configured release builds; the
   independent code review found no significant issue.
+- Checkpoint `d5b8bb3e` is pushed to and verified on `origin/portable-layout`.
 - This is a checkpoint, not WP-03 closure: the package's other 20 issues
   and full debug/release suites remain. Generated catalogs and the untracked
   root policy files predate this change and must be preserved.

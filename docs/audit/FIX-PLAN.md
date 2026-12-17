@@ -408,7 +408,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: H-23 checkpoint recorded in [the fix log](FIX-LOG.md#h-23-checkpoint-equals-signs-in-named-property-keys); 20 issues remain |
+| WP-03 | In progress: H-23 checkpoint `d5b8bb3e` recorded in [the fix log](FIX-LOG.md#h-23-checkpoint-equals-signs-in-named-property-keys); 20 issues remain |
 | WP-05 to WP-23 | Not started |
 
 ## 11. Decisions (15 December 2026)

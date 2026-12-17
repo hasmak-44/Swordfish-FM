@@ -11,6 +11,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **WP-03 in progress**: H-23 has a tested checkpoint; **48 of 470 addressed,
   422 remain**, including incremental M-205. The baseline regression failed
   as expected; focused debug and release theme-workflow regressions passed.
+  Checkpoint `d5b8bb3e` is pushed and verified.
   See the [fix log](FIX-LOG.md#h-23-checkpoint-equals-signs-in-named-property-keys).
 - **WP-04 complete** (16 December 2026): all 13 package issues addressed;
   Final local debug and release suites each passed 18/18, with the

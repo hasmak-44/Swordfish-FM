@@ -762,4 +762,5 @@ legacy mount polling have been corrected and independently reviewed.
   WP-03 is not closed and full debug/release suites remain required at package
   completion.
 - **Independent review**: no significant issues found in the parser change.
+- **Checkpoint**: `d5b8bb3e`, pushed and verified on `origin/portable-layout`.
 - H-23 is the first WP-03 checkpoint; the other 20 package issues remain open.
