@@ -1731,6 +1731,7 @@ public:
         saved.setProperty("list", "background", "#172D43");
         saved.setProperty("headers", "foreground", "#BFDFFF");
         saved.setProperty("menus", "background", "#253A50");
+        saved.setProperty("gradient", "sunset=warm", "fill=gradient colors=#FF0000,#0000FF");
         FXFontDesc bold;
         app.getNormalFont()->getFontDesc(bold);
         bold.weight = FXFont::Bold;

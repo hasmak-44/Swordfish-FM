@@ -8,8 +8,11 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
+- **WP-03 in progress**: H-23 has a tested checkpoint; **48 of 470 addressed,
+  422 remain**, including incremental M-205. The baseline regression failed
+  as expected; focused debug and release theme-workflow regressions passed.
+  See the [fix log](FIX-LOG.md#h-23-checkpoint-equals-signs-in-named-property-keys).
 - **WP-04 complete** (16 December 2026): all 13 package issues addressed;
-  **47 of 470 addressed; 423 remain**, including incremental M-205.
   Final local debug and release suites each passed 18/18, with the
   user-accepted baseline-test exception and unavailable fixtures recorded
   in the [fix log](FIX-LOG.md#wp-04-completion-16-december-2026).

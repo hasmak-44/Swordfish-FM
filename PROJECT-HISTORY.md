@@ -7192,6 +7192,20 @@ window layouts. All passed.
 - Temporary builds and logs under `/tmp` may disappear with the Codespace.
   No tag, release or package was published.
 
+### 3.223. WP-03 H-23 parser checkpoint (17 December 2026)
+
+- `Theme::decodeProperties` now accepts encoded equals signs in named
+  gradient and palette keys while continuing to reject them in other key
+  areas. The theme-workflow regression saves and reloads a theme with
+  `gradient.sunset=warm`.
+- The new persisted-theme regression failed on the frozen `69b03c20`
+  baseline because Preferences skipped the saved theme. Focused theme
+  workflow runs passed on clean debug and configured release builds; the
+  independent code review found no significant issue.
+- This is a checkpoint, not WP-03 closure: the package's other 20 issues
+  and full debug/release suites remain. Generated catalogs and the untracked
+  root policy files predate this change and must be preserved.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

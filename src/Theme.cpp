@@ -262,12 +262,17 @@ FXbool Theme::decodeProperties(const FXString& text, FXString& error)
     {
         FXString pair = text.section('&', i), key, value;
         if (pair.find('=') < 0 || !decode(pair.before('='), key) || !decode(pair.after('='), value) ||
-            key.empty() || key.find('.') < 0 || key.find_first_of(";=\t\r\n") >= 0)
+            key.empty() || key.find('.') < 0 || key.find_first_of(";\t\r\n") >= 0)
         {
             error = "Invalid theme properties";
             return false;
         }
         FXString area = key.before('.'), property = key.after('.');
+        if (key.contains('=') && area != "palette" && area != "gradient")
+        {
+            error = "Invalid theme properties";
+            return false;
+        }
         FXbool valid = false;
         if (area == "palette" || area == "gradient") valid = !property.empty() && value.length() <= 32768;
         else

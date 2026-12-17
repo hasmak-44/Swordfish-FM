@@ -740,3 +740,26 @@ legacy mount polling have been corrected and independently reviewed.
   contrast against that base is 12.60:1; popup highlight 6.26:1.
   The regression checks a minimum 4.5:1 for the selector and both
   normal and highlighted option text.
+
+## WP-03 - Theme and settings registry
+
+### H-23 checkpoint: equals signs in named property keys
+
+- **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
+  in `gradient.*` and `palette.*` names. Their serialized keys are percent
+  encoded, so the record delimiter remains unambiguous; other property areas
+  still reject `=` in keys.
+- **Pattern sweep**: named gradients are created through
+  `ThemeEditor::setGradientPreset`; both theme-library reads and active-theme
+  reads use `Theme::decodeProperties`. The regression saves a theme containing
+  `gradient.sunset=warm` and reloads it through the library path.
+- **R1**: the added persisted-theme regression failed on baseline
+  `69b03c20` while finding the saved theme (the reader skipped the invalid
+  entry). It passes with the fix.
+- **Validation**: `tests/run-theme-workflow-regression.sh` passed on the
+  clean debug build and the configured release build, including the default
+  theme workflow and `DIALOG_LAYOUT_ONLY` case. These are focused results;
+  WP-03 is not closed and full debug/release suites remain required at package
+  completion.
+- **Independent review**: no significant issues found in the parser change.
+- H-23 is the first WP-03 checkpoint; the other 20 package issues remain open.
