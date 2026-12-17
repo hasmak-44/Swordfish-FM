@@ -7226,6 +7226,7 @@ window layouts. All passed.
   application suites and a package-closing portable test build have not been
   run for this checkpoint. No release or tag. The original generated catalogs
   and policy files are preserved and excluded from checkpoint commits.
+- C-10 checkpoint `fdd89404` is pushed and verified on `origin/portable-layout`.
 
 ## 4. The archive-command / false idle-timeout bug
 

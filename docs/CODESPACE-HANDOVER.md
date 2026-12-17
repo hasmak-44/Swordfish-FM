@@ -100,7 +100,8 @@ an untracked build artifact unless the user asks to store it elsewhere.
 **WP-03 in progress (17 December 2026).** The user chose to keep the tested
 H-23 checkpoint `d5b8bb3e`, continue safely and finish with a durable
 checkpoint, not rushed package closure. H-23's push records are committed
-at `82f683d0`. C-10 now routes Escape/window close through Preferences'
+at `82f683d0`. C-10 checkpoint `fdd89404` is pushed and verified on
+`origin/portable-layout`. It routes Escape/window close through Preferences'
 existing Cancel rollback; the identical regression loses a theme after
 reopen+Apply on the frozen baseline but passes on clean debug and release
 builds, including explicit-save preservation. Independent code review passed.

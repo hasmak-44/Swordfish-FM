@@ -815,3 +815,4 @@ issues. This checkpoint addresses C-10 only; C-08 and C-09 remain open.
 - **Not package closure**: 19 WP-03 issues remain. Full
   `tests/run-all.sh` debug/release runs, package-wide review and the portable
   test build are still required at closure; no release or tag is implied.
+- **Checkpoint**: `fdd89404`, pushed and verified on `origin/portable-layout`.
