@@ -893,6 +893,93 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
 class ThemeWorkflowRegression
 {
 public:
+    static void preferencesCancel(FXApp& app, XFileExplorer& window)
+    {
+        const Theme original = Theme::current(&app);
+        const FXbool hadName = app.reg().existingEntry("SETTINGS", "theme_name");
+        const FXString originalName = app.reg().readStringEntry("SETTINGS", "theme_name", "");
+        const char* selectedRoute = getenv("SWORDFISH_TEST_PREFERENCES_CANCEL_ONLY");
+        assert(!selectedRoute || FXString(selectedRoute) == "1" || FXString(selectedRoute) == "button" ||
+               FXString(selectedRoute) == "escape" || FXString(selectedRoute) == "close");
+        for (const char* route : {"button", "escape", "close"})
+        {
+            if (selectedRoute && FXString(selectedRoute) != "1" && FXString(selectedRoute) != route) continue;
+            PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                       app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+            preferences.create();
+            preferences.rememberPreferences();
+            Theme retained = original;
+            retained.name = FXString("Cancel retained theme ") + route;
+            assert(preferences.saveEditedTheme(retained, -1));
+            const FXint retainedIndex = preferences.themesList->getCurrentItem();
+            const FXString retainedFile = preferences.themeLibraryFiles.at(retained.name);
+            const FXString suffix = preferences.copysuffix->getText();
+            Theme explicitSave = retained;
+            explicitSave.name += " explicit save";
+            explicitSave.setProperty("list", "foreground", "#28496A");
+            ActionTimer dismiss([&] {
+                assert(app.getModalWindow() == &preferences);
+                preferences.themesList->setCurrentItem(retainedIndex);
+                assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_THEME_REMOVE), NULL));
+                assert(xf_existfile(retainedFile));
+                assert(preferences.saveEditedTheme(explicitSave, -1));
+                preferences.copysuffix->setText("discard this pending suffix");
+                if (FXString(route) == "button")
+                {
+                    FXButton* cancel = findButton(&preferences, "Cancel");
+                    assert(cancel);
+                    assert(cancel->getTarget()->handle(cancel, FXSEL(SEL_COMMAND, cancel->getSelector()), NULL));
+                }
+                else if (FXString(route) == "escape")
+                {
+                    FXEvent event = {};
+                    event.code = KEY_Escape;
+                    assert(preferences.handle(&preferences, FXSEL(SEL_KEYPRESS, 0), &event));
+                }
+                else
+                    assert(preferences.handle(&preferences, FXSEL(SEL_CLOSE, 0), NULL));
+            });
+            app.addTimeout(&dismiss, 1, 50);
+            assert(!preferences.execute(PLACEMENT_SCREEN));
+            assert(!preferences.shown());
+            assert(preferences.currTheme.name == explicitSave.name);
+            assert(Theme::current(&app) == explicitSave);
+            const FXString explicitFile = preferences.themeLibraryFiles.at(explicitSave.name);
+            ActionTimer reopen([&] {
+                assert(app.getModalWindow() == &preferences);
+                assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+                assert(xf_existfile(retainedFile) && xf_existfile(explicitFile));
+                Theme reloaded;
+                assert(preferences.resolveTheme(preferences.Themes.back(), reloaded));
+                assert(reloaded == explicitSave);
+                auto retainedRow = std::find_if(preferences.Themes.begin(), preferences.Themes.end(),
+                    [&](const Theme& theme) { return theme.name == retained.name; });
+                assert(retainedRow != preferences.Themes.end());
+                assert(preferences.copysuffix->getText() == suffix);
+                assert(FXString(app.reg().readStringEntry("SETTINGS", "theme_name", "")) == explicitSave.name);
+                preferences.themesList->setCurrentItem(std::distance(preferences.Themes.begin(), retainedRow));
+                assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_THEME_REMOVE), NULL));
+                assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+                assert(!xf_existfile(retainedFile) && xf_existfile(explicitFile));
+                preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_CANCEL), NULL);
+            });
+            app.addTimeout(&reopen, 1, 50);
+            assert(!preferences.execute(PLACEMENT_SCREEN));
+            vector_Theme withoutFixture = preferences.Themes;
+            withoutFixture.erase(std::remove_if(withoutFixture.begin(), withoutFixture.end(),
+                [&](const Theme& theme) { return theme.name == explicitSave.name; }), withoutFixture.end());
+            assert(preferences.saveCustomThemes(withoutFixture));
+            assert(!xf_existfile(explicitFile));
+            original.writeActive(app.reg());
+            if (hadName) app.reg().writeStringEntry("SETTINGS", "theme_name", originalName.text());
+            else app.reg().deleteEntry("SETTINGS", "theme_name");
+            assert(app.reg().write());
+            window.applyTheme(original);
+            printf("PASS: Preferences %s rolls back staged deletion and edits, preserves explicit Save, and permits applied removal\n",
+                   route);
+        }
+    }
+
     static void fileManagerBindings(FXApp& app, XFileExplorer& window)
     {
         PreferencesBox preferences(&window);
@@ -3910,6 +3997,10 @@ int main(int argc, char** argv)
 
     chooserCloseRegression(app, *window, fixture + "/real-preview-file.txt");
     if (getenv("SWORDFISH_TEST_CHOOSER_ONLY"))
+        std::_Exit(0);
+
+    ThemeWorkflowRegression::preferencesCancel(app, *window);
+    if (getenv("SWORDFISH_TEST_PREFERENCES_CANCEL_ONLY"))
         std::_Exit(0);
 
     ThemeWorkflowRegression::fileManagerBindings(app, *window);

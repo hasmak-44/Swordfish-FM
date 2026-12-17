@@ -97,12 +97,28 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**WP-03 in progress (17 December 2026).** The user chose to keep the tested
+H-23 checkpoint `d5b8bb3e`, continue safely and finish with a durable
+checkpoint, not rushed package closure. H-23's push records are committed
+at `82f683d0`. C-10 now routes Escape/window close through Preferences'
+existing Cancel rollback; the identical regression loses a theme after
+reopen+Apply on the frozen baseline but passes on clean debug and release
+builds, including explicit-save preservation. Independent code review passed.
+See the [C-10 evidence](audit/FIX-LOG.md#c-10-checkpoint-preferences-dismissal-rollback-17-december-2026).
+Keep the H-23 regression. C-08/C-09 are next priorities; 19 WP-03 issues
+remain. Full debug/release application suites and package-closure checks
+are still outstanding. Preserve the generated catalogs and untracked policy
+files; do not stage them with audit source changes.
+
+The older WP-04 progress notes below are historical and superseded by its
+completion and the WP-03 position above.
+
 **WP-04 complete (16 December 2026).** Final local debug and release suites
 passed 18/18; the user accepted the baseline-test exception recorded in
 [the fix log](audit/FIX-LOG.md#wp-04-completion-16-december-2026).
 Independent code and visual reviews passed. Preserve generated catalogs and
-untracked policy files. WP-03 is next only after the user checks in; the
-newly logged transfer-engine race belongs to WP-05.
+untracked policy files. The newly logged transfer-engine race belongs to
+WP-05.
 
 **WP-04 in progress (15 December 2026).** `86749ba0` is the reviewed
 [archive worker and index checkpoint](audit/FIX-LOG.md#archive-workers-and-indexes)

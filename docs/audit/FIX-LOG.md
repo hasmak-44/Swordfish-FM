@@ -764,3 +764,54 @@ legacy mount polling have been corrected and independently reviewed.
 - **Independent review**: no significant issues found in the parser change.
 - **Checkpoint**: `d5b8bb3e`, pushed and verified on `origin/portable-layout`.
 - H-23 is the first WP-03 checkpoint; the other 20 package issues remain open.
+
+### C-10 checkpoint: Preferences dismissal rollback (17 December 2026)
+
+The user chose to retain H-23, continue safely and leave a durable checkpoint
+without rushing package closure. The plan orders packages; its WP-03 issue
+list does not mandate reverting a valid H-23 fix before tackling the Critical
+issues. This checkpoint addresses C-10 only; C-08 and C-09 remain open.
+
+| ID | Package | Class | Check | Baseline | Fix | Independent review |
+|----|---------|-------|-------|----------|-----|--------------------|
+| C-10 | WP-03 | T | ThemeWorkflowRegression::preferencesCancel | Cancel passes; Escape and window close each abort at theme-file survival after reopening and Apply (exit 134) | All three routes pass; pending deletion and suffix edit roll back, explicit Save survives, deliberate Remove+Apply still deletes | No significant issues found |
+
+- **Root fix**: map `DialogBox::ID_CANCEL` to the existing
+  `PreferencesBox::onCmdCancel`. The Cancel button already maps to that
+  handler. Escape and `SEL_CLOSE` now reach the same rollback through the
+  inherited dialog dispatcher; neither the global base class nor another
+  dialog's lifetime contract changes.
+- **R1**: a clean export of `69b03c20` was regenerated, configured with
+  `--enable-debug` and built under `/tmp`. Only the new fixture and its call
+  were inserted into its test source. The fixture bodies were byte-identical
+  to the fixed version, and baseline `Preferences.cpp`/`DialogBox.cpp` were
+  compared with their Git contents. The baseline runner passed `button`
+  (exit 0) and failed `escape` and `close` (exit 134), each at the assertion
+  that both theme files survive the next Apply. An earlier invocation used
+  the workspace runner instead of the baseline runner; those results are
+  not used as frozen-baseline evidence.
+- **Behaviour tested**: open Preferences modally, stage Remove, explicitly
+  save a second theme with a changed foreground, edit another preference,
+  dismiss via the real button/keyboard/close message path, reopen the same
+  instance and Apply. Check retained file existence, reload the explicitly
+  saved design, preserve its active name, and verify pending edits reverted.
+  Then deliberately Remove+Apply to check that intended deletion still works.
+  Every fixture uses a private home and library; no user themes are touched.
+- **R2**: both Preferences and System Integration reuse the same
+  `PreferencesBox::execute` instance in `XFileExplorer`. Its button,
+  `DialogBox::onKeyPress(KEY_Escape)` and `DialogBox::onClose` were traced.
+  Key Bindings, CommandWindow and Properties have their own dismissal/lifetime
+  issues (M-105, M-161, M-175); those remain open rather than being changed
+  by a broad base-class fix.
+- **Validation**: separate clean debug and `--enable-release` exports built
+  using the tracked `configure`. Each ran
+  `bash tests/run-theme-workflow-regression.sh`, exit 0, timeout scale 1:
+  both `default` and `DIALOG_LAYOUT_ONLY` completed, including H-23's saved
+  equals-name theme and all three dismissal routes. No build warnings or
+  unavailable checks were reported in these focused runners.
+- This is a dispatch/rollback correction with no layout, colour or new
+  dialog changes. No new visual-layout claim is made. It changes no file
+  writer or write-error handling.
+- **Not package closure**: 19 WP-03 issues remain. Full
+  `tests/run-all.sh` debug/release runs, package-wide review and the portable
+  test build are still required at closure; no release or tag is implied.

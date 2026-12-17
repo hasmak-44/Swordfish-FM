@@ -906,6 +906,7 @@ FXDEFMAP(PreferencesBox) PreferencesMap[] =
 {
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_ACCEPT, PreferencesBox::onCmdAccept),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_CANCEL, PreferencesBox::onCmdCancel),
+    FXMAPFUNC(SEL_COMMAND, DialogBox::ID_CANCEL, PreferencesBox::onCmdCancel),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_APPLY, PreferencesBox::onCmdAccept),
     FXMAPFUNCS(SEL_COMMAND, PreferencesBox::ID_CATEGORY_FIRST, PreferencesBox::ID_CATEGORY_LAST,
                PreferencesBox::onCmdCategory),

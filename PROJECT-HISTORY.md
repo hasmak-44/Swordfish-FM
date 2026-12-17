@@ -7207,6 +7207,26 @@ window layouts. All passed.
   and full debug/release suites remain. Generated catalogs and the untracked
   root policy files predate this change and must be preserved.
 
+### 3.224. Safe WP-03 continuation: C-10 checkpoint (17 December 2026)
+
+- The user chose to retain H-23, continue safely and finish at a durable
+  checkpoint without rushing closure. Reverting H-23 is unnecessary: the
+  plan explicitly orders packages, not every issue within WP-03. Its push
+  records are committed and verified on the remote at `82f683d0`.
+- C-10 is a one-line Preferences message-map correction: Escape and window
+  close now use the same rollback as Cancel. The regression uses the cached
+  modal dialog, stages deletion, saves another design explicitly, dismisses,
+  reopens and applies, then checks that deliberate removal still works.
+- The identical fixture on `69b03c20` passes the Cancel-button control and
+  fails Escape/close at theme-file survival (exit 134). Separate clean debug
+  and release builds passed both theme-workflow cases, including H-23 and
+  all dismissal routes, at timeout scale 1. No warnings/skips were reported.
+  Independent review found no significant issue.
+- WP-03 remains open with 19 issues, including C-08/C-09. Full debug/release
+  application suites and a package-closing portable test build have not been
+  run for this checkpoint. No release or tag. The original generated catalogs
+  and policy files are preserved and excluded from checkpoint commits.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
