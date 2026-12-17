@@ -55,6 +55,7 @@ private:
     FXbool saveCustomThemes(const vector_Theme&);
     vector_Theme themesPrevious;
     std::map<FXString, FXString> themeLibraryFiles;
+    FXint numDefaultThemes = 0;
     friend class ThemeWorkflowRegression;
     FXList* themesList = NULL;
     FXTextField* iconpath = NULL;
@@ -485,6 +486,7 @@ public:
     long onCmdThemeExport(FXObject*, FXSelector, void*);
     long onCmdThemeImport(FXObject*, FXSelector, void*);
     FXbool importThemeFile(const FXString&);
+    FXint getNumDefaultThemes() const { return numDefaultThemes; }
     FXbool importThemeTiles(const FXString&, const FXString&);
     long onUpdThemeExport(FXObject*, FXSelector, void*);
     long onCmdIconTheme(FXObject*, FXSelector, void*);

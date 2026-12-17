@@ -1112,6 +1112,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
             appLog(APP_LOG_ERRORS, "builtin-theme-load-failed", error);
     }
 
+    numDefaultThemes = static_cast<FXint>(Themes.size());
     loadCustomThemeFolders(Themes, themeLibraryFiles);
 
     // Custom themes
@@ -2430,7 +2431,7 @@ FXbool PreferencesBox::saveEditedTheme(Theme& theme, FXint replace, const std::v
 {
     XFileExplorer* window = dynamic_cast<XFileExplorer*>(getOwner());
     if (!window || theme.name.empty() || theme.name.find_first_of(";\r\n") >= 0 ||
-        (replace >= 0 && (replace < NUM_DEFAULT_THEMES || replace >= static_cast<FXint>(Themes.size()))))
+        (replace >= 0 && (replace < numDefaultThemes || replace >= static_cast<FXint>(Themes.size()))))
     {
         MessageBox::error(this, BOX_OK, _("Save theme"), _("The theme name or destination is invalid."));
         return false;
@@ -2445,8 +2446,8 @@ FXbool PreferencesBox::saveEditedTheme(Theme& theme, FXint replace, const std::v
     }
     vector_Theme persistent = themesPrevious;
     FXint persistentIndex = -1;
-    if (replace >= NUM_DEFAULT_THEMES)
-        for (size_t i = NUM_DEFAULT_THEMES; i < persistent.size(); ++i)
+    if (replace >= numDefaultThemes)
+        for (size_t i = numDefaultThemes; i < persistent.size(); ++i)
             if (persistent[i].name == Themes[replace].name) persistentIndex = i;
     vector_Theme rollback = themesPrevious;
     if (persistentIndex >= 0 && rollback[persistentIndex].deferred)
@@ -2579,7 +2580,7 @@ long PreferencesBox::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
 
         delete(menu);
     }
-    else if (item >= NUM_DEFAULT_THEMES && item < (int)Themes.size())
+    else if (item >= numDefaultThemes && item < (int)Themes.size())
     {
         themesList->setCurrentItem(item);
         themesList->selectItem(item);
@@ -2672,7 +2673,7 @@ long PreferencesBox::onCmdThemeSaveAs(FXObject* sender, FXSelector sel, void* pt
 long PreferencesBox::onUpdThemeExport(FXObject* sender, FXSelector, void*)
 {
     int index = themesList->getCurrentItem();
-    if (index >= NUM_DEFAULT_THEMES && index < (int)Themes.size())
+    if (index >= numDefaultThemes && index < (int)Themes.size())
     {
         sender->handle(this, FXSEL(SEL_COMMAND, FXWindow::ID_ENABLE), NULL);
     }
@@ -2688,7 +2689,7 @@ long PreferencesBox::onUpdThemeExport(FXObject* sender, FXSelector, void*)
 long PreferencesBox::onCmdThemeExport(FXObject*, FXSelector, void*)
 {
     int index = themesList->getCurrentItem();
-    if (index < NUM_DEFAULT_THEMES || index >= (int)Themes.size())
+    if (index < numDefaultThemes || index >= (int)Themes.size())
     {
         MessageBox::warning(this, BOX_OK, _("Warning"), _("Select a custom theme to export"));
         return 1;
@@ -2909,7 +2910,7 @@ FXbool PreferencesBox::importThemeFile(const FXString& file)
     {
         if (Themes[n].name == imported.name)
         {
-            if (n < NUM_DEFAULT_THEMES)
+            if (n < static_cast<FXuint>(numDefaultThemes))
             {
                 MessageBox::warning(this, BOX_OK, _("Warning"), _("Theme name already exists, operation cancelled"));
                 return false;
@@ -2944,7 +2945,7 @@ long PreferencesBox::onCmdThemeRename(FXObject* sender, FXSelector sel, void* pt
 {
     int index = themesList->getCurrentItem();
     
-    if (index >= NUM_DEFAULT_THEMES && index < (int)Themes.size())
+    if (index >= numDefaultThemes && index < (int)Themes.size())
     {
         // Dialog
         InputDialog* renamedialog = new InputDialog(this, "", _("Enter theme name:"), _("Rename theme"), "",
@@ -3009,7 +3010,7 @@ long PreferencesBox::onCmdThemeRemove(FXObject* sender, FXSelector sel, void* pt
 {
     int index = themesList->getCurrentItem();
     
-    if (index >= NUM_DEFAULT_THEMES && index < (int)Themes.size())
+    if (index >= numDefaultThemes && index < (int)Themes.size())
     {
         // Remove theme
         Themes.erase(Themes.begin() + index);
@@ -4780,13 +4781,13 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
                           _("The custom theme library could not be written completely. Check the library and try again."));
         return 1;
     }
-    for (FXuint i = NUM_DEFAULT_THEMES; i < Themes.size(); ++i)
+    for (FXuint i = numDefaultThemes; i < Themes.size(); ++i)
     {
         Themes[i].assetRoot = FXPath::directory(themeLibraryFiles[Themes[i].name]);
         Themes[i] = Themes[i].libraryReference();
     }
     FXint selectedTheme = themesList->getCurrentItem();
-    if (selectedTheme >= NUM_DEFAULT_THEMES && selectedTheme < static_cast<FXint>(Themes.size()) &&
+    if (selectedTheme >= numDefaultThemes && selectedTheme < static_cast<FXint>(Themes.size()) &&
         currTheme.name == Themes[selectedTheme].name)
         currTheme.assetRoot = Themes[selectedTheme].assetRoot;
 
@@ -4795,7 +4796,7 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     {
         currTheme.writeActive(getApp()->reg());
         getApp()->reg().writeStringEntry("SETTINGS", "theme_name",
-            selectedTheme >= NUM_DEFAULT_THEMES ? currTheme.name.text() : "");
+            selectedTheme >= numDefaultThemes ? currTheme.name.text() : "");
     }
 
     // UI DPI
@@ -5288,7 +5289,7 @@ FXbool PreferencesBox::saveCustomThemes(const vector_Theme& themes)
 {
     FXString root = colorThemeLibraryPath();
     std::map<FXString, FXString> savedFiles;
-    for (FXuint i = NUM_DEFAULT_THEMES; i < themes.size(); ++i)
+    for (FXuint i = numDefaultThemes; i < themes.size(); ++i)
     {
         const Theme& theme = themes[i];
         Theme existing;

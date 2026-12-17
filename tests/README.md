@@ -97,12 +97,16 @@ these selectors, including the benchmark and internal restore modes.
 | Runner | Suffixes |
 | --- | --- |
 | `custom-actions-ui` | `MAIN_TOOLBAR_ONLY`, `UNDO_REDO_ONLY`, `OVERFLOW_ONLY`, `APPEARANCE_ONLY`, `SCRIPTS_ONLY`, `ENVIRONMENT_ONLY`, `ZOOM_AREAS_ONLY`, `WHEEL_ONLY`, `DIALOG_LAYOUT_ONLY` |
-| `theme-workflow` | `CHOOSER_ONLY`, `PREFERENCES_CANCEL_ONLY`, `DIALOG_LAYOUT_ONLY` |
+| `theme-workflow` | `CHOOSER_ONLY`, `THEME_BOUNDARY_ONLY`, `PREFERENCES_CANCEL_ONLY`, `DIALOG_LAYOUT_ONLY` |
 | `search-window` | `SEARCH_ONLY`, `ICON_SIZES_ONLY`, `CTRL_WHEEL_ONLY`, `INLINE_RENAME_ONLY`, `SEARCH_ACTIONS_ONLY`, `DELETE_ONLY`, `DROPS_ONLY`, `COLUMNS_ONLY`, `TAB_RESTORE_ONLY`, `SEARCH_LIMIT`, `SEARCH_PERF` |
 
 `SWORDFISH_TEST_PREFERENCES_CANCEL_ONLY=1` checks Cancel, Escape and window
 close on a reused Preferences dialog. Set it to `button`, `escape` or
 `close` to isolate one route for a baseline control.
+
+`SWORDFISH_TEST_THEME_BOUNDARY_ONLY=1` checks preservation of custom and
+legacy themes with missing, invalid and entirely absent bundled theme files.
+Set it to `missing`, `invalid` or `empty` to isolate a baseline case.
 
 Without selectors the runners also exercise the launch environment, area
 zoom, fine wheel zoom, both dialog layouts and the 200,000-result search

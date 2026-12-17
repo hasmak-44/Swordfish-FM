@@ -816,3 +816,58 @@ issues. This checkpoint addresses C-10 only; C-08 and C-09 remain open.
   `tests/run-all.sh` debug/release runs, package-wide review and the portable
   test build are still required at closure; no release or tag is implied.
 - **Checkpoint**: `fdd89404`, pushed and verified on `origin/portable-layout`.
+
+### C-09 checkpoint: actual built-in theme boundary (17 December 2026)
+
+The user allowed up to 90 minutes for the next durable checkpoint, without
+rushing WP-03 closure. This checkpoint fixes C-09 and keeps H-23/C-10 intact.
+
+| ID | Package | Class | Check | Baseline | Fix | Independent review |
+|----|---------|-------|-------|----------|-----|--------------------|
+| C-09 | WP-03 | T | ThemeWorkflowRegression::themeBoundary | Missing, invalid and empty bundle cases each delete a user theme on unrelated Apply (exit 134) | Both user files survive; legacy entries migrate; actual editor overwrite and rename work in all three cases | No significant issues found |
+
+- **Root fix**: record the built-in prefix length after loading the built-in
+  rows and before discovering custom folders/legacy registry themes.
+  Preferences persistence, custom-theme actions and Theme Editor all use this
+  actual boundary, not the old constant of 26. The obsolete macro is removed.
+  Skipping a bundled file no longer reclassifies the first custom rows as
+  built-ins, omits them from the saved-file set, or loses legacy entries when
+  clearing the migrated registry section.
+- **R1**: a clean `69b03c20` export was regenerated and built with
+  `--enable-debug`; only the new fixture and its call were added to its test
+  source. The fixture bodies were byte-identical, and baseline production
+  `Preferences.cpp`/`ThemeEditor.cpp` matched Git. The original baseline
+  runner was used. `missing`, `invalid` and `empty` each aborted (exit 134)
+  at the user-theme file-survival assertion immediately after Apply.
+- **Regression**: private copies of the built-in folder omit Porcelain Blue,
+  replace it with an invalid file, or contain no theme files. Two user theme
+  files and a legacy registry entry are seeded. Changing an unrelated copy
+  suffix and applying must retain both files and migrate the legacy entry.
+  The first custom row is then edited and overwritten through the actual
+  Theme Editor; the changed properties reload. Rename removes only the
+  explicitly renamed legacy file, and built-in removal stays blocked.
+  Fixture themes/settings are cleaned up and the original appearance restored.
+  Neither repository resources nor the user's profile are modified.
+- **R2**: all former fixed-boundary consumers were updated: popup eligibility,
+  Rename/Remove/Export, import replacement protection, editor overwrite
+  protection and persistent snapshots, active-theme naming and custom-library
+  writes. The source/test sweep found no remaining `NUM_DEFAULT_THEMES`.
+  Existing theme tests use the shared boundary rather than a second magic
+  number. Full-installation checks still verify all sixteen named file themes.
+- **Validation**: separate clean debug and `--enable-release` exports built
+  from the tracked `configure`. Header changes were never linked against old
+  objects. Each ran `bash tests/run-theme-workflow-regression.sh`, exit 0,
+  timeout scale 1, with both `default` and `DIALOG_LAYOUT_ONLY` completing.
+  All three bundle scenarios, C-10 dismissal routes and H-23 round trips
+  passed. No build warnings or unavailable checks were reported.
+- The first focused attempt aborted because the test opened an overwrite
+  dialog before creating its editor owner. Adding the missing `editor.create()`
+  corrected the fixture; the final baseline and fixed runs use that same
+  fixture. No production workaround was added for this harness mistake.
+- This changes row classification and persistence eligibility, not drawing,
+  dialog geometry, file format or write-error handling. M-087's unrelated
+  theme rewrites, C-08's registry truncation and the other persistence issues
+  remain open; this checkpoint does not claim to resolve them.
+- **Not package closure**: 18 WP-03 issues remain. Full debug/release
+  `tests/run-all.sh`, package-wide review and the portable test build remain
+  required before closure. No tag or release.

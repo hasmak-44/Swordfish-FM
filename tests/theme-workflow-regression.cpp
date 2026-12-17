@@ -1115,6 +1115,131 @@ public:
         puts("PASS: Preferences and Theme Editor keep ordered actions outside scrolling content");
     }
 
+    static void themeBoundary(FXApp& app, XFileExplorer& window, const FXString& fixture)
+    {
+        const FXString originalExec = execpath;
+        const FXString bundled = FXPath::directory(execpath) + "/../share/swordfish/themes";
+        const Theme original = Theme::current(&app);
+        const FXString originalName = app.reg().readStringEntry("SETTINGS", "theme_name", "");
+        const FXbool hadName = app.reg().existingEntry("SETTINGS", "theme_name");
+        const char* selectedScenario = getenv("SWORDFISH_TEST_THEME_BOUNDARY_ONLY");
+        assert(!selectedScenario || FXString(selectedScenario) == "1" || FXString(selectedScenario) == "missing" ||
+               FXString(selectedScenario) == "invalid" || FXString(selectedScenario) == "empty");
+        for (const char* scenario : {"missing", "invalid", "empty"})
+        {
+            if (selectedScenario && FXString(selectedScenario) != "1" && FXString(selectedScenario) != scenario) continue;
+            const FXString prefix = fixture + "/themes-" + scenario;
+            const FXString themes = prefix + "/share/swordfish/themes";
+            assert(xf_mkpath(themes.text(), 0755) == 0);
+            FXDir entries;
+            assert(entries.open(bundled));
+            while (entries.next())
+            {
+                const FXString name = entries.name();
+                if (FXPath::extension(name) != "swordfish-theme" || FXString(scenario) == "empty") continue;
+                if (name == "porcelain-blue.swordfish-theme")
+                {
+                    if (FXString(scenario) == "invalid")
+                    {
+                        std::ofstream output((themes + "/" + name).text());
+                        output << "not a valid theme\n";
+                        assert(output.good());
+                    }
+                    continue;
+                }
+                assert(FXFile::copyFiles(bundled + "/" + name, themes + "/" + name, false));
+            }
+            const FXString library = xf_userdatahome() + "/themes/colors/";
+            const FXString alphaFile = library + "C09 Alpha/theme.swordfish-theme";
+            const FXString betaFile = library + "C09 Beta/theme.swordfish-theme";
+            assert(xf_mkpath(FXPath::directory(alphaFile).text(), 0755) == 0);
+            assert(xf_mkpath(FXPath::directory(betaFile).text(), 0755) == 0);
+            copyThemeWithName(bundled + "/porcelain-blue.swordfish-theme", alphaFile, "C09 Alpha");
+            copyThemeWithName(bundled + "/porcelain-blue.swordfish-theme", betaFile, "C09 Beta");
+            FXString legacy = "C09 Legacy;Legacy theme;";
+            for (FXint i = 0; i < NUM_COLORS; ++i) legacy += FXStringVal(original.color[i]) + ";";
+            legacy += original.effect + ";" + original.encodeProperties() + ";";
+            app.reg().writeStringEntry("THEMES", "theme0", legacy.text());
+            execpath = prefix + "/bin/swordfish";
+            PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                       app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+            execpath = originalExec;
+            preferences.create();
+            preferences.rememberPreferences();
+            auto row = [&](const FXString& name) {
+                for (FXint i = 0; i < static_cast<FXint>(preferences.Themes.size()); ++i)
+                    if (preferences.Themes[i].name == name) return i;
+                return -1;
+            };
+            const FXint alpha = row("C09 Alpha");
+            assert(alpha >= 0 && row("C09 Beta") >= 0 && row("C09 Legacy") >= 0);
+            const FXString suffix = preferences.copysuffix->getText();
+            preferences.copysuffix->setText(suffix + " C09");
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+            assert(xf_existfile(alphaFile) && xf_existfile(betaFile));
+            auto migrated = preferences.themeLibraryFiles.find("C09 Legacy");
+            assert(migrated != preferences.themeLibraryFiles.end() && xf_existfile(migrated->second));
+            const FXString legacyFile = migrated->second;
+            Theme edited;
+            assert(preferences.resolveTheme(preferences.Themes[alpha], edited));
+            edited.setProperty("list", "foreground", "#28496A");
+            assert(preferences.saveEditedTheme(edited, alpha));
+            {
+                ThemeEditor editor(&preferences, &window, preferences.Themes, alpha, ThemeEditor::EDIT_CURRENT);
+                assert(editor.isReady() && editor.replaceIndex == alpha);
+                editor.create();
+                editor.draft.setProperty("headers", "foreground", "#193857");
+                ActionTimer overwrite([&] {
+                    FXWindow* dialog = app.getModalWindow();
+                    assert(dialog);
+                    FXButton* button = findButton(dialog, "Overwrite");
+                    assert(button);
+                    button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
+                });
+                app.addTimeout(&overwrite, 1, 50);
+                assert(editor.save(false));
+                app.removeTimeout(&overwrite, 1);
+            }
+            Theme reloaded;
+            assert(preferences.resolveTheme(preferences.Themes[alpha], reloaded));
+            assert(reloaded.property("list", "foreground") == "#28496A");
+            assert(reloaded.property("headers", "foreground") == "#193857");
+            preferences.themesList->setCurrentItem(row("C09 Legacy"));
+            ActionTimer rename([&] {
+                InputDialog* dialog = dynamic_cast<InputDialog*>(app.getModalWindow());
+                assert(dialog);
+                dialog->setText("C09 Renamed");
+                dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+            });
+            app.addTimeout(&rename, 1, 50);
+            assert(preferences.onCmdThemeRename(NULL, 0, NULL));
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+            assert(!xf_existfile(legacyFile));
+            assert(xf_existfile(preferences.themeLibraryFiles.at("C09 Renamed")));
+            preferences.themesList->setCurrentItem(1);
+            assert(!preferences.onCmdThemeRemove(NULL, 0, NULL));
+            vector_Theme withoutFixtures = preferences.Themes;
+            withoutFixtures.erase(std::remove_if(withoutFixtures.begin(), withoutFixtures.end(),
+                [](const Theme& theme) { return theme.name.left(4) == "C09 "; }), withoutFixtures.end());
+            assert(preferences.saveCustomThemes(withoutFixtures));
+            assert(!xf_existfile(alphaFile) && !xf_existfile(betaFile));
+            preferences.copysuffix->setText(suffix);
+            preferences.Themes = withoutFixtures;
+            preferences.themesList->clearItems();
+            for (const Theme& theme : preferences.Themes) preferences.themesList->appendItem(theme.name);
+            preferences.themesList->setCurrentItem(0);
+            preferences.currTheme = original;
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+            original.writeActive(app.reg());
+            if (hadName) app.reg().writeStringEntry("SETTINGS", "theme_name", originalName.text());
+            else app.reg().deleteEntry("SETTINGS", "theme_name");
+            assert(app.reg().write());
+            window.applyTheme(original);
+            printf("PASS: %s bundled themes preserve user files and legacy entries; custom editor overwrite and rename work\n",
+                   scenario);
+        }
+    }
+
     static void run(FXApp& app, XFileExplorer& window)
     {
         screenshot(&window, "layout-icons-main");
@@ -1323,7 +1448,6 @@ public:
             preferences.fillIconThemeList();
             puts("PASS: dropped Freedesktop themes are selectable without admitting invalid folders");
         }
-        assert(preferences.Themes.size() >= NUM_DEFAULT_THEMES);
         const char* builtinNames[] = {
             "Arctic Aurora", "Autumn Leaves", "Carbon Fiber", "Desert Canyon", "Desert Dusk", "Forest Mist",
             "Graphite Copper", "Indigo Weave", "Linen Sage", "Midnight Tide", "Ocean Depth", "Porcelain Blue",
@@ -1331,15 +1455,15 @@ public:
         for (const char* name : builtinNames)
         {
             bool found = false;
-            for (size_t i = 1; i < NUM_DEFAULT_THEMES; ++i)
+            for (FXint i = 1; i < preferences.getNumDefaultThemes(); ++i)
                 if (preferences.Themes[i].name == name) found = true;
             assert(found);
         }
         for (const char* removed : {"Swordfish", "GNOME", "KDE", "XFCE", "Gray On Blue"})
-            for (size_t i = 1; i < NUM_DEFAULT_THEMES; ++i)
+            for (FXint i = 1; i < preferences.getNumDefaultThemes(); ++i)
                 assert(preferences.Themes[i].name != removed);
         FXint oceanIndex = -1;
-        for (FXint i = 1; i < NUM_DEFAULT_THEMES; ++i)
+        for (FXint i = 1; i < preferences.getNumDefaultThemes(); ++i)
             if (preferences.Themes[i].name == "Ocean Depth") oceanIndex = i;
         assert(oceanIndex >= 0);
         preferences.themesList->setCurrentItem(oceanIndex);
@@ -1862,9 +1986,9 @@ public:
         PreferencesBox loadedPreferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
                                         app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
         FXint savedIndex = -1;
-        for (FXint i = NUM_DEFAULT_THEMES; i < static_cast<FXint>(loadedPreferences.Themes.size()); ++i)
+        for (FXint i = loadedPreferences.getNumDefaultThemes(); i < static_cast<FXint>(loadedPreferences.Themes.size()); ++i)
             if (loadedPreferences.Themes[i].name == saved.name) savedIndex = i;
-        assert(savedIndex >= NUM_DEFAULT_THEMES);
+        assert(savedIndex >= loadedPreferences.getNumDefaultThemes());
         const Theme& savedReference = loadedPreferences.Themes[savedIndex];
         assert(savedReference.deferred && savedReference.properties.empty() && savedReference.effect.empty());
         Theme loadedTheme;
@@ -1991,12 +2115,13 @@ public:
         rollbackPreferences.create();
         rollbackPreferences.rememberPreferences();
         FXint rollbackIndex = -1, blockerIndex = -1;
-        for (FXint i = NUM_DEFAULT_THEMES; i < static_cast<FXint>(rollbackPreferences.Themes.size()); ++i)
+        for (FXint i = rollbackPreferences.getNumDefaultThemes(); i < static_cast<FXint>(rollbackPreferences.Themes.size()); ++i)
         {
             if (rollbackPreferences.Themes[i].name == saved.name) rollbackIndex = i;
             if (rollbackPreferences.Themes[i].name == "Rollback blocker") blockerIndex = i;
         }
-        assert(rollbackIndex >= NUM_DEFAULT_THEMES && blockerIndex >= NUM_DEFAULT_THEMES);
+        assert(rollbackIndex >= rollbackPreferences.getNumDefaultThemes() &&
+               blockerIndex >= rollbackPreferences.getNumDefaultThemes());
         FXString heldBlocker = blockerFile + ".held";
         assert(rename(blockerFile.text(), heldBlocker.text()) == 0);
         FXString retainedAfterFailure = FXPath::directory(savedThemeFile) + "/images/unused.png";
@@ -2034,9 +2159,9 @@ public:
         PreferencesBox renamedPreferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
                                           app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
         FXint renamedIndex = -1;
-        for (FXint i = NUM_DEFAULT_THEMES; i < static_cast<FXint>(renamedPreferences.Themes.size()); ++i)
+        for (FXint i = renamedPreferences.getNumDefaultThemes(); i < static_cast<FXint>(renamedPreferences.Themes.size()); ++i)
             if (renamedPreferences.Themes[i].name == "Renamed deferred fixture") renamedIndex = i;
-        assert(renamedIndex >= NUM_DEFAULT_THEMES && renamedPreferences.Themes[renamedIndex].deferred);
+        assert(renamedIndex >= renamedPreferences.getNumDefaultThemes() && renamedPreferences.Themes[renamedIndex].deferred);
         Theme renamedFromDisk;
         assert(renamedPreferences.resolveTheme(renamedPreferences.Themes[renamedIndex], renamedFromDisk) &&
                renamedFromDisk.encodeProperties() == saved.encodeProperties());
@@ -2045,7 +2170,7 @@ public:
         assert(renamedPreferences.saveCustomThemes(withoutFixture) && !xf_existfile(renamedFile));
         puts("PASS: deferred themes load on demand; switching, overwrite, import, rename, stale files and rollback are safe");
         vector_Theme withoutCustom = loadedPreferences.Themes;
-        withoutCustom.erase(withoutCustom.begin() + NUM_DEFAULT_THEMES, withoutCustom.end());
+        withoutCustom.erase(withoutCustom.begin() + loadedPreferences.getNumDefaultThemes(), withoutCustom.end());
         assert(loadedPreferences.saveCustomThemes(withoutCustom));
         assert(!xf_existfile(savedThemeFile));
         assert(xf_existfile(unknownFile) && xf_existfile(duplicateFile) && xf_existfile(outsideFile));
@@ -3659,7 +3784,7 @@ public:
         assert(imported.saveEditedTheme(cleanupTheme, -1));
         FXString cleanupRoot = cleanupTheme.assetRoot;
         FXint cleanupIndex = imported.themesList->getCurrentItem();
-        assert(cleanupIndex >= NUM_DEFAULT_THEMES);
+        assert(cleanupIndex >= imported.getNumDefaultThemes());
         FXString oldImage = cleanupRoot + "/images/Photographs/Rose.png";
         FXString presetPattern = cleanupRoot + "/patterns/Geometric/Other.png";
         FXString activePattern = cleanupRoot + "/patterns/Geometric/Checker Board.png";
@@ -3997,6 +4122,10 @@ int main(int argc, char** argv)
 
     chooserCloseRegression(app, *window, fixture + "/real-preview-file.txt");
     if (getenv("SWORDFISH_TEST_CHOOSER_ONLY"))
+        std::_Exit(0);
+
+    ThemeWorkflowRegression::themeBoundary(app, *window, fixture);
+    if (getenv("SWORDFISH_TEST_THEME_BOUNDARY_ONLY"))
         std::_Exit(0);
 
     ThemeWorkflowRegression::preferencesCancel(app, *window);

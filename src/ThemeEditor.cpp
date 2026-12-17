@@ -3515,7 +3515,7 @@ FXbool ThemeEditor::start(FXint index, StartMode mode)
     if (mode == EDIT_CURRENT)
     {
         FXString active = getApp()->reg().readStringEntry("SETTINGS", "theme_name", "");
-        for (size_t i = NUM_DEFAULT_THEMES; i < choices.size(); ++i)
+        for (size_t i = preferences->getNumDefaultThemes(); i < choices.size(); ++i)
             if (choices[i].name == active) { original.name = active; replaceIndex = i; }
         newTheme = replaceIndex < 0;
         if (newTheme) original.name = _("My theme");
@@ -3958,7 +3958,7 @@ long ThemeEditor::onFixContrast(FXObject*, FXSelector, void*)
 FXbool ThemeEditor::save(FXbool copy)
 {
     applyDraft();
-    if (!copy && !newTheme && replaceIndex >= NUM_DEFAULT_THEMES)
+    if (!copy && !newTheme && replaceIndex >= preferences->getNumDefaultThemes())
     {
         ThemeDecision decision(this, _("Save theme"), _("Overwrite the saved custom theme, or save a separate copy?"),
                                  _("Overwrite"), _("Save a copy"));
@@ -3967,7 +3967,7 @@ FXbool ThemeEditor::save(FXbool copy)
         copy = result == 2;
     }
     Theme result = applied;
-    if (copy || newTheme || replaceIndex < NUM_DEFAULT_THEMES)
+    if (copy || newTheme || replaceIndex < preferences->getNumDefaultThemes())
     {
         InputDialog naming(this, "", _("Theme name:"), _("Save theme"));
         naming.addHelpButton(this, ID_MANUAL);

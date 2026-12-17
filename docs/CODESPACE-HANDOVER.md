@@ -97,7 +97,21 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 in progress (17 December 2026).** The user chose to keep the tested
+**WP-03 C-09 checkpoint (17 December 2026).** Within the user's additional
+90-minute window, the fixed built-in-theme count was replaced with the actual
+loaded prefix shared by Preferences persistence/actions and Theme Editor.
+Missing, invalid and empty bundle regressions each reproduce user-theme
+deletion on `69b03c20` and pass with the fix, including legacy migration and
+actual custom editor overwrite/rename. Clean debug and release theme-workflow
+runs both passed their default and dialog-layout cases, including H-23/C-10.
+Independent review passed. See the [C-09 evidence](audit/FIX-LOG.md#c-09-checkpoint-actual-built-in-theme-boundary-17-december-2026).
+**WP-03 is not closed: 18 issues remain; C-08 is the next Critical priority.**
+Full application suites and portable package-closure verification remain.
+Headers changed: use fresh exports or clean native objects before rebuilding;
+do not link old root-worktree objects against the new Preferences layout.
+Preserve the original generated catalogs and untracked policy files.
+
+**Earlier WP-03 checkpoints (17 December 2026).** The user chose to keep the tested
 H-23 checkpoint `d5b8bb3e`, continue safely and finish with a durable
 checkpoint, not rushed package closure. H-23's push records are committed
 at `82f683d0`. C-10 checkpoint `fdd89404` is pushed and verified on
@@ -106,8 +120,8 @@ existing Cancel rollback; the identical regression loses a theme after
 reopen+Apply on the frozen baseline but passes on clean debug and release
 builds, including explicit-save preservation. Independent code review passed.
 See the [C-10 evidence](audit/FIX-LOG.md#c-10-checkpoint-preferences-dismissal-rollback-17-december-2026).
-Keep the H-23 regression. C-08/C-09 are next priorities; 19 WP-03 issues
-remain. Full debug/release application suites and package-closure checks
+Keep the H-23 regression. At that checkpoint, C-08/C-09 were next priorities.
+Full debug/release application suites and package-closure checks
 are still outstanding. Preserve the generated catalogs and untracked policy
 files; do not stage them with audit source changes.
 

@@ -7228,6 +7228,26 @@ window layouts. All passed.
   and policy files are preserved and excluded from checkpoint commits.
 - C-10 checkpoint `fdd89404` is pushed and verified on `origin/portable-layout`.
 
+### 3.225. C-09 missing-bundle preservation checkpoint (17 December 2026)
+
+- The user allowed up to 90 minutes for another durable checkpoint, not
+  package closure. Preferences and Theme Editor now share the actual loaded
+  built-in boundary instead of assuming 26 rows. All persistence/action
+  consumers were updated and the fixed macro removed.
+- A private regression with a missing built-in, an invalid built-in and an
+  empty theme bundle fails on `69b03c20` at user-file survival after unrelated
+  Apply (exit 134 in each case). With the fix, files and legacy migration
+  survive; actual custom editor overwrite and rename work, while built-in
+  removal stays blocked. No user themes or repository assets were changed.
+- Clean debug/release builds passed both theme-workflow cases, including
+  C-09/H-23/C-10, at timeout scale 1. No warnings/skips. Independent review
+  found no significant issue. An initial missing editor-owner creation in
+  the test was corrected before the final baseline/fix runs.
+- WP-03 remains open: 18 issues, including C-08 registry truncation. Full
+  application suites and a portable test build remain package-closure work.
+  Fresh native objects are required after the header changes. Preserve the
+  original generated catalogs/policy files; no tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
