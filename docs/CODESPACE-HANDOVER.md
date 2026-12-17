@@ -98,7 +98,8 @@ an untracked build artifact unless the user asks to store it elsewhere.
 ## Current work context
 
 **WP-03 C-09 checkpoint (17 December 2026).** Within the user's additional
-90-minute window, the fixed built-in-theme count was replaced with the actual
+90-minute window, `458f24da` was pushed and verified on
+`origin/portable-layout`. The fixed built-in-theme count was replaced with the actual
 loaded prefix shared by Preferences persistence/actions and Theme Editor.
 Missing, invalid and empty bundle regressions each reproduce user-theme
 deletion on `69b03c20` and pass with the fix, including legacy migration and

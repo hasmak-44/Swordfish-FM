@@ -871,3 +871,4 @@ rushing WP-03 closure. This checkpoint fixes C-09 and keeps H-23/C-10 intact.
 - **Not package closure**: 18 WP-03 issues remain. Full debug/release
   `tests/run-all.sh`, package-wide review and the portable test build remain
   required before closure. No tag or release.
+- **Checkpoint**: `458f24da`, pushed and verified on `origin/portable-layout`.

@@ -7247,6 +7247,7 @@ window layouts. All passed.
   application suites and a portable test build remain package-closure work.
   Fresh native objects are required after the header changes. Preserve the
   original generated catalogs/policy files; no tag or release.
+- C-09 checkpoint `458f24da` is pushed and verified on `origin/portable-layout`.
 
 ## 4. The archive-command / false idle-timeout bug
 
