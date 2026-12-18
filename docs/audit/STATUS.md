@@ -8,13 +8,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
-- **WP-03 in progress**: H-23, C-10 and C-09 have tested fixes;
-  **50 of 470 addressed, 420 remain**, including incremental M-205.
+- **WP-03 in progress**: C-08, H-23, C-10 and C-09 have tested fixes;
+  **51 of 470 addressed, 419 remain**, including incremental M-205.
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.
-  **18 WP-03 issues remain**, including C-08. Full debug/release application
-  suites have not been run for this checkpoint.
+  17 WP-03 findings remain unclosed; seven are deferred to re-audit of the
+  planned complete Theme Editor redesign: H-24, M-131, M-141, M-143, M-144,
+  M-154 and M-157. Ten findings remain active implementation scope. Active
+  shared-persistence work is H-22, M-087, M-088, H-43 and L-096.
+  Full debug/release application suites have not been run for this checkpoint.
   See the [fix log](FIX-LOG.md#c-09-checkpoint-actual-built-in-theme-boundary-17-december-2026).
 - **WP-04 complete** (16 December 2026): all 13 package issues addressed;
   Final local debug and release suites each passed 18/18, with the

@@ -7258,6 +7258,20 @@ window layouts. All passed.
 - Independent review requested and confirmed corrections for rollback and disk-reload coverage.
 - This is a C-08 checkpoint, not WP-03 closure. The remaining WP-03 issues, full debug/release suites and portable closure are outstanding. No tag or release.
 
+### 3.227. Theme Editor redesign deferral (18 December 2026)
+
+- The complete Theme Editor redesign is planned for the next release. H-24,
+  M-131, M-141, M-143, M-144, M-154 and M-157 are deferred to re-audit against
+  that redesigned module. This is a scope deferral, not a fix or verification result.
+- The shared persistence/library findings H-22, M-087, M-088, H-43 and L-096
+  remain active now, because they affect saved themes and Preferences outside
+  the old editor implementation.
+- M-095, M-096, M-105, M-161 and M-175 remain active as non-Theme-Editor WP-03
+  settings or lifecycle work.
+- Estimated effort for the required shared items is 8–17 hours, usually 2–4
+  3–4-hour sessions depending on baseline and suite work. Stop at verified issue
+  or package checkpoints and push normally to `origin/portable-layout`.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

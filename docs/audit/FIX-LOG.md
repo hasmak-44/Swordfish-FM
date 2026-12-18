@@ -881,3 +881,20 @@ rushing WP-03 closure. This checkpoint fixes C-09 and keeps H-23/C-10 intact.
 - A dedicated C-08-only regression writes and reads a 3,000-character palette property through the active registry format and separate disk registry reads. Clean debug and release builds each passed `default` and `DIALOG_LAYOUT_ONLY` cases.
 - Independent review identified rollback and real-disk-reload gaps in the initial implementation; both were corrected before the checkpoint run. No editor, theme bundle, user profile or generated catalog file was used or modified for the fixture.
 - This is C-08 only. WP-03 is not closed; full package suites and portable closure remain outstanding. No tag or release.
+
+### Theme Editor redesign deferral (18 December 2026)
+
+The user approved deferring current-implementation Theme Editor UI findings while
+a complete function, workflow and appearance redesign is prepared for the next
+release. Deferred from current implementation scope: H-24, M-131, M-141,
+M-143, M-144, M-154 and M-157. They must be re-audited against the finished
+module; they are not counted as fixed and have no current implementation claim.
+
+The following shared persistence/library findings remain required now:
+H-22, M-087, M-088, H-43 and L-096. Active WP-03 settings and lifecycle items
+also remain, including M-095, M-096, M-105, M-161 and M-175.
+
+Expected coding and validation for the five shared persistence items plus the
+shared serializer is approximately 8–17 hours, with a short-session checkpoint
+after H-22/M-088/L-096, H-43/M-087, and final review/suite closure. The
+3–4 hour session target is a planning estimate, not a hard limit.
