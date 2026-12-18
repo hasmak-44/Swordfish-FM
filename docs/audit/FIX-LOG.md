@@ -872,3 +872,12 @@ rushing WP-03 closure. This checkpoint fixes C-09 and keeps H-23/C-10 intact.
   `tests/run-all.sh`, package-wide review and the portable test build remain
   required before closure. No tag or release.
 - **Checkpoint**: `458f24da`, pushed and verified on `origin/portable-layout`.
+
+### C-08 checkpoint: active theme registry truncation (18 December 2026)
+
+- Active theme properties are now stored in bounded `theme_details_NNN` registry entries instead of one oversized `theme_details` value. `Theme::current` reconstructs chunks and still falls back to legacy `theme_details` data. Values exceeding 128,000 bytes are rejected before mutation.
+- The FOX registry serializer also replaces the fixed 2,000-byte quoting buffer with a dynamically sized escaped-value buffer.
+- Preferences save rollback now snapshots and restores both legacy and chunked theme-detail keys. Apply rejects oversized theme properties safely.
+- A dedicated C-08-only regression writes and reads a 3,000-character palette property through the active registry format and separate disk registry reads. Clean debug and release builds each passed `default` and `DIALOG_LAYOUT_ONLY` cases.
+- Independent review identified rollback and real-disk-reload gaps in the initial implementation; both were corrected before the checkpoint run. No editor, theme bundle, user profile or generated catalog file was used or modified for the fixture.
+- This is C-08 only. WP-03 is not closed; full package suites and portable closure remain outstanding. No tag or release.

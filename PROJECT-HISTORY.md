@@ -7249,6 +7249,15 @@ window layouts. All passed.
   original generated catalogs/policy files; no tag or release.
 - C-09 checkpoint `458f24da` is pushed and verified on `origin/portable-layout`.
 
+### 3.226. C-08 active-theme registry checkpoint (18 December 2026)
+
+- Active theme properties no longer depend on one oversized `theme_details` registry value. They are chunked into bounded `theme_details_NNN` entries, with legacy fallback and a 128,000-byte safety limit.
+- FOX registry serialization no longer uses a fixed 2,000-byte quoting buffer for registry values.
+- Preferences save rollback snapshots and restores both legacy and chunked theme-detail keys; oversized properties are rejected before registry mutation.
+- A dedicated C-08 regression passed in clean debug and release builds for both `default` and `DIALOG_LAYOUT_ONLY` cases. It verifies a 3,000-character palette property through the active registry and separate disk registry read.
+- Independent review requested and confirmed corrections for rollback and disk-reload coverage.
+- This is a C-08 checkpoint, not WP-03 closure. The remaining WP-03 issues, full debug/release suites and portable closure are outstanding. No tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -2473,6 +2473,16 @@ FXbool PreferencesBox::saveEditedTheme(Theme& theme, FXint replace, const std::v
         existed.push_back(getApp()->reg().existingEntry("SETTINGS", key));
         previous.push_back(getApp()->reg().readStringEntry("SETTINGS", key, ""));
     }
+    std::vector<FXString> chunkKeys;
+    std::vector<FXString> previousChunks;
+    std::vector<FXbool> chunkExisted;
+    for (FXint i = 0; i < 128; ++i)
+    {
+        FXString key = FXStringFormat("theme_details_%03d", i);
+        chunkKeys.push_back(key);
+        chunkExisted.push_back(getApp()->reg().existingEntry("SETTINGS", key.text()));
+        previousChunks.push_back(getApp()->reg().readStringEntry("SETTINGS", key.text(), ""));
+    }
     if (!saveCustomThemes(persistent))
     {
         if (!saveCustomThemes(rollback))
@@ -2483,7 +2493,15 @@ FXbool PreferencesBox::saveEditedTheme(Theme& theme, FXint replace, const std::v
     FXString previousRoot = theme.assetRoot;
     theme.assetRoot = FXPath::directory(themeLibraryFiles[theme.name]);
     persistent[persistentIndex] = theme.libraryReference();
-    theme.writeActive(getApp()->reg());
+    if (!theme.writeActive(getApp()->reg()))
+    {
+        if (!saveCustomThemes(rollback))
+            appLog(APP_LOG_ERRORS, "theme-save-rollback-failed", theme.name);
+        theme.assetRoot = previousRoot;
+        appLog(APP_LOG_ERRORS, "theme-save-too-large", theme.name);
+        MessageBox::error(this, BOX_OK, _("Save theme"), _("The theme properties are too large to save safely."));
+        return false;
+    }
     getApp()->reg().writeStringEntry("SETTINGS", "theme_name", theme.name.text());
     if (!getApp()->reg().write())
     {
@@ -2491,6 +2509,11 @@ FXbool PreferencesBox::saveEditedTheme(Theme& theme, FXint replace, const std::v
         {
             if (existed[i]) getApp()->reg().writeStringEntry("SETTINGS", keys[i], previous[i].text());
             else getApp()->reg().deleteEntry("SETTINGS", keys[i]);
+        }
+        for (size_t i = 0; i < chunkKeys.size(); ++i)
+        {
+            if (chunkExisted[i]) getApp()->reg().writeStringEntry("SETTINGS", chunkKeys[i].text(), previousChunks[i].text());
+            else getApp()->reg().deleteEntry("SETTINGS", chunkKeys[i].text());
         }
         if (!saveCustomThemes(rollback))
             appLog(APP_LOG_ERRORS, "theme-save-rollback-failed", theme.name);
@@ -4794,7 +4817,12 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     // Theme has changed
     if (currTheme != Themes[0])
     {
-        currTheme.writeActive(getApp()->reg());
+        if (!currTheme.writeActive(getApp()->reg()))
+        {
+            MessageBox::error(this, BOX_OK, _("Preferences"),
+                              _("The active theme properties are too large to save safely."));
+            return 1;
+        }
         getApp()->reg().writeStringEntry("SETTINGS", "theme_name",
             selectedTheme >= numDefaultThemes ? currTheme.name.text() : "");
     }

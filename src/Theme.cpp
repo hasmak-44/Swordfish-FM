@@ -359,8 +359,17 @@ Theme Theme::current(FXApp* app)
         else
             appLog(APP_LOG_ERRORS, "theme-asset-folder-invalid", folder);
     }
+    FXString details;
+    for (FXint i = 0; i < 128; ++i)
+    {
+        FXString key = FXStringFormat("theme_details_%03d", i);
+        FXString chunk = app->reg().readStringEntry("SETTINGS", key.text(), "");
+        if (chunk.empty()) break;
+        details += chunk;
+    }
+    if (details.empty()) details = app->reg().readStringEntry("SETTINGS", "theme_details", "");
     FXString error;
-    if (!theme.decodeProperties(app->reg().readStringEntry("SETTINGS", "theme_details", ""), error))
+    if (!theme.decodeProperties(details, error))
         appLog(APP_LOG_ERRORS, "theme-properties-invalid", error);
     if (theme.property("main", "shading").empty())
         theme.setProperty("main", "shading", FXStringVal(app->reg().readUnsignedEntry("SETTINGS", "bar_shading", 7)));
@@ -369,13 +378,23 @@ Theme Theme::current(FXApp* app)
     return theme;
 }
 
-void Theme::writeActive(FXSettings& settings) const
+FXbool Theme::writeActive(FXSettings& settings) const
 {
+    FXString details = encodeProperties();
+    if (details.length() > 128000)
+        return false;
     for (FXint i = 0; i < NUM_COLORS; ++i) settings.writeColorEntry("SETTINGS", settingsKeys[i], color[i]);
     settings.writeColorEntry("SETTINGS", "hilitecolor", makeHiliteColor(color[0]));
     settings.writeColorEntry("SETTINGS", "shadowcolor", makeShadowColor(color[0]));
     settings.writeStringEntry("SETTINGS", "list_background_effect", effect.text());
-    settings.writeStringEntry("SETTINGS", "theme_details", encodeProperties().text());
+    settings.deleteEntry("SETTINGS", "theme_details");
+    for (FXint i = 0; i < 128; ++i)
+        settings.deleteEntry("SETTINGS", FXStringFormat("theme_details_%03d", i).text());
+    for (FXint start = 0; start < details.length(); start += 1000)
+    {
+        FXString key = FXStringFormat("theme_details_%03d", start / 1000);
+        settings.writeStringEntry("SETTINGS", key.text(), details.mid(start, 1000).text());
+    }
     FXString library = FXPath::absolute(xf_userdatahome() + PATHSEPSTRING "themes" PATHSEPSTRING "colors");
     if (!assetRoot.empty() && FXPath::directory(assetRoot) == library && !xf_islink(assetRoot))
         settings.writeStringEntry("SETTINGS", "theme_asset_folder", FXPath::name(assetRoot).text());
@@ -385,6 +404,7 @@ void Theme::writeActive(FXSettings& settings) const
     if (!font.empty()) settings.writeStringEntry("SETTINGS", "font", font.text());
     FXString shading = property("main", "shading");
     if (!shading.empty()) settings.writeUnsignedEntry("SETTINGS", "bar_shading", FXUIntVal(shading));
+    return true;
 }
 
 FXString themeColorText(FXColor color, FXbool alpha)

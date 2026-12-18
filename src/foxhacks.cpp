@@ -1042,9 +1042,6 @@ bool FXRegistry::write()
 // for the xfe application only
 
 
-#define MAXVALUE    2000
-
-
 // Write string
 static bool writeString(FXFile& file, const FXchar* string)
 {
@@ -1065,7 +1062,6 @@ bool FXSettings::unparseFile(const FXString& filename)
     errno = 0;
     FXFile file(filename, FXIO::Writing | (guarded ? FXIO::Exclusive : 0));
     bool created = file.isOpen();
-    FXchar line[MAXVALUE];
 
     if (created)
     {
@@ -1121,7 +1117,9 @@ bool FXSettings::unparseFile(const FXString& filename)
                     {
                         goto x;
                     }
-                    if (!writeString(file, enquote(line, group->data(e))))
+                    FXString data = group->data(e);
+                    std::vector<FXchar> line(static_cast<size_t>(data.length()) * 2 + 3);
+                    if (!writeString(file, enquote(line.data(), data.text())))
                     {
                         goto x;
                     }

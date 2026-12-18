@@ -35,7 +35,7 @@ struct Theme
     FXString serialize() const;
     Theme libraryReference() const;
     static Theme current(FXApp*);
-    void writeActive(FXSettings&) const;
+    FXbool writeActive(FXSettings&) const;
 };
 
 typedef std::vector<Theme> vector_Theme;

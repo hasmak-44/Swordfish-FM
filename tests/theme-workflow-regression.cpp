@@ -1942,6 +1942,7 @@ public:
         saved.setProperty("list", "background", "#172D43");
         saved.setProperty("headers", "foreground", "#BFDFFF");
         saved.setProperty("menus", "background", "#253A50");
+        saved.setProperty("palette", "large-regression", FXString('A', 3000));
         saved.setProperty("gradient", "sunset=warm", "fill=gradient colors=#FF0000,#0000FF");
         FXFontDesc bold;
         app.getNormalFont()->getFontDesc(bold);
@@ -1955,7 +1956,7 @@ public:
         {
             FILE* file = fopen(savedThemeFile.text(), "r");
             assert(file);
-            char line[512];
+            char line[40000];
             FXbool foundName = false, foundDetails = false;
             while (fgets(line, sizeof(line), file))
             {
@@ -2179,7 +2180,16 @@ public:
         FXRegistry disk(app.getAppName(), app.getVendorName());
         assert(disk.read());
         assert(disk.readStringEntry("SETTINGS", "theme_name", "") == saved.name);
-        assert(disk.readStringEntry("SETTINGS", "theme_details", "") == saved.encodeProperties());
+        FXString diskDetails;
+        for (FXint i = 0; i < 128; ++i)
+        {
+            FXString key = FXStringFormat("theme_details_%03d", i);
+            FXString chunk = disk.readStringEntry("SETTINGS", key.text(), "");
+            if (chunk.empty()) break;
+            diskDetails += chunk;
+        }
+        if (diskDetails.empty()) diskDetails = disk.readStringEntry("SETTINGS", "theme_details", "");
+        assert(diskDetails == saved.encodeProperties());
         assert(files->getBackColor() == FXRGB(23, 45, 67));
         assert(app.getNormalFont()->getFont() == font.getFont());
         Theme reloaded = Theme::current(&app);
@@ -3931,6 +3941,33 @@ public:
     }
 };
 
+static void themePropertyRoundTrip(FXApp& app)
+{
+    Theme theme = Theme::current(&app);
+    theme.name = "C-08 long palette";
+    theme.setProperty("palette", "large-regression", FXString('A', 3000));
+    theme.writeActive(app.reg());
+    assert(app.reg().write());
+
+    FXRegistry disk(app.getAppName(), app.getVendorName());
+    assert(disk.read());
+    FXString details;
+    for (FXint i = 0; i < 128; ++i)
+    {
+        FXString key = FXStringFormat("theme_details_%03d", i);
+        FXString chunk = disk.readStringEntry("SETTINGS", key.text(), "");
+        if (chunk.empty()) break;
+        details += chunk;
+    }
+    if (details.empty()) details = disk.readStringEntry("SETTINGS", "theme_details", "");
+    assert(details == theme.encodeProperties());
+    FXString decodeError;
+    Theme reloaded;
+    assert(reloaded.decodeProperties(details, decodeError));
+    assert(reloaded.property("palette", "large-regression") == FXString('A', 3000));
+    puts("PASS: C-08 active theme properties survive a registry round trip");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -4106,6 +4143,11 @@ int main(int argc, char** argv)
     else assert(unsetenv("SWORDFISH_PORTABLE_DATA") == 0);
     app.reg().writeStringEntry("SETTINGS", "iconpath", (prefix + "/share/swordfish/icons/GNOME-Human").text());
     app.create();
+    if (getenv("SWORDFISH_TEST_C08_ONLY"))
+    {
+        themePropertyRoundTrip(app);
+        std::_Exit(0);
+    }
     vector_FXString paths;
     paths.push_back(fixture);
     for (FXuint i = 0; i < NMAX_COLS; ++i)
