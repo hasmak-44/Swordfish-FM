@@ -15,15 +15,23 @@ latest dated entry in `PROJECT-HISTORY.md`.
    checkout/revert commands to discard work. Generated autotools files,
    translation catalogs, and untracked binaries may be present after builds;
    identify their origin and stage only intentional source, test, and docs files.
-4. During audit fixes, keep `portable-layout` for that work only. Push each
+4. Session planning: at the start, report an approximate expected duration,
+   normally 3–4 hours and not a hard requirement, plus the solid push point aimed
+   for in that session. Stop or prepare to stop after each issue/package stage at a
+   verified checkpoint rather than waiting for the whole package. A solid checkpoint
+   includes focused pass/fail evidence, `git diff --check`, intentional source/test/docs
+   commits, and a normal push to `origin/portable-layout`. Update this handover and
+   PROJECT-HISTORY.md before ending, keep generated `.gmo` and policy outputs unstaged,
+   and name the next concrete issue or stage.
+5. During audit fixes, keep `portable-layout` for that work only. Push each
    ready checkpoint to `origin/portable-layout` without asking each time.
    Check the outgoing commits first, use a normal fast-forward push and verify
    the remote commit. Report any work still local if blocked. Ask before
    changing the destination or dealing with divergent history; never force
    a routine push.
-5. Do not create, move, or publish tags/releases unless the user explicitly
+6. Do not create, move, or publish tags/releases unless the user explicitly
    asks. A test build is not a release.
-6. Before ending a work session, update `PROJECT-HISTORY.md` with decisions,
+7. Before ending a work session, update `PROJECT-HISTORY.md` with decisions,
    verified tests, unresolved issues, and commit/push/release status. Update this
    file only when the continuation procedure or active handoff state changes.
 

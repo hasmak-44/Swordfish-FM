@@ -7,6 +7,15 @@ and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md). The ha
 file explains how to recover current branch state, build and test safely, preserve
 worktree changes, and leave the next session a useful update.
 
+Session planning: at the start of each continuation session, state an approximate
+expected duration (normally 3–4 hours, not a hard limit) and the solid push point
+for that session. Stop or prepare to stop after each issue/package stage at a
+verified checkpoint, not only at the end of a long package. A solid checkpoint has
+focused pass/fail evidence, a clean diff check, the intended source/tests/docs
+committed, and a normal push to `origin/portable-layout`. Update the handover and
+project history before ending, preserve generated `.gmo` and policy artifacts
+unstaged, and leave a concise next-session target.
+
 **The code audit is complete and its fix plan is agreed** (see
 [docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md), [docs/audit/REPORT.md](docs/audit/REPORT.md)
 and [docs/audit/STATUS.md](docs/audit/STATUS.md)). Fix the report's issues in the
