@@ -882,6 +882,16 @@ rushing WP-03 closure. This checkpoint fixes C-09 and keeps H-23/C-10 intact.
 - Independent review identified rollback and real-disk-reload gaps in the initial implementation; both were corrected before the checkpoint run. No editor, theme bundle, user profile or generated catalog file was used or modified for the fixture.
 - This is C-08 only. WP-03 is not closed; full package suites and portable closure remain outstanding. No tag or release.
 
+### H-22, M-088 and L-096 checkpoint: shared theme library validation (20 December 2026)
+
+- Theme names now use one validator shared by library Save As, Rename, import and the Theme Editor. Leading-dot names, semicolons and newlines are rejected instead of producing hidden or unreadable library entries.
+- Theme files are validated before folder/graphic changes and written through a temporary file, re-read and round-trip compared before replacement. Oversized and unreadable theme representations no longer replace the last readable library file.
+- Loading library theme files now applies the same name and library validation, and `saveCustomThemes()` skips unchanged existing themes instead of rewriting them (M-087).
+- The orphaned `Theme::serialize` semicolon record was removed; the active property and file serializers remain the supported representations.
+- Focused clean-export regression checks passed for hidden and oversized theme names and the existing dialog-layout suite. No user profile or bundled theme was modified.
+- Independent review found and the fix closed two follow-ups: library-load validation and validation before graphic copying.
+- This checkpoint does not close WP-03 or claim H-43, M-095, M-096, M-105, M-161 or M-175.
+
 ### Theme Editor redesign deferral (18 December 2026)
 
 The user approved deferring current-implementation Theme Editor UI findings while

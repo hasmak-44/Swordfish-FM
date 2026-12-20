@@ -32,7 +32,8 @@ struct Theme
     FXString fontFor(const FXString&, const FXString&) const;
     FXString encodeProperties() const;
     FXbool decodeProperties(const FXString&, FXString&);
-    FXString serialize() const;
+    static FXbool validName(const FXString&, FXString&);
+    FXbool validateLibrary(FXString&) const;
     Theme libraryReference() const;
     static Theme current(FXApp*);
     FXbool writeActive(FXSettings&) const;

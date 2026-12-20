@@ -22,4 +22,4 @@ run_case() {
     SWORDFISH_TEST_MANUAL_LAUNCHER="$scratch/manual-launcher" SWORDFISH_TEST_MANUAL_CAPTURE="$scratch/manual-urls" \
         run_xvfb 240 1600x1100x24 "" "$scratch/usr/bin/swordfish" "$scratch/usr" "$scratch/fixture"
 }
-run_gui_cases DIALOG_LAYOUT_ONLY
+run_gui_cases DIALOG_LAYOUT_ONLY THEME_PERSISTENCE_ONLY

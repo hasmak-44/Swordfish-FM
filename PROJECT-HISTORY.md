@@ -7272,6 +7272,23 @@ window layouts. All passed.
   3–4-hour sessions depending on baseline and suite work. Stop at verified issue
   or package checkpoints and push normally to `origin/portable-layout`.
 
+### 3.228. H-22/M-087/M-088/L-096 shared-persistence checkpoint (20 December 2026)
+
+- Theme names now share one validator across library Save As, Rename, import,
+  legacy registry loading and the Theme Editor. Leading-dot names, semicolons
+  and newlines are rejected instead of creating hidden or unreadable entries.
+- Theme library writes validate their full representation, write to a temporary
+  file, re-read and round-trip compare it before atomic replacement. Oversized
+  or unreadable themes no longer replace an existing readable file.
+- Library loading applies the same validation, and unrelated Preferences saves
+  skip unchanged custom-theme files instead of rewriting them.
+- The orphaned `Theme::serialize` semicolon representation was removed. The
+  active-property and named-file serializers remain in use.
+- Independent review found and corrected library-load validation and validation
+  before graphic-copy gaps.
+- Clean debug/release focused persistence and dialog-layout theme runs passed.
+  Full package suites and portable closure remain outstanding; no tag or release.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

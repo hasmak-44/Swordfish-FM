@@ -331,11 +331,46 @@ FXbool Theme::decodeProperties(const FXString& text, FXString& error)
     return true;
 }
 
-FXString Theme::serialize() const
+FXbool Theme::validName(const FXString& name, FXString& error)
 {
-    FXString result = name + ";" + tip + ";";
-    for (FXint i = 0; i < NUM_COLORS; ++i) result += FXStringVal(color[i]) + ";";
-    return result + effect + ";" + encodeProperties() + ";";
+    FXString trimmed = name;
+    trimmed.trim();
+    if (trimmed.empty())
+    {
+        error = "Enter a non-empty theme name.";
+        return false;
+    }
+    if (trimmed == "." || trimmed == ".." || trimmed[0] == '.' ||
+        trimmed.find_first_of(";\r\n") >= 0)
+    {
+        error = "Enter a theme name without a leading dot, semicolons or newlines.";
+        return false;
+    }
+    return true;
+}
+
+FXbool Theme::validateLibrary(FXString& error) const
+{
+    if (!validName(name, error)) return false;
+    if (tip.find_first_of("\r\n") >= 0)
+    {
+        error = "The theme description cannot contain newlines.";
+        return false;
+    }
+    FXString details = encodeProperties();
+    if (details.length() > 65536)
+    {
+        error = "The theme is too large to save as a readable theme file.";
+        return false;
+    }
+    Theme decoded;
+    FXString decodeError;
+    if (!decoded.decodeProperties(details, decodeError))
+    {
+        error = "The theme cannot be reloaded: " + decodeError;
+        return false;
+    }
+    return true;
 }
 
 Theme Theme::current(FXApp* app)

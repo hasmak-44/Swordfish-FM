@@ -3974,9 +3974,10 @@ FXbool ThemeEditor::save(FXbool copy)
         naming.setText(result.name + (copy ? _(" copy") : ""));
         if (!naming.execute(PLACEMENT_OWNER)) return false;
         result.name = naming.getText().trim();
-        if (result.name.empty() || result.name.find_first_of(";\r\n") >= 0)
+        FXString nameError;
+        if (!Theme::validName(result.name, nameError))
         {
-            MessageBox::error(this, BOX_OK, _("Theme name"), _("Enter a non-empty name without semicolons or newlines."));
+            MessageBox::error(this, BOX_OK, _("Theme name"), "%s", nameError.text());
             return false;
         }
         for (const Theme& theme : choices)

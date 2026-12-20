@@ -893,6 +893,32 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
 class ThemeWorkflowRegression
 {
 public:
+    static void themePersistence(FXApp& app, XFileExplorer& window)
+    {
+        PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                   app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+        preferences.create();
+        preferences.numDefaultThemes = 0;
+        preferences.themeLibraryFiles.clear();
+
+        Theme hidden;
+        hidden.name = ".Blue";
+        hidden.tip = "Hidden name fixture";
+        hidden.effect = "fill=solid colors=#FFFFFF";
+        vector_Theme hiddenThemes;
+        hiddenThemes.push_back(hidden);
+        assert(!preferences.saveCustomThemes(hiddenThemes));
+
+        Theme oversized = hidden;
+        oversized.name = "Oversized theme";
+        for (FXint i = 0; i < 900; ++i)
+            oversized.properties["palette.slot-" + FXStringVal(i)] = FXString('A', 90);
+        vector_Theme oversizedThemes;
+        oversizedThemes.push_back(oversized);
+        assert(!preferences.saveCustomThemes(oversizedThemes));
+        puts("PASS: hidden names and unreadable oversized themes are rejected before library replacement");
+    }
+
     static void preferencesCancel(FXApp& app, XFileExplorer& window)
     {
         const Theme original = Theme::current(&app);
@@ -4161,6 +4187,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_THEME_PERSISTENCE_ONLY"))
+    {
+        ThemeWorkflowRegression::themePersistence(app, *window);
+        std::_Exit(0);
+    }
 
     chooserCloseRegression(app, *window, fixture + "/real-preview-file.txt");
     if (getenv("SWORDFISH_TEST_CHOOSER_ONLY"))

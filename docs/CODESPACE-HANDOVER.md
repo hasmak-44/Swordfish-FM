@@ -105,6 +105,15 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**WP-03 shared-persistence checkpoint (20 December 2026).** H-22, M-087,
+M-088 and L-096 now share strict theme-name/library validation, temp-file
+round-trip verification and unchanged-file preservation. A focused clean-export
+persistence fixture and dialog-layout theme runner pass. Independent review
+found and closed library-load validation and pre-copy validation gaps. C-08,
+H-23, C-10 and C-09 remain the earlier verified checkpoints. Next active
+WP-03 scope is H-43, then M-095/M-096/M-105/M-161/M-175, with full suite and
+portable closure still outstanding.
+
 **WP-03 C-09 checkpoint (17 December 2026).** Within the user's additional
 90-minute window, `458f24da` was pushed and verified on
 `origin/portable-layout`. The fixed built-in-theme count was replaced with the actual

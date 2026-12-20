@@ -216,6 +216,7 @@ static FXbool loadThemeFile(const FXString& file, Theme& theme, FXString& error)
                  colors[6], colors[7], colors[8], colors[9], colors[10], colors[11]);
     loaded.effect = effect;
     if (!loaded.decodeProperties(details, error)) return false;
+    if (!loaded.validateLibrary(error)) return false;
     theme = loaded;
     return true;
 }
@@ -240,6 +241,7 @@ static FXString themeFolderName(const FXString& name)
 
 static FXbool writeThemeFile(const FXString& file, const Theme& theme, FXString& error)
 {
+    if (!theme.validateLibrary(error)) return false;
     FXString directory = FXPath::directory(file);
     if (xf_mkpath(directory.text(), 0755) != 0)
     {
@@ -270,6 +272,25 @@ static FXbool writeThemeFile(const FXString& file, const Theme& theme, FXString&
     if (!theme.properties.empty()) fprintf(fp, "theme_details=%s\n", theme.encodeProperties().text());
     FXbool written = !ferror(fp);
     if (fclose(fp) != 0) written = false;
+    Theme reloaded;
+    FXString reloadError;
+    if (written && !loadThemeFile(temporary.data(), reloaded, reloadError))
+    {
+        written = false;
+        error = _("Cannot save an unreadable theme file: ") + reloadError;
+    }
+    FXbool colorsMatch = written;
+    if (colorsMatch)
+    {
+        for (FXint i = 0; i < NUM_COLORS && colorsMatch; ++i)
+            colorsMatch = reloaded.color[i] == theme.color[i];
+    }
+    if (written && (reloaded.name != theme.name || reloaded.tip != theme.tip ||
+                    reloaded.effect != theme.effect || reloaded.properties != theme.properties || !colorsMatch))
+    {
+        written = false;
+        error = _("Cannot save theme file: the saved representation did not round-trip.");
+    }
     if (!written || rename(temporary.data(), file.text()) != 0)
     {
         int errorNumber = errno;
@@ -1149,12 +1170,21 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
                                     color5, color6, color7, color8, color9, color10, color11);
                 theme.effect = data.section(';', 14);
                 FXString error;
+                FXbool validTheme = true;
                 if (!theme.decodeProperties(data.section(';', 15), error))
+                {
                     appLog(APP_LOG_ERRORS, "theme-properties-invalid", theme.name + ": " + error);
+                    validTheme = false;
+                }
+                else if (!theme.validateLibrary(error))
+                {
+                    appLog(APP_LOG_ERRORS, "theme-library-invalid", theme.name + ": " + error);
+                    validTheme = false;
+                }
                 FXbool duplicate = false;
                 for (const Theme& existing : Themes)
                     if (existing.name == theme.name) duplicate = true;
-                if (!duplicate) Themes.push_back(theme);
+                if (validTheme && !duplicate) Themes.push_back(theme);
 
                 i++;
             }
@@ -2645,14 +2675,13 @@ long PreferencesBox::onCmdThemeSaveAs(FXObject* sender, FXSelector sel, void* pt
     // Accept was pressed
     if (savecurrentdialog->execute(PLACEMENT_CURSOR))
     {
-        if (savecurrentdialog->getText() == "")
+        FXString name = savecurrentdialog->getText().trim();
+        FXString nameError;
+        if (!Theme::validName(name, nameError))
         {
-            MessageBox::warning(this, BOX_OK, _("Warning"), _("Theme name is empty, operation cancelled"));
+            MessageBox::warning(this, BOX_OK, _("Warning"), "%s", nameError.text());
             return 0;
         }
-
-        // Theme name
-        FXString name = savecurrentdialog->getText();
         
         // Theme name already exists
         FXbool exist = false;
@@ -2908,6 +2937,12 @@ FXbool PreferencesBox::importThemeFile(const FXString& file)
         return false;
     }
     if (imported.tip.empty()) imported.tip = _("Custom theme, right click to rename or remove");
+    FXString nameError;
+    if (!Theme::validName(imported.name, nameError))
+    {
+        MessageBox::error(this, BOX_OK, _("Import theme"), "%s", nameError.text());
+        return false;
+    }
     imported.assetRoot = FXPath::absolute(FXPath::directory(file));
     if (!importThemeTiles(file, imported.effect)) return false;
     for (const auto& entry : imported.properties)
@@ -2978,14 +3013,13 @@ long PreferencesBox::onCmdThemeRename(FXObject* sender, FXSelector sel, void* pt
         // Accept was pressed
         if (renamedialog->execute(PLACEMENT_CURSOR))
         {
-            if (renamedialog->getText() == "")
+            FXString name = renamedialog->getText().trim();
+            FXString nameError;
+            if (!Theme::validName(name, nameError))
             {
-                MessageBox::warning(this, BOX_OK, _("Warning"), _("Theme name is empty, operation cancelled"));
+                MessageBox::warning(this, BOX_OK, _("Warning"), "%s", nameError.text());
                 return 0;
             }
-
-            // New theme name
-            FXString name = renamedialog->getText();
 
             // Theme name already exists
             FXbool exist = false;
@@ -5351,13 +5385,30 @@ FXbool PreferencesBox::saveCustomThemes(const vector_Theme& themes)
                 folder = root + PATHSEPSTRING + base + "-" + FXStringVal(suffix);
             file = folder + PATHSEPSTRING "theme.swordfish-theme";
         }
+        FXString error;
+        const Theme& contents = theme.deferred ? existing : theme;
+        if (!contents.validateLibrary(error))
+        {
+            appLog(APP_LOG_ERRORS, "theme-library-save-failed", error);
+            return false;
+        }
+        if (tracked != themeLibraryFiles.end())
+        {
+            FXbool unchanged = existing.name == contents.name && existing.tip == contents.tip &&
+                               existing.effect == contents.effect && existing.properties == contents.properties;
+            for (FXint i = 0; unchanged && i < NUM_COLORS; ++i)
+                unchanged = existing.color[i] == contents.color[i];
+            if (unchanged)
+            {
+                savedFiles[theme.name] = file;
+                continue;
+            }
+        }
         if (xf_mkpath(folder.text(), 0755) != 0)
         {
             appLog(APP_LOG_ERRORS, "theme-library-save-failed", folder + ": " + strerror(errno));
             return false;
         }
-        FXString error;
-        const Theme& contents = theme.deferred ? existing : theme;
         if (!copyThemeTiles(getApp(), contents, folder, false, error) ||
             !copyThemeTiles(getApp(), contents, folder, true, error) ||
             !copyThemeImages(getApp(), contents, folder, error) ||
