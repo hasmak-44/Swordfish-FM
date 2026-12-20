@@ -8,6 +8,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
+- **Execution priority was revised on 20 December 2026:** Critical, High,
+  Medium, then Low/Info. All 11 Critical fixes are checkpointed. Of the
+  remaining 414, 36 are High (including deferred H-24), 192 Medium, 181 Low
+  and 5 Info. The next High-priority package group is WP-05 through WP-11;
+  WP-03's five active Medium issues follow it. H-24 and six WP-03 Medium
+  findings remain deferred to the Theme Editor redesign re-audit.
 - **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096 and H-43
   have tested fixes; **56 of 470 addressed, 414 remain**, including incremental M-205.
   The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 9 WP-03
@@ -37,11 +43,11 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   The [fix log](FIX-LOG.md#verification-at-f229a7cc) preserves the earlier
   failures and lists the two optional unavailable fixtures. **34 addressed
   in Phase 0; M-205 remains incremental.** No release or tag.
-- **Fix plan agreed (15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).** It
-  assigns all 470 issues to 23 work packages in seven phases, and sets the
-  rules every fix follows (a test that fails on the baseline and passes on the
-  fix, failure injection, debug and release builds, independent review, a
-  check-in per package). Decisions: order as written; keep the tracked
+- **Fix plan (originally agreed 15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).**
+  It assigns all 470 issues to 23 work packages in a severity-first queue and
+  sets the rules every fix follows (baseline-failing tests, failure injection,
+  debug and release builds, independent review, and a check-in per package).
+  Decisions: severity-first priority as of 20 December; keep the tracked
   `configure` and make it work (M-211); add a CI job running the suite on
   debug and release builds. Keep `portable-layout` for audit fixes and push
   ready checkpoints to `origin/portable-layout` without separate approval.

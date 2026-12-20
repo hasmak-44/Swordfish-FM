@@ -114,6 +114,13 @@ The 414 comprise 401 issues in WP-05–WP-23, 12 unclosed WP-03 issues, and M-20
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
 Full WP-03 debug/release suites and portable closure are outstanding.
+The user revised the fix-plan execution priority on 20 December: Critical,
+then High, Medium, and Low/Info. All Critical issues have checkpointed fixes.
+The next High-priority package group is WP-05 through WP-11; WP-03's five
+active Medium issues are sequenced after that group. H-24 and six WP-03 Medium
+findings remain deferred to the Theme Editor redesign re-audit. This changes
+priority, not the package check-in rule; do not start a package without the
+user's check-in.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
 and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus

@@ -17,11 +17,15 @@ unstaged, and leave a concise next-session target.
 
 **The code audit is complete and its fix plan is agreed** (see
 [docs/audit/FIX-PLAN.md](../docs/audit/FIX-PLAN.md), [docs/audit/REPORT.md](../docs/audit/REPORT.md)
-and [docs/audit/STATUS.md](../docs/audit/STATUS.md)). Fix the report's issues in the
-plan's order, one work package at a time, each with a check-in with the user; do
-not fix them out of order. A new defect that is not in the report goes into the fix
-log and is fixed with the package for the same file, unless it blocks the current
-package. The user has set this exception to the policy below.
+and [docs/audit/STATUS.md](../docs/audit/STATUS.md)). Follow the plan's
+severity-first priority: Critical, High, Medium, then Low/Info. Preserve
+package boundaries and dependencies, work one package at a time, and check in
+with the user before starting each package. Tightly coupled lower-rated issues
+may be fixed with a higher-priority package; do not start lower-priority-only
+packages ahead of the higher-priority queue. A new defect that is not in the
+report goes into the fix log and is fixed with the package for the same file,
+unless it blocks the current package. The user has set this exception to the
+policy below.
 
 ## Zero error tolerance policy
 

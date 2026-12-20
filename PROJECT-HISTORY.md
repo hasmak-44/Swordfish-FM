@@ -7307,6 +7307,22 @@ window layouts. All passed.
   12 unclosed in WP-03 and M-205. This is the frozen-baseline audit inventory,
   not a count of all historical project bugs or fixes.
 
+### 3.230. Fix plan reprioritized by severity (20 December 2026)
+
+- The user requested the fix plan be revised by Critical, High and Medium
+  severity, then chose severity-first execution rather than a severity index
+  that preserves the old package order.
+- [FIX-PLAN.md](docs/audit/FIX-PLAN.md) now records all 11 Critical issues as
+  checkpointed, 36 remaining High issues (including deferred H-24), 192
+  remaining Medium, 181 Low and 5 Info. WP-05 through WP-11 are the next
+  High-priority package group; WP-03's five active Medium issues follow.
+  H-24 and six WP-03 Medium findings remain deferred to the Theme Editor
+  redesign re-audit.
+- Package boundaries, dependencies and check-in before starting each package
+  remain unchanged. The status, handover, AGENTS.md and Copilot instructions
+  were aligned with the revised priority. Documentation only; no package
+  started. Generated catalogs and policy artifacts remain unstaged.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -1,7 +1,8 @@
 # Swordfish FM audit fix plan
 
-**Status: agreed by the user on 15 December 2026 ("Agree as written").**
-Each package still starts only when the user says so (R10).
+**Status:** originally agreed on 15 December 2026; execution priority revised
+by the user on 20 December 2026 to Critical, High, Medium, then Low/Info.
+Package boundaries, dependencies and the R10 user check-in remain in force.
 Prepared after the final report ([REPORT.md](REPORT.md), baseline `69b03c20`).
 The report stays frozen; this plan and the [fix log](FIX-LOG.md) record progress.
 
@@ -14,10 +15,12 @@ repairing the surviving shortcut check, leaving 448 assigned to other packages.
 
 The plan answers two questions from the discussion:
 
-- **Order:** make verification trustworthy first, then Critical, High,
-  Medium, Low (report section 8), with the issues grouped into 23 work
-  packages so that each file or subsystem is changed, tested and reviewed
-  once.
+- **Order:** complete the verification foundation, then prioritize Critical,
+  High, Medium, and finally Low/Info issues. The user revised the earlier
+  package sequence on 20 December 2026. Keep the 23 package scopes and their
+  dependencies; do not pull a lower-priority-only package ahead of a higher
+  priority. Tightly coupled lower-rated issues may be fixed with the higher
+  priority package that changes the same code.
 - **Why earlier fixes later turned out to have problems:** section 2 lists the
   specific gaps and the rule that closes each one.
 
@@ -54,37 +57,49 @@ with the reason recorded and the user's approval.
 
 ## 3. Phases and order
 
-| Phase | Work packages | Issues | Purpose |
-|-------|---------------|-------:|---------|
-| P0 | WP-01, WP-02 | 35 | Retire `swfw`; make verification trustworthy |
-| P1 | WP-04, then WP-03 | 34 | Remaining Critical issues |
-| P2 | WP-05, WP-06, WP-07 | 40 | High file-operation issues |
-| P3 | WP-08, WP-09, WP-10 | 34 | High memory-safety, crash and security issues |
-| P4 | WP-11 | 14 | High persistence issues (backups) |
-| P5 | WP-12 | 25 | Medium: blocking work on the GUI thread (theme 10) |
-| P6 | WP-13 to WP-23 | 288 | Medium, Low and Info by file group |
-| | **Total** | **470** | |
+The priority queue below supersedes the former phase order. Package definitions
+in sections 4–5 remain grouped by subsystem; use this section to decide what
+work is next. The roll-up is against the frozen baseline, not a count of
+unaddressed project defects generally.
+
+| Priority | Remaining work | Position |
+|----------|----------------|----------|
+| Foundation | WP-01 and WP-02 core | Complete; prerequisites for the audit fixes |
+| Critical | 11 issues across WP-01, WP-03 and WP-04 | All 11 have tested fix checkpoints |
+| High | 36 issues remain | WP-05 through WP-11 are the next high-priority package group. WP-06 follows WP-05. H-24 remains deferred to the Theme Editor redesign re-audit |
+| Medium | 192 issues remain | After the High group, resume WP-03's five active Medium issues, then continue WP-12 through WP-23 while preserving dependencies. The other six WP-03 Medium findings remain deferred to redesign re-audit. M-205 remains incremental in its assigned packages |
+| Low / Info | 181 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
+
+As of 20 December, 56/470 issues have been addressed: 11 Critical, 10 High,
+21 Medium and 14 Low. No Info issue is closed. Some packages contain more than
+one rating: keep a coherent package together where practical, and include a
+lower-rated issue in a higher-priority package only when it is tightly coupled
+to that package's change. Do not start a lower-priority-only package before
+the higher-priority queue. The seven WP-03 findings already deferred to the
+Theme Editor redesign re-audit (H-24 and six Medium findings) stay outside the
+active queue until that re-audit.
 
 Dependencies and sequencing:
 
 - WP-01 before everything (clean tree, smaller code base).
 - WP-02 core items (M-203, M-204, M-206, M-211, M-213) before any other fix.
-- WP-04 runs before WP-03 (report section 8: C-07 and C-11, then the theme
-  registry C-08, C-09, C-10). They are independent, but they both end up
-  touching `FilePanel.cpp` or `Preferences.cpp` code, so they run one after
-  the other, not in parallel.
+- Critical issues in WP-01, WP-03 and WP-04 are checkpointed; the remaining
+  active High packages take priority over WP-03's active Medium issues.
+- WP-04 and WP-03 touch `FilePanel.cpp` or `Preferences.cpp` code; keep their
+  package work serial, not parallel.
 - WP-06 after WP-05 (Trash and paste use the transfer engine).
 - WP-13 after WP-04 and WP-06 (same `FilePanel.cpp` code).
 - WP-16 and WP-17 after WP-03 (same `Preferences.cpp`, `ThemeEditor.cpp`).
 - WP-18 after WP-10 (same `moderncontrols.cpp` and `ComboBox.cpp` code).
 - WP-15 after WP-09 (same `XFileExplorer.cpp` code).
-- Within P6 the order is by risk: WP-13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-  23.
+- Within the Medium and lower queue, preserve the package order and shared-file
+  dependencies: WP-12, then WP-13 through WP-23.
 
-## 4. Work packages: Critical and High (P0 to P4)
+## 4. Work packages: WP-01 to WP-11
 
-Issue titles are in [REPORT.md](REPORT.md). Counts: C = Critical, H = High,
-M = Medium, L = Low, I = Info; effort S/M/L as in the report.
+These detailed package definitions are grouped by subsystem, not execution
+priority. Issue titles are in [REPORT.md](REPORT.md). Counts: C = Critical,
+H = High, M = Medium, L = Low, I = Info; effort S/M/L as in the report.
 
 ### WP-01 Retire `swfw` (22 issues; S 13, M 9)
 
@@ -200,7 +215,7 @@ Tests: file names with tabs, newlines and shell characters on every
 operation; paste with and without operation header; stalled incremental
 clipboard transfer; Restore under failure injection.
 
-### WP-07 Properties (2 issues; H 2, M 2)
+### WP-07 Properties (2 issues; H 2)
 
 H-07 H-08
 
@@ -251,13 +266,14 @@ applied retention count; report every failure; coherent snapshot under the
 settings lock. Tests: missing or short-read sources, failed safety copies,
 retention counts, backup destination inside its own source.
 
-## 5. Work packages: Medium, Low and Info sweeps (P5 and P6)
+## 5. Work packages: WP-12 to WP-23
 
-Issues are assigned to the package of their primary file (Medium and Low
-issues were mapped through the `Location` lines of the stage findings). An
-issue found to belong elsewhere is moved with a note in the fix log. Each
-package is committed in clusters of about ten issues, ordered by risk; every
-behavioural change gets a test (class T), pure cleanup is class B or R.
+These detailed package definitions are grouped by subsystem, not execution
+priority. Issues are assigned to the package of their primary file (Medium
+and Low issues were mapped through the `Location` lines of the stage findings).
+An issue found to belong elsewhere is moved with a note in the fix log. Each
+package is committed in clusters of about ten issues, ordered by severity;
+every behavioural change gets a test (class T), pure cleanup is class B or R.
 
 ### WP-12 Blocking work and repeated scans on the GUI thread (25 issues; M 25; S 3, M 22)
 
@@ -401,11 +417,12 @@ package. The effort letters are the report's; no time estimates are given.
   result, commit, reviewer note).
 - `REPORT.md` is not edited except for a link to this plan; its ratings stay
   those of the frozen baseline.
-- On agreement (15 December 2026) the "record defects, do not fix them"
-  exception in `AGENTS.md` and `.github/copilot-instructions.md` was replaced
-  by a pointer to this plan. Report issues are fixed in plan order; a new
-  defect that is not in the report is added to the fix log and fixed with the
-  package for the same file, unless it blocks the current package.
+- The "record defects, do not fix them" exception in `AGENTS.md` and
+  `.github/copilot-instructions.md` was replaced by a pointer to this plan.
+  Follow the severity-first queue in section 3, subject to package boundaries
+  and dependencies. A new defect that is not in the report is added to the
+  fix log and fixed with the package for the same file, unless it blocks the
+  current package.
 
 ## 10. Package status
 
@@ -414,12 +431,16 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: nine issues checkpointed, five active and seven deferred to redesign re-audit; [latest H-43 checkpoint](FIX-LOG.md#h-43-checkpoint-non-file-theme-entries-do-not-block-preferences-20-december-2026). Full package validation outstanding |
-| WP-05 to WP-23 | Not started |
+| WP-03 | In progress: nine issues checkpointed, five active and seven deferred to redesign re-audit; [latest H-43 checkpoint](FIX-LOG.md#h-43-checkpoint-non-file-theme-entries-do-not-block-preferences-20-december-2026). Its five active Medium issues follow the remaining High packages. Full package validation outstanding |
+| WP-05 to WP-11 | Not started; next High-priority package group |
+| WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 
-## 11. Decisions (15 December 2026)
+## 11. Decisions
 
-1. Order and package split: **agreed as written.**
+1. **20 December 2026:** the user revised execution priority to Critical,
+   High, Medium, then Low/Info. This supersedes the 15 December package order
+   for prioritization; package scopes, dependencies, and per-package
+   check-ins remain unchanged.
 2. **Keep `portable-layout` for audit fixes only.** Push each ready checkpoint
    to `origin/portable-layout` without waiting for a separate request or the
    end of the package. Verify the commit on the remote. If a push fails,
