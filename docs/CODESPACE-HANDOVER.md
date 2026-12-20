@@ -105,21 +105,26 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 H-43 checkpoint (20 December 2026).** Theme-file loading now uses a
-regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW` and reopens the
-pinned `/proc/self/fd` object; fallback builds use lstat plus no-follow,
-nonblocking open and fstat. Canonical/alternate/track/import/export paths share
-it. A FIFO fixture timed out on baseline `69b03c20` and passes clean debug/release
-fixed exports. Independent review found no significant issues.
+**WP-03 current position (20 December 2026).** Nine issues have tested
+checkpoints: C-08, C-09, C-10, H-22, H-23, H-43, M-087, M-088 and L-096.
+Five active WP-03 issues remain: M-095, M-096, M-105, M-161 and M-175.
+Seven Theme Editor findings are deferred to redesign re-audit, not counted as
+fixed. Overall, 56/470 issues are addressed and 414 remain; M-205 is incremental.
+The 414 comprise 401 issues in WP-05–WP-23, 12 unclosed WP-03 issues, and M-205.
+This is the inventory from frozen baseline `69b03c20`, not a count of all
+historical project bugs or fixes.
+Full WP-03 debug/release suites and portable closure are outstanding.
 
-**WP-03 shared-persistence checkpoint (20 December 2026).** H-22, M-087,
-M-088 and L-096 now share strict theme-name/library validation, temp-file
-round-trip verification and unchanged-file preservation. A focused clean-export
-persistence fixture and dialog-layout theme runner pass. Independent review
-found and closed library-load validation and pre-copy validation gaps. C-08,
-H-23, C-10 and C-09 remain the earlier verified checkpoints. Next active
-WP-03 scope is H-43, then M-095/M-096/M-105/M-161/M-175, with full suite and
-portable closure still outstanding.
+H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
+and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus
+no-follow, nonblocking open and fstat. A FIFO fixture timed out on baseline
+`69b03c20` and passes clean debug/release fixed exports. Independent review
+found no significant issues.
+
+The shared-persistence checkpoint covers H-22/M-087/M-088/L-096: shared strict
+theme-name/library validation, temp-file round-trip verification and unchanged
+file preservation. Independent review follow-ups for library-load validation
+and validation before graphic copies were closed.
 
 **WP-03 C-09 checkpoint (17 December 2026).** Within the user's additional
 90-minute window, `458f24da` was pushed and verified on
@@ -130,7 +135,9 @@ deletion on `69b03c20` and pass with the fix, including legacy migration and
 actual custom editor overwrite/rename. Clean debug and release theme-workflow
 runs both passed their default and dialog-layout cases, including H-23/C-10.
 Independent review passed. See the [C-09 evidence](audit/FIX-LOG.md#c-09-checkpoint-actual-built-in-theme-boundary-17-december-2026).
-**WP-03 is not closed: 18 issues remain; C-08 is the next Critical priority.**
+At the C-09 checkpoint, WP-03 was not closed: 18 issues remained and C-08
+was the next Critical priority. This checkpoint snapshot is superseded by the
+current position above.
 Full application suites and portable package-closure verification remain.
 Headers changed: use fresh exports or clean native objects before rebuilding;
 do not link old root-worktree objects against the new Preferences layout.

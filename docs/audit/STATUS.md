@@ -10,15 +10,20 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   issue has an independent review verdict.
 - **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096 and H-43
   have tested fixes; **56 of 470 addressed, 414 remain**, including incremental M-205.
+  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 9 WP-03
+  checkpoints. The 414 remaining are 401 issues in WP-05–WP-23, 12 WP-03
+  issues (five active, seven deferred to redesign re-audit), and incremental
+  M-205. Earlier project-history fixes are not subtracted again: the report
+  describes defects present at frozen baseline `69b03c20`.
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.
-  17 WP-03 findings remain unclosed; seven are deferred to re-audit of the
-  planned complete Theme Editor redesign: H-24, M-131, M-141, M-143, M-144,
-  M-154 and M-157. Ten findings remain active implementation scope. Active
-  shared-persistence work is H-22, M-087, M-088, H-43 and L-096.
-  Full debug/release application suites have not been run for this checkpoint.
-  See the [fix log](FIX-LOG.md#c-09-checkpoint-actual-built-in-theme-boundary-17-december-2026).
+  WP-03 has 12 issues not yet fixed: seven are deferred to re-audit of the
+  planned Theme Editor redesign (H-24, M-131, M-141, M-143, M-144, M-154,
+  M-157), and five remain active (M-095, M-096, M-105, M-161, M-175).
+  M-205 remains incremental in WP-02. Full WP-03 debug/release application
+  suites and portable closure are still outstanding. See the
+  [fix log](FIX-LOG.md#h-43-checkpoint-non-file-theme-entries-do-not-block-preferences-20-december-2026).
 - **WP-04 complete** (16 December 2026): all 13 package issues addressed;
   Final local debug and release suites each passed 18/18, with the
   user-accepted baseline-test exception and unavailable fixtures recorded

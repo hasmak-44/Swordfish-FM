@@ -7299,6 +7299,13 @@ window layouts. All passed.
   fixtures passed with the same canonical FIFO theme entry.
 - Independent review found no significant issues. This closes H-43 only;
   M-095, M-096, M-105, M-161, M-175 and the deferred Theme Editor findings remain.
+- Count reconciliation across the fix log and agreed packages: WP-01's 22
+  issues, WP-02's 12 completed issues, WP-04's 13 issues and WP-03's nine
+  checkpointed issues total 56 addressed. Thus 414 of the frozen 470 remain;
+  WP-03 has five active and seven redesign-deferred issues, and M-205 remains
+  incremental rather than closed. The remaining 414 are 401 across WP-05–WP-23,
+  12 unclosed in WP-03 and M-205. This is the frozen-baseline audit inventory,
+  not a count of all historical project bugs or fixes.
 
 ## 4. The archive-command / false idle-timeout bug
 

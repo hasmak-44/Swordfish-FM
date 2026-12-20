@@ -132,14 +132,11 @@ C-08 C-09 C-10 H-22 H-23 H-24 H-43
 M-087 M-088 M-095 M-096 M-105 M-131 M-141 M-143 M-144 M-154 M-157 M-161 M-175
 L-096
 
-**Redesign deferral (18 December 2026):** the complete Theme Editor redesign
-is scheduled for the next release. Finding H-24, M-131, M-141, M-143, M-144,
-M-154 and M-157 are deferred to re-audit the redesigned module. They are
-removed from current implementation scope, not closed or verified as fixed.
-Shared persistence and library work remains active: H-22, M-087, M-088, H-43
-and L-096 should be fixed and independently reviewed in the current module.
-The remaining command-window and Properties lifecycle findings M-161 and M-175
-are not Theme Editor issues and remain active in WP-03.
+**Current state (20 December 2026):** C-08, C-09, C-10, H-22, H-23, H-43,
+M-087, M-088 and L-096 have tested, independently reviewed checkpoints.
+Five active issues remain: M-095, M-096, M-105, M-161 and M-175. Seven
+Theme Editor findings (H-24, M-131, M-141, M-143, M-144, M-154 and M-157)
+are deferred to re-audit after the redesign; they are not counted as fixed.
 
 Approach (report themes 5 and 6):
 
@@ -417,7 +414,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: H-23, C-10 and [C-09 built-in boundary](FIX-LOG.md#c-09-checkpoint-actual-built-in-theme-boundary-17-december-2026) tested and reviewed; 18 issues remain, including C-08. Full package validation outstanding |
+| WP-03 | In progress: nine issues checkpointed, five active and seven deferred to redesign re-audit; [latest H-43 checkpoint](FIX-LOG.md#h-43-checkpoint-non-file-theme-entries-do-not-block-preferences-20-december-2026). Full package validation outstanding |
 | WP-05 to WP-23 | Not started |
 
 ## 11. Decisions (15 December 2026)
