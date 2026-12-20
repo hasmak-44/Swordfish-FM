@@ -7289,6 +7289,17 @@ window layouts. All passed.
 - Clean debug/release focused persistence and dialog-layout theme runs passed.
   Full package suites and portable closure remain outstanding; no tag or release.
 
+### 3.229. H-43 non-file theme entry checkpoint (20 December 2026)
+
+- Theme-file loading rejects non-regular entries before opening a theme stream.
+  Linux paths use an `O_PATH|O_NOFOLLOW` pin and verify the pinned inode before
+  reopening `/proc/self/fd`; fallback paths use lstat, no-follow/nonblocking
+  open and fstat.
+- The baseline FIFO constructor fixture timed out; fixed clean debug and release
+  fixtures passed with the same canonical FIFO theme entry.
+- Independent review found no significant issues. This closes H-43 only;
+  M-095, M-096, M-105, M-161, M-175 and the deferred Theme Editor findings remain.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

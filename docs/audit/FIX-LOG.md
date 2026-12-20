@@ -892,6 +892,14 @@ rushing WP-03 closure. This checkpoint fixes C-09 and keeps H-23/C-10 intact.
 - Independent review found and the fix closed two follow-ups: library-load validation and validation before graphic copying.
 - This checkpoint does not close WP-03 or claim H-43, M-095, M-096, M-105, M-161 or M-175.
 
+### H-43 checkpoint: non-file theme entries do not block Preferences (20 December 2026)
+
+- Theme-file loading now pins the canonical path without opening the object as a normal stream. Linux uses `O_PATH|O_NOFOLLOW` and verifies `S_ISREG` before reopening the pinned `/proc/self/fd` object for reading. The portable fallback uses an lstat regular-file check plus no-follow/nonblocking open and `fstat`.
+- All theme-file loader callers now share this regular-file gate, including canonical and alternate library files, imports, exports and tracked-library reloads.
+- A FIFO at `theme.swordfish-theme` is skipped before `PreferencesBox` construction, including when opening System Integration.
+- A frozen baseline H-43 runner timed out in the FIFO fixture (exit 124); clean fixed debug and release exports passed the same FIFO constructor fixture. Independent review found no significant issues.
+- This checkpoint closes H-43 only. M-095, M-096, M-105, M-161, M-175 and the deferred Theme Editor findings remain outside this checkpoint.
+
 ### Theme Editor redesign deferral (18 December 2026)
 
 The user approved deferring current-implementation Theme Editor UI findings while

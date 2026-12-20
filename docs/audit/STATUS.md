@@ -8,8 +8,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
-- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088 and L-096
-  have tested fixes; **55 of 470 addressed, 415 remain**, including incremental M-205.
+- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096 and H-43
+  have tested fixes; **56 of 470 addressed, 414 remain**, including incremental M-205.
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.

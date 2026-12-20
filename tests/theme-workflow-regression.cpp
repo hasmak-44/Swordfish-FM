@@ -895,6 +895,12 @@ class ThemeWorkflowRegression
 public:
     static void themePersistence(FXApp& app, XFileExplorer& window)
     {
+        FXString fifoFolder = xf_userdatahome() + "/themes/colors/FIFO theme";
+        assert(xf_mkpath(fifoFolder.text(), 0755) == 0);
+        FXString fifoFile = fifoFolder + "/theme.swordfish-theme";
+        unlink(fifoFile.text());
+        assert(mkfifo(fifoFile.text(), 0600) == 0);
+
         PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
                                    app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
         preferences.create();
@@ -4187,6 +4193,19 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_H43_FIFO_ONLY"))
+    {
+        FXString folder = xf_userdatahome() + "/themes/colors/FIFO theme";
+        assert(xf_mkpath(folder.text(), 0755) == 0);
+        FXString file = folder + "/theme.swordfish-theme";
+        unlink(file.text());
+        assert(mkfifo(file.text(), 0600) == 0);
+        PreferencesBox preferences(window);
+        preferences.create();
+        puts("PASS: H-43 FIFO theme entry does not block Preferences construction");
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_THEME_PERSISTENCE_ONLY"))
     {

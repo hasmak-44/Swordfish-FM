@@ -165,10 +165,53 @@ static const char* const builtinThemeFiles[] = {
 
 static FXbool loadThemeFile(const FXString& file, Theme& theme, FXString& error)
 {
-    FILE* fp = fopen(file.text(), "r");
-    if (!fp)
+#ifdef O_PATH
+    int pin = open(file.text(), O_PATH | O_NOFOLLOW | O_CLOEXEC);
+    if (pin < 0)
     {
         error = FXStringFormat("Cannot read theme %s: %s", file.text(), strerror(errno));
+        return false;
+    }
+    struct stat pinned;
+    if (fstat(pin, &pinned) != 0 || !S_ISREG(pinned.st_mode))
+    {
+        close(pin);
+        error = FXStringFormat("Cannot read theme %s: not a regular file", file.text());
+        return false;
+    }
+    char pinnedPath[64];
+    snprintf(pinnedPath, sizeof(pinnedPath), "/proc/self/fd/%d", pin);
+    int descriptor = open(pinnedPath, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    close(pin);
+#else
+    struct stat pinned;
+    if (xf_lstat(file.text(), &pinned) != 0 || !S_ISREG(pinned.st_mode))
+    {
+        error = FXStringFormat("Cannot read theme %s: not a regular file", file.text());
+        return false;
+    }
+    int descriptor = open(file.text(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+#endif
+    if (descriptor < 0)
+    {
+        error = FXStringFormat("Cannot read theme %s: %s", file.text(), strerror(errno));
+        return false;
+    }
+    struct stat opened;
+    if (fstat(descriptor, &opened) != 0 || !S_ISREG(opened.st_mode))
+    {
+        int errorNumber = errno;
+        close(descriptor);
+        error = FXStringFormat("Cannot read theme %s: not a regular file", file.text());
+        if (errorNumber != 0) error += FXStringFormat(": %s", strerror(errorNumber));
+        return false;
+    }
+    FILE* fp = fdopen(descriptor, "r");
+    if (!fp)
+    {
+        int errorNumber = errno;
+        close(descriptor);
+        error = FXStringFormat("Cannot read theme %s: %s", file.text(), strerror(errorNumber));
         return false;
     }
 

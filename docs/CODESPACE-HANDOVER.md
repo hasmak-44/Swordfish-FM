@@ -105,6 +105,13 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**WP-03 H-43 checkpoint (20 December 2026).** Theme-file loading now uses a
+regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW` and reopens the
+pinned `/proc/self/fd` object; fallback builds use lstat plus no-follow,
+nonblocking open and fstat. Canonical/alternate/track/import/export paths share
+it. A FIFO fixture timed out on baseline `69b03c20` and passes clean debug/release
+fixed exports. Independent review found no significant issues.
+
 **WP-03 shared-persistence checkpoint (20 December 2026).** H-22, M-087,
 M-088 and L-096 now share strict theme-name/library validation, temp-file
 round-trip verification and unchanged-file preservation. A focused clean-export
