@@ -14,8 +14,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <fcntl.h>
 #include <fstream>
 #include <memory>
+
+static const size_t maxPaletteEntries = 1024;
+static const FXint maxPaletteLine = 65536;
 
 class MagnifiedPixels : public FXCanvas
 {
@@ -727,6 +731,101 @@ long ColorTools::onPaletteEdit(FXObject*, FXSelector selectorId, void* pointer)
     return 1;
 }
 
+FXbool ColorTools::exportPalette(const FXString& path, FXString& error)
+{
+    FXString name = paletteName->getText().trim();
+    FXbool gimp = FXPath::extension(path).lower() == "gpl";
+    if (name.empty() || name.find_first_of("|;=\r\n") >= 0 || name.length() + 6 > maxPaletteLine)
+    {
+        error = _("Enter a valid palette name before exporting.");
+        return false;
+    }
+    if (entries.empty() || entries.size() > maxPaletteEntries)
+    {
+        error = _("A palette must contain between 1 and 1024 colours to export.");
+        return false;
+    }
+    for (const Entry& entry : entries)
+    {
+        if (entry.name.find_first_of("|\r\n") >= 0 || entry.name != FXString(entry.name).trim() ||
+            entry.name.length() + 16 > maxPaletteLine)
+        {
+            error = _("A colour name is invalid or too long to export.");
+            return false;
+        }
+        if (gimp && FXALPHAVAL(entry.color) != 255)
+        {
+            error = _("GIMP palettes cannot store transparency. Use a Swordfish palette instead.");
+            return false;
+        }
+    }
+    struct stat linkInfo;
+    int linkStatus = lstat(path.text(), &linkInfo);
+    if (linkStatus != 0 && errno != ENOENT)
+    {
+        error = _("Cannot inspect palette destination: ") + path + ": " + strerror(errno);
+        return false;
+    }
+    if (linkStatus == 0 && S_ISLNK(linkInfo.st_mode) && !FXStat::exists(path))
+    {
+        error = _("Cannot export to a broken symbolic link: ") + path;
+        return false;
+    }
+    FXString destination = FXStat::exists(path) ? xf_realpath(path) : path;
+    struct stat existing;
+    FXbool hasExisting = stat(destination.text(), &existing) == 0;
+    if (hasExisting && !S_ISREG(existing.st_mode))
+    {
+        error = _("Cannot replace a non-regular file: ") + path;
+        return false;
+    }
+    FXString pattern = FXPath::directory(destination) + "/.swordfish-palette-XXXXXX";
+    std::vector<char> directory(pattern.text(), pattern.text() + pattern.length() + 1);
+    if (!mkdtemp(directory.data()))
+    {
+        error = _("Cannot create palette staging folder: ") + FXString(strerror(errno));
+        return false;
+    }
+    FXString staged = FXString(directory.data()) + "/palette";
+    int descriptor = open(staged.text(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    int failure = descriptor < 0 ? errno : 0;
+    if (!failure && hasExisting && fchmod(descriptor, existing.st_mode & 0777) != 0) failure = errno;
+    FILE* output = NULL;
+    if (!failure)
+    {
+        output = fdopen(descriptor, "w");
+        if (!output) failure = errno;
+    }
+    if (output)
+    {
+        errno = 0;
+        if (gimp) fprintf(output, "GIMP Palette\nName: %s\nColumns: 0\n#\n", name.text());
+        else fprintf(output, "# Swordfish palette\nname=%s\n", name.text());
+        for (const Entry& entry : entries)
+        {
+            if (gimp) fprintf(output, "%u %u %u %s\n", FXREDVAL(entry.color), FXGREENVAL(entry.color),
+                              FXBLUEVAL(entry.color), entry.name.text());
+            else fprintf(output, "color=%s %s\n", themeColorText(entry.color, true).text(), entry.name.text());
+        }
+        if (ferror(output)) failure = errno ? errno : EIO;
+        if (fclose(output) != 0 && !failure) failure = errno;
+    }
+    else if (descriptor >= 0 && close(descriptor) != 0 && !failure) failure = errno;
+    if (!failure && rename(staged.text(), destination.text()) != 0) failure = errno;
+    if (failure) error = _("Cannot write palette: ") + path + ": " + strerror(failure);
+    if (unlink(staged.text()) != 0 && errno != ENOENT)
+    {
+        if (!error.empty()) error += "\n";
+        error += _("Cannot remove temporary palette: ") + staged + ": " + strerror(errno);
+    }
+    if (rmdir(directory.data()) != 0)
+    {
+        if (!error.empty()) error += "\n";
+        error += _("Cannot remove palette staging folder: ") + FXString(directory.data()) + ": " + strerror(errno);
+    }
+    return error.empty();
+}
+
 long ColorTools::onPaletteFile(FXObject*, FXSelector selectorId, void*)
 {
     FXint id = FXSELID(selectorId);
@@ -742,12 +841,8 @@ long ColorTools::onPaletteFile(FXObject*, FXSelector selectorId, void*)
     {
         if (FXStat::exists(path) && MessageBox::question(getShell(), BOX_YES_NO, _("Overwrite"),
             _("Overwrite existing file: %s?"), path.text()) != BOX_CLICKED_YES) return 1;
-        std::ofstream output(path.text());
-        output << "# Swordfish palette\nname=" << paletteName->getText().text() << '\n';
-        for (const Entry& entry : entries)
-            output << "color=" << themeColorText(entry.color, true).text() << ' ' << entry.name.text() << '\n';
-        output.close();
-        if (!output) MessageBox::error(getShell(), BOX_OK, _("Export palette"), _("Cannot write palette: %s"), path.text());
+        FXString error;
+        if (!exportPalette(path, error)) MessageBox::error(getShell(), BOX_OK, _("Export palette"), "%s", error.text());
     }
     else if (id == ID_EXTRACT)
     {
@@ -796,7 +891,7 @@ long ColorTools::onPaletteFile(FXObject*, FXSelector selectorId, void*)
         FXbool gimp = false, valid = input.good();
         while (valid && std::getline(input, line))
         {
-            if (line.size() > 65536 || imported.size() > 1024) { valid = false; break; }
+            if (line.size() > static_cast<size_t>(maxPaletteLine)) { valid = false; break; }
             FXString text = FXString(line.c_str()).trim();
             if (text.empty() || text[0] == '#') continue;
             if (text == "GIMP Palette") { gimp = true; continue; }
@@ -822,9 +917,11 @@ long ColorTools::onPaletteFile(FXObject*, FXSelector selectorId, void*)
             }
             else valid = false;
             if (entry.name.find_first_of("|\r\n") >= 0) valid = false;
-            if (valid) imported.push_back(entry);
+            if (valid && imported.size() < maxPaletteEntries) imported.push_back(entry);
+            else valid = false;
         }
-        valid = valid && !input.bad() && !imported.empty() && name.find_first_of("|;=\r\n") < 0;
+        valid = valid && !input.bad() && !imported.empty() && !name.trim().empty() &&
+                name.find_first_of("|;=\r\n") < 0;
         if (!valid) MessageBox::error(getShell(), BOX_OK, _("Import palette"), _("This is not a valid Swordfish or GIMP palette: %s"), path.text());
         else { entries.swap(imported); paletteName->setText(name); showEntries(); }
     }

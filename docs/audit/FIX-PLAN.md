@@ -65,13 +65,13 @@ unaddressed project defects generally.
 |----------|----------------|----------|
 | Foundation | WP-01 and WP-02 core | Complete; prerequisites for the audit fixes |
 | Critical | 11 issues across WP-01, WP-03 and WP-04 | All 11 have tested fix checkpoints |
-| WP-03 | 2 issues remain | Complete the command-window Medium issue and one formerly deferred Theme Editor finding, plus investigate the user-reported performance issues logged on 22 December. Full package validation remains outstanding |
+| WP-03 | 1 issue remains | Complete the command-window Medium issue and investigate the user-reported performance issues logged on 22 December. Full package validation remains outstanding |
 | High | 35 issues remain | After WP-03, tackle WP-05 then WP-06 for common file operations, followed by WP-07 through WP-11 |
-| Medium | 182 issues remain, including 2 in WP-03 | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
-| Low / Info | 181 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
+| Medium | 181 issues remain, including 1 in WP-03 | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
+| Low / Info | 180 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
 
-As of 22 December, 67/470 issues have been addressed: 11 Critical, 11 High,
-31 Medium and 14 Low. No Info issue is closed. Some packages contain more than
+As of 22 December, 69/470 issues have been addressed: 11 Critical, 11 High,
+32 Medium and 15 Low. No Info issue is closed. Some packages contain more than
 one rating: keep a coherent package together where practical. The user has
 specifically prioritized completing WP-03 before the remaining High packages.
 The former deferral of seven WP-03 findings is superseded; determine the
@@ -140,22 +140,23 @@ Work:
 The core items (M-203, M-204, M-206, M-211, M-213) come before any other fix;
 the rest can follow in the same package.
 
-### WP-03 Theme and settings registry (22 issues; C 3, H 4, M 14, L 1; S 16, M 6)
+### WP-03 Theme and settings registry (23 issues; C 3, H 4, M 14, L 2; S 17, M 6)
 
 C-08 C-09 C-10 H-22 H-23 H-24 H-43
 M-087 M-088 M-089 M-095 M-096 M-105 M-131 M-141 M-143 M-144 M-154 M-157 M-161 M-175
-L-096
+L-091 L-096
 
 **Current state (22 December 2026):** C-08, C-09, C-10, H-22, H-23, H-43,
 M-087, M-088, M-089, M-095 and L-096 have tested, independently reviewed checkpoints.
 M-096, M-105, M-175, H-24, M-131, M-143, M-144, M-154 and M-157 have tested mount-warning delay,
 key-editor rollback, Properties lifecycle, current-theme refresh, cancelled-save
 and invalid shared palette index checkpoints, plus locale-independent colour and
-gradient number handling and protected graphic replacement.
+gradient number handling and protected graphic replacement. M-141 and the
+tightly coupled L-091 have tested palette-format and safe-export checkpoints.
 M-089 was moved here from WP-16 after the user reported the same removal bug.
-Two issues remain: M-161 and previously deferred Theme Editor finding M-141.
+L-091 moved here from WP-17 with the palette export fix. M-161 remains.
 On 22 December the user requested all seven formerly deferred findings before
-closure; H-24, M-131, M-143, M-144, M-154 and M-157 are checkpointed.
+closure; H-24, M-131, M-141, M-143, M-144, M-154 and M-157 are checkpointed.
 See the [user reports](FIX-LOG.md#user-reports-under-investigation-22-december-2026).
 
 Approach (report themes 5 and 6):
@@ -317,10 +318,10 @@ L-084 L-085 L-095
 
 Also takes the deferred `S19-FU-001` (narrow Key Bindings dialog clipping).
 
-### WP-17 Theme editor, colours and backgrounds (25 issues; M 11, L 14)
+### WP-17 Theme editor, colours and backgrounds (24 issues; M 11, L 13)
 
 M-132 M-135 M-136 M-137 M-138 M-139 M-140 M-142 M-145 M-147 M-155 L-086
-L-087 L-088 L-089 L-090 L-091 L-092 L-093 L-094 L-101 L-102 L-103 L-104
+L-087 L-088 L-089 L-090 L-092 L-093 L-094 L-101 L-102 L-103 L-104
 L-105
 
 ### WP-18 FOX overrides and custom controls (17 issues; M 9, L 8)
@@ -436,7 +437,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: twenty issues checkpointed, two remaining, including one previously deferred Theme Editor finding. Performance reports are under investigation. [M-154 checkpoint](FIX-LOG.md#m-154-checkpoint-graphic-copy-failures-22-december-2026); full package validation outstanding |
+| WP-03 | In progress: twenty-two issues checkpointed, one remaining. Performance reports are under investigation. [Palette checkpoint](FIX-LOG.md#m-141--l-091-checkpoint-palette-files-22-december-2026); full package validation outstanding |
 | WP-05 to WP-11 | Not started; next High-priority package group after WP-03, starting with WP-05 then WP-06 |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 

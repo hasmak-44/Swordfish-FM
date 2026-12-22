@@ -88,6 +88,7 @@ private:
     void showEntries();
     FXString encodeEntries() const;
     FXbool decodeEntries(const FXString&, FXString&);
+    FXbool exportPalette(const FXString&, FXString&);
     void choose(FXColor, FXuint = SEL_COMMAND);
 };
 

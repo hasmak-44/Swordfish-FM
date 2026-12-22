@@ -7458,6 +7458,19 @@ window layouts. All passed.
   in WP-03; the latter needs a dismissal decision. The reported theme-Apply
   delay is unresolved. Full package and portable validation are outstanding.
 
+### 3.241. M-141 / L-091 palette file checkpoint (22 December 2026)
+
+- `.gpl` exports now use GIMP format, while Swordfish format retains alpha.
+  Export and import enforce valid names and 1–1024 colours. Staged writes
+  protect existing files from write and close failures.
+- Frozen RC1 exported a Swordfish header to `.gpl`. Focused clean debug and
+  release tests passed format round-trips, bounds and injected write failure;
+  the complete debug theme-workflow runner passed.
+- L-091 moved from WP-17 as tightly coupled work. Audit progress is 69/470;
+  401 remain. WP-03 still needs M-161, the real-profile delay investigation,
+  independent review, clean full debug/release suites and portable checks.
+  Ask the user about running-command dismissal before implementing M-161.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

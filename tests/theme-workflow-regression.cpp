@@ -1051,6 +1051,115 @@ public:
 class ThemeWorkflowRegression
 {
 public:
+    static void paletteFiles(FXApp& app, XFileExplorer& window, const FXString& fixture)
+    {
+        ColorDialog picker(&window, "Palette file regression");
+        picker.create();
+        ColorTools* tools = static_cast<ColorTools*>(findClass(&picker, "ColorTools"));
+        assert(tools);
+        FXString selected;
+        FXbool expectError = false, confirmOverwrite = false, sawError = false;
+        ActionTimer dismissError([&] {
+            MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
+            assert(dialog);
+            sawError = true;
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        });
+        ActionTimer confirm([&] {
+            MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
+            assert(dialog);
+            if (expectError) app.addTimeout(&dismissError, 1, 50);
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_YES), NULL);
+        });
+        ActionTimer chooseFile([&] {
+            FileDialog* chooser = dynamic_cast<FileDialog*>(app.getModalWindow());
+            assert(chooser);
+            chooser->setFilename(selected);
+            if (confirmOverwrite) app.addTimeout(&confirm, 1, 50);
+            else if (expectError) app.addTimeout(&dismissError, 1, 50);
+            chooser->handle(chooser, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        });
+        auto exchange = [&](FXint action, const FXString& path, FXbool fail = false, FXbool overwrite = false) {
+            selected = path;
+            expectError = fail;
+            confirmOverwrite = overwrite;
+            sawError = false;
+            app.addTimeout(&chooseFile, 1, 50);
+            tools->onPaletteFile(NULL, FXSEL(SEL_COMMAND, action), NULL);
+            app.removeTimeout(&dismissError, 1);
+            app.removeTimeout(&confirm, 1);
+            assert(sawError == fail);
+        };
+        tools->paletteName->setText("Regression palette");
+        tools->entries = {{FXRGB(23, 45, 67), "First"}, {FXRGB(12, 34, 56), ""}};
+        const FXString gpl = fixture + "/colours.gpl";
+        exchange(ColorTools::ID_PALETTE_EXPORT, gpl);
+        std::ifstream gimpFile(gpl.text());
+        std::string header;
+        assert(std::getline(gimpFile, header) && header == "GIMP Palette");
+        tools->entries.clear();
+        exchange(ColorTools::ID_PALETTE_IMPORT, gpl);
+        assert(tools->entries.size() == 2 && tools->entries[0].color == FXRGB(23, 45, 67) &&
+               tools->entries[0].name == "First" && tools->entries[1].name.empty());
+        tools->entries[0].color = FXRGBA(23, 45, 67, 128);
+        const FXString native = fixture + "/colours.swordfish-palette";
+        exchange(ColorTools::ID_PALETTE_EXPORT, native);
+        tools->entries.clear();
+        exchange(ColorTools::ID_PALETTE_IMPORT, native);
+        assert(tools->entries.size() == 2 && tools->entries[0].color == FXRGBA(23, 45, 67, 128));
+        exchange(ColorTools::ID_PALETTE_EXPORT, gpl, true, true);
+        std::ifstream unchangedGpl(gpl.text());
+        assert(std::getline(unchangedGpl, header) && header == "GIMP Palette");
+        tools->entries.clear();
+        exchange(ColorTools::ID_PALETTE_EXPORT, native, true, true);
+        tools->entries.assign(1024, ColorTools::Entry{FXRGB(1, 2, 3), "Colour"});
+        const FXString boundary = fixture + "/boundary.swordfish-palette";
+        exchange(ColorTools::ID_PALETTE_EXPORT, boundary);
+        tools->entries.clear();
+        exchange(ColorTools::ID_PALETTE_IMPORT, boundary);
+        assert(tools->entries.size() == 1024);
+        tools->entries.push_back(ColorTools::Entry{FXRGB(4, 5, 6), "Extra"});
+        exchange(ColorTools::ID_PALETTE_EXPORT, boundary, true, true);
+        tools->entries.clear();
+        exchange(ColorTools::ID_PALETTE_IMPORT, boundary);
+        assert(tools->entries.size() == 1024);
+        const FXString oversized = fixture + "/oversized.swordfish-palette";
+        {
+            std::ofstream output(oversized.text());
+            output << "name=Oversized\n";
+            for (FXint i = 0; i < 1025; ++i) output << "color=#010203FF Colour\n";
+            assert(output.good());
+        }
+        exchange(ColorTools::ID_PALETTE_IMPORT, oversized, true);
+        assert(tools->entries.size() == 1024);
+        const FXString protectedFile = fixture + "/protected.swordfish-palette";
+        { std::ofstream output(protectedFile.text()); output << "original"; assert(output.good()); }
+        struct rlimit originalLimit;
+        assert(getrlimit(RLIMIT_FSIZE, &originalLimit) == 0);
+        struct rlimit constrained = originalLimit;
+        constrained.rlim_cur = 32;
+        assert(constrained.rlim_cur <= originalLimit.rlim_max);
+        void (*previousSignal)(int) = signal(SIGXFSZ, SIG_IGN);
+        assert(previousSignal != SIG_ERR && setrlimit(RLIMIT_FSIZE, &constrained) == 0);
+        FXString error;
+        assert(!tools->exportPalette(protectedFile, error) && !error.empty());
+        assert(setrlimit(RLIMIT_FSIZE, &originalLimit) == 0);
+        assert(signal(SIGXFSZ, previousSignal) != SIG_ERR);
+        std::ifstream original(protectedFile.text());
+        assert(std::getline(original, header) && header == "original");
+        FXDir directory;
+        assert(directory.open(fixture));
+        while (directory.next()) assert(directory.name().find(".swordfish-palette-") != 0);
+        const FXString brokenLink = fixture + "/broken-palette";
+        assert(symlink("missing-palette", brokenLink.text()) == 0);
+        error.clear();
+        assert(!tools->exportPalette(brokenLink, error) && !error.empty());
+        struct stat linkInfo;
+        assert(lstat(brokenLink.text(), &linkInfo) == 0 && S_ISLNK(linkInfo.st_mode));
+        puts("PASS: palette exports match their format and round-trip within consistent limits");
+        puts("PASS: failed exports preserve existing files and broken symbolic links");
+    }
+
     static void graphicReplacementFailure(FXApp& app, const FXString& fixture)
     {
         const FXString source = fixture + "/replacement.png";
@@ -4961,6 +5070,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_PALETTE_FILES_ONLY"))
+    {
+        ThemeWorkflowRegression::paletteFiles(app, *window, fixture);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_GRAPHIC_REPLACE_ONLY"))
     {

@@ -899,6 +899,21 @@ partial files and temporary folders, and then verified successful retry.
 The complete debug theme-workflow runner passed, including folder replacement
 and cancellation rollback. WP-03 remains open.
 
+### M-141 / L-091 checkpoint: palette files (22 December 2026)
+
+Export writes actual GIMP palette text for `.gpl` and Swordfish records for
+other names. Transparent colours require Swordfish format. Both formats now
+require valid names and 1–1024 colours; imports reject a 1025th entry. Export
+validates before writing, stages and closes output before replacing an existing
+file, and rejects broken symbolic links and non-regular destinations.
+
+Frozen RC1 produced a Swordfish header in a `.gpl` export. Focused debug and
+release GUI checks cover GIMP and RGBA round-trips, rejection of transparent
+GIMP output, empty and oversized exports and imports, and the 1024 boundary.
+An injected write failure preserves an existing destination and removes the
+staging folder. The full debug theme-workflow runner passed. L-091 moved from
+WP-17 to WP-03 as tightly coupled work. WP-03 remains open.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
