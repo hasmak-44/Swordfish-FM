@@ -7471,6 +7471,18 @@ window layouts. All passed.
   independent review, clean full debug/release suites and portable checks.
   Ask the user about running-command dismissal before implementing M-161.
 
+### 3.242. M-161 command-window dismissal checkpoint (22 December 2026)
+
+- The user chose to keep running command windows open when Escape, Enter or
+  window close is used; Cancel explicitly stops the command. Completed
+  windows now delete themselves through every dismissal route.
+- Frozen RC1 hid a running window on Escape. Focused debug and release tests
+  passed running and completed dismissal routes and cancellation; the complete
+  debug theme-workflow runner passed.
+- All 23 WP-03 findings now have tested fixes. Audit progress is 70/470;
+  400 remain. WP-03 remains open for the real-profile delay investigation,
+  independent review, clean full debug/release suites and portable checks.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

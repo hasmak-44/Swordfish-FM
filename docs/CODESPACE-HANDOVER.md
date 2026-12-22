@@ -105,13 +105,13 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 current position (22 December 2026).** Twenty-two issues have tested
+**WP-03 current position (22 December 2026).** Twenty-three issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-24, H-43, M-087, M-088, M-089,
-M-095, M-096, M-105, M-131, M-141, M-143, M-144, M-154, M-157, M-175,
-L-091 and L-096. M-161 remains active.
+M-095, M-096, M-105, M-131, M-141, M-143, M-144, M-154, M-157, M-161,
+M-175, L-091 and L-096.
 All seven previously deferred Theme Editor findings have tested fixes.
-Overall, 69/470 issues are addressed and 401 remain; M-205 is incremental.
-The 401 comprise 399 issues in WP-05–WP-23, 1 unclosed WP-03 issue, and M-205.
+Overall, 70/470 issues are addressed and 400 remain; M-205 is incremental.
+The 400 comprise 399 issues in WP-05–WP-23 and M-205.
 M-089 moved from WP-16 into WP-03 with the tested theme-removal fix.
 L-091 moved from WP-17 with the related palette-export fix.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
@@ -129,6 +129,8 @@ M-143 prevents unreadable shared palette indexes from being overwritten.
 M-144 and M-157 use locale-independent colour and gradient numbers.
 M-154 stages replacement graphics and detects new-import write failures.
 M-141 and L-091 fix palette file formats and protect existing exports.
+M-161 retains a running command window until completion or explicit Cancel,
+and cleans it up on all dismissal routes after completion.
 M-175 cleans up Properties windows, selection arrays and size workers on
 dismissal, and tracks worker harvesting to avoid signalling a stale PID.
 M-105 routes key-editor Escape and close through the same rollback as Cancel.
@@ -139,8 +141,8 @@ passing fix; its [evidence](audit/FIX-LOG.md#selected-inactive-theme-removal-che
 does not close WP-03. A small synthetic 108-theme library did not reproduce
 the user's delay. Their portable colors directory is 172.1 MB; investigate
 actual media, storage and profile characteristics before attributing the cause.
-M-161 needs a user decision about Escape, Enter and window-close behavior
-while a command is running.
+Next investigate the reported real-profile delay, then complete WP-03 review
+and full package validation before asking to begin another package.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
 and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus

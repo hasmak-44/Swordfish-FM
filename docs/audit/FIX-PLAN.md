@@ -65,13 +65,13 @@ unaddressed project defects generally.
 |----------|----------------|----------|
 | Foundation | WP-01 and WP-02 core | Complete; prerequisites for the audit fixes |
 | Critical | 11 issues across WP-01, WP-03 and WP-04 | All 11 have tested fix checkpoints |
-| WP-03 | 1 issue remains | Complete the command-window Medium issue and investigate the user-reported performance issues logged on 22 December. Full package validation remains outstanding |
+| WP-03 | All findings have tested fixes | Investigate the user-reported performance issues logged on 22 December, complete review and full package validation |
 | High | 35 issues remain | After WP-03, tackle WP-05 then WP-06 for common file operations, followed by WP-07 through WP-11 |
-| Medium | 181 issues remain, including 1 in WP-03 | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
+| Medium | 180 issues remain | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
 | Low / Info | 180 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
 
-As of 22 December, 69/470 issues have been addressed: 11 Critical, 11 High,
-32 Medium and 15 Low. No Info issue is closed. Some packages contain more than
+As of 22 December, 70/470 issues have been addressed: 11 Critical, 11 High,
+33 Medium and 15 Low. No Info issue is closed. Some packages contain more than
 one rating: keep a coherent package together where practical. The user has
 specifically prioritized completing WP-03 before the remaining High packages.
 The former deferral of seven WP-03 findings is superseded; determine the
@@ -154,7 +154,9 @@ and invalid shared palette index checkpoints, plus locale-independent colour and
 gradient number handling and protected graphic replacement. M-141 and the
 tightly coupled L-091 have tested palette-format and safe-export checkpoints.
 M-089 was moved here from WP-16 after the user reported the same removal bug.
-L-091 moved here from WP-17 with the palette export fix. M-161 remains.
+L-091 moved here from WP-17 with the palette export fix. M-161 now keeps a
+running command window open unless Cancel is used; all close routes clean up
+after completion.
 On 22 December the user requested all seven formerly deferred findings before
 closure; H-24, M-131, M-141, M-143, M-144, M-154 and M-157 are checkpointed.
 See the [user reports](FIX-LOG.md#user-reports-under-investigation-22-december-2026).
@@ -437,7 +439,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: twenty-two issues checkpointed, one remaining. Performance reports are under investigation. [Palette checkpoint](FIX-LOG.md#m-141--l-091-checkpoint-palette-files-22-december-2026); full package validation outstanding |
+| WP-03 | In progress: all twenty-three issues checkpointed. Performance reports are under investigation. [Command-window checkpoint](FIX-LOG.md#m-161-checkpoint-command-window-dismissal-22-december-2026); full package validation outstanding |
 | WP-05 to WP-11 | Not started; next High-priority package group after WP-03, starting with WP-05 then WP-06 |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 

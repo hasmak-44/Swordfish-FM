@@ -47,6 +47,9 @@ FXbool CommandWindow::harvest(int child, int status)
 FXDEFMAP(CommandWindow) CommandWindowMap[] =
 {
     FXMAPFUNC(SEL_COMMAND, CommandWindow::ID_CLOSE, CommandWindow::onCmdClose),
+    FXMAPFUNC(SEL_COMMAND, DialogBox::ID_CANCEL, CommandWindow::onCmdClose),
+    FXMAPFUNC(SEL_COMMAND, DialogBox::ID_ACCEPT, CommandWindow::onCmdClose),
+    FXMAPFUNC(SEL_CLOSE, 0, CommandWindow::onCmdClose),
     FXMAPFUNC(SEL_COMMAND, CommandWindow::ID_KILLPROCESS, CommandWindow::onCmdKillProcess),
     FXMAPFUNC(SEL_UPDATE, CommandWindow::ID_KILLPROCESS, CommandWindow::onUpdKillProcess),
     FXMAPFUNC(SEL_UPDATE, CommandWindow::ID_CLOSE, CommandWindow::onUpdClose),
@@ -275,12 +278,9 @@ long CommandWindow::onCmdKeyPress(FXObject* sender, FXSelector sel, void* ptr)
     switch (event->code)
     {
     case KEY_Escape:
-        handle(this, FXSEL(SEL_COMMAND, ID_CANCEL), NULL);
-        return 1;
-
     case KEY_KP_Enter:
     case KEY_Return:
-        handle(this, FXSEL(SEL_COMMAND, ID_ACCEPT), NULL);
+        handle(this, FXSEL(SEL_COMMAND, ID_CLOSE), NULL);
         return 1;
 
     default:
@@ -476,6 +476,7 @@ long CommandWindow::onWatchProcess(FXObject*, FXSelector, void*)
 // Close dialog when clicking on the close button
 long CommandWindow::onCmdClose(FXObject*, FXSelector, void*)
 {
+    if (getApp()->hasChore(this, ID_WATCHPROCESS)) return 1;
     getApp()->stopModal(this, true);
     hide();
     closed = true;

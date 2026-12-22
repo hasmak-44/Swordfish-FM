@@ -7,6 +7,7 @@
 #include "XFileExplorer.h"
 #include "Preferences.h"
 #include "Properties.h"
+#include "CommandWindow.h"
 #include "KeyBindingsDialog.h"
 #include "ThemeEditor.h"
 #include "ColorTools.h"
@@ -1045,6 +1046,77 @@ public:
         assert(box->handle(box, FXSEL(SEL_COMMAND, PropertiesBox::ID_ACCEPT_MULT), NULL));
         assert(destroyed);
         puts("PASS: Properties owns selections after an early return and accepts single and multiple items");
+    }
+};
+
+class CommandWindowRegression
+{
+    class ObservedCommand : public CommandWindow
+    {
+        bool& destroyed;
+    public:
+        ObservedCommand(FXApp& app, bool& result, const FXString& program, const FXString& argument)
+            : CommandWindow(&app, "Command regression", std::vector<FXString>{program, argument}, 8, 40),
+              destroyed(result) {}
+        ~ObservedCommand() override { destroyed = true; }
+        int child() const { return pid; }
+    };
+
+    static void dismiss(ObservedCommand* window, int route)
+    {
+        if (route < 3)
+        {
+            FXEvent event = {};
+            event.code = route == 0 ? KEY_Escape : route == 1 ? KEY_Return : KEY_KP_Enter;
+            window->handle(window, FXSEL(SEL_KEYPRESS, 0), &event);
+        }
+        else if (route == 3) window->handle(window, FXSEL(SEL_CLOSE, 0), NULL);
+        else window->handle(window, FXSEL(SEL_COMMAND, route == 4 ? DialogBox::ID_CANCEL :
+                                          route == 5 ? DialogBox::ID_ACCEPT : CommandWindow::ID_CLOSE), NULL);
+    }
+
+    static void finish(FXApp& app, ObservedCommand* window)
+    {
+        TestDeadline deadline(10000);
+        while (app.hasChore(window, CommandWindow::ID_WATCHPROCESS))
+        {
+            deadline.check("command finishes and output is drained");
+            app.removeChore(window, CommandWindow::ID_WATCHPROCESS);
+            window->onWatchProcess(NULL, 0, NULL);
+            usleep(10000);
+        }
+    }
+public:
+    static void run(FXApp& app)
+    {
+        bool destroyed = false;
+        ObservedCommand* running = new ObservedCommand(app, destroyed, "/bin/sleep", "30");
+        running->create();
+        const int child = running->child();
+        assert(child > 0 && app.hasChore(running, CommandWindow::ID_WATCHPROCESS));
+        TestDeadline ready(5000);
+        while (getpgid(child) != child) { ready.check("command process group"); usleep(10000); }
+        for (int route = 0; route < 7; ++route)
+        {
+            dismiss(running, route);
+            assert(!destroyed && running->shown() && app.hasChore(running, CommandWindow::ID_WATCHPROCESS));
+            assert(kill(child, 0) == 0);
+        }
+        running->handle(running, FXSEL(SEL_COMMAND, CommandWindow::ID_KILLPROCESS), NULL);
+        finish(app, running);
+        dismiss(running, 3);
+        assert(destroyed);
+        for (int route = 0; route < 7; ++route)
+        {
+            destroyed = false;
+            ObservedCommand* completed = new ObservedCommand(app, destroyed, "/bin/sleep", "0");
+            completed->create();
+            finish(app, completed);
+            assert(!destroyed && completed->shown());
+            dismiss(completed, route);
+            assert(destroyed);
+        }
+        puts("PASS: running command resists dismissal; Cancel stops it and completed windows clean up");
     }
 };
 
@@ -5070,6 +5142,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_COMMAND_DISMISS_ONLY"))
+    {
+        CommandWindowRegression::run(app);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_PALETTE_FILES_ONLY"))
     {

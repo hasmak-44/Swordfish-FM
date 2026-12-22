@@ -914,6 +914,20 @@ An injected write failure preserves an existing destination and removes the
 staging folder. The full debug theme-workflow runner passed. L-091 moved from
 WP-17 to WP-03 as tightly coupled work. WP-03 remains open.
 
+### M-161 checkpoint: command-window dismissal (22 December 2026)
+
+The user chose to keep a running command window open when Escape, Enter or
+the window-manager close control is used. Cancel remains the explicit way to
+terminate the process group. After the command and output processing finish,
+all dismissal routes use the self-deleting close handler.
+
+Frozen RC1 hid a running window on Escape. Clean debug and release focused
+checks cover Escape, both Enter keys, window-manager close, inherited
+accept/cancel messages and Close while running and after completion. They also
+confirm explicit cancellation and cleanup. The complete debug theme-workflow
+runner passed. WP-03 remains open pending performance investigation, review,
+full debug/release suites and portable checks.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
