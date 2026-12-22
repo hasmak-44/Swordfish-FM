@@ -894,6 +894,37 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
 class ThemeWorkflowRegression
 {
 public:
+    static void preferencesDirectoryModes(FXApp& app, XFileExplorer& window)
+    {
+        app.reg().writeUnsignedEntry("OPTIONS", "startdir_mode", START_HOMEDIR);
+        app.reg().writeUnsignedEntry("OPTIONS", "newtabdir_mode", NEWTAB_HOMEDIR);
+        PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                   app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+        preferences.create();
+        ActionTimer first([&] {
+            assert(app.getModalWindow() == &preferences);
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_START_CURRENTDIR), NULL));
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_NEWTAB_ROOTDIR), NULL));
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_START_LASTDIR), NULL));
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_NEWTAB_CURRENTDIR), NULL));
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_CANCEL), NULL));
+        });
+        app.addTimeout(&first, 1, 50);
+        assert(!preferences.execute(PLACEMENT_SCREEN));
+        ActionTimer reopen([&] {
+            assert(app.getModalWindow() == &preferences);
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_ACCEPT), NULL));
+        });
+        app.addTimeout(&reopen, 1, 50);
+        assert(preferences.execute(PLACEMENT_SCREEN));
+        const char* mode = getenv("SWORDFISH_TEST_DIRECTORY_MODES_ONLY");
+        if (!mode || FXString(mode) != "newtab")
+            assert(app.reg().readUnsignedEntry("OPTIONS", "startdir_mode", START_HOMEDIR) == START_CURRENTDIR);
+        assert(app.reg().readUnsignedEntry("OPTIONS", "newtabdir_mode", NEWTAB_HOMEDIR) == NEWTAB_ROOTDIR);
+        puts("PASS: applied startup and new-tab choices survive Cancel, reopen and OK");
+    }
+
     static void themeLibraryTiming(FXApp& app, XFileExplorer& window)
     {
         const FXString bundled = FXPath::directory(execpath) +
@@ -4260,6 +4291,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_DIRECTORY_MODES_ONLY"))
+    {
+        ThemeWorkflowRegression::preferencesDirectoryModes(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_THEME_TIMING_ONLY"))
     {

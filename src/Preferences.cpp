@@ -5321,6 +5321,8 @@ void PreferencesBox::rememberPreferences()
     dirpanel_list_startup_prev = dirpanel_list_startup;
 
     // Second tab - Modes
+    oldstartdirmode = startdirmode;
+    oldnewtabdirmode = newtabdirmode;
     wheellines_prev = getApp()->getWheelLines();
     scrollbarsize_prev = getApp()->getScrollBarSize();
     root_auth_prev = root_auth;

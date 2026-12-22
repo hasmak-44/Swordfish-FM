@@ -7346,6 +7346,18 @@ window layouts. All passed.
   still under investigation. WP-03 remains open; package suites and portable
   closure are outstanding. No release or tag.
 
+### 3.232. M-095 directory choices checkpoint (22 December 2026)
+
+- Apply now snapshots startup and new-tab folder choices, so later Cancel
+  cannot restore the choices from before Apply. The regression changes both
+  choices after Apply, cancels, reopens the same dialog and accepts.
+- Independent frozen RC1 controls failed separately for the startup and
+  new-tab choices; clean fixed debug and release checks passed. Independent
+  review found no significant issue. WP-03 remains open; full package suites
+  and portable closure are still outstanding.
+- Audit progress is 58/470 addressed, 412 remaining. The next active WP-03
+  issue is M-096, alongside the still-unexplained theme-Apply delay.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -787,6 +787,17 @@ existing debug Cancel/Escape/close and Apply removal controls also passed.
 Independent review found no significant issue. The focused case is included
 in the normal theme-workflow runner. This fixes M-089; it does not close WP-03.
 
+### M-095 checkpoint: applied directory choices survive Cancel (22 December 2026)
+
+Preferences now snapshots startup and new-tab choices after successful Apply
+and at the start of an edit session, so Cancel rolls back only later edits.
+The focused regression applies two choices, changes them again, cancels,
+reopens the same Preferences dialog and accepts. Independent frozen RC1
+controls failed separately for startup and new-tab settings (both exit 134);
+the same focused case passed clean debug and release builds. Independent review
+found no significant issue. The focused case is included in the normal
+theme-workflow runner. Full WP-03 package validation remains outstanding.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
