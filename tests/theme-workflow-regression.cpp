@@ -1772,6 +1772,18 @@ public:
                 const FXString folder = root + name;
                 assert(xf_mkpath(folder.text(), 0755) == 0);
                 copyThemeWithName(bundled, folder + "/theme.swordfish-theme", name);
+                if (getenv("SWORDFISH_TEST_THEME_TIMING_PROPERTIES"))
+                {
+                    std::ofstream output((folder + "/theme.swordfish-theme").text(), std::ios::app);
+                    output << "theme_details=";
+                    for (FXint property = 0; property < 1000; ++property)
+                    {
+                        if (property) output << '&';
+                        output << "palette.slot-" << property << "=colour";
+                    }
+                    output << '\n';
+                    assert(output.good());
+                }
             }
             PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
                                        app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
@@ -5273,6 +5285,17 @@ int main(int argc, char** argv)
     metadata.properties["palette.Ocean blue"] = "#123456FF Deep blue|#ABCDEFAA Light blue";
     assert(decoded.decodeProperties(metadata.encodeProperties(), error));
     assert(decoded.properties == metadata.properties);
+    Theme manyProperties, manyDecoded;
+    for (FXint i = 0; i < 1000; ++i)
+        manyProperties.properties["palette.slot-" + FXStringVal(i)] = "colour";
+    assert(manyDecoded.decodeProperties(manyProperties.encodeProperties(), error));
+    assert(manyDecoded.properties == manyProperties.properties);
+    for (const char* invalid : {"&palette.x=colour", "palette.x=colour&",
+                                "palette.x=colour&&palette.y=colour"})
+    {
+        assert(!manyDecoded.decodeProperties(invalid, error));
+        assert(manyDecoded.properties == manyProperties.properties);
+    }
     assert(!decoded.decodeProperties("main.opacity=bogus", error));
     assert(!decoded.decodeProperties("list.foreground=%00", error));
     assert(!decoded.decodeProperties("main.font=bad\nfont", error));

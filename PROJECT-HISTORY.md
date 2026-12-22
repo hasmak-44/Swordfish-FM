@@ -7483,6 +7483,22 @@ window layouts. All passed.
   400 remain. WP-03 remains open for the real-profile delay investigation,
   independent review, clean full debug/release suites and portable checks.
 
+### 3.243. L-095 theme-property performance checkpoint (22 December 2026)
+
+- Theme metadata records are parsed in one pass without changing validation,
+  all-or-nothing updates or legacy migration. L-095 moved from WP-16 because
+  it is directly connected to the user's theme-performance investigation.
+- A synthetic debug/Xvfb 108-theme library with 1000 palette properties per
+  theme took 9572/9470 ms for unchanged OK/changed Apply before the fix and
+  846/1000 ms after it. Release after the fix took 579/813 ms. This is not a
+  reproduction of the user's profile; its content and cause remain unconfirmed.
+- Complete debug/release theme workflows passed, but a brief baseline control
+  overlapped the release run; repeat it serially during package validation.
+- The user reports both Apply and OK are slow, the folder is on a local disk
+  and contains no backups. They are testing the same profile on an older build.
+  Audit progress is 71/470; 399 remain. WP-03 review, complete debug/release
+  suites and portable checks remain outstanding.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

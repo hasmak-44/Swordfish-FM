@@ -761,6 +761,9 @@ legacy mount polling have been corrected and independently reviewed.
   folder occupies 172.1 MB. This includes the library directory, not
   necessarily just theme definition files; inspect the actual composition
   before attributing the delay to its size.
+- The user reports no backups in that folder, local-disk storage, and a delay
+  on both Apply and OK. An older-build comparison with the same profile is
+  in progress; other Preferences pages and an empty profile are not tested.
 
 The performance observations remain unconfirmed; they do not change the
 frozen report's 470-issue inventory. On a clean debug export under Xvfb, a
@@ -927,6 +930,25 @@ accept/cancel messages and Close while running and after completion. They also
 confirm explicit cancellation and cleanup. The complete debug theme-workflow
 runner passed. WP-03 remains open pending performance investigation, review,
 full debug/release suites and portable checks.
+
+### L-095 checkpoint: theme property parsing (22 December 2026)
+
+The theme-property parser now advances through each record once, retaining
+validation, all-or-nothing updates and legacy migration. L-095 moved from
+WP-16 to WP-03 because it is directly relevant to the reported delay.
+
+A synthetic debug/Xvfb library of 108 themes, each with 1000 palette
+properties, measured 9572 ms unchanged OK and 9470 ms changed Apply before
+the fix. Afterward it measured 846 ms and 1000 ms, respectively; release
+measured 579 ms and 813 ms. A smaller 400-property synthetic case measured
+1719 ms and 1861 ms before the fix. These are diagnostic results, not a
+reproduction of the user's unknown profile contents or a timing guarantee.
+The baseline rejected empty property records; the updated regression checks
+that behavior, transactional failure, and a 1000-property round-trip.
+Complete debug and release theme-workflow runners passed; a brief baseline
+control overlapped the release run, so package validation must repeat it
+without competing GUI checks.
+The real-profile delay and older-build comparison remain unresolved.
 
 ### H-23 checkpoint: equals signs in named property keys
 

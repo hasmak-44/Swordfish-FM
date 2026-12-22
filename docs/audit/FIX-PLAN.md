@@ -68,10 +68,10 @@ unaddressed project defects generally.
 | WP-03 | All findings have tested fixes | Investigate the user-reported performance issues logged on 22 December, complete review and full package validation |
 | High | 35 issues remain | After WP-03, tackle WP-05 then WP-06 for common file operations, followed by WP-07 through WP-11 |
 | Medium | 180 issues remain | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
-| Low / Info | 180 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
+| Low / Info | 179 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
 
-As of 22 December, 70/470 issues have been addressed: 11 Critical, 11 High,
-33 Medium and 15 Low. No Info issue is closed. Some packages contain more than
+As of 22 December, 71/470 issues have been addressed: 11 Critical, 11 High,
+33 Medium and 16 Low. No Info issue is closed. Some packages contain more than
 one rating: keep a coherent package together where practical. The user has
 specifically prioritized completing WP-03 before the remaining High packages.
 The former deferral of seven WP-03 findings is superseded; determine the
@@ -140,11 +140,11 @@ Work:
 The core items (M-203, M-204, M-206, M-211, M-213) come before any other fix;
 the rest can follow in the same package.
 
-### WP-03 Theme and settings registry (23 issues; C 3, H 4, M 14, L 2; S 17, M 6)
+### WP-03 Theme and settings registry (24 issues; C 3, H 4, M 14, L 3; S 18, M 6)
 
 C-08 C-09 C-10 H-22 H-23 H-24 H-43
 M-087 M-088 M-089 M-095 M-096 M-105 M-131 M-141 M-143 M-144 M-154 M-157 M-161 M-175
-L-091 L-096
+L-091 L-095 L-096
 
 **Current state (22 December 2026):** C-08, C-09, C-10, H-22, H-23, H-43,
 M-087, M-088, M-089, M-095 and L-096 have tested, independently reviewed checkpoints.
@@ -156,7 +156,8 @@ tightly coupled L-091 have tested palette-format and safe-export checkpoints.
 M-089 was moved here from WP-16 after the user reported the same removal bug.
 L-091 moved here from WP-17 with the palette export fix. M-161 now keeps a
 running command window open unless Cancel is used; all close routes clean up
-after completion.
+after completion. L-095 moved here from WP-16 after property-heavy synthetic
+themes exposed a related performance bottleneck.
 On 22 December the user requested all seven formerly deferred findings before
 closure; H-24, M-131, M-141, M-143, M-144, M-154 and M-157 are checkpointed.
 See the [user reports](FIX-LOG.md#user-reports-under-investigation-22-december-2026).
@@ -311,12 +312,12 @@ M-038 M-039 M-040 M-041 M-045 M-047 M-050 M-071 M-108 M-199 L-037 L-038
 L-039 L-040 L-041 L-042 L-043 L-044 L-045 L-046 L-047 L-049 L-050 L-052
 L-053 L-110 L-152 L-153 L-154 L-164 L-169
 
-### WP-16 Settings, key bindings and fonts (38 issues; M 24, L 14)
+### WP-16 Settings, key bindings and fonts (37 issues; M 24, L 13)
 
 M-090 M-091 M-092 M-093 M-094 M-097 M-098 M-099 M-100 M-101 M-104
 M-106 M-107 M-110 M-114 M-122 M-123 M-124 M-125 M-126 M-127 M-128 M-129
 M-130 L-071 L-072 L-073 L-074 L-075 L-076 L-077 L-078 L-079 L-082 L-083
-L-084 L-085 L-095
+L-084 L-085
 
 Also takes the deferred `S19-FU-001` (narrow Key Bindings dialog clipping).
 
@@ -439,7 +440,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: all twenty-three issues checkpointed. Performance reports are under investigation. [Command-window checkpoint](FIX-LOG.md#m-161-checkpoint-command-window-dismissal-22-december-2026); full package validation outstanding |
+| WP-03 | In progress: all twenty-four issues checkpointed. Real-profile performance remains under investigation. [Parser checkpoint](FIX-LOG.md#l-095-checkpoint-theme-property-parsing-22-december-2026); full package validation outstanding |
 | WP-05 to WP-11 | Not started; next High-priority package group after WP-03, starting with WP-05 then WP-06 |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 

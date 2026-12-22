@@ -145,6 +145,8 @@ explicit cancellation and completed-window cleanup.
 `SWORDFISH_TEST_THEME_TIMING_ONLY=1` prints unchanged OK and changed Apply
 durations for one and 108 synthetic custom themes; it is a diagnostic
 measurement, not a timing pass/fail threshold or a real-profile benchmark.
+Add `SWORDFISH_TEST_THEME_TIMING_PROPERTIES=1` to give each synthetic theme
+1000 palette properties when investigating property-heavy libraries.
 
 `SWORDFISH_TEST_THEME_BOUNDARY_ONLY=1` checks preservation of custom and
 legacy themes with missing, invalid and entirely absent bundled theme files.

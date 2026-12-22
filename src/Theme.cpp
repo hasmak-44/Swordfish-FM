@@ -261,9 +261,10 @@ FXString Theme::encodeProperties() const
 FXbool Theme::decodeProperties(const FXString& text, FXString& error)
 {
     std::map<FXString, FXString> parsed;
-    for (FXint i = 0; i <= text.contains('&') && !text.empty(); ++i)
+    for (FXint start = 0; start < text.length(); )
     {
-        FXString pair = text.section('&', i), key, value;
+        FXint end = text.find('&', start);
+        FXString pair = text.mid(start, end < 0 ? text.length() - start : end - start), key, value;
         if (pair.find('=') < 0 || !decode(pair.before('='), key) || !decode(pair.after('='), value) ||
             key.empty() || key.find('.') < 0 || key.find_first_of(";\t\r\n") >= 0)
         {
@@ -317,6 +318,13 @@ FXbool Theme::decodeProperties(const FXString& text, FXString& error)
             return false;
         }
         parsed[key] = value;
+        if (end < 0) break;
+        start = end + 1;
+        if (start == text.length())
+        {
+            error = "Invalid theme properties";
+            return false;
+        }
     }
     const char* legacyAreas[] = {"list", "tree", "places", "tabs", "toolbars"};
     for (const char* legacy : legacyAreas)
