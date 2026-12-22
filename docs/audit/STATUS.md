@@ -11,12 +11,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Priority revised on 22 December 2026:** finish WP-03, including the seven
   previously deferred Theme Editor findings, then address High items starting
   with common-use WP-05 and WP-06. All 11 Critical fixes are checkpointed.
-  Of the remaining 412 baseline issues, 36 are High (including H-24), 190
+  Of the remaining 411 baseline issues, 36 are High (including H-24), 189
   Medium, 181 Low and 5 Info.
-- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43, M-089 and M-095
-  have tested fixes; **58 of 470 addressed, 412 remain**, including incremental M-205.
-  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 11 WP-03
-  checkpoints. The 412 remaining are 400 issues in WP-05–WP-23, 11 WP-03
+- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43, M-089, M-095 and M-096
+  have tested fixes; **59 of 470 addressed, 411 remain**, including incremental M-205.
+  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 12 WP-03
+  checkpoints. The 411 remaining are 400 issues in WP-05–WP-23, 10 WP-03
   issues (including seven previously deferred), and incremental
   M-205. Earlier project-history fixes are not subtracted again: the report
   describes defects present at frozen baseline `69b03c20`.
@@ -25,8 +25,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.
-  WP-03 has 11 issues not yet fixed: H-24, M-131, M-141, M-143, M-144, M-154
-  and M-157 were previously deferred; M-096, M-105, M-161 and M-175 were
+  WP-03 has 10 issues not yet fixed: H-24, M-131, M-141, M-143, M-144, M-154
+  and M-157 were previously deferred; M-105, M-161 and M-175 were
   already active. The user requested all before closure.
   M-205 remains incremental in WP-02. Full WP-03 debug/release application
   suites and portable closure are still outstanding. See the

@@ -798,6 +798,22 @@ the same focused case passed clean debug and release builds. Independent review
 found no significant issue. The focused case is included in the normal
 theme-workflow runner. Full WP-03 package validation remains outstanding.
 
+### M-096 checkpoint: mount-warning delay (22 December 2026)
+
+The Linux mount-warning delay is now staged in Preferences and written to the
+registry only on Apply or OK. Cancel restores the value from the start of the
+dialog or the latest Apply. Mount checks continue reading the registry as before.
+The focused regression checks in-memory and on-disk settings, Cancel, Apply
+followed by Cancel, reopening, OK, and the spinner's 1 and 300 second limits.
+The frozen RC1 control failed after Cancel (exit 134); clean fixed debug and
+release builds passed the focused regression. The case is included in the
+normal theme-workflow runner. The complete debug theme-workflow runner passed
+after repairing two stale test fixtures: its long palette was invalid and
+opened an unattended error dialog, and its unsafe-asset checks expected
+unchanged themes to be rewritten. The asset checks now modify the relevant
+themes so they exercise the copy path. WP-03 closure validation remains
+outstanding.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

@@ -1030,7 +1030,6 @@ FXDEFMAP(PreferencesBox) PreferencesMap[] =
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_SUDO_CMD, PreferencesBox::onCmdSuMode),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_WHEELADJUST, PreferencesBox::onCmdWheelAdjust),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_SCROLLBARSIZE, PreferencesBox::onCmdScrollBarSize),
-    FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_MOUNT_TIMEOUT, PreferencesBox::onCmdMountTimeout),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_CHANGE_KEYBINDINGS, PreferencesBox::onCmdChangeKeyBindings),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_RESTORE_KEYBINDINGS, PreferencesBox::onCmdRestoreKeyBindings),
     FXMAPFUNC(SEL_COMMAND, PreferencesBox::ID_COPY_SUFFIX_BEFORE, PreferencesBox::onCmdCopySuffixPos),
@@ -1482,12 +1481,12 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     new FXLabel(matrix, "", NULL, JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
     new FXLabel(matrix, _("Delay before warning (seconds):"), NULL,
                 JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
-    FXSpinner* spin = new FXSpinner(matrix, 3, this, PreferencesBox::ID_MOUNT_TIMEOUT,
-                                    JUSTIFY_RIGHT | LAYOUT_FILL_X | LAYOUT_FILL_ROW, 0, 0, 0, 0, 2, 2, 1, 1);
-    spin->setRange(1, 300);
+    mounttimeout = new FXSpinner(matrix, 3, this, PreferencesBox::ID_MOUNT_TIMEOUT,
+                                 JUSTIFY_RIGHT | LAYOUT_FILL_X | LAYOUT_FILL_ROW, 0, 0, 0, 0, 2, 2, 1, 1);
+    mounttimeout->setRange(1, 300);
 
     FXuint value = getApp()->reg().readUnsignedEntry("OPTIONS", "mount_timeout", MOUNT_TIMEOUT);
-    spin->setValue(value);
+    mounttimeout->setValue(value);
 
     show_mount = new FXCheckButton(group, _("Display mount / unmount success messages") + FXString(" "));
     FXbool mount_messages = getApp()->reg().readUnsignedEntry("OPTIONS", "mount_messages", true);
@@ -4784,6 +4783,7 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
     getApp()->reg().writeUnsignedEntry("OPTIONS", "confirm_execute", script_action == 1);
 #if defined(linux)
     getApp()->reg().writeUnsignedEntry("OPTIONS", "mount_warn", mountwarn->getCheck());
+    getApp()->reg().writeUnsignedEntry("OPTIONS", "mount_timeout", mounttimeout->getValue());
     getApp()->reg().writeUnsignedEntry("OPTIONS", "mount_messages", show_mount->getCheck());
 #endif
     getApp()->reg().writeUnsignedEntry("OPTIONS", "dirpanel_mode", dirpanel_mode);
@@ -5098,6 +5098,7 @@ long PreferencesBox::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
     exec->setCheck(exec_prev);
 #if defined(linux)
     mountwarn->setCheck(mountwarn_prev);
+    mounttimeout->setValue(mounttimeout_prev);
     show_mount->setCheck(show_mount_prev);
 #endif
     folder_warning->setCheck(folder_warning_prev);
@@ -5348,6 +5349,7 @@ void PreferencesBox::rememberPreferences()
     exec_prev = exec->getCheck();
 #if defined(linux)
     mountwarn_prev = mountwarn->getCheck();
+    mounttimeout_prev = mounttimeout->getValue();
     show_mount_prev = show_mount->getCheck();
 #endif
     folder_warning_prev = folder_warning->getCheck();
@@ -5722,21 +5724,6 @@ long PreferencesBox::onUpdScrollBarSize(FXObject* sender, FXSelector, void*)
     FXuint value = getApp()->getScrollBarSize();
 
     sender->handle(this, FXSEL(SEL_COMMAND, ID_SETINTVALUE), (void*)&value);
-    return 1;
-}
-
-
-// Set mount timeout
-long PreferencesBox::onCmdMountTimeout(FXObject* sender, FXSelector, void*)
-{
-    FXuint value;
-
-    sender->handle(this, FXSEL(SEL_COMMAND, ID_GETINTVALUE), (void*)&value);
-
-    getApp()->reg().writeUnsignedEntry("OPTIONS", "mount_timeout", value);
-
-    getApp()->reg().write();
-
     return 1;
 }
 

@@ -7358,6 +7358,19 @@ window layouts. All passed.
 - Audit progress is 58/470 addressed, 412 remaining. The next active WP-03
   issue is M-096, alongside the still-unexplained theme-Apply delay.
 
+### 3.233. M-096 mount-warning delay checkpoint (22 December 2026)
+
+- The Linux mount-warning delay is staged until Preferences Apply or OK.
+  Cancel restores the last applied value, including when the dialog is reused.
+- The frozen RC1 control failed after Cancel; focused debug and release tests
+  passed, including registry persistence, Apply/Cancel, reopening and OK.
+- The full debug theme-workflow check exposed and then passed after two stale
+  fixtures were corrected: an invalid long palette and unsafe-asset checks
+  that had stopped exercising the copy path for unchanged themes.
+- Audit progress is 59/470 addressed, 411 remaining. WP-03 remains open;
+  M-105 and the reported theme-Apply delay are among the next targets.
+  Full package suites and portable closure remain outstanding.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

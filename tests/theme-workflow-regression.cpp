@@ -894,6 +894,73 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
 class ThemeWorkflowRegression
 {
 public:
+    static void mountTimeoutRollback(FXApp& app, XFileExplorer& window)
+    {
+#if defined(linux)
+        app.reg().writeUnsignedEntry("OPTIONS", "mount_timeout", 42);
+        assert(app.reg().write());
+        PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                   app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+        preferences.create();
+        std::function<FXSpinner*(FXWindow*)> findSpinner = [&](FXWindow* parent) -> FXSpinner* {
+            FXSpinner* spinner = dynamic_cast<FXSpinner*>(parent);
+            if (spinner && spinner->getTarget() == &preferences &&
+                spinner->getSelector() == PreferencesBox::ID_MOUNT_TIMEOUT) return spinner;
+            for (FXWindow* child = parent->getFirst(); child; child = child->getNext())
+                if (FXSpinner* found = findSpinner(child)) return found;
+            return NULL;
+        };
+        FXSpinner* spinner = findSpinner(&preferences);
+        assert(spinner && spinner->getValue() == 42);
+        ActionTimer cancel([&] {
+            spinner->setValue(1);
+            preferences.handle(spinner, FXSEL(SEL_COMMAND, PreferencesBox::ID_MOUNT_TIMEOUT), NULL);
+            assert(app.reg().readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 42);
+            FXRegistry unchanged(app.getAppName(), app.getVendorName());
+            assert(unchanged.read());
+            assert(unchanged.readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 42);
+            preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_CANCEL), NULL);
+        });
+        app.addTimeout(&cancel, 1, 50);
+        assert(!preferences.execute(PLACEMENT_SCREEN));
+        FXRegistry disk(app.getAppName(), app.getVendorName());
+        assert(disk.read());
+        assert(app.reg().readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 42);
+        assert(disk.readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 42);
+        ActionTimer apply([&] {
+            assert(spinner->getValue() == 42);
+            spinner->setValue(73);
+            preferences.handle(spinner, FXSEL(SEL_COMMAND, PreferencesBox::ID_MOUNT_TIMEOUT), NULL);
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+            spinner->setValue(98);
+            preferences.handle(spinner, FXSEL(SEL_COMMAND, PreferencesBox::ID_MOUNT_TIMEOUT), NULL);
+            preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_CANCEL), NULL);
+        });
+        app.addTimeout(&apply, 1, 50);
+        assert(!preferences.execute(PLACEMENT_SCREEN));
+        FXRegistry applied(app.getAppName(), app.getVendorName());
+        assert(applied.read());
+        assert(app.reg().readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 73);
+        assert(applied.readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 73);
+        assert(spinner->getValue() == 73);
+        ActionTimer accept([&] {
+            assert(spinner->getValue() == 73);
+            spinner->setValue(300);
+            preferences.handle(spinner, FXSEL(SEL_COMMAND, PreferencesBox::ID_MOUNT_TIMEOUT), NULL);
+            preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_ACCEPT), NULL);
+        });
+        app.addTimeout(&accept, 1, 50);
+        assert(preferences.execute(PLACEMENT_SCREEN));
+        FXRegistry accepted(app.getAppName(), app.getVendorName());
+        assert(accepted.read());
+        assert(app.reg().readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 300);
+        assert(accepted.readUnsignedEntry("OPTIONS", "mount_timeout", 0) == 300);
+        puts("PASS: mount warning delay changes only on Apply or OK, and Cancel restores it");
+#else
+        puts("SKIP: mount warning delay is Linux-only");
+#endif
+    }
+
     static void preferencesDirectoryModes(FXApp& app, XFileExplorer& window)
     {
         app.reg().writeUnsignedEntry("OPTIONS", "startdir_mode", START_HOMEDIR);
@@ -2072,7 +2139,7 @@ public:
         saved.setProperty("list", "background", "#172D43");
         saved.setProperty("headers", "foreground", "#BFDFFF");
         saved.setProperty("menus", "background", "#253A50");
-        saved.setProperty("palette", "large-regression", FXString('A', 3000));
+        saved.setProperty("palette", "large-regression", "#FF0000FF " + FXString('A', 2990));
         saved.setProperty("gradient", "sunset=warm", "fill=gradient colors=#FF0000,#0000FF");
         FXFontDesc bold;
         app.getNormalFont()->getFontDesc(bold);
@@ -4058,14 +4125,33 @@ public:
         FXString savedImage = imageTheme.assetRoot + "/images/Photographs/Rose.png";
         assert(unlink(savedImage.text()) == 0);
         assert(symlink(outsideFile.text(), savedImage.text()) == 0);
-        assert(!imported.saveCustomThemes(imported.Themes));
+        auto modifiedTheme = [&](const FXString& name) {
+            vector_Theme themes = imported.Themes;
+            FXbool found = false;
+            for (Theme& theme : themes)
+            {
+                if (theme.name != name) continue;
+                if (theme.deferred)
+                {
+                    Theme resolved;
+                    assert(imported.resolveTheme(theme, resolved));
+                    theme = resolved;
+                }
+                theme.tip += " modified";
+                found = true;
+                break;
+            }
+            assert(found);
+            return themes;
+        };
+        assert(!imported.saveCustomThemes(modifiedTheme(imageTheme.name)));
         assert(xf_existfile(outsideFile));
         assert(unlink(savedImage.text()) == 0);
         assert(FXFile::copyFiles(globalImages + "/Photographs/Rose.png", savedImage, false));
 
         assert(unlink((copied + "/textures/shared.png").text()) == 0);
         assert(symlink(outsideFile.text(), (copied + "/textures/shared.png").text()) == 0);
-        assert(!imported.saveCustomThemes(imported.Themes));
+        assert(!imported.saveCustomThemes(modifiedTheme("Copied pack")));
         assert(xf_existfile(outsideFile));
         puts("PASS: theme-local absolute texture paths, collision isolation, copied folders and portable relocation");
     }
@@ -4291,6 +4377,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_MOUNT_TIMEOUT_ONLY"))
+    {
+        ThemeWorkflowRegression::mountTimeoutRollback(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_DIRECTORY_MODES_ONLY"))
     {

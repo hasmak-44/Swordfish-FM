@@ -204,6 +204,7 @@ private:
     FXCheckButton* preserve_date_warning = NULL;
     FXCheckButton* root_warning = NULL;
     FXCheckButton* mountwarn = NULL;
+    FXSpinner* mounttimeout = NULL;
     FXCheckButton* show_mount = NULL;
     FXCheckButton* scroll = NULL;
     FXRadioButton* dirpanel_places_tree = NULL;
@@ -339,6 +340,7 @@ private:
     FXuint script_action_prev = 1;
 #if defined(linux)
     FXbool mountwarn_prev = false;
+    FXuint mounttimeout_prev = 0;
     FXbool show_mount_prev = false;
 #endif
     FXbool root_warning_prev = false;
@@ -507,7 +509,6 @@ public:
     long onUpdWheelAdjust(FXObject*, FXSelector, void*);
     long onCmdScrollBarSize(FXObject*, FXSelector, void*);
     long onUpdScrollBarSize(FXObject*, FXSelector, void*);
-    long onCmdMountTimeout(FXObject*, FXSelector, void*);
     long onUpdMountTimeout(FXObject*, FXSelector, void*);
     long onUpdSingleClickFileopen(FXObject*, FXSelector, void*);
     long onUpdExecTextFiles(FXObject*, FXSelector, void*);
