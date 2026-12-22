@@ -125,6 +125,12 @@ failure (157 ms versus 150 ms). A portable build and smoke launch also passed;
 do not distribute it because the known libarchive notice is missing. A later
 private Theme Editor method rename resolved S19-FU-004 and passed focused
 debug/release tests. Repeat full suites on that source before closure.
+At `32f9ed1d`, the full debug suite passed 17/18: Custom Actions UI failed
+an expand/collapse click assertion; its standalone rerun passed. The full
+release suite was interrupted by a Codespace restart, which also erased
+the `/tmp` builds and logs. Neither result closes WP-03. Rebuild and repeat
+both suites; write logs to persistent session storage in case of another
+restart. The user asked to stop at the next hard stop.
 On 22 December the user prioritized completing WP-03 first, then the High
 issues, starting with common-use WP-05 and WP-06 in that order. All Critical
 issues have checkpointed fixes. This changes priority, not the package

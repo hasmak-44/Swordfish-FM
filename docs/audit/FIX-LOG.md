@@ -987,6 +987,12 @@ still present; do not distribute this bundle.
 Afterward S19-FU-004 was resolved by a private method rename. Both focused
 theme save regressions passed in cleanly rebuilt debug and release exports;
 repeat package validation for the new source checkpoint before closure.
+At `32f9ed1d`, the complete debug suite passed 17/18; Custom Actions UI
+failed while waiting for an expand/collapse click, then passed as a
+standalone rerun. The release suite was interrupted by a Codespace restart;
+its completion status and temporary logs are unavailable. Repeat both
+complete suites, preserving this evidence rather than treating the retry as
+an 18/18 full-suite pass.
 
 ### H-23 checkpoint: equals signs in named property keys
 

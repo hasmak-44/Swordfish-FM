@@ -7531,6 +7531,19 @@ window layouts. All passed.
   shared `DialogBox::show` overload; review that API separately. Full package
   suites remain to be rerun after the private rename.
 
+### 3.246. Interrupted WP-03 validation (22 December 2026)
+
+- At `32f9ed1d`, debug passed 17/18 full suites; the Custom Actions UI
+  expand/collapse click assertion failed and the isolated rerun passed.
+  Release validation was interrupted by another Codespace restart and
+  `/tmp` builds and logs were lost. Repeat both complete suites with logs
+  in persistent session storage. Do not count the standalone rerun as a
+  passing full suite.
+- Source checkpoint `32f9ed1d` was pushed to `origin/portable-layout`.
+  The user's profile remains slow on both old and new builds; its cause is
+  not yet established. WP-03 remains open; stop at the next hard stop and
+  do not start WP-05 without checking in.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
