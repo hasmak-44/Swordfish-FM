@@ -7544,6 +7544,15 @@ window layouts. All passed.
   not yet established. WP-03 remains open; stop at the next hard stop and
   do not start WP-05 without checking in.
 
+### 3.247. WP-03 release validation checkpoint (22 December 2026)
+
+- Clean release `36555b5d` passed 18/18 suites at timeout scale 1;
+  longest folder event was 80 ms and no compiler warnings were found.
+  The attended root-window and Debian installation fixtures were unavailable.
+- The user requested immediate pushes and to hold at the next hard stop.
+  Repeat clean debug validation, then assess the remaining real-profile
+  performance and portable-notice limitations before closing WP-03.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -131,6 +131,9 @@ release suite was interrupted by a Codespace restart, which also erased
 the `/tmp` builds and logs. Neither result closes WP-03. Rebuild and repeat
 both suites; write logs to persistent session storage in case of another
 restart. The user asked to stop at the next hard stop.
+Clean release validation on `36555b5d` subsequently passed 18/18 at scale 1,
+longest folder event 80 ms, without compiler warnings. Root-window and Debian
+install fixtures were unavailable. Clean debug validation is still required.
 On 22 December the user prioritized completing WP-03 first, then the High
 issues, starting with common-use WP-05 and WP-06 in that order. All Critical
 issues have checkpointed fixes. This changes priority, not the package

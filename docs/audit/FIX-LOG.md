@@ -994,6 +994,11 @@ its completion status and temporary logs are unavailable. Repeat both
 complete suites, preserving this evidence rather than treating the retry as
 an 18/18 full-suite pass.
 
+The clean release export of `36555b5d` passed all 18 suites at timeout
+scale 1; its longest measured folder UI event was 80 ms and no compiler
+warnings were reported. The attended root-window and Debian installation
+fixtures remained unavailable. Clean debug validation is still outstanding.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
