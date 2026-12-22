@@ -65,7 +65,7 @@ unaddressed project defects generally.
 |----------|----------------|----------|
 | Foundation | WP-01 and WP-02 core | Complete; prerequisites for the audit fixes |
 | Critical | 11 issues across WP-01, WP-03 and WP-04 | All 11 have tested fix checkpoints |
-| WP-03 | All findings have tested fixes | Investigate the user-reported performance issues logged on 22 December, complete review and full package validation |
+| WP-03 | Closed with user-accepted limitations | Track the real-profile delay and missing portable licence notice separately; see the closure record |
 | High | 35 issues remain | After WP-03, tackle WP-05 then WP-06 for common file operations, followed by WP-07 through WP-11 |
 | Medium | 180 issues remain | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
 | Low / Info | 179 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
@@ -146,7 +146,7 @@ C-08 C-09 C-10 H-22 H-23 H-24 H-43
 M-087 M-088 M-089 M-095 M-096 M-105 M-131 M-141 M-143 M-144 M-154 M-157 M-161 M-175
 L-091 L-095 L-096
 
-**Current state (22 December 2026):** C-08, C-09, C-10, H-22, H-23, H-43,
+**Closed (22 December 2026), with user-accepted limitations:** C-08, C-09, C-10, H-22, H-23, H-43,
 M-087, M-088, M-089, M-095 and L-096 have tested, independently reviewed checkpoints.
 M-096, M-105, M-175, H-24, M-131, M-143, M-144, M-154 and M-157 have tested mount-warning delay,
 key-editor rollback, Properties lifecycle, current-theme refresh, cancelled-save
@@ -440,7 +440,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: all twenty-four issues checkpointed. Real-profile performance remains under investigation. [Parser checkpoint](FIX-LOG.md#l-095-checkpoint-theme-property-parsing-22-december-2026); full package validation outstanding |
+| WP-03 | Closed: all 24 issues checkpointed; real-profile delay and portable notice tracked separately with user approval. [Closure](FIX-LOG.md#wp-03-closure-22-december-2026) |
 | WP-05 to WP-11 | Not started; next High-priority package group after WP-03, starting with WP-05 then WP-06 |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 

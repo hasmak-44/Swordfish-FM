@@ -7563,6 +7563,19 @@ window layouts. All passed.
   The actual-profile delay and known missing libarchive notice remain open.
   Ask whether to close WP-03 with those limitations tracked separately.
 
+### 3.249. WP-03 closed with accepted limitations (22 December 2026)
+
+- The user approved closing WP-03 after all 24 audit findings had tested
+  fixes and clean debug/release suites each passed 18/18. Independent package
+  review found no significant issues, with cross-package lifecycle review
+  outside its completed scope.
+- Track the unexplained real-profile delay separately. The portable build is
+  not distributable until the known libarchive licence notice is fixed;
+  its smoke test preceded the final private-method rename. Root-window and
+  Debian install fixtures were unavailable. No release or tag was created.
+- Audit progress remains 71/470 addressed, 399 remaining. Stop here and
+  check in with the user before starting WP-05.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

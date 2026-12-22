@@ -13,7 +13,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   with common-use WP-05 and WP-06. All 11 Critical fixes are checkpointed.
   Of the remaining 399 baseline issues, 35 are High, 180
   Medium, 179 Low and 5 Info.
-- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43, M-089, M-095, M-096, M-105, M-175, H-24, M-131, M-141, M-143, M-144, M-154, M-157, M-161, L-091 and L-095
+- **WP-03 closed** (22 December 2026, with user-accepted limitations): C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43, M-089, M-095, M-096, M-105, M-175, H-24, M-131, M-141, M-143, M-144, M-154, M-157, M-161, L-091 and L-095
   have tested fixes; **71 of 470 addressed, 399 remain**, including incremental M-205.
   The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03
   checkpoints. The 399 remaining are 398 issues in WP-05–WP-23 and incremental
@@ -26,11 +26,13 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.
-  All WP-03 findings have tested fixes; package closure still requires the
-  real-profile performance investigation, review and validation.
-  M-205 remains incremental in WP-02. Full WP-03 debug/release application
-  suites and portable closure are still outstanding. See the
-  [fix log](FIX-LOG.md#h-43-checkpoint-non-file-theme-entries-do-not-block-preferences-20-december-2026).
+  Independent package review reported no significant findings. Clean full
+  debug/release suites passed 18/18 each at scale 1; optional attended root
+  and Debian install checks were unavailable. The user accepted closure while
+  tracking the unexplained real-profile delay and known missing portable
+  libarchive licence notice separately. The portable smoke preceded the final
+  private-method rename; no distributable bundle is claimed. M-205 remains
+  incremental in WP-02. See the [closure record](FIX-LOG.md#wp-03-closure-22-december-2026).
 - **WP-04 complete** (16 December 2026): all 13 package issues addressed;
   Final local debug and release suites each passed 18/18, with the
   user-accepted baseline-test exception and unavailable fixtures recorded

@@ -1004,6 +1004,25 @@ scale 1; its longest folder UI event was 84 ms, with no compiler warnings.
 The same optional fixtures were unavailable. `d2ec7de5` differs from the
 release-tested `36555b5d` only in validation documentation.
 
+### WP-03 closure (22 December 2026)
+
+The user approved closing WP-03 with the following limitations tracked
+separately. The 1.3 GB real profile still causes a delay on both older and
+newer builds; its cause has not been established. The portable bundle is
+not distributable until S19-FU-002's missing libarchive licence notice is
+resolved. Its successful smoke test used `31b2c58b`, before the private
+Theme Editor method rename; no final-source portable smoke is claimed.
+The optional attended root-window and Debian install checks were unavailable.
+
+All 24 assigned audit issues have tested fixes; independent package review
+reported no significant findings, with full cross-package lifecycle integration
+outside its completed scope. Clean full release `36555b5d` and debug
+`d2ec7de5` suites passed 18/18 each at scale 1, with longest folder events
+80 ms and 84 ms and no compiler warnings; the commits differ only in
+validation documentation. Earlier failures and reruns remain recorded above.
+No release or tag was created. Audit counts remain 71/470 addressed; 399
+remain. Ask the user before starting WP-05.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

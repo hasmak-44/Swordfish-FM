@@ -105,7 +105,7 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 current position (22 December 2026).** Twenty-four issues have tested
+**WP-03 closed (22 December 2026), with user-accepted limitations.** Twenty-four issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-24, H-43, M-087, M-088, M-089,
 M-095, M-096, M-105, M-131, M-141, M-143, M-144, M-154, M-157, M-161,
 M-175, L-091, L-095 and L-096.
@@ -117,28 +117,27 @@ L-091 moved from WP-17 with the related palette-export fix.
 L-095 moved from WP-16 after investigating property-heavy theme performance.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
-Full WP-03 debug/release suites and portable closure are outstanding.
+Full WP-03 clean debug and release suites both passed 18/18 at scale 1.
 Independent package review found no significant issues but did not complete
 portable or full lifecycle validation. Clean debug and release at `31b2c58b`
 passed 18/18 each at scale 1 after an earlier release folder responsiveness
 failure (157 ms versus 150 ms). A portable build and smoke launch also passed;
 do not distribute it because the known libarchive notice is missing. A later
 private Theme Editor method rename resolved S19-FU-004 and passed focused
-debug/release tests. Repeat full suites on that source before closure.
+debug/release tests; subsequent full suites passed on that source.
 At `32f9ed1d`, the full debug suite passed 17/18: Custom Actions UI failed
 an expand/collapse click assertion; its standalone rerun passed. The full
 release suite was interrupted by a Codespace restart, which also erased
-the `/tmp` builds and logs. Neither result closes WP-03. Rebuild and repeat
-both suites; write logs to persistent session storage in case of another
-restart. The user asked to stop at the next hard stop.
+the `/tmp` builds and logs. Both suites were subsequently repeated.
 Clean release validation on `36555b5d` subsequently passed 18/18 at scale 1,
 longest folder event 80 ms, without compiler warnings. Root-window and Debian
 install fixtures were unavailable. Clean debug validation on `d2ec7de5`
 also passed 18/18 at scale 1, longest folder event 84 ms, without compiler
 warnings. The two commits differ only in validation documentation.
-WP-03 closure still requires a decision on the unresolved real-profile delay
-and known missing portable libarchive notice; the portable smoke used
-`31b2c58b` before the private Theme Editor rename.
+The user approved closure while tracking the unresolved real-profile delay
+and known missing portable libarchive notice separately; the portable smoke
+used `31b2c58b` before the private Theme Editor rename. Do not distribute that
+bundle until the notice is fixed. No final-source portable smoke is claimed.
 On 22 December the user prioritized completing WP-03 first, then the High
 issues, starting with common-use WP-05 and WP-06 in that order. All Critical
 issues have checkpointed fixes. This changes priority, not the package
@@ -169,8 +168,8 @@ actual media, storage and profile characteristics before attributing the cause.
 The user reports local storage, no backups, and delays on both Apply and OK.
 The same profile is slow on the formerly fast older build; it totals 1.3 GB
 and contains many images, themes and icon sets. The precise cause is unknown.
-Next investigate the reported real-profile delay, then complete WP-03 review
-and full package validation before asking to begin another package.
+Next check in with the user before beginning WP-05; preserve the separately
+tracked real-profile performance and portable-notice follow-ups.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
 and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus
