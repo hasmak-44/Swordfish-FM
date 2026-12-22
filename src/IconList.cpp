@@ -22,6 +22,7 @@
 #include "IconList.h"
 #include "FileList.h"
 #include "BackgroundImage.h"
+#include "Theme.h"
 
 extern FXString execpath;
 extern FXString xdgconfighome;
@@ -1653,9 +1654,8 @@ EffectSpec parseEffect(const FXString& spec)
             for (int p = 0; p <= value.contains(','); ++p)
             {
                 FXString part = value.section(',', p);
-                char* end = NULL;
-                double position = strtod(part.text(), &end);
-                if (part.empty() || !end || *end || !std::isfinite(position) || position < 0 ||
+                double position = 0;
+                if (!themeNumberParse(part, position) || position < 0 ||
                     position > 1 || (!positions.empty() && position <= positions.back()))
                     valid = false;
                 positions.push_back(position);
@@ -1669,9 +1669,8 @@ EffectSpec parseEffect(const FXString& spec)
             for (int p = 0; p <= value.contains(','); ++p)
             {
                 FXString part = value.section(',', p);
-                char* end = NULL;
-                double middle = strtod(part.text(), &end);
-                if (part.empty() || !end || *end || !std::isfinite(middle) || middle <= 0 || middle >= 1)
+                double middle = 0;
+                if (!themeNumberParse(part, middle) || middle <= 0 || middle >= 1)
                     valid = false;
                 midpoints.push_back(middle);
             }
@@ -1679,9 +1678,8 @@ EffectSpec parseEffect(const FXString& spec)
         }
         else if (key == "angle")
         {
-            char* end = NULL;
-            double angle = strtod(value.text(), &end);
-            if (!value.empty() && end && !*end && std::isfinite(angle))
+            double angle = 0;
+            if (themeNumberParse(value, angle))
             {
                 effect.angle = fmod(fmod(angle, 360) + 360, 360);
                 effect.angled = true;
@@ -1838,7 +1836,7 @@ FXString BackgroundEffect::serialize() const
         for (size_t i = 0; i < positions.size(); ++i)
         {
             if (i) result += ',';
-            result += FXString().format("%.6f", positions[i]);
+            result += themeNumberText(positions[i], 6);
         }
     }
     if (midpoints.size() + 1 == colors.size())
@@ -1847,11 +1845,11 @@ FXString BackgroundEffect::serialize() const
         for (size_t i = 0; i < midpoints.size(); ++i)
         {
             if (i) result += ',';
-            result += FXString().format("%.6f", midpoints[i]);
+            result += themeNumberText(midpoints[i], 6);
         }
     }
     result += " direction=" + direction;
-    if (angled || direction == "linear") result += FXString().format(" angle=%.2f", angle);
+    if (angled || direction == "linear") result += " angle=" + themeNumberText(angle, 2);
     static const char* const names[] = {"", "stripes", "vertical-stripes", "diagonal-stripes", "checks",
                                         "grid", "dots", "diamonds", "crosshatch"};
     if (!patternImage.empty())

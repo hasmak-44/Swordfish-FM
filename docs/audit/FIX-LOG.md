@@ -871,6 +871,18 @@ palette on Save. Clean debug and release checks passed negative, oversized
 and nonnumeric counts, preservation of existing slots, theme-scope saving,
 and shared saving after a valid index is restored. WP-03 remains open.
 
+### M-144 / M-157 checkpoint: locale-independent theme numbers (22 December 2026)
+
+Transferable colour codes and persisted gradient positions, midpoints and
+angles now use the same dot-decimal grammar regardless of the user's numeric
+locale. Visible explanatory text remains localised. Frozen RC1 separately
+failed the colour display and gradient round-trip controls in a private
+decimal-comma locale. Clean debug and release focused checks passed dot and
+comma locale colour and gradient round-trips, including angle and invalid
+input; the complete debug theme-workflow runner also passed. The runner
+generates its own locale and declares its locale-data prerequisite. WP-03
+remains open.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

@@ -292,9 +292,8 @@ FXbool ColorTools::parseColor(const FXString& input, FXColor& color, FXString& e
             FXString part = body.section(',', i).trim();
             FXbool percent = !part.empty() && part[part.length() - 1] == '%';
             if (percent) part.trunc(part.length() - 1);
-            char* end = NULL;
-            FXdouble number = strtod(part.text(), &end);
-            valid = !part.empty() && end && !*end && std::isfinite(number) && number >= 0;
+            FXdouble number = 0;
+            valid = themeNumberParse(part, number) && number >= 0;
             FXdouble maximum = rgb ? (i == 3 ? 1 : 255) : (hsv && i == 0 ? 360 : 100);
             if (percent && hsv && i == 0) valid = false;
             if (percent) number *= maximum / 100;
@@ -439,9 +438,12 @@ void ColorTools::setRGBA(FXColor color)
     FXfloat yellow = black >= 1 ? 0 : (1 - blue - black) / (1 - black);
     FXString values[] = {themeColorText(color), themeColorText(color, true),
         FXString().format("rgb(%d, %d, %d)", FXREDVAL(color), FXGREENVAL(color), FXBLUEVAL(color)),
-        FXString().format("rgba(%d, %d, %d, %.4f)", FXREDVAL(color), FXGREENVAL(color), FXBLUEVAL(color), FXALPHAVAL(color) / 255.0),
-        FXString().format("hsv(%.1f, %.1f%%, %.1f%%)", hue, saturation * 100, value * 100),
-        FXString().format("cmyk(%.1f%%, %.1f%%, %.1f%%, %.1f%%)", cyan * 100, magenta * 100, yellow * 100, black * 100)};
+        FXString().format("rgba(%d, %d, %d, %s)", FXREDVAL(color), FXGREENVAL(color), FXBLUEVAL(color),
+                          themeNumberText(FXALPHAVAL(color) / 255.0, 4).text()),
+        "hsv(" + themeNumberText(hue, 1) + ", " + themeNumberText(saturation * 100, 1) + "%, " +
+            themeNumberText(value * 100, 1) + "%)",
+        "cmyk(" + themeNumberText(cyan * 100, 1) + "%, " + themeNumberText(magenta * 100, 1) + "%, " +
+            themeNumberText(yellow * 100, 1) + "%, " + themeNumberText(black * 100, 1) + "%)"};
     for (FXint i = 0; i < 6; ++i) if (codes[i] != editing) codes[i]->setText(values[i]);
     if (!editing) { codeError = false; error->setText(""); }
     for (FXint i = 0; i < 10; ++i)

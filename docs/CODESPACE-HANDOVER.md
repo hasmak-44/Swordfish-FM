@@ -105,13 +105,13 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 current position (22 December 2026).** Seventeen issues have tested
+**WP-03 current position (22 December 2026).** Nineteen issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-24, H-43, M-087, M-088, M-089,
-M-095, M-096, M-105, M-131, M-143, M-175 and L-096. M-161 remains active.
-Four Theme Editor findings remain from the seven previously deferred; on
+M-095, M-096, M-105, M-131, M-143, M-144, M-157, M-175 and L-096. M-161 remains active.
+Two Theme Editor findings remain from the seven previously deferred; on
 22 December the user requested all seven before WP-03 closure.
-Overall, 64/470 issues are addressed and 406 remain; M-205 is incremental.
-The 406 comprise 400 issues in WP-05–WP-23, 5 unclosed WP-03 issues, and M-205.
+Overall, 66/470 issues are addressed and 404 remain; M-205 is incremental.
+The 404 comprise 400 issues in WP-05–WP-23, 3 unclosed WP-03 issues, and M-205.
 M-089 moved from WP-16 into WP-03 with the tested theme-removal fix.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
@@ -125,6 +125,7 @@ custom themes; see the [investigation](audit/FIX-LOG.md#user-reports-under-inves
 H-24 refreshes the editor's current-theme snapshot after a successful save.
 M-131 preserves pending edits and history after cancelled or failed saves.
 M-143 prevents unreadable shared palette indexes from being overwritten.
+M-144 and M-157 use locale-independent colour and gradient numbers.
 M-175 cleans up Properties windows, selection arrays and size workers on
 dismissal, and tracks worker harvesting to avoid signalling a stale PID.
 M-105 routes key-editor Escape and close through the same rollback as Cancel.
@@ -136,7 +137,7 @@ does not close WP-03. A small synthetic 108-theme library did not reproduce
 the user's delay. Their portable colors directory is 172.1 MB; investigate
 actual media, storage and profile characteristics before attributing the cause.
 M-161 needs a user decision about Escape, Enter and window-close behavior
-while a command is running. Continue the four Theme Editor findings in the
+while a command is running. Continue the two Theme Editor findings in the
 meantime, consulting the user before significant functional or visual decisions.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`

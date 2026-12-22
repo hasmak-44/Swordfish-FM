@@ -43,6 +43,8 @@ typedef std::vector<Theme> vector_Theme;
 
 FXString themeColorText(FXColor, FXbool alpha = false);
 FXbool themeColorParse(const FXString&, FXColor&);
+FXString themeNumberText(FXdouble, FXint precision);
+FXbool themeNumberParse(const FXString&, FXdouble&);
 FXColor themeBlend(FXColor, FXColor, double);
 double themeContrast(FXColor, FXColor);
 double themeLuminance(FXColor);

@@ -31,6 +31,7 @@
 #include <memory>
 #include <functional>
 #include <cerrno>
+#include <clocale>
 #include <csignal>
 #include <fcntl.h>
 #include <sys/wait.h>
@@ -1049,6 +1050,59 @@ public:
 class ThemeWorkflowRegression
 {
 public:
+    static void numericLocale(FXApp& app, XFileExplorer& window)
+    {
+        assert(setlocale(LC_NUMERIC, "C"));
+        ColorDialog picker(&window, "Numeric locale regression");
+        picker.create();
+        ColorTools* tools = static_cast<ColorTools*>(findClass(&picker, "ColorTools"));
+        assert(tools);
+        const FXColor original = FXRGBA(23, 45, 67, 128);
+        tools->setRGBA(original);
+        FXString canonical[6];
+        for (FXint i = 0; i < 6; ++i) canonical[i] = tools->codes[i]->getText();
+        BackgroundEffect effect;
+        effect.fill = "gradient";
+        effect.direction = "linear";
+        effect.angled = true;
+        effect.angle = 37.25;
+        effect.colors = {FXRGB(0, 0, 0), FXRGB(255, 0, 0), FXRGB(255, 255, 255)};
+        effect.positions = {0, 0.3, 1};
+        effect.midpoints = {0.2, 0.7};
+        const FXString serialized = effect.serialize();
+        BackgroundEffect dotParsed = BackgroundEffect::parse(serialized);
+        assert(dotParsed.positions.size() == 3 && dotParsed.midpoints.size() == 2 && dotParsed.angled);
+        FXColor dotColor;
+        FXString dotError;
+        assert(ColorTools::parseColor(canonical[3], dotColor, dotError) && dotColor == original);
+        assert(setlocale(LC_NUMERIC, "de_DE.UTF-8"));
+        assert(FXString(localeconv()->decimal_point) == ",");
+        tools->setRGBA(original);
+        for (FXint i = 0; i < 6; ++i)
+        {
+            FXColor parsed;
+            FXString error;
+            assert(tools->codes[i]->getText() == canonical[i]);
+            assert(ColorTools::parseColor(canonical[i], parsed, error));
+            assert(abs(FXREDVAL(parsed) - FXREDVAL(original)) <= 1);
+            assert(abs(FXGREENVAL(parsed) - FXGREENVAL(original)) <= 1);
+            assert(abs(FXBLUEVAL(parsed) - FXBLUEVAL(original)) <= 1);
+            if (i == 1 || i == 3) assert(FXALPHAVAL(parsed) == FXALPHAVAL(original));
+        }
+        FXColor ignored;
+        FXString error;
+        assert(!ColorTools::parseColor("rgba(23,45,67,0.5x)", ignored, error));
+        assert(effect.serialize() == serialized);
+        BackgroundEffect parsed = BackgroundEffect::parse(serialized);
+        assert(parsed.positions.size() == 3 && parsed.midpoints.size() == 2 && parsed.angled);
+        assert(std::fabs(parsed.positions[1] - 0.3) < 0.000001);
+        assert(std::fabs(parsed.midpoints[0] - 0.2) < 0.000001);
+        assert(std::fabs(parsed.midpoints[1] - 0.7) < 0.000001);
+        assert(std::fabs(parsed.angle - 37.25) < 0.000001);
+        assert(setlocale(LC_NUMERIC, "C"));
+        puts("PASS: transferable colours and gradient effects round-trip under decimal-comma locales");
+    }
+
     static void paletteInvalidIndex(FXApp& app, XFileExplorer& window)
     {
         app.reg().writeIntEntry("COLOR_PALETTES", "count", 2);
@@ -4849,6 +4903,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_NUMERIC_LOCALE_ONLY"))
+    {
+        ThemeWorkflowRegression::numericLocale(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_PALETTE_INDEX_ONLY"))
     {

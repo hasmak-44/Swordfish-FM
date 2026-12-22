@@ -7432,6 +7432,19 @@ window layouts. All passed.
   remaining Theme Editor findings; M-161 still needs a decision, and the
   reported theme-Apply delay remains unresolved. WP-03 remains open.
 
+### 3.239. M-144 / M-157 numeric locale checkpoint (22 December 2026)
+
+- Copied colour values and saved gradient positions, midpoints and angles
+  now use a locale-independent dot-decimal format and parser.
+- Separate frozen RC1 controls failed for copied colours and gradient
+  round-trips in a private decimal-comma locale. Clean debug/release focused
+  checks and the complete debug theme workflow passed. CI and test
+  requirements now include locale source data for the private fixture.
+- Audit progress is 66/470 addressed, 404 remaining. M-141 (palette
+  import/export), M-154 (graphic replacement) and M-161 (running-command
+  dismissal decision) remain. The reported theme-Apply delay is unresolved.
+  WP-03 is still open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

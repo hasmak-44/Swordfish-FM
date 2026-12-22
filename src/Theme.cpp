@@ -14,6 +14,9 @@
 #include <cctype>
 #include <cstdlib>
 #include <array>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 
 namespace
 {
@@ -440,6 +443,22 @@ FXbool Theme::writeActive(FXSettings& settings) const
     FXString shading = property("main", "shading");
     if (!shading.empty()) settings.writeUnsignedEntry("SETTINGS", "bar_shading", FXUIntVal(shading));
     return true;
+}
+
+FXString themeNumberText(FXdouble number, FXint precision)
+{
+    std::ostringstream output;
+    output.imbue(std::locale::classic());
+    output << std::fixed << std::setprecision(precision) << number;
+    return output.str().c_str();
+}
+
+FXbool themeNumberParse(const FXString& text, FXdouble& number)
+{
+    std::istringstream input(text.text());
+    input.imbue(std::locale::classic());
+    input >> std::noskipws >> number;
+    return !input.fail() && input.peek() == std::char_traits<char>::eof() && std::isfinite(number);
 }
 
 FXString themeColorText(FXColor color, FXbool alpha)
