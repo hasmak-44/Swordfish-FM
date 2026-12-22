@@ -11,15 +11,17 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Priority revised on 22 December 2026:** finish WP-03, including the seven
   previously deferred Theme Editor findings, then address High items starting
   with common-use WP-05 and WP-06. All 11 Critical fixes are checkpointed.
-  Of the remaining 414 baseline issues, 36 are High (including H-24), 192
+  Of the remaining 413 baseline issues, 36 are High (including H-24), 191
   Medium, 181 Low and 5 Info.
-- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096 and H-43
-  have tested fixes; **56 of 470 addressed, 414 remain**, including incremental M-205.
-  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 9 WP-03
-  checkpoints. The 414 remaining are 401 issues in WP-05–WP-23, 12 WP-03
+- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43 and M-089
+  have tested fixes; **57 of 470 addressed, 413 remain**, including incremental M-205.
+  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 10 WP-03
+  checkpoints. The 413 remaining are 400 issues in WP-05–WP-23, 12 WP-03
   issues (including seven previously deferred), and incremental
   M-205. Earlier project-history fixes are not subtracted again: the report
   describes defects present at frozen baseline `69b03c20`.
+  M-089 was moved from WP-16 to WP-03 because its fix is the user-reported
+  theme-removal bug in the same code.
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.

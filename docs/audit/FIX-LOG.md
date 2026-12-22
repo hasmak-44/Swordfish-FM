@@ -775,6 +775,8 @@ Selecting a custom theme to remove left it as the pending theme even after
 the list moved to another row; OK then applied the removed theme. Removing
 the selected pending theme now restores the current-theme selection and its
 previous appearance. Removing another item preserves the pending selection.
+This is the existing audit finding **M-089 / S9-004**, previously assigned to
+WP-16 and moved into WP-03 because it is tightly coupled to this theme work.
 
 The regression selects a distinct custom theme, removes it, presses OK and
 checks the actual settings and application colour. On frozen RC1 `69b03c20`
@@ -783,8 +785,7 @@ required regeneration first, consistent with the previously fixed M-211.
 The identical test passed on clean fixed debug and release builds; the
 existing debug Cancel/Escape/close and Apply removal controls also passed.
 Independent review found no significant issue. The focused case is included
-in the normal theme-workflow runner. This is a supplemental user-reported
-fix, not one of the 470 baseline issue IDs and not WP-03 closure.
+in the normal theme-workflow runner. This fixes M-089; it does not close WP-03.
 
 ### H-23 checkpoint: equals signs in named property keys
 

@@ -105,13 +105,14 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 current position (20 December 2026).** Nine issues have tested
-checkpoints: C-08, C-09, C-10, H-22, H-23, H-43, M-087, M-088 and L-096.
+**WP-03 current position (22 December 2026).** Ten issues have tested
+checkpoints: C-08, C-09, C-10, H-22, H-23, H-43, M-087, M-088, M-089 and L-096.
 Five active WP-03 issues remain: M-095, M-096, M-105, M-161 and M-175.
 Seven Theme Editor findings were previously deferred and are not counted as
 fixed; on 22 December the user requested all seven before WP-03 closure.
-Overall, 56/470 issues are addressed and 414 remain; M-205 is incremental.
-The 414 comprise 401 issues in WP-05–WP-23, 12 unclosed WP-03 issues, and M-205.
+Overall, 57/470 issues are addressed and 413 remain; M-205 is incremental.
+The 413 comprise 400 issues in WP-05–WP-23, 12 unclosed WP-03 issues, and M-205.
+M-089 moved from WP-16 into WP-03 with the tested theme-removal fix.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
 Full WP-03 debug/release suites and portable closure are outstanding.

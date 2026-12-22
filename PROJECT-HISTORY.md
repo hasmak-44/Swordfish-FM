@@ -7337,7 +7337,10 @@ window layouts. All passed.
   applying the deleted theme. The actual-appearance test fails on regenerated
   frozen RC1 (exit 134) and passes on clean fixed debug and release builds.
   Existing debug Cancel/Escape/close checks pass; independent review found no
-  significant issue. This supplemental fix does not change the 470 count.
+  significant issue. Follow-up review matched the report to existing finding
+  M-089 (S9-004), not a supplemental issue; M-089 moved from WP-16 to WP-03.
+  The fix checkpoint is `6f4fde61`. This brings the audit roll-up to 57/470
+  addressed and 413 remaining.
 - A synthetic 108-theme benchmark did not reproduce the delay; its small
   definitions do not represent the user's 172.1 MB profile. Performance is
   still under investigation. WP-03 remains open; package suites and portable
