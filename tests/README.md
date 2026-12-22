@@ -99,7 +99,7 @@ these selectors, including the benchmark and internal restore modes.
 | Runner | Suffixes |
 | --- | --- |
 | `custom-actions-ui` | `MAIN_TOOLBAR_ONLY`, `UNDO_REDO_ONLY`, `OVERFLOW_ONLY`, `APPEARANCE_ONLY`, `SCRIPTS_ONLY`, `ENVIRONMENT_ONLY`, `ZOOM_AREAS_ONLY`, `WHEEL_ONLY`, `DIALOG_LAYOUT_ONLY` |
-| `theme-workflow` | `CHOOSER_ONLY`, `THEME_BOUNDARY_ONLY`, `PREFERENCES_CANCEL_ONLY`, `DIALOG_LAYOUT_ONLY`, `THEME_PERSISTENCE_ONLY`, `H43_FIFO_ONLY`, `THEME_REMOVE_ONLY`, `DIRECTORY_MODES_ONLY`, `MOUNT_TIMEOUT_ONLY`, `BINDING_CANCEL_ONLY`, `PROPERTIES_LIFECYCLE_ONLY`, `THEME_CURRENT_ONLY`, `THEME_SAVE_CANCEL_ONLY`, `PALETTE_INDEX_ONLY`, `NUMERIC_LOCALE_ONLY`, `THEME_TIMING_ONLY` |
+| `theme-workflow` | `CHOOSER_ONLY`, `THEME_BOUNDARY_ONLY`, `PREFERENCES_CANCEL_ONLY`, `DIALOG_LAYOUT_ONLY`, `THEME_PERSISTENCE_ONLY`, `H43_FIFO_ONLY`, `THEME_REMOVE_ONLY`, `DIRECTORY_MODES_ONLY`, `MOUNT_TIMEOUT_ONLY`, `BINDING_CANCEL_ONLY`, `PROPERTIES_LIFECYCLE_ONLY`, `THEME_CURRENT_ONLY`, `THEME_SAVE_CANCEL_ONLY`, `PALETTE_INDEX_ONLY`, `NUMERIC_LOCALE_ONLY`, `GRAPHIC_REPLACE_ONLY`, `THEME_TIMING_ONLY` |
 | `search-window` | `SEARCH_ONLY`, `ICON_SIZES_ONLY`, `CTRL_WHEEL_ONLY`, `INLINE_RENAME_ONLY`, `SEARCH_ACTIONS_ONLY`, `DELETE_ONLY`, `DROPS_ONLY`, `COLUMNS_ONLY`, `TAB_RESTORE_ONLY`, `SEARCH_LIMIT`, `SEARCH_PERF` |
 
 `SWORDFISH_TEST_PREFERENCES_CANCEL_ONLY=1` checks Cancel, Escape and window
@@ -132,6 +132,9 @@ cannot be overwritten, while valid shared and theme palettes still save.
 `SWORDFISH_TEST_NUMERIC_LOCALE_ONLY=1` checks colour codes and gradient
 round-trips in a private decimal-comma locale; it requires `localedef` and
 the `de_DE` locale source and UTF-8 charmap.
+
+`SWORDFISH_TEST_GRAPHIC_REPLACE_ONLY=1` injects a file-size write failure
+while importing and replacing an image, texture and pattern.
 
 `SWORDFISH_TEST_THEME_TIMING_ONLY=1` prints unchanged OK and changed Apply
 durations for one and 108 synthetic custom themes; it is a diagnostic

@@ -35,6 +35,7 @@
 #include <csignal>
 #include <fcntl.h>
 #include <sys/wait.h>
+#include <sys/resource.h>
 #include <unistd.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -1050,6 +1051,63 @@ public:
 class ThemeWorkflowRegression
 {
 public:
+    static void graphicReplacementFailure(FXApp& app, const FXString& fixture)
+    {
+        const FXString source = fixture + "/replacement.png";
+        const FXString original = fixture + "/original.png";
+        const FXColor oldColor = FXRGB(30, 70, 110), newColor = FXRGB(180, 90, 40);
+        solidPng(app, original, oldColor);
+        solidPng(app, source, newColor);
+        const FXString imageReference = "Recovery/replace.png", tileReference = "Recovery/replace";
+        FXString error;
+        assert(BackgroundImage::importImage(&app, original, imageReference, error));
+        assert(BackgroundEffect::importTexture(&app, original, tileReference, false, error));
+        assert(BackgroundEffect::importPattern(&app, original, tileReference, false, error));
+        const FXString destinations[] = {
+            xf_userdatahome() + "/images/Recovery/replace.png",
+            xf_userdatahome() + "/textures/Recovery/replace.png",
+            xf_userdatahome() + "/patterns/Recovery/replace.png"
+        };
+        for (FXint kind = 0; kind < 3; ++kind)
+        {
+            for (FXint attempt = 0; attempt < 2; ++attempt)
+            {
+                FXString targetReference = kind == 0 ? imageReference : tileReference;
+                FXString target = destinations[kind];
+                if (attempt)
+                {
+                    targetReference = kind == 0 ? "Recovery/new.png" : "Recovery/new";
+                    target = FXPath::directory(target) + "/new.png";
+                }
+                struct rlimit originalLimit;
+                assert(getrlimit(RLIMIT_FSIZE, &originalLimit) == 0);
+                struct rlimit constrained = originalLimit;
+                constrained.rlim_cur = 32;
+                assert(constrained.rlim_cur <= originalLimit.rlim_max);
+                void (*previousSignal)(int) = signal(SIGXFSZ, SIG_IGN);
+                assert(previousSignal != SIG_ERR);
+                assert(setrlimit(RLIMIT_FSIZE, &constrained) == 0);
+                error.clear();
+                FXbool imported = kind == 0 ? BackgroundImage::importImage(&app, source, targetReference, error, !attempt) :
+                    kind == 1 ? BackgroundEffect::importTexture(&app, source, targetReference, false, error, !attempt) :
+                                BackgroundEffect::importPattern(&app, source, targetReference, false, error, !attempt);
+                assert(setrlimit(RLIMIT_FSIZE, &originalLimit) == 0);
+                assert(signal(SIGXFSZ, previousSignal) != SIG_ERR);
+                assert(!imported && !error.empty());
+                if (attempt) assert(!xf_existfile(target));
+                else assert(pngPixel(app, target) == oldColor);
+                FXDir directory;
+                assert(directory.open(FXPath::directory(destinations[kind])));
+                while (directory.next()) assert(directory.name().find(".swordfish-graphic-") != 0);
+                imported = kind == 0 ? BackgroundImage::importImage(&app, source, targetReference, error, !attempt) :
+                    kind == 1 ? BackgroundEffect::importTexture(&app, source, targetReference, false, error, !attempt) :
+                                BackgroundEffect::importPattern(&app, source, targetReference, false, error, !attempt);
+                assert(imported && pngPixel(app, target) == newColor);
+            }
+        }
+        puts("PASS: failed graphic replacements retain the old image, texture and pattern");
+    }
+
     static void numericLocale(FXApp& app, XFileExplorer& window)
     {
         assert(setlocale(LC_NUMERIC, "C"));
@@ -4903,6 +4961,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_GRAPHIC_REPLACE_ONLY"))
+    {
+        ThemeWorkflowRegression::graphicReplacementFailure(app, fixture);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_NUMERIC_LOCALE_ONLY"))
     {

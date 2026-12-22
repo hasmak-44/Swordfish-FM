@@ -7445,6 +7445,19 @@ window layouts. All passed.
   dismissal decision) remain. The reported theme-Apply delay is unresolved.
   WP-03 is still open.
 
+### 3.240. M-154 graphic replacement checkpoint (22 December 2026)
+
+- Graphic replacements now stage and close the copy before replacing the
+  original. Direct new imports also detect failed writes and remove partial
+  files; frozen FOX returned success on the injected write error.
+- Frozen RC1 lost the old image under a file-size write limit. Clean
+  debug/release checks covered failure and retry for new and replacement
+  images, textures and patterns; the full debug theme workflow passed,
+  including folder-import rollback.
+- Audit progress is 67/470 addressed, 403 remaining. M-141 and M-161 remain
+  in WP-03; the latter needs a dismissal decision. The reported theme-Apply
+  delay is unresolved. Full package and portable validation are outstanding.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

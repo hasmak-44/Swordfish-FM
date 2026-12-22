@@ -30,6 +30,7 @@ struct BackgroundEffect
     static FXbool prepareTextureDestination(const FXString&, const FXString&, FXString&, FXString&);
     static FXbool preparePatternDestination(const FXString&, const FXString&, FXString&, FXString&);
     static FXbool prepareImageDestination(const FXString&, const FXString&, FXString&, FXString&);
+    static FXbool copyGraphic(const FXString&, const FXString&, FXbool, FXString&);
     static FXString texturePath(const FXString&, const FXString& = FXString::null);
     static FXString patternPath(const FXString&, const FXString& = FXString::null);
     static FXbool validateTextureHeader(const FXString&, FXString&);

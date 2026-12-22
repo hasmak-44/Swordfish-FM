@@ -286,12 +286,7 @@ FXbool BackgroundImage::importImage(FXApp* app, const FXString& source, const FX
         error = _("Built-in or theme images cannot be replaced here. Please use another name.");
         return false;
     }
-    if (!FXFile::copyFiles(source, destination, replaceExisting))
-    {
-        error = (replaceExisting ? _("Cannot replace image in ") : _("Cannot copy image into ")) +
-                folder + ": " + strerror(errno);
-        return false;
-    }
+    if (!BackgroundEffect::copyGraphic(source, destination, replaceExisting, error)) return false;
     appLog(APP_LOG_SETTINGS, "theme-image-imported", reference + " from \"" + source + "\"");
     return true;
 }

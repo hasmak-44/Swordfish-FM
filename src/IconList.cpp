@@ -12,6 +12,7 @@
 #include <FXTIFIcon.h>
 #include <FXPNGImage.h>
 #include <math.h>
+#include <fcntl.h>
 #include <vector>
 #if defined(linux)
 #include <mntent.h>
@@ -1978,6 +1979,77 @@ FXbool BackgroundEffect::prepareImageDestination(const FXString& base, const FXS
     return prepareTileDestination(base, reference, destination, error, IMAGE_GRAPHIC);
 }
 
+FXbool BackgroundEffect::copyGraphic(const FXString& source, const FXString& destination,
+                                     FXbool replace, FXString& error)
+{
+    error.clear();
+    int input = open(source.text(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (input < 0)
+    {
+        error = source + ": " + strerror(errno);
+        return false;
+    }
+    struct stat status;
+    if (fstat(input, &status) != 0 || !S_ISREG(status.st_mode))
+    {
+        error = _("Cannot read graphic source: ") + source;
+        if (close(input) != 0) error += "\n" + FXString(strerror(errno));
+        return false;
+    }
+    FXString staged = destination;
+    std::vector<char> directory;
+    if (replace)
+    {
+        FXString pattern = FXPath::directory(destination) + "/.swordfish-graphic-XXXXXX";
+        directory.assign(pattern.text(), pattern.text() + pattern.length() + 1);
+        if (!mkdtemp(directory.data()))
+        {
+            error = _("Cannot create graphic staging folder: ") + FXString(strerror(errno));
+            if (close(input) != 0) error += "\n" + FXString(strerror(errno));
+            return false;
+        }
+        staged = FXString(directory.data()) + "/graphic";
+    }
+    int output = open(staged.text(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, status.st_mode & 0777);
+    FXbool created = output >= 0;
+    int failure = output < 0 ? errno : 0;
+    char buffer[65536];
+    while (!failure)
+    {
+        ssize_t count = read(input, buffer, sizeof(buffer));
+        if (count < 0)
+        {
+            if (errno == EINTR) continue;
+            failure = errno;
+            break;
+        }
+        if (!count) break;
+        ssize_t offset = 0;
+        while (offset < count)
+        {
+            ssize_t written = write(output, buffer + offset, count - offset);
+            if (written < 0 && errno == EINTR) continue;
+            if (written <= 0) { failure = written < 0 ? errno : EIO; break; }
+            offset += written;
+        }
+    }
+    if (close(input) != 0 && !failure) failure = errno;
+    if (output >= 0 && close(output) != 0 && !failure) failure = errno;
+    if (!failure && replace && rename(staged.text(), destination.text()) != 0) failure = errno;
+    if (failure) error = _("Cannot copy graphic: ") + destination + ": " + strerror(failure);
+    if (created && (failure || replace) && unlink(staged.text()) != 0 && errno != ENOENT)
+    {
+        if (!error.empty()) error += "\n";
+        error += _("Cannot remove temporary graphic: ") + staged + ": " + strerror(errno);
+    }
+    if (replace && rmdir(directory.data()) != 0)
+    {
+        if (!error.empty()) error += "\n";
+        error += _("Cannot remove graphic staging folder: ") + FXString(directory.data()) + ": " + strerror(errno);
+    }
+    return error.empty();
+}
+
 FXString BackgroundEffect::texturePath(const FXString& name, const FXString& assetRoot)
 {
     return validTextureName(name) ? findTile(name, assetRoot, false) : FXString::null;
@@ -2095,12 +2167,7 @@ static FXbool importTile(FXApp* app, const FXString& source, const FXString& nam
                                   _("Built-in or theme textures cannot be replaced here. Please use another name.");
                 return false;
             }
-            if (!FXFile::copyFiles(source, destination, true))
-            {
-                error = (pattern ? _("Cannot replace pattern: ") : _("Cannot replace texture: ")) +
-                        destination + ": " + strerror(errno);
-                return false;
-            }
+            if (!BackgroundEffect::copyGraphic(source, destination, true, error)) return false;
             appLog(APP_LOG_SETTINGS, pattern ? "theme-pattern-imported" : "theme-texture-imported",
                    name + " from \"" + source + "\"");
             return true;
@@ -2112,11 +2179,7 @@ static FXbool importTile(FXApp* app, const FXString& source, const FXString& nam
     FXString directory = xf_userdatahome() + PATHSEPSTRING + (pattern ? "patterns" : "textures");
     FXString destination;
     if (!prepareTileDestination(directory, name, destination, error, pattern ? PATTERN_GRAPHIC : TEXTURE_GRAPHIC)) return false;
-    if (!FXFile::copyFiles(source, destination, false))
-    {
-        error = (pattern ? _("Cannot copy pattern into ") : _("Cannot copy texture into ")) + directory + ": " + strerror(errno);
-        return false;
-    }
+    if (!BackgroundEffect::copyGraphic(source, destination, false, error)) return false;
     appLog(APP_LOG_SETTINGS, pattern ? "theme-pattern-imported" : "theme-texture-imported",
            name + " from \"" + source + "\"");
     return true;

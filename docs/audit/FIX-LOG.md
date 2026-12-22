@@ -883,6 +883,22 @@ input; the complete debug theme-workflow runner also passed. The runner
 generates its own locale and declares its locale-data prerequisite. WP-03
 remains open.
 
+### M-154 checkpoint: graphic copy failures (22 December 2026)
+
+Replacing an image, texture or pattern now copies to a private sibling
+staging folder, checks all reads, writes and closes, then renames it over the
+destination. Folder-import backups and cancellation rollback are unchanged.
+An injected file-size write failure on frozen RC1 destroyed the old image;
+FOX also reported success despite the failed copy. The same silent failure
+could affect a new graphic import, so the shared copy path now checks those
+writes and removes incomplete new files too.
+
+Clean debug and release focused checks injected failures for new and
+replacement images, textures and patterns, checked old pixels or absence of
+partial files and temporary folders, and then verified successful retry.
+The complete debug theme-workflow runner passed, including folder replacement
+and cancellation rollback. WP-03 remains open.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
