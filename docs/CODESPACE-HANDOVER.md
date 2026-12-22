@@ -133,7 +133,12 @@ both suites; write logs to persistent session storage in case of another
 restart. The user asked to stop at the next hard stop.
 Clean release validation on `36555b5d` subsequently passed 18/18 at scale 1,
 longest folder event 80 ms, without compiler warnings. Root-window and Debian
-install fixtures were unavailable. Clean debug validation is still required.
+install fixtures were unavailable. Clean debug validation on `d2ec7de5`
+also passed 18/18 at scale 1, longest folder event 84 ms, without compiler
+warnings. The two commits differ only in validation documentation.
+WP-03 closure still requires a decision on the unresolved real-profile delay
+and known missing portable libarchive notice; the portable smoke used
+`31b2c58b` before the private Theme Editor rename.
 On 22 December the user prioritized completing WP-03 first, then the High
 issues, starting with common-use WP-05 and WP-06 in that order. All Critical
 issues have checkpointed fixes. This changes priority, not the package

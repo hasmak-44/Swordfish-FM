@@ -999,6 +999,11 @@ scale 1; its longest measured folder UI event was 80 ms and no compiler
 warnings were reported. The attended root-window and Debian installation
 fixtures remained unavailable. Clean debug validation is still outstanding.
 
+The clean debug export of `d2ec7de5` subsequently passed all 18 suites at
+scale 1; its longest folder UI event was 84 ms, with no compiler warnings.
+The same optional fixtures were unavailable. `d2ec7de5` differs from the
+release-tested `36555b5d` only in validation documentation.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

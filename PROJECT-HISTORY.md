@@ -7553,6 +7553,16 @@ window layouts. All passed.
   Repeat clean debug validation, then assess the remaining real-profile
   performance and portable-notice limitations before closing WP-03.
 
+### 3.248. WP-03 debug validation checkpoint (22 December 2026)
+
+- Clean debug `d2ec7de5` passed 18/18 suites at timeout scale 1; longest
+  folder event was 84 ms and no compiler warnings were found. The attended
+  root-window and Debian installation fixtures were unavailable.
+- Release `36555b5d` passed 18/18; the commits differ only in documentation.
+  The portable smoke was on `31b2c58b`, before the private Theme Editor rename.
+  The actual-profile delay and known missing libarchive notice remain open.
+  Ask whether to close WP-03 with those limitations tracked separately.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
