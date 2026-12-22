@@ -83,6 +83,7 @@ private:
     std::map<FXString, FXString> storedPalettes;
     std::vector<Entry> entries;
     FXbool codeError = false;
+    FXbool sharedPalettesLoaded = false;
     void refreshPalettes();
     void showEntries();
     FXString encodeEntries() const;

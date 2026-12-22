@@ -597,12 +597,18 @@ void ColorTools::refreshPalettes()
     }
     else
     {
-        FXint count = getApp()->reg().readIntEntry("COLOR_PALETTES", "count", 0);
-        if (count < 0 || count > 128)
+        FXString countText = getApp()->reg().readStringEntry("COLOR_PALETTES", "count", "0");
+        char* end = NULL;
+        long count = strtol(countText.text(), &end, 10);
+        sharedPalettesLoaded = end != countText.text() && !*end && count >= 0 && count <= 128;
+        if (!sharedPalettesLoaded)
         {
             appLog(APP_LOG_ERRORS, "colour-palettes-invalid", "Invalid shared palette count");
             error->setText(_("The stored palette count is invalid; shared palettes could not be loaded."));
             palettes->clearItems();
+            paletteName->setText("");
+            entries.clear();
+            showEntries();
             return;
         }
         for (FXint i = 0; i < count; ++i)
@@ -656,6 +662,12 @@ long ColorTools::onPaletteEdit(FXObject*, FXSelector selectorId, void* pointer)
     }
     else
     {
+        if ((scope->getCurrentItem() != 1 || !theme) && !sharedPalettesLoaded)
+        {
+            MessageBox::error(getShell(), BOX_OK, _("Palette"),
+                              _("The stored palette count is invalid; shared palettes cannot be saved."));
+            return 1;
+        }
         FXString name = paletteName->getText().trim();
         if (name.empty() || name.find_first_of("|;=\r\n") >= 0)
         {

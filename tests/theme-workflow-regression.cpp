@@ -1049,6 +1049,63 @@ public:
 class ThemeWorkflowRegression
 {
 public:
+    static void paletteInvalidIndex(FXApp& app, XFileExplorer& window)
+    {
+        app.reg().writeIntEntry("COLOR_PALETTES", "count", 2);
+        app.reg().writeStringEntry("COLOR_PALETTES", "0.name", "First");
+        app.reg().writeStringEntry("COLOR_PALETTES", "0.colors", "#112233FF first");
+        app.reg().writeStringEntry("COLOR_PALETTES", "1.name", "Second");
+        app.reg().writeStringEntry("COLOR_PALETTES", "1.colors", "#445566FF second");
+        ColorDialog picker(&window, "Palette index regression");
+        picker.create();
+        ColorTools* tools = static_cast<ColorTools*>(findClass(&picker, "ColorTools"));
+        assert(tools);
+        Theme theme = Theme::current(&app);
+        theme.properties["palette.Theme palette"] = "#AABBCCFF theme";
+        tools->setTheme(&theme);
+        for (const char* invalid : {"-1", "129", "not-a-number"})
+        {
+            tools->scope->setCurrentItem(1);
+            tools->onPalette(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_SCOPE), NULL);
+            assert(tools->paletteName->getText() == "Theme palette" && !tools->entries.empty());
+            app.reg().writeStringEntry("COLOR_PALETTES", "count", invalid);
+            tools->scope->setCurrentItem(0);
+            tools->onPalette(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_SCOPE), NULL);
+            assert(tools->paletteName->getText().empty() && tools->entries.empty() &&
+                   tools->paletteColors->getNumItems() == 0);
+            tools->paletteName->setText("New palette");
+            tools->colorName->setText("New colour");
+            tools->onPaletteEdit(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_PALETTE_ADD), NULL);
+            FXbool sawError = false;
+            ActionTimer dismissError([&] {
+                MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
+                assert(dialog);
+                sawError = true;
+                dialog->handle(dialog, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+            });
+            app.addTimeout(&dismissError, 1, 50);
+            tools->onPaletteEdit(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_PALETTE_SAVE), NULL);
+            app.removeTimeout(&dismissError, 1);
+            assert(sawError);
+            assert(FXString(app.reg().readStringEntry("COLOR_PALETTES", "count", "")) == invalid);
+            assert(FXString(app.reg().readStringEntry("COLOR_PALETTES", "0.name", "")) == "First");
+            assert(FXString(app.reg().readStringEntry("COLOR_PALETTES", "1.colors", "")) == "#445566FF second");
+        }
+        tools->scope->setCurrentItem(1);
+        tools->onPalette(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_SCOPE), NULL);
+        tools->paletteName->setText("New theme palette");
+        tools->onPaletteEdit(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_PALETTE_SAVE), NULL);
+        assert(theme.properties.count("palette.New theme palette"));
+        app.reg().writeIntEntry("COLOR_PALETTES", "count", 2);
+        tools->scope->setCurrentItem(0);
+        tools->onPalette(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_SCOPE), NULL);
+        assert(tools->palettes->getNumItems() == 2 && tools->paletteName->getText() == "First");
+        tools->paletteName->setText("Third");
+        tools->onPaletteEdit(NULL, FXSEL(SEL_COMMAND, ColorTools::ID_PALETTE_SAVE), NULL);
+        assert(app.reg().readIntEntry("COLOR_PALETTES", "count", 0) == 3);
+        puts("PASS: unreadable shared palette indexes cannot overwrite existing entries");
+    }
+
     static void editorCancelledSave(FXApp& app, XFileExplorer& window)
     {
         app.reg().writeStringEntry("SETTINGS", "theme_name", "");
@@ -4792,6 +4849,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_PALETTE_INDEX_ONLY"))
+    {
+        ThemeWorkflowRegression::paletteInvalidIndex(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_THEME_SAVE_CANCEL_ONLY"))
     {

@@ -861,6 +861,16 @@ invalid-name and failed-library-save paths, discard, and successful save/undo.
 The complete debug theme-workflow runner also passed, including undo of a
 graphic removed directly from the pending draft. WP-03 remains open.
 
+### M-143 checkpoint: unreadable shared palette index (22 December 2026)
+
+The colour picker validates the shared palette count, clears the previous
+scope's editable fields when the index cannot load, and refuses shared saves
+with an explicit error until the index loads successfully. Theme-scoped
+palettes remain writable. Frozen RC1 replaced the invalid count and first
+palette on Save. Clean debug and release checks passed negative, oversized
+and nonnumeric counts, preservation of existing slots, theme-scope saving,
+and shared saving after a valid index is restored. WP-03 remains open.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

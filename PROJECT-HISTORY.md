@@ -7420,6 +7420,18 @@ window layouts. All passed.
   remaining Theme Editor findings; M-161 still needs a decision, and the
   reported theme-Apply delay remains unresolved. WP-03 remains open.
 
+### 3.238. M-143 shared palette index checkpoint (22 December 2026)
+
+- Invalid shared palette counts now block shared saves with an explicit error,
+  rather than replacing recoverable entries. Switching scopes clears stale
+  palette fields; valid theme palettes and restored shared indexes still work.
+- Frozen RC1 overwrote the first slot and count. Clean debug and release
+  focused checks passed negative, oversized and nonnumeric indexes and verified
+  preserved entries and recovery.
+- Audit progress is 64/470 addressed, 406 remaining. Continue the four
+  remaining Theme Editor findings; M-161 still needs a decision, and the
+  reported theme-Apply delay remains unresolved. WP-03 remains open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -11,13 +11,13 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Priority revised on 22 December 2026:** finish WP-03, including the seven
   previously deferred Theme Editor findings, then address High items starting
   with common-use WP-05 and WP-06. All 11 Critical fixes are checkpointed.
-  Of the remaining 407 baseline issues, 35 are High, 186
+  Of the remaining 406 baseline issues, 35 are High, 185
   Medium, 181 Low and 5 Info.
-- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43, M-089, M-095, M-096, M-105, M-175, H-24 and M-131
-  have tested fixes; **63 of 470 addressed, 407 remain**, including incremental M-205.
-  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 16 WP-03
-  checkpoints. The 407 remaining are 400 issues in WP-05–WP-23, 6 WP-03
-  issues (including five previously deferred), and incremental
+- **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43, M-089, M-095, M-096, M-105, M-175, H-24, M-131 and M-143
+  have tested fixes; **64 of 470 addressed, 406 remain**, including incremental M-205.
+  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 17 WP-03
+  checkpoints. The 406 remaining are 400 issues in WP-05–WP-23, 5 WP-03
+  issues (including four previously deferred), and incremental
   M-205. Earlier project-history fixes are not subtracted again: the report
   describes defects present at frozen baseline `69b03c20`.
   M-089 was moved from WP-16 to WP-03 because its fix is the user-reported
@@ -25,7 +25,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.
-  WP-03 has 6 issues not yet fixed: M-141, M-143, M-144, M-154
+  WP-03 has 5 issues not yet fixed: M-141, M-144, M-154
   and M-157 were previously deferred; M-161 was already active.
   The user requested all before closure.
   M-205 remains incremental in WP-02. Full WP-03 debug/release application
