@@ -8,25 +8,24 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
-- **Execution priority was revised on 20 December 2026:** Critical, High,
-  Medium, then Low/Info. All 11 Critical fixes are checkpointed. Of the
-  remaining 414, 36 are High (including deferred H-24), 192 Medium, 181 Low
-  and 5 Info. The next High-priority package group is WP-05 through WP-11;
-  WP-03's five active Medium issues follow it. H-24 and six WP-03 Medium
-  findings remain deferred to the Theme Editor redesign re-audit.
+- **Priority revised on 22 December 2026:** finish WP-03, including the seven
+  previously deferred Theme Editor findings, then address High items starting
+  with common-use WP-05 and WP-06. All 11 Critical fixes are checkpointed.
+  Of the remaining 414 baseline issues, 36 are High (including H-24), 192
+  Medium, 181 Low and 5 Info.
 - **WP-03 in progress**: C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096 and H-43
   have tested fixes; **56 of 470 addressed, 414 remain**, including incremental M-205.
   The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 9 WP-03
   checkpoints. The 414 remaining are 401 issues in WP-05–WP-23, 12 WP-03
-  issues (five active, seven deferred to redesign re-audit), and incremental
+  issues (including seven previously deferred), and incremental
   M-205. Earlier project-history fixes are not subtracted again: the report
   describes defects present at frozen baseline `69b03c20`.
   C-09's three frozen-baseline bundle-failure cases lose a user theme on
   Apply; the clean debug/release theme-workflow runners pass with the fix,
   including H-23/C-10. Independent review found no significant issue.
-  WP-03 has 12 issues not yet fixed: seven are deferred to re-audit of the
-  planned Theme Editor redesign (H-24, M-131, M-141, M-143, M-144, M-154,
-  M-157), and five remain active (M-095, M-096, M-105, M-161, M-175).
+  WP-03 has 12 issues not yet fixed: H-24, M-131, M-141, M-143, M-144, M-154
+  and M-157 were previously deferred; M-095, M-096, M-105, M-161 and M-175
+  were already active. The user requested all twelve before closure.
   M-205 remains incremental in WP-02. Full WP-03 debug/release application
   suites and portable closure are still outstanding. See the
   [fix log](FIX-LOG.md#h-43-checkpoint-non-file-theme-entries-do-not-block-preferences-20-december-2026).
@@ -44,10 +43,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   failures and lists the two optional unavailable fixtures. **34 addressed
   in Phase 0; M-205 remains incremental.** No release or tag.
 - **Fix plan (originally agreed 15 December 2026): [FIX-PLAN.md](FIX-PLAN.md).**
-  It assigns all 470 issues to 23 work packages in a severity-first queue and
+  It assigns all 470 issues to 23 work packages and
   sets the rules every fix follows (baseline-failing tests, failure injection,
   debug and release builds, independent review, and a check-in per package).
-  Decisions: severity-first priority as of 20 December; keep the tracked
+  Decisions: complete WP-03 first as of 22 December; keep the tracked
   `configure` and make it work (M-211); add a CI job running the suite on
   debug and release builds. Keep `portable-layout` for audit fixes and push
   ready checkpoints to `origin/portable-layout` without separate approval.

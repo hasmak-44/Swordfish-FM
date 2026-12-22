@@ -7323,6 +7323,26 @@ window layouts. All passed.
   were aligned with the revised priority. Documentation only; no package
   started. Generated catalogs and policy artifacts remain unstaged.
 
+### 3.231. WP-03 continuation and theme-removal checkpoint (22 December 2026)
+
+- The user chose to finish WP-03, including the seven previously deferred
+  Theme Editor findings, before the remaining High issues. WP-05 then WP-06
+  are next for common-use file operations. Design decisions for the separate
+  Theme Editor redesign still require discussion.
+- User reports: removing a selected inactive theme then clicking OK applies
+  the deleted theme; unchanged OK and theme Apply take about ten seconds on
+  0.0.5 RC1. The affected portable profile has 108 custom themes occupying
+  172.1 MB. See the [fix log](docs/audit/FIX-LOG.md#user-reports-under-investigation-22-december-2026).
+- The removal fix restores the previous current-theme selection rather than
+  applying the deleted theme. The actual-appearance test fails on regenerated
+  frozen RC1 (exit 134) and passes on clean fixed debug and release builds.
+  Existing debug Cancel/Escape/close checks pass; independent review found no
+  significant issue. This supplemental fix does not change the 470 count.
+- A synthetic 108-theme benchmark did not reproduce the delay; its small
+  definitions do not represent the user's 172.1 MB profile. Performance is
+  still under investigation. WP-03 remains open; package suites and portable
+  closure are outstanding. No release or tag.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

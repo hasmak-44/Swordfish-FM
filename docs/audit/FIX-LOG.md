@@ -743,6 +743,49 @@ legacy mount polling have been corrected and independently reviewed.
 
 ## WP-03 - Theme and settings registry
 
+### User reports under investigation (22 December 2026)
+
+- On the 0.0.5 RC1 build, in Preferences > Appearance > Theme, select a
+  non-active theme, remove it and click OK: the removed theme's appearance is
+  applied. Reopening Preferences and selecting the original theme restores it.
+- Opening Preferences > Theme and clicking OK without changing anything takes
+  approximately ten seconds to close. The user is unsure whether the theme is
+  re-saved or the delay has another cause.
+- Changing any theme and clicking Apply also takes about ten seconds on 0.0.5
+  RC1. The user reports the older 0.0.4 beta 2 test and 9 December 0.0.4
+  portable test were faster.
+- The affected current profile has 108 custom testing themes. Measure with
+  that library size as well as a small library; do not assume the previous
+  builds were tested with identical profiles.
+- The user reports that the portable profile's `portable-data/themes/colors`
+  folder occupies 172.1 MB. This includes the library directory, not
+  necessarily just theme definition files; inspect the actual composition
+  before attributing the delay to its size.
+
+The performance observations remain unconfirmed; they do not change the
+frozen report's 470-issue inventory. On a clean debug export under Xvfb, a
+synthetic library of small theme definitions measured 84 ms unchanged OK and
+131 ms changed Apply for one theme, and 102 ms unchanged OK and 171 ms changed
+Apply for 108 themes. This is not a reproduction of the user's profile, media
+files, hardware or ten-second delay; library count alone did not reproduce it.
+
+### Selected inactive theme removal checkpoint (22 December 2026)
+
+Selecting a custom theme to remove left it as the pending theme even after
+the list moved to another row; OK then applied the removed theme. Removing
+the selected pending theme now restores the current-theme selection and its
+previous appearance. Removing another item preserves the pending selection.
+
+The regression selects a distinct custom theme, removes it, presses OK and
+checks the actual settings and application colour. On frozen RC1 `69b03c20`
+it failed at the original-theme assertion (exit 134); its tracked `configure`
+required regeneration first, consistent with the previously fixed M-211.
+The identical test passed on clean fixed debug and release builds; the
+existing debug Cancel/Escape/close and Apply removal controls also passed.
+Independent review found no significant issue. The focused case is included
+in the normal theme-workflow runner. This is a supplemental user-reported
+fix, not one of the 470 baseline issue IDs and not WP-03 closure.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
@@ -907,6 +950,10 @@ a complete function, workflow and appearance redesign is prepared for the next
 release. Deferred from current implementation scope: H-24, M-131, M-141,
 M-143, M-144, M-154 and M-157. They must be re-audited against the finished
 module; they are not counted as fixed and have no current implementation claim.
+**Update, 22 December:** the user requested all seven be included before WP-03
+closure. The earlier deferral is superseded; the appropriate fix or re-audit
+for each remains to be determined. A complete redesign has not been authorized
+by that closure decision.
 
 The following shared persistence/library findings remain required now:
 H-22, M-087, M-088, H-43 and L-096. Active WP-03 settings and lifecycle items

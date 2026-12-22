@@ -3112,14 +3112,18 @@ long PreferencesBox::onCmdThemeRemove(FXObject* sender, FXSelector sel, void* pt
     
     if (index >= numDefaultThemes && index < (int)Themes.size())
     {
-        // Remove theme
+        if (currTheme.name == Themes[index].name)
+            currTheme = Themes[0];
         Themes.erase(Themes.begin() + index);
         themesList->clearItems();
+        FXint selected = 0;
         for (FXuint i = 0; i < Themes.size(); i++)
         {
             themesList->appendItem(Themes[i].name);
+            if (Themes[i].name == currTheme.name) selected = i;
         }
-        themesList->setCurrentItem(FXMAX(index - 1, 0));
+        themesList->setCurrentItem(selected);
+        themesList->selectItem(selected);
     }
     else
     {

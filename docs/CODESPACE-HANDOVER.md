@@ -108,19 +108,24 @@ an untracked build artifact unless the user asks to store it elsewhere.
 **WP-03 current position (20 December 2026).** Nine issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-43, M-087, M-088 and L-096.
 Five active WP-03 issues remain: M-095, M-096, M-105, M-161 and M-175.
-Seven Theme Editor findings are deferred to redesign re-audit, not counted as
-fixed. Overall, 56/470 issues are addressed and 414 remain; M-205 is incremental.
+Seven Theme Editor findings were previously deferred and are not counted as
+fixed; on 22 December the user requested all seven before WP-03 closure.
+Overall, 56/470 issues are addressed and 414 remain; M-205 is incremental.
 The 414 comprise 401 issues in WP-05–WP-23, 12 unclosed WP-03 issues, and M-205.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
 Full WP-03 debug/release suites and portable closure are outstanding.
-The user revised the fix-plan execution priority on 20 December: Critical,
-then High, Medium, and Low/Info. All Critical issues have checkpointed fixes.
-The next High-priority package group is WP-05 through WP-11; WP-03's five
-active Medium issues are sequenced after that group. H-24 and six WP-03 Medium
-findings remain deferred to the Theme Editor redesign re-audit. This changes
-priority, not the package check-in rule; do not start a package without the
-user's check-in.
+On 22 December the user prioritized completing WP-03 first, then the High
+issues, starting with common-use WP-05 and WP-06 in that order. All Critical
+issues have checkpointed fixes. This changes priority, not the package
+check-in rule; do not start the next package without the user's check-in.
+The user also reported incorrect theme removal and slow Apply/OK with 108
+custom themes; see the [investigation](audit/FIX-LOG.md#user-reports-under-investigation-22-december-2026).
+The removal behavior has a focused frozen-baseline-failing, debug/release-
+passing fix; its [evidence](audit/FIX-LOG.md#selected-inactive-theme-removal-checkpoint-22-december-2026)
+does not close WP-03. A small synthetic 108-theme library did not reproduce
+the user's delay. Their portable colors directory is 172.1 MB; investigate
+actual media, storage and profile characteristics before attributing the cause.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
 and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus

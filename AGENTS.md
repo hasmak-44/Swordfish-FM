@@ -19,7 +19,7 @@ unstaged, and leave a concise next-session target.
 **The code audit is complete and its fix plan is agreed** (see
 [docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md), [docs/audit/REPORT.md](docs/audit/REPORT.md)
 and [docs/audit/STATUS.md](docs/audit/STATUS.md)). Follow the plan's
-severity-first priority: Critical, High, Medium, then Low/Info. Preserve
+severity-first priority, subject to the user's explicit WP-03-first exception. Preserve
 package boundaries and dependencies, work one package at a time, and check in
 with the user before starting each package. Tightly coupled lower-rated issues
 may be fixed with a higher-priority package; do not start lower-priority-only

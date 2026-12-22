@@ -22,6 +22,7 @@
 #include "lib/TestDeadline.h"
 #include <cassert>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -893,6 +894,72 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
 class ThemeWorkflowRegression
 {
 public:
+    static void themeLibraryTiming(FXApp& app, XFileExplorer& window)
+    {
+        const FXString bundled = FXPath::directory(execpath) +
+            "/../share/swordfish/themes/porcelain-blue.swordfish-theme";
+        const FXString root = xf_userdatahome() + "/themes/colors/";
+        for (FXint count : {1, 108})
+        {
+            const FXint start = count == 1 ? 0 : 1;
+            for (FXint i = start; i < count; ++i)
+            {
+                const FXString name = "Timing fixture " + FXStringVal(i);
+                const FXString folder = root + name;
+                assert(xf_mkpath(folder.text(), 0755) == 0);
+                copyThemeWithName(bundled, folder + "/theme.swordfish-theme", name);
+            }
+            PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                       app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+            preferences.create();
+            preferences.rememberPreferences();
+            assert(preferences.themeLibraryFiles.size() == static_cast<size_t>(count));
+
+            auto started = std::chrono::steady_clock::now();
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_ACCEPT), NULL));
+            auto unchanged = std::chrono::steady_clock::now();
+            const auto unchangedMs = std::chrono::duration_cast<std::chrono::milliseconds>(unchanged - started).count();
+            preferences.themesList->setCurrentItem(count == 1 ? 1 : 2);
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_THEME), NULL));
+            started = std::chrono::steady_clock::now();
+            assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_APPLY), NULL));
+            auto changed = std::chrono::steady_clock::now();
+            printf("TIMING: themes=%d unchanged-ok-ms=%lld changed-apply-ms=%lld\n", count,
+                   static_cast<long long>(unchangedMs),
+                   static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(changed - started).count()));
+        }
+    }
+
+    static void removeSelectedTheme(FXApp& app, XFileExplorer& window)
+    {
+        const Theme original = Theme::current(&app);
+        PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                   app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+        preferences.create();
+        preferences.rememberPreferences();
+        const Theme displayed = preferences.currTheme;
+
+        Theme removed = original;
+        removed.name = "Removal selection fixture";
+        removed.color[0] = original.color[0] == FXRGB(12, 34, 56) ? FXRGB(78, 90, 12) : FXRGB(12, 34, 56);
+        preferences.Themes.push_back(removed);
+        assert(preferences.saveCustomThemes(preferences.Themes));
+        const FXString file = preferences.themeLibraryFiles.at(removed.name);
+        const FXint index = static_cast<FXint>(preferences.Themes.size()) - 1;
+        preferences.themesList->appendItem(removed.name);
+        preferences.themesList->setCurrentItem(index);
+        assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_THEME), NULL));
+        assert(preferences.currTheme == removed);
+        assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_THEME_REMOVE), NULL));
+        assert(preferences.handle(&preferences, FXSEL(SEL_COMMAND, PreferencesBox::ID_ACCEPT), NULL));
+        assert(!xf_existfile(file));
+        assert(Theme::current(&app) == original);
+        assert(app.getBaseColor() == original.color[0]);
+        assert(preferences.themesList->getCurrentItem() == 0);
+        assert(preferences.currTheme == displayed);
+        puts("PASS: removing a selected inactive theme leaves the current appearance unchanged");
+    }
+
     static void themePersistence(FXApp& app, XFileExplorer& window)
     {
         FXString fifoFolder = xf_userdatahome() + "/themes/colors/FIFO theme";
@@ -4193,6 +4260,18 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_THEME_TIMING_ONLY"))
+    {
+        ThemeWorkflowRegression::themeLibraryTiming(app, *window);
+        std::_Exit(0);
+    }
+
+    if (getenv("SWORDFISH_TEST_THEME_REMOVE_ONLY"))
+    {
+        ThemeWorkflowRegression::removeSelectedTheme(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_H43_FIFO_ONLY"))
     {
