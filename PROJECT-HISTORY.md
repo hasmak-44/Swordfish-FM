@@ -7576,6 +7576,17 @@ window layouts. All passed.
 - Audit progress remains 71/470 addressed, 399 remaining. Stop here and
   check in with the user before starting WP-05.
 
+### 3.250. Codespace stop handoff (22 December 2026)
+
+- The user is stopping after WP-03 closure. On resume, restore context and
+  wait for instructions before starting WP-05; WP-06 follows it.
+- All 11 Critical audit issues have tested, pushed fixes. Audit progress is
+  71/470 addressed, 399 remaining. The real-profile delay and missing
+  portable libarchive licence notice remain separately tracked; do not
+  distribute the smoke-test bundle.
+- Preserve the 25 modified `.gmo` files and two untracked policy artifacts.
+  No tag or release was created.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

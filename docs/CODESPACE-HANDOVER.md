@@ -105,6 +105,12 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**Stop point:** the user is stopping the Codespace after WP-03 closure.
+On a new session, read this handover and the latest project-history entry;
+if asked to resume, restore context and wait for instructions before starting
+WP-05. Preserve the existing modified `.gmo` files and untracked policy
+artifacts; they are not part of the pushed checkpoints.
+
 **WP-03 closed (22 December 2026), with user-accepted limitations.** Twenty-four issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-24, H-43, M-087, M-088, M-089,
 M-095, M-096, M-105, M-131, M-141, M-143, M-144, M-154, M-157, M-161,
