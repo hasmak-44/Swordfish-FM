@@ -1071,8 +1071,9 @@ class CommandWindowRegression
             window->handle(window, FXSEL(SEL_KEYPRESS, 0), &event);
         }
         else if (route == 3) window->handle(window, FXSEL(SEL_CLOSE, 0), NULL);
-        else window->handle(window, FXSEL(SEL_COMMAND, route == 4 ? DialogBox::ID_CANCEL :
-                                          route == 5 ? DialogBox::ID_ACCEPT : CommandWindow::ID_CLOSE), NULL);
+        else if (route == 4) window->handle(window, FXSEL(SEL_COMMAND, DialogBox::ID_CANCEL), NULL);
+        else if (route == 5) window->handle(window, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        else window->handle(window, FXSEL(SEL_COMMAND, CommandWindow::ID_CLOSE), NULL);
     }
 
     static void finish(FXApp& app, ObservedCommand* window)

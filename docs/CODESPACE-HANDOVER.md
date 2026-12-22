@@ -118,6 +118,11 @@ L-095 moved from WP-16 after investigating property-heavy theme performance.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
 Full WP-03 debug/release suites and portable closure are outstanding.
+Independent package review found no significant issues but did not complete
+portable or full lifecycle validation. Clean debug passed 18/18; clean release
+failed folder responsiveness (157 ms versus 150 ms; standalone retry 75 ms).
+A test compiler warning was corrected afterward. Rerun both full suites on the
+corrected commit, and retain the failure history in the fix log.
 On 22 December the user prioritized completing WP-03 first, then the High
 issues, starting with common-use WP-05 and WP-06 in that order. All Critical
 issues have checkpointed fixes. This changes priority, not the package

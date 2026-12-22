@@ -7499,6 +7499,22 @@ window layouts. All passed.
   Audit progress is 71/470; 399 remain. WP-03 review, complete debug/release
   suites and portable checks remain outstanding.
 
+### 3.244. WP-03 review and validation in progress (22 December 2026)
+
+- Independent package review reported no significant findings, with portable,
+  real-profile performance and full cross-package lifecycle validation outside
+  its completed review. Its accidental main-worktree parallel test builds
+  collided on dependency files; tracked status was unchanged.
+- An environment restart erased temporary builds and incomplete logs. Fresh
+  `2160d05d` debug suite passed 18/18; release passed 17/18 after a 157 ms
+  folder UI event exceeded the 150 ms limit. The isolated retry passed at
+  75 ms, but the original failure remains recorded.
+- Both suites revealed an enum-mismatch warning in the new command-window
+  regression. It is corrected; focused debug/release runs pass without the
+  warning. Full suites must be repeated on the corrected checkpoint. Root
+  window and Debian package fixtures were unavailable. Portable validation,
+  same-profile performance comparison and WP-03 closure remain outstanding.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

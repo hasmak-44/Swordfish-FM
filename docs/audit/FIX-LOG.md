@@ -950,6 +950,26 @@ control overlapped the release run, so package validation must repeat it
 without competing GUI checks.
 The real-profile delay and older-build comparison remain unresolved.
 
+### WP-03 package review and validation in progress (22 December 2026)
+
+An independent package review found no significant issues in the reviewed
+WP-03 checkpoints; real-profile performance, full lifecycle integration and
+portable validation remain outside its completed review. The reviewer
+inadvertently ran competing tests against the main worktree; they collided
+on generated dependency files and were stopped. Tracked worktree status was
+unchanged. A temporary environment restart removed the initial closure builds
+and their incomplete logs, so closure validation was restarted from clean
+exports of `2160d05d`.
+
+The clean debug suite passed 18/18 at timeout scale 1. The clean release suite
+passed 17/18: folder expansion observed a 157 ms GUI event against its 150 ms
+limit and failed. A standalone release rerun passed at 75 ms; this does not
+erase the full-suite failure. Both suites compiled a new command-dismissal
+test with an enum-mismatch warning; the test was corrected and its focused
+debug/release runs passed without that warning. Rerun complete release and
+debug suites against the corrected checkpoint. The attended root-window and
+Debian package fixtures were unavailable; no `.deb` was supplied.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
