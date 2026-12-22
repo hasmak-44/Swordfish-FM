@@ -3704,7 +3704,7 @@ long ThemeEditor::onStart(FXObject*, FXSelector selector, void*)
         ThemeDecision decision(this, _("Unsaved theme"), _("Save this theme before starting another one?"),
                                  _("Save"), _("Discard"));
         FXint result = decision.execute(PLACEMENT_OWNER);
-        if (!result || (result == 1 && !save(false))) return 1;
+        if (!result || (result == 1 && !saveTheme(false))) return 1;
     }
     start(baseTheme->getCurrentItem(), FXSELID(selector) == ID_START_NEW ? NEW_THEME :
            FXSELID(selector) == ID_START_DUPLICATE ? DUPLICATE : EDIT_CURRENT);
@@ -3955,7 +3955,7 @@ long ThemeEditor::onFixContrast(FXObject*, FXSelector, void*)
     return 1;
 }
 
-FXbool ThemeEditor::save(FXbool copy)
+FXbool ThemeEditor::saveTheme(FXbool copy)
 {
     if (!copy && !newTheme && replaceIndex >= preferences->getNumDefaultThemes())
     {
@@ -4014,7 +4014,7 @@ FXbool ThemeEditor::save(FXbool copy)
 
 long ThemeEditor::onSave(FXObject*, FXSelector selector, void*)
 {
-    save(FXSELID(selector) == ID_SAVE_AS);
+    saveTheme(FXSELID(selector) == ID_SAVE_AS);
     return 1;
 }
 
@@ -4025,7 +4025,7 @@ long ThemeEditor::onCloseEditor(FXObject*, FXSelector, void*)
         ThemeDecision decision(this, _("Unsaved theme"), _("Save all cumulative and pending changes before closing?"),
                                  _("Save"), _("Discard"));
         FXint result = decision.execute(PLACEMENT_OWNER);
-        if (!result || (result == 1 && !save(false))) return 1;
+        if (!result || (result == 1 && !saveTheme(false))) return 1;
     }
     getApp()->stopModal(this, 1);
     hide();

@@ -726,11 +726,14 @@ legacy mount polling have been corrected and independently reviewed.
   remove them from `make distdir`. The root manifest copied `config.h` and
   the entire icon tree, including five configured Makefiles with absolute
   build paths. The distribution comparison above verifies their removal.
-- **S19-FU-004, WP-03**: including `<chrono>` before FOX in a GCC 13
-  `-Wall` syntax check of `ThemeEditor.cpp` exposed `ThemeEditor::save(FXbool)`
-  hiding `FXTopWindow::save(FXStream&) const`. The application does not
-  normally include the headers in this order. Review the private method
-  name with the theme writer, not by disabling compiler diagnostics.
+- **S19-FU-004, WP-03, resolved**: renamed the private Theme Editor save
+  method to `saveTheme`, so it no longer hides FOX's stream serializer.
+  The include-order syntax check confirms that warning is gone; focused
+  debug/release save and cancelled-save checks passed after clean rebuilds.
+  With the additional `-Woverloaded-virtual` flag, the check separately
+  reports `DialogBox::show(FXuint)` hiding `FXTopWindow::show()`. That older,
+  shared dialog API needs its own behavior-preserving review; no change to
+  its overloads is made here.
 - **S19-FU-005, WP-04, resolved in `0f469de8`**: selecting an archive
   format copied the host-coloured option text into a dark dialog.
   `xf_dialogcolors` now includes the option popup and applies the
@@ -764,6 +767,9 @@ legacy mount polling have been corrected and independently reviewed.
 - The user reports no backups in that folder, local-disk storage, and a delay
   on both Apply and OK. An older-build comparison with the same profile is
   in progress; other Preferences pages and an empty profile are not tested.
+- The same profile also delays the formerly fast older build. The user reports
+  the entire profile is 1.3 GB with many images, themes and icon sets. This
+  establishes that the delay follows the profile, not which contents cause it.
 
 The performance observations remain unconfirmed; they do not change the
 frozen report's 470-issue inventory. On a clean debug export under Xvfb, a
@@ -969,6 +975,18 @@ test with an enum-mismatch warning; the test was corrected and its focused
 debug/release runs passed without that warning. Rerun complete release and
 debug suites against the corrected checkpoint. The attended root-window and
 Debian package fixtures were unavailable; no `.deb` was supplied.
+
+On `31b2c58b`, clean serial debug/release suites both passed 18/18 at scale 1,
+with longest measured folder UI events of 81/73 ms and no compiler warnings.
+The same optional fixtures were unavailable. A clean amd64 Debian 10 portable
+folder built from that commit and its AppRun showed a window and exited
+normally under Xvfb/Openbox. This was an isolated smoke test, not a release or
+user-profile validation. The known S19-FU-002 missing libarchive notice is
+still present; do not distribute this bundle.
+
+Afterward S19-FU-004 was resolved by a private method rename. Both focused
+theme save regressions passed in cleanly rebuilt debug and release exports;
+repeat package validation for the new source checkpoint before closure.
 
 ### H-23 checkpoint: equals signs in named property keys
 

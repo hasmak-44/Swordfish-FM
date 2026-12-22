@@ -1417,7 +1417,7 @@ public:
             dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
         });
         app.addTimeout(&naming, 1, 50);
-        assert(editor.save(false));
+        assert(editor.saveTheme(false));
         editor.previewEffect("fill=solid colors=#111111", true);
         editor.onApply(NULL, 0, NULL);
         editor.previewEffect("fill=solid colors=#222222", true);
@@ -1438,10 +1438,10 @@ public:
             dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_CANCEL), NULL);
         });
         app.addTimeout(&cancel, 1, 50);
-        assert(!editor.save(false));
+        assert(!editor.saveTheme(false));
         unchanged();
         app.addTimeout(&cancel, 1, 50);
-        assert(!editor.save(true));
+        assert(!editor.saveTheme(true));
         unchanged();
         ActionTimer chooseCopy([&] {
             FXWindow* dialog = app.getModalWindow();
@@ -1451,7 +1451,7 @@ public:
             button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
         });
         app.addTimeout(&chooseCopy, 1, 50);
-        assert(!editor.save(false));
+        assert(!editor.saveTheme(false));
         unchanged();
         ActionTimer dismissError([&] {
             MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
@@ -1466,7 +1466,7 @@ public:
             dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
         });
         app.addTimeout(&invalidName, 1, 50);
-        assert(!editor.save(true));
+        assert(!editor.saveTheme(true));
         unchanged();
         ActionTimer overwrite([&] {
             FXWindow* dialog = app.getModalWindow();
@@ -1478,7 +1478,7 @@ public:
         const Theme invalid = editor.draft;
         app.addTimeout(&overwrite, 1, 50);
         app.addTimeout(&dismissError, 1, 150);
-        assert(!editor.save(false));
+        assert(!editor.saveTheme(false));
         assert(editor.draft == invalid && editor.applied == applied && editor.saved == saved);
         assert(editor.undoStates == undo && editor.redoStates == redo && editor.pendingSteps == pending);
         editor.draft = draft;
@@ -1487,7 +1487,7 @@ public:
         editor.previewEffect("fill=solid colors=#333333", true);
         editor.previewEffect("fill=solid colors=#444444", true);
         app.addTimeout(&overwrite, 1, 50);
-        assert(editor.save(false));
+        assert(editor.saveTheme(false));
         assert(editor.applied.effect == "fill=solid colors=#444444" && editor.pendingSteps.empty() &&
                editor.redoStates.empty());
         editor.onUndo(NULL, 0, NULL);
@@ -1515,7 +1515,7 @@ public:
             dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
         });
         app.addTimeout(&naming, 1, 50);
-        assert(editor.save(false));
+        assert(editor.saveTheme(false));
         const FXint savedIndex = editor.replaceIndex;
         assert(savedIndex > 0 && Theme::current(&app).effect == effect);
         editor.onStart(NULL, FXSEL(SEL_COMMAND, ThemeEditor::ID_START_CURRENT), NULL);
@@ -1530,7 +1530,7 @@ public:
             button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
         });
         app.addTimeout(&overwrite, 1, 50);
-        assert(editor.save(false));
+        assert(editor.saveTheme(false));
         Theme reloaded;
         assert(preferences.resolveTheme(preferences.Themes[savedIndex], reloaded));
         assert(reloaded.effect == effect);
@@ -2173,7 +2173,7 @@ public:
                     button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
                 });
                 app.addTimeout(&overwrite, 1, 50);
-                assert(editor.save(false));
+                assert(editor.saveTheme(false));
                 app.removeTimeout(&overwrite, 1);
             }
             Theme reloaded;
@@ -4836,7 +4836,7 @@ public:
                 button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
             });
             app.addTimeout(&overwrite, 1, 150);
-            assert(undoEditor.save(false));
+            assert(undoEditor.saveTheme(false));
             assert(xf_existfile(localOnly) && xf_existfile(uppercaseTexture));
             undoEditor.onUndo(NULL, 0, NULL);
             assert(undoEditor.getDraft().property("main", "background_image") == localReference &&
@@ -4863,7 +4863,7 @@ public:
                 historyEditor.draft.setProperty("list", "foreground", colour);
                 historyEditor.onApply(NULL, 0, NULL);
                 app.addTimeout(&overwrite, 1, 150);
-                assert(historyEditor.save(false));
+                assert(historyEditor.saveTheme(false));
             }
             for (int i = 2; i >= 0; i--)
             {
@@ -4878,7 +4878,7 @@ public:
             historyEditor.onUndo(NULL, 0, NULL);
             historyEditor.onUndo(NULL, 0, NULL);
             app.addTimeout(&overwrite, 1, 150);
-            assert(historyEditor.save(false));
+            assert(historyEditor.saveTheme(false));
             assert(imported.Themes[0].property("list", "foreground") == steps[0]);
         }
         puts("PASS: multi-level undo and redo across repeated saves");

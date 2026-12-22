@@ -111,7 +111,7 @@ private:
     void refreshPreview();
     void applyDraft();
     FXString currentProperty() const;
-    FXbool save(FXbool);
+    FXbool saveTheme(FXbool);
     FXbool dirty() const;
 };
 

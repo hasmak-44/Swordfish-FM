@@ -7515,6 +7515,22 @@ window layouts. All passed.
   window and Debian package fixtures were unavailable. Portable validation,
   same-profile performance comparison and WP-03 closure remain outstanding.
 
+### 3.245. WP-03 suite and Theme Editor follow-up (22 December 2026)
+
+- The user tested the same profile in the older, previously fast build and
+  saw the same delay. The whole profile is 1.3 GB with many images, themes
+  and icon sets; the precise cause remains unknown.
+- Clean debug/release suites on `31b2c58b` passed 18/18 at scale 1 with
+  longest folder events 81/73 ms and no compiler warnings. Root-window and
+  Debian install fixtures were unavailable. A clean amd64 Debian 10 portable
+  build and AppRun/Xvfb smoke passed. Its known missing libarchive source
+  notice means it must not be distributed.
+- Renamed the private Theme Editor save method to resolve S19-FU-004. Clean
+  debug/release rebuilds and focused saved-theme and cancelled-save tests pass.
+  The separately enabled `-Woverloaded-virtual` check also reports the older
+  shared `DialogBox::show` overload; review that API separately. Full package
+  suites remain to be rerun after the private rename.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
