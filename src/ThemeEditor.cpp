@@ -3957,7 +3957,6 @@ long ThemeEditor::onFixContrast(FXObject*, FXSelector, void*)
 
 FXbool ThemeEditor::save(FXbool copy)
 {
-    applyDraft();
     if (!copy && !newTheme && replaceIndex >= preferences->getNumDefaultThemes())
     {
         ThemeDecision decision(this, _("Save theme"), _("Overwrite the saved custom theme, or save a separate copy?"),
@@ -3966,7 +3965,7 @@ FXbool ThemeEditor::save(FXbool copy)
         if (!result) return false;
         copy = result == 2;
     }
-    Theme result = applied;
+    Theme result = draft;
     if (copy || newTheme || replaceIndex < preferences->getNumDefaultThemes())
     {
         InputDialog naming(this, "", _("Theme name:"), _("Save theme"));
@@ -3991,9 +3990,15 @@ FXbool ThemeEditor::save(FXbool copy)
         copy = true;
     }
     std::vector<Theme> retained = undoStates;
-    retained.insert(retained.end(), redoStates.begin(), redoStates.end());
+    if (!sameTheme(draft, applied))
+    {
+        retained.push_back(applied);
+        retained.insert(retained.end(), pendingSteps.begin(), pendingSteps.end());
+    }
+    else retained.insert(retained.end(), redoStates.begin(), redoStates.end());
     retained.push_back(original);
     if (!preferences->saveEditedTheme(result, copy ? -1 : replaceIndex, retained)) return false;
+    applyDraft();
     if (std::find(savedThemesToClean.begin(), savedThemesToClean.end(), result.name) == savedThemesToClean.end())
         savedThemesToClean.push_back(result.name);
     if (copy) { choices.push_back(result.libraryReference()); replaceIndex = choices.size() - 1; baseTheme->appendItem(result.name); }

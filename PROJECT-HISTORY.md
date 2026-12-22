@@ -7404,6 +7404,22 @@ window layouts. All passed.
   Editor target; M-161 still needs a running-command dismissal decision, and
   the reported theme-Apply delay remains unresolved. WP-03 remains open.
 
+### 3.237. M-131 cancelled Theme Editor save checkpoint (22 December 2026)
+
+- Pending edits and undo/redo history now remain unchanged when Save is
+  cancelled or rejected; successful saves retain the existing undo behavior.
+  Pending history's graphic references survive save-time cleanup.
+- Frozen RC1 failed the cancelled-overwrite control. Focused debug/release
+  checks passed cancellation, invalid-name and failed-save paths, discard,
+  and successful save/undo. The complete debug theme workflow passed,
+  including pending graphic removal and undo.
+- One initial H-24 test command accidentally built in the main worktree; the
+  tracked generated outputs remained in their prior unstaged state. Subsequent
+  builds and regression checks used the isolated `/tmp` exports.
+- Audit progress is 63/470 addressed, 407 remaining. Continue with the five
+  remaining Theme Editor findings; M-161 still needs a decision, and the
+  reported theme-Apply delay remains unresolved. WP-03 remains open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

@@ -1049,6 +1049,101 @@ public:
 class ThemeWorkflowRegression
 {
 public:
+    static void editorCancelledSave(FXApp& app, XFileExplorer& window)
+    {
+        app.reg().writeStringEntry("SETTINGS", "theme_name", "");
+        PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                   app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+        preferences.create();
+        preferences.rememberPreferences();
+        ThemeEditor editor(&preferences, &window, preferences.Themes, 0, ThemeEditor::EDIT_CURRENT);
+        assert(editor.isReady());
+        editor.create();
+        ActionTimer naming([&] {
+            InputDialog* dialog = dynamic_cast<InputDialog*>(app.getModalWindow());
+            assert(dialog);
+            dialog->setText("Cancelled save fixture");
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        });
+        app.addTimeout(&naming, 1, 50);
+        assert(editor.save(false));
+        editor.previewEffect("fill=solid colors=#111111", true);
+        editor.onApply(NULL, 0, NULL);
+        editor.previewEffect("fill=solid colors=#222222", true);
+        editor.onApply(NULL, 0, NULL);
+        editor.onUndo(NULL, 0, NULL);
+        editor.previewEffect("fill=solid colors=#333333", true);
+        editor.previewEffect("fill=solid colors=#444444", true);
+        const Theme applied = editor.applied, draft = editor.draft, saved = editor.saved;
+        const std::vector<Theme> undo = editor.undoStates, redo = editor.redoStates, pending = editor.pendingSteps;
+        assert(!undo.empty() && !redo.empty() && !pending.empty() && draft != applied);
+        auto unchanged = [&] {
+            assert(editor.applied == applied && editor.draft == draft && editor.saved == saved);
+            assert(editor.undoStates == undo && editor.redoStates == redo && editor.pendingSteps == pending);
+        };
+        ActionTimer cancel([&] {
+            DialogBox* dialog = dynamic_cast<DialogBox*>(app.getModalWindow());
+            assert(dialog);
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_CANCEL), NULL);
+        });
+        app.addTimeout(&cancel, 1, 50);
+        assert(!editor.save(false));
+        unchanged();
+        app.addTimeout(&cancel, 1, 50);
+        assert(!editor.save(true));
+        unchanged();
+        ActionTimer chooseCopy([&] {
+            FXWindow* dialog = app.getModalWindow();
+            FXButton* button = dialog ? findButton(dialog, "Save a copy") : NULL;
+            assert(button);
+            app.addTimeout(&cancel, 1, 50);
+            button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
+        });
+        app.addTimeout(&chooseCopy, 1, 50);
+        assert(!editor.save(false));
+        unchanged();
+        ActionTimer dismissError([&] {
+            MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
+            assert(dialog);
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        });
+        ActionTimer invalidName([&] {
+            InputDialog* dialog = dynamic_cast<InputDialog*>(app.getModalWindow());
+            assert(dialog);
+            dialog->setText(".invalid");
+            app.addTimeout(&dismissError, 1, 50);
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        });
+        app.addTimeout(&invalidName, 1, 50);
+        assert(!editor.save(true));
+        unchanged();
+        ActionTimer overwrite([&] {
+            FXWindow* dialog = app.getModalWindow();
+            FXButton* button = dialog ? findButton(dialog, "Overwrite") : NULL;
+            assert(button);
+            button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
+        });
+        editor.draft.properties["list.foreground"] = "invalid";
+        const Theme invalid = editor.draft;
+        app.addTimeout(&overwrite, 1, 50);
+        app.addTimeout(&dismissError, 1, 150);
+        assert(!editor.save(false));
+        assert(editor.draft == invalid && editor.applied == applied && editor.saved == saved);
+        assert(editor.undoStates == undo && editor.redoStates == redo && editor.pendingSteps == pending);
+        editor.draft = draft;
+        editor.onDiscard(NULL, 0, NULL);
+        assert(editor.draft == applied && editor.redoStates == redo && editor.pendingSteps.empty());
+        editor.previewEffect("fill=solid colors=#333333", true);
+        editor.previewEffect("fill=solid colors=#444444", true);
+        app.addTimeout(&overwrite, 1, 50);
+        assert(editor.save(false));
+        assert(editor.applied.effect == "fill=solid colors=#444444" && editor.pendingSteps.empty() &&
+               editor.redoStates.empty());
+        editor.onUndo(NULL, 0, NULL);
+        assert(editor.draft.effect == "fill=solid colors=#333333");
+        puts("PASS: cancelled saves preserve pending edits and history; successful save retains undo");
+    }
+
     static void editorCurrentAfterSave(FXApp& app, XFileExplorer& window)
     {
         app.reg().writeStringEntry("SETTINGS", "theme_name", "");
@@ -4371,7 +4466,6 @@ public:
             undoEditor.create();
             undoEditor.draft.setProperty("main", "background_image", "");
             undoEditor.draft.effect.clear();
-            undoEditor.onApply(NULL, 0, NULL);
             ActionTimer overwrite([&] {
                 FXWindow* dialog = app.getModalWindow();
                 FXButton* button = dialog ? findButton(dialog, "Overwrite") : NULL;
@@ -4698,6 +4792,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_THEME_SAVE_CANCEL_ONLY"))
+    {
+        ThemeWorkflowRegression::editorCancelledSave(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_THEME_CURRENT_ONLY"))
     {

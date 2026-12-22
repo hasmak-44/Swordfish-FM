@@ -850,6 +850,17 @@ regressions passed: save a theme, reopen Edit current in the same editor,
 change another property, overwrite, and reload the saved effect and both
 properties. This checkpoint does not close WP-03.
 
+### M-131 checkpoint: cancelled Theme Editor saves (22 December 2026)
+
+Save now commits pending preview edits and updates history only after the
+theme is saved successfully. Graphics referenced by the pending undo history
+are retained during cleanup. Frozen RC1 failed by changing the applied state
+after cancelling overwrite. Focused debug and release checks passed Cancel at
+the overwrite and naming prompts, choosing a copy then cancelling its name,
+invalid-name and failed-library-save paths, discard, and successful save/undo.
+The complete debug theme-workflow runner also passed, including undo of a
+graphic removed directly from the pending draft. WP-03 remains open.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

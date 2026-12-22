@@ -97,7 +97,7 @@ these selectors, including the benchmark and internal restore modes.
 | Runner | Suffixes |
 | --- | --- |
 | `custom-actions-ui` | `MAIN_TOOLBAR_ONLY`, `UNDO_REDO_ONLY`, `OVERFLOW_ONLY`, `APPEARANCE_ONLY`, `SCRIPTS_ONLY`, `ENVIRONMENT_ONLY`, `ZOOM_AREAS_ONLY`, `WHEEL_ONLY`, `DIALOG_LAYOUT_ONLY` |
-| `theme-workflow` | `CHOOSER_ONLY`, `THEME_BOUNDARY_ONLY`, `PREFERENCES_CANCEL_ONLY`, `DIALOG_LAYOUT_ONLY`, `THEME_PERSISTENCE_ONLY`, `H43_FIFO_ONLY`, `THEME_REMOVE_ONLY`, `DIRECTORY_MODES_ONLY`, `MOUNT_TIMEOUT_ONLY`, `BINDING_CANCEL_ONLY`, `PROPERTIES_LIFECYCLE_ONLY`, `THEME_CURRENT_ONLY`, `THEME_TIMING_ONLY` |
+| `theme-workflow` | `CHOOSER_ONLY`, `THEME_BOUNDARY_ONLY`, `PREFERENCES_CANCEL_ONLY`, `DIALOG_LAYOUT_ONLY`, `THEME_PERSISTENCE_ONLY`, `H43_FIFO_ONLY`, `THEME_REMOVE_ONLY`, `DIRECTORY_MODES_ONLY`, `MOUNT_TIMEOUT_ONLY`, `BINDING_CANCEL_ONLY`, `PROPERTIES_LIFECYCLE_ONLY`, `THEME_CURRENT_ONLY`, `THEME_SAVE_CANCEL_ONLY`, `THEME_TIMING_ONLY` |
 | `search-window` | `SEARCH_ONLY`, `ICON_SIZES_ONLY`, `CTRL_WHEEL_ONLY`, `INLINE_RENAME_ONLY`, `SEARCH_ACTIONS_ONLY`, `DELETE_ONLY`, `DROPS_ONLY`, `COLUMNS_ONLY`, `TAB_RESTORE_ONLY`, `SEARCH_LIMIT`, `SEARCH_PERF` |
 
 `SWORDFISH_TEST_PREFERENCES_CANCEL_ONLY=1` checks Cancel, Escape and window
@@ -120,6 +120,9 @@ worker cleanup. Set it to `button`, `escape` or `close` to isolate a route.
 
 `SWORDFISH_TEST_THEME_CURRENT_ONLY=1` checks Edit current after saving and
 verifies that overwriting preserves the saved appearance.
+
+`SWORDFISH_TEST_THEME_SAVE_CANCEL_ONLY=1` checks cancelled saves preserve
+pending edits and undo/redo history, and successful saves retain undo.
 
 `SWORDFISH_TEST_THEME_TIMING_ONLY=1` prints unchanged OK and changed Apply
 durations for one and 108 synthetic custom themes; it is a diagnostic
