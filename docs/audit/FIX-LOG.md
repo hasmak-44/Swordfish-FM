@@ -825,6 +825,22 @@ Accept without edits, and a successful save followed by another cancelled
 edit. The focused case is included in the normal theme-workflow runner.
 This does not address the separate cached-defaults finding M-104.
 
+### M-175 checkpoint: Properties window lifecycle (22 December 2026)
+
+Window-manager close now follows the Properties Cancel path. The destructor
+stops an active size worker without blocking the GUI, removes its chore,
+closes its pipes and releases multi-selection arrays, including after an early
+constructor return. A finished child clears its PID; the main-window SIGCHLD
+harvester now notifies its owning Properties dialog before a PID can be reused.
+The normal global harvester reaps cancelled workers asynchronously.
+
+Frozen RC1 failed the window-close destruction and Cancel descriptor controls.
+Clean debug and release checks passed Cancel, Escape and close, controlled live
+worker termination and harvesting, normal and already-harvested completion,
+and single/multiple Accept. The debug folder-expansion integration runner also
+passed, including Properties and shared SIGCHLD harvesting. Full WP-03 package
+validation remains outstanding.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

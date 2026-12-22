@@ -65,13 +65,13 @@ unaddressed project defects generally.
 |----------|----------------|----------|
 | Foundation | WP-01 and WP-02 core | Complete; prerequisites for the audit fixes |
 | Critical | 11 issues across WP-01, WP-03 and WP-04 | All 11 have tested fix checkpoints |
-| WP-03 | 9 issues remain | Complete the two previously active Medium issues and seven formerly deferred Theme Editor findings, plus investigate the user-reported performance issues logged on 22 December. Full package validation remains outstanding |
+| WP-03 | 8 issues remain | Complete the command-window Medium issue and seven formerly deferred Theme Editor findings, plus investigate the user-reported performance issues logged on 22 December. Full package validation remains outstanding |
 | High | 36 issues remain, including H-24 in WP-03 | After WP-03, tackle WP-05 then WP-06 for common file operations, followed by WP-07 through WP-11 |
-| Medium | 188 issues remain, including 8 in WP-03 | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
+| Medium | 187 issues remain, including 7 in WP-03 | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
 | Low / Info | 181 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
 
-As of 22 December, 60/470 issues have been addressed: 11 Critical, 10 High,
-25 Medium and 14 Low. No Info issue is closed. Some packages contain more than
+As of 22 December, 61/470 issues have been addressed: 11 Critical, 10 High,
+26 Medium and 14 Low. No Info issue is closed. Some packages contain more than
 one rating: keep a coherent package together where practical. The user has
 specifically prioritized completing WP-03 before the remaining High packages.
 The former deferral of seven WP-03 findings is superseded; determine the
@@ -148,9 +148,10 @@ L-096
 
 **Current state (22 December 2026):** C-08, C-09, C-10, H-22, H-23, H-43,
 M-087, M-088, M-089, M-095 and L-096 have tested, independently reviewed checkpoints.
-M-096 and M-105 have tested mount-warning delay and key-editor rollback checkpoints.
+M-096, M-105 and M-175 have tested mount-warning delay, key-editor rollback
+and Properties lifecycle checkpoints.
 M-089 was moved here from WP-16 after the user reported the same removal bug.
-Nine issues remain: M-161 and M-175, plus the seven
+Eight issues remain: M-161, plus the seven
 previously deferred Theme Editor findings H-24, M-131, M-141, M-143, M-144,
 M-154 and M-157. On 22 December the user requested all seven be included
 before closure; none is counted as fixed. See the [user reports](FIX-LOG.md#user-reports-under-investigation-22-december-2026).
@@ -433,7 +434,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-01 | Closed: [21 retired, M-103 fixed](FIX-LOG.md#wp-01---retire-swordfish-write) at `f23ca6e2`; independent review and full verification passed |
 | WP-02 | [Foundation complete](FIX-LOG.md#verification-at-f229a7cc) at `f229a7cc`: 18/18 debug and release locally and in CI. 12 addressed; M-205 remains incremental |
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
-| WP-03 | In progress: thirteen issues checkpointed, nine remaining, including seven previously deferred Theme Editor findings. Performance reports are under investigation. [M-105 checkpoint](FIX-LOG.md#m-105-checkpoint-key-editor-dismissal-22-december-2026); full package validation outstanding |
+| WP-03 | In progress: fourteen issues checkpointed, eight remaining, including seven previously deferred Theme Editor findings. Performance reports are under investigation. [M-175 checkpoint](FIX-LOG.md#m-175-checkpoint-properties-window-lifecycle-22-december-2026); full package validation outstanding |
 | WP-05 to WP-11 | Not started; next High-priority package group after WP-03, starting with WP-05 then WP-06 |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 

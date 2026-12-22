@@ -51,10 +51,12 @@ public:
 class PropertiesBox : public DialogBox
 {
     FXDECLARE(PropertiesBox)
+    friend class PropertiesLifecycleRegression;
 
 private:
     int pid = -1;                            // Proccess ID of child (valid if busy).
-    int pipes[2] = { 0, 0 };                 // Pipes to communicate with child process.
+    int pipes[2] = { -1, -1 };               // Pipes to communicate with child process.
+    FXbool childFinished = false;
 
     double scalefrac = 1.0;                  // Icon scaling factor
 
@@ -114,6 +116,7 @@ private:
     PropertiesBox()
     {
     }
+    void stopSizeWorker();
 
 public:
     enum
@@ -154,6 +157,8 @@ public:
 
     PropertiesBox(FXWindow* win, FXString file, FXString path, FXbool placeitem = false);
     PropertiesBox(FXWindow* win, FXString* file, int num, FXString* path);
+    virtual ~PropertiesBox();
+    static FXbool harvest(int child, int status);
     long onCmdAcceptSingle(FXObject*, FXSelector, void*);
     long onCmdAcceptMult(FXObject*, FXSelector, void*);
     long onCmdCancel(FXObject*, FXSelector, void*);

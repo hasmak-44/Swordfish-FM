@@ -14,6 +14,7 @@
 #include <signal.h>
 #include <pwd.h>
 #include <grp.h>
+#include <map>
 #if defined(linux)
 #include <mntent.h>
 #endif
@@ -33,6 +34,7 @@
 #include "MessageBox.h"
 #include "Properties.h"
 #include "ArchiveDirectory.h"
+#include "AppLogger.h"
 
 
 // Global variables
@@ -40,6 +42,18 @@ extern FXMainWindow* mainWindow;
 extern FXStringDict* fsdevices;
 extern FXString xdgdatahome;
 extern FXString execpath;
+
+static std::map<int, PropertiesBox*> propertiesChildren;
+
+FXbool PropertiesBox::harvest(int child, int)
+{
+    auto found = propertiesChildren.find(child);
+    if (found == propertiesChildren.end()) return false;
+    found->second->pid = -1;
+    found->second->childFinished = true;
+    propertiesChildren.erase(found);
+    return true;
+}
 
 // Map
 FXDEFMAP(PermsFrame) PermsFrameMap[] = {};
@@ -139,6 +153,7 @@ FXDEFMAP(PropertiesBox) PropertiesBoxMap[] =
     FXMAPFUNC(SEL_COMMAND, PropertiesBox::ID_ACCEPT_SINGLE, PropertiesBox::onCmdAcceptSingle),
     FXMAPFUNC(SEL_COMMAND, PropertiesBox::ID_ACCEPT_MULT, PropertiesBox::onCmdAcceptMult),
     FXMAPFUNC(SEL_COMMAND, PropertiesBox::ID_CANCEL, PropertiesBox::onCmdCancel),
+    FXMAPFUNC(SEL_COMMAND, DialogBox::ID_CANCEL, PropertiesBox::onCmdCancel),
     FXMAPFUNC(SEL_COMMAND, PropertiesBox::ID_RUSR, PropertiesBox::onCmdCheck),
     FXMAPFUNC(SEL_COMMAND, PropertiesBox::ID_WUSR, PropertiesBox::onCmdCheck),
     FXMAPFUNC(SEL_COMMAND, PropertiesBox::ID_XUSR, PropertiesBox::onCmdCheck),
@@ -889,7 +904,6 @@ PropertiesBox::PropertiesBox(FXWindow* win, FXString file, FXString path, FXbool
     mode = orig_mode;
     perms->cmd = PropertiesBox::ID_SET;
     perms->flt = PropertiesBox::ID_ALL;
-    files = &file;
     source = file;
     num = 1;
 
@@ -942,6 +956,9 @@ PropertiesBox::PropertiesBox(FXWindow* win, FXString* file, int n, FXString* pat
     int i, nbselfiles = 0, dotdot = 0;
     FXbool firstfile = true;
 
+    files = file;
+    paths = path;
+    num = n;
     isDirectory = false;
     nbseldirs = 0;
 
@@ -1026,10 +1043,7 @@ PropertiesBox::PropertiesBox(FXWindow* win, FXString* file, int n, FXString* pat
     mode = orig_mode;
     perms->cmd = PropertiesBox::ID_SET;
     perms->flt = PropertiesBox::ID_ALL;
-    files = file;
-    paths = path;
     source = "";
-    num = n;
 
     // Number of selected files / directories and file type
     for (i = 0; i < num; i++)
@@ -1272,19 +1286,7 @@ long PropertiesBox::onCmdAcceptSingle(FXObject* sender, FXSelector sel, void* pt
         }
     }
 
-    // Kill child process, if exists
-    if (pid > 0)
-    {
-        kill(pid, SIGTERM);
-
-        pid = -1;
-
-        totaldirsize = 0;
-        totalnbfiles = 0;
-        totalnbsubdirs = 0;
-
-        getApp()->removeChore(this, ID_WATCHPROCESS);
-    }
+    stopSizeWorker();
 
 #ifdef STARTUP_NOTIFICATION
     // If file is an executable file
@@ -1652,19 +1654,7 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
         }
     }
 
-    // Kill child process, if exists
-    if (pid > 0)
-    {
-        kill(pid, SIGTERM);
-
-        pid = -1;
-
-        totaldirsize = 0;
-        totalnbfiles = 0;
-        totalnbsubdirs = 0;
-
-        getApp()->removeChore(this, ID_WATCHPROCESS);
-    }
+    stopSizeWorker();
 
     // Caution : chown must be done *before* chmod because chown can clear suid and sgid bits
 
@@ -1840,8 +1830,6 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
     ((XFileExplorer*)mainWindow)->deselectAll();
     ((XFileExplorer*)mainWindow)->refreshPanels();
 
-    delete[]files;
-    delete[]paths;
     delete this;
 
     return 1;
@@ -1851,25 +1839,41 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
 // Cancel dialog
 long PropertiesBox::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
 {
-    // Kill child process, if exists
-    if (pid > 0)
-    {
-        kill(pid, SIGTERM);
-
-        pid = -1;
-
-        totaldirsize = 0;
-        totalnbfiles = 0;
-        totalnbsubdirs = 0;
-
-        getApp()->removeChore(this, ID_WATCHPROCESS);
-    }
-
     DialogBox::onCmdCancel(sender, sel, ptr);
 
     delete this;
 
     return 1;
+}
+
+void PropertiesBox::stopSizeWorker()
+{
+    getApp()->removeChore(this, ID_WATCHPROCESS);
+    if (pid > 0)
+    {
+        propertiesChildren.erase(pid);
+        int status;
+        pid_t result;
+        do { result = waitpid(pid, &status, WNOHANG); } while (result < 0 && errno == EINTR);
+        if (result == 0 && kill(pid, SIGTERM) != 0 && errno != ESRCH)
+            appLog(APP_LOG_ERRORS, "properties-worker-stop-failed", strerror(errno));
+        else if (result < 0 && errno != ECHILD)
+            appLog(APP_LOG_ERRORS, "properties-worker-wait-failed", strerror(errno));
+        pid = -1;
+    }
+    childFinished = false;
+    for (int& fd : pipes)
+    {
+        if (fd >= 0) ::close(fd);
+        fd = -1;
+    }
+}
+
+PropertiesBox::~PropertiesBox()
+{
+    stopSizeWorker();
+    delete[] files;
+    delete[] paths;
 }
 
 
@@ -2062,7 +2066,13 @@ long PropertiesBox::onWatchProcess(FXObject*, FXSelector, void*)
     FXuint nbsubdirs = 0, nbfiles;
     FXulong dirsize;
 
-    if ((waitpid(pid, NULL, WNOHANG) == 0))
+    if (pid <= 0 && !childFinished) return 1;
+    pid_t result = 1;
+    if (!childFinished)
+    {
+        do { result = waitpid(pid, NULL, WNOHANG); } while (result < 0 && errno == EINTR);
+    }
+    if (result == 0)
     {
         // Child is still running, just wait
         getApp()->addChore(this, ID_WATCHPROCESS);
@@ -2143,6 +2153,15 @@ long PropertiesBox::onWatchProcess(FXObject*, FXSelector, void*)
     }
     else
     {
+        if (result < 0 && errno != ECHILD)
+        {
+            appLog(APP_LOG_ERRORS, "properties-worker-wait-failed", strerror(errno));
+            stopSizeWorker();
+            return 1;
+        }
+        if (pid > 0) propertiesChildren.erase(pid);
+        pid = -1;
+        childFinished = false;
         // Child has finished.
         // Read data from the finished child
         while ((nread = read(pipes[0], buf, sizeof(buf) - 1)) > 0)
@@ -2210,8 +2229,9 @@ long PropertiesBox::onWatchProcess(FXObject*, FXSelector, void*)
         }
 
         // Close pipes
-        ::close(pipes[0]);
-        ::close(pipes[1]);
+        if (pipes[0] >= 0) ::close(pipes[0]);
+        if (pipes[1] >= 0) ::close(pipes[1]);
+        pipes[0] = pipes[1] = -1;
     }
 
     return 1;
@@ -2256,12 +2276,16 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
                 }
                 if (pid == 0) // Child
                 {
+                    ::close(pipes[0]);
                     xf_pathsize(buf, &nbfiles, &nbsubdirs, &dirsize, pipes);
 
                     _exit(EXIT_SUCCESS);
                 }
                 else // Parent
                 {
+                    ::close(pipes[1]);
+                    pipes[1] = -1;
+                    propertiesChildren[pid] = this;
                     // Make sure we get called so we can check when child has finished
                     getApp()->addChore(this, ID_WATCHPROCESS);
                 }
@@ -2287,6 +2311,7 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
             }
             if (pid == 0) // Child
             {
+                ::close(pipes[0]);
                 struct stat info;
 
                 // Total size and files type
@@ -2338,6 +2363,9 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
             }
             else // Parent
             {
+                ::close(pipes[1]);
+                pipes[1] = -1;
+                propertiesChildren[pid] = this;
                 // Make sure we get called so we can check when child has finished
                 getApp()->addChore(this, ID_WATCHPROCESS);
             }

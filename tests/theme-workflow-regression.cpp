@@ -6,6 +6,7 @@
 #include "FileList.h"
 #include "XFileExplorer.h"
 #include "Preferences.h"
+#include "Properties.h"
 #include "KeyBindingsDialog.h"
 #include "ThemeEditor.h"
 #include "ColorTools.h"
@@ -29,6 +30,10 @@
 #include <iterator>
 #include <memory>
 #include <functional>
+#include <cerrno>
+#include <csignal>
+#include <fcntl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -890,6 +895,156 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
         output << (line.compare(0, 5, "name=") == 0 ? "name=" + std::string(name.text()) : line) << '\n';
     assert(!input.bad() && output.good());
 }
+
+class PropertiesLifecycleRegression
+{
+    class ObservedProperties : public PropertiesBox
+    {
+        bool& destroyed;
+    public:
+        ObservedProperties(FXWindow* owner, const FXString& name, const FXString& path, bool& result)
+            : PropertiesBox(owner, name, path), destroyed(result) {}
+        ObservedProperties(FXWindow* owner, FXString* names, FXString* paths, bool& result)
+            : PropertiesBox(owner, names, 2, paths), destroyed(result) {}
+        ~ObservedProperties() override { destroyed = true; }
+    };
+
+public:
+    static void run(FXApp& app, XFileExplorer& window, const FXString& fixture)
+    {
+        const char* selectedRoute = getenv("SWORDFISH_TEST_PROPERTIES_LIFECYCLE_ONLY");
+        for (const char* route : {"button", "escape", "close"})
+        {
+            if (selectedRoute && FXString(selectedRoute) != "1" && FXString(selectedRoute) != route) continue;
+            bool destroyed = false;
+            FXString* names = new FXString[2];
+            FXString* paths = new FXString[2];
+            names[0] = names[1] = "real-preview-file.txt";
+            paths[0] = paths[1] = fixture;
+            ObservedProperties* box = new ObservedProperties(&window, names, paths, destroyed);
+            box->recsize = false;
+            box->create();
+            box->show(PLACEMENT_OWNER);
+            assert(pipe(box->pipes) == 0);
+            const int readfd = box->pipes[0], writefd = box->pipes[1];
+            pid_t child = fork();
+            assert(child >= 0);
+            if (child == 0)
+            {
+                alarm(5);
+                for (;;) pause();
+            }
+            box->pid = child;
+            app.addChore(box, PropertiesBox::ID_WATCHPROCESS);
+            if (FXString(route) == "button")
+                box->handle(box, FXSEL(SEL_COMMAND, PropertiesBox::ID_CANCEL), NULL);
+            else if (FXString(route) == "escape")
+            {
+                FXEvent event = {};
+                event.code = KEY_Escape;
+                box->handle(box, FXSEL(SEL_KEYPRESS, 0), &event);
+            }
+            else box->handle(box, FXSEL(SEL_CLOSE, 0), NULL);
+            assert(destroyed);
+            assert(fcntl(readfd, F_GETFD) == -1 && errno == EBADF);
+            assert(fcntl(writefd, F_GETFD) == -1 && errno == EBADF);
+            siginfo_t status = {};
+            for (int i = 0; i < 200 && status.si_pid == 0; ++i)
+            {
+                assert(waitid(P_PID, child, &status, WEXITED | WNOHANG | WNOWAIT) == 0);
+                if (status.si_pid == 0) usleep(10000);
+            }
+            assert(status.si_pid == child && status.si_code == CLD_KILLED && status.si_status == SIGTERM);
+            window.onSigHarvest(NULL, 0, NULL);
+            assert(waitpid(child, NULL, WNOHANG) == -1 && errno == ECHILD);
+            printf("PASS: Properties %s deletes dialog and closes worker resources\n", route);
+        }
+
+        bool destroyed = false;
+        ObservedProperties* box = new ObservedProperties(&window, "folder", fixture, destroyed);
+        box->create();
+        box->onUpdSizeAndPerms(NULL, 0, NULL);
+        assert(box->pid > 0);
+        for (int i = 0; i < 200 && box->pid > 0; ++i)
+        {
+            app.removeChore(box, PropertiesBox::ID_WATCHPROCESS);
+            box->onWatchProcess(NULL, 0, NULL);
+            if (box->pid > 0) usleep(10000);
+        }
+        assert(box->pid == -1 && box->pipes[0] == -1 && box->pipes[1] == -1);
+        box->handle(box, FXSEL(SEL_CLOSE, 0), NULL);
+        assert(destroyed);
+        puts("PASS: completed Properties worker clears its pid and pipe descriptors");
+
+        destroyed = false;
+        box = new ObservedProperties(&window, "folder", fixture, destroyed);
+        box->create();
+        box->onUpdSizeAndPerms(NULL, 0, NULL);
+        const pid_t globallyHarvested = box->pid;
+        assert(globallyHarvested > 0);
+        siginfo_t finished = {};
+        for (int i = 0; i < 200 && finished.si_pid == 0; ++i)
+        {
+            assert(waitid(P_PID, globallyHarvested, &finished, WEXITED | WNOHANG | WNOWAIT) == 0);
+            if (finished.si_pid == 0) usleep(10000);
+        }
+        assert(finished.si_pid == globallyHarvested);
+        window.onSigHarvest(NULL, 0, NULL);
+        assert(box->pid == -1 && box->childFinished);
+        app.removeChore(box, PropertiesBox::ID_WATCHPROCESS);
+        box->onWatchProcess(NULL, 0, NULL);
+        assert(!box->childFinished && box->pipes[0] == -1 && box->pipes[1] == -1);
+        box->handle(box, FXSEL(SEL_CLOSE, 0), NULL);
+        assert(destroyed);
+        puts("PASS: global child harvesting clears the Properties worker pid before later cleanup");
+
+        destroyed = false;
+        box = new ObservedProperties(&window, "folder", fixture, destroyed);
+        box->create();
+        box->onUpdSizeAndPerms(NULL, 0, NULL);
+        const pid_t harvested = box->pid;
+        assert(harvested > 0 && box->pipes[1] == -1);
+        int status = 0;
+        assert(waitpid(harvested, &status, 0) == harvested);
+        app.removeChore(box, PropertiesBox::ID_WATCHPROCESS);
+        box->onWatchProcess(NULL, 0, NULL);
+        assert(box->pid == -1 && box->pipes[0] == -1 && box->pipes[1] == -1);
+        box->handle(box, FXSEL(SEL_CLOSE, 0), NULL);
+        assert(destroyed);
+        puts("PASS: Properties handles a worker already reaped by the global handler");
+
+        destroyed = false;
+        FXString* missingNames = new FXString[2];
+        FXString* missingPaths = new FXString[2];
+        missingNames[0] = missingNames[1] = "missing-properties-fixture";
+        missingPaths[0] = missingPaths[1] = fixture;
+        box = new ObservedProperties(&window, missingNames, missingPaths, destroyed);
+        assert(box->files == missingNames && box->paths == missingPaths);
+        delete box;
+        assert(destroyed);
+
+        app.reg().writeUnsignedEntry("OPTIONS", "confirm_properties", false);
+        destroyed = false;
+        box = new ObservedProperties(&window, "real-preview-file.txt", fixture, destroyed);
+        box->recsize = false;
+        box->create();
+        assert(box->handle(box, FXSEL(SEL_COMMAND, PropertiesBox::ID_ACCEPT_SINGLE), NULL));
+        assert(destroyed);
+
+        destroyed = false;
+        FXString* acceptedNames = new FXString[2];
+        FXString* acceptedPaths = new FXString[2];
+        acceptedNames[0] = acceptedNames[1] = "real-preview-file.txt";
+        acceptedPaths[0] = acceptedPaths[1] = fixture;
+        box = new ObservedProperties(&window, acceptedNames, acceptedPaths, destroyed);
+        box->recsize = false;
+        box->create();
+        assert(unlink((fixture + "/real-preview-file.txt").text()) == 0);
+        assert(box->handle(box, FXSEL(SEL_COMMAND, PropertiesBox::ID_ACCEPT_MULT), NULL));
+        assert(destroyed);
+        puts("PASS: Properties owns selections after an early return and accepts single and multiple items");
+    }
+};
 
 class ThemeWorkflowRegression
 {
@@ -4499,6 +4654,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_PROPERTIES_LIFECYCLE_ONLY"))
+    {
+        PropertiesLifecycleRegression::run(app, *window, fixture);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_BINDING_CANCEL_ONLY"))
     {

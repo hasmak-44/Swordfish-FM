@@ -7381,6 +7381,18 @@ window layouts. All passed.
 - Audit progress is 60/470 addressed, 410 remaining. Continue WP-03 with
   M-161 or another remaining issue; the theme-Apply delay remains unresolved.
 
+### 3.235. M-175 Properties lifecycle checkpoint (22 December 2026)
+
+- Properties close now deletes the dialog, stops its size worker, closes
+  descriptors and frees selection arrays. Global SIGCHLD harvesting clears
+  the owning dialog's PID before it can become stale; cleanup is nonblocking.
+- Frozen RC1 failed window-close destruction and Cancel descriptor controls.
+  Clean debug/release lifecycle checks and the debug folder-expansion
+  integration runner passed, including child harvesting and Accept paths.
+- Audit progress is 61/470 addressed, 409 remaining. M-161 requires a user
+  choice about running-command dismissal; the seven Theme Editor findings and
+  the reported theme-Apply delay also remain. WP-03 is still open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
