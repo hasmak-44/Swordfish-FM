@@ -105,13 +105,13 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 current position (22 December 2026).** Fourteen issues have tested
-checkpoints: C-08, C-09, C-10, H-22, H-23, H-43, M-087, M-088, M-089,
+**WP-03 current position (22 December 2026).** Fifteen issues have tested
+checkpoints: C-08, C-09, C-10, H-22, H-23, H-24, H-43, M-087, M-088, M-089,
 M-095, M-096, M-105, M-175 and L-096. M-161 remains active.
-Seven Theme Editor findings were previously deferred and are not counted as
-fixed; on 22 December the user requested all seven before WP-03 closure.
-Overall, 61/470 issues are addressed and 409 remain; M-205 is incremental.
-The 409 comprise 400 issues in WP-05–WP-23, 8 unclosed WP-03 issues, and M-205.
+Six Theme Editor findings remain from the seven previously deferred; on
+22 December the user requested all seven before WP-03 closure.
+Overall, 62/470 issues are addressed and 408 remain; M-205 is incremental.
+The 408 comprise 400 issues in WP-05–WP-23, 7 unclosed WP-03 issues, and M-205.
 M-089 moved from WP-16 into WP-03 with the tested theme-removal fix.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
@@ -122,6 +122,7 @@ issues have checkpointed fixes. This changes priority, not the package
 check-in rule; do not start the next package without the user's check-in.
 The user also reported incorrect theme removal and slow Apply/OK with 108
 custom themes; see the [investigation](audit/FIX-LOG.md#user-reports-under-investigation-22-december-2026).
+H-24 refreshes the editor's current-theme snapshot after a successful save.
 M-175 cleans up Properties windows, selection arrays and size workers on
 dismissal, and tracks worker harvesting to avoid signalling a stale PID.
 M-105 routes key-editor Escape and close through the same rollback as Cancel.
@@ -133,7 +134,7 @@ does not close WP-03. A small synthetic 108-theme library did not reproduce
 the user's delay. Their portable colors directory is 172.1 MB; investigate
 actual media, storage and profile characteristics before attributing the cause.
 M-161 needs a user decision about Escape, Enter and window-close behavior
-while a command is running. Continue the seven Theme Editor findings in the
+while a command is running. Continue the six Theme Editor findings in the
 meantime, consulting the user before significant functional or visual decisions.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`

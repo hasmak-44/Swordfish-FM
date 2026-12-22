@@ -3998,6 +3998,8 @@ FXbool ThemeEditor::save(FXbool copy)
         savedThemesToClean.push_back(result.name);
     if (copy) { choices.push_back(result.libraryReference()); replaceIndex = choices.size() - 1; baseTheme->appendItem(result.name); }
     else choices[replaceIndex] = result.libraryReference();
+    choices[0] = result;
+    choices[0].name = _("Current Theme");
     newTheme = false;
     applied = draft = saved = result;
     setTitle(FXString(_("Theme Editor")) + " - " + result.name);

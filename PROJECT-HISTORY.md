@@ -7393,6 +7393,17 @@ window layouts. All passed.
   choice about running-command dismissal; the seven Theme Editor findings and
   the reported theme-Apply delay also remain. WP-03 is still open.
 
+### 3.236. H-24 current-theme refresh checkpoint (22 December 2026)
+
+- Saving in Theme Editor now refreshes its current-theme snapshot, so Edit
+  current cannot reopen and overwrite a previous appearance under the saved
+  theme's name.
+- Frozen RC1 failed the stale-effect control. Focused clean debug and release
+  checks passed saving, reopening, modifying, overwriting and reloading.
+- Audit progress is 62/470 addressed, 408 remaining. M-131 is the next Theme
+  Editor target; M-161 still needs a running-command dismissal decision, and
+  the reported theme-Apply delay remains unresolved. WP-03 remains open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

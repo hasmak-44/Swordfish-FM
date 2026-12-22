@@ -1049,6 +1049,50 @@ public:
 class ThemeWorkflowRegression
 {
 public:
+    static void editorCurrentAfterSave(FXApp& app, XFileExplorer& window)
+    {
+        app.reg().writeStringEntry("SETTINGS", "theme_name", "");
+        PreferencesBox preferences(&window, app.getBackColor(), app.getForeColor(), app.getBackColor(),
+                                   app.getSelbackColor(), FXRGB(255, 0, 0), app.getBaseColor());
+        preferences.create();
+        preferences.rememberPreferences();
+        ThemeEditor editor(&preferences, &window, preferences.Themes, 0, ThemeEditor::EDIT_CURRENT);
+        assert(editor.isReady());
+        editor.create();
+        const FXString effect = "fill=solid colors=#173F51 rows=off";
+        editor.draft.effect = effect;
+        editor.draft.setProperty("list", "foreground", "#13579B");
+        ActionTimer naming([&] {
+            InputDialog* dialog = dynamic_cast<InputDialog*>(app.getModalWindow());
+            assert(dialog);
+            dialog->setText("Current refresh fixture");
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        });
+        app.addTimeout(&naming, 1, 50);
+        assert(editor.save(false));
+        const FXint savedIndex = editor.replaceIndex;
+        assert(savedIndex > 0 && Theme::current(&app).effect == effect);
+        editor.onStart(NULL, FXSEL(SEL_COMMAND, ThemeEditor::ID_START_CURRENT), NULL);
+        assert(editor.replaceIndex == savedIndex);
+        assert(editor.draft.effect == effect);
+        assert(editor.draft.property("list", "foreground") == "#13579B");
+        editor.draft.setProperty("headers", "foreground", "#2468AC");
+        ActionTimer overwrite([&] {
+            FXWindow* dialog = app.getModalWindow();
+            FXButton* button = dialog ? findButton(dialog, "Overwrite") : NULL;
+            assert(button);
+            button->getTarget()->handle(button, FXSEL(SEL_COMMAND, button->getSelector()), NULL);
+        });
+        app.addTimeout(&overwrite, 1, 50);
+        assert(editor.save(false));
+        Theme reloaded;
+        assert(preferences.resolveTheme(preferences.Themes[savedIndex], reloaded));
+        assert(reloaded.effect == effect);
+        assert(reloaded.property("list", "foreground") == "#13579B");
+        assert(reloaded.property("headers", "foreground") == "#2468AC");
+        puts("PASS: Edit current uses the freshly saved appearance and preserves it when overwritten");
+    }
+
     static void keyBindingsCancel(FXApp& app, XFileExplorer& window)
     {
         app.reg().writeStringEntry("KEYBINDINGS", "open", "Ctrl-O");
@@ -4654,6 +4698,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_THEME_CURRENT_ONLY"))
+    {
+        ThemeWorkflowRegression::editorCurrentAfterSave(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_PROPERTIES_LIFECYCLE_ONLY"))
     {

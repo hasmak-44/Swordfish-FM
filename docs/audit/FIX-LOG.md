@@ -841,6 +841,15 @@ and single/multiple Accept. The debug folder-expansion integration runner also
 passed, including Properties and shared SIGCHLD harvesting. Full WP-03 package
 validation remains outstanding.
 
+### H-24 checkpoint: Edit current after saving (22 December 2026)
+
+After a successful Theme Editor save, the editor refreshes its current-theme
+snapshot from the saved, activated theme. The frozen RC1 regression failed
+because Edit current reopened the old effect. Focused debug and release
+regressions passed: save a theme, reopen Edit current in the same editor,
+change another property, overwrite, and reload the saved effect and both
+properties. This checkpoint does not close WP-03.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only
