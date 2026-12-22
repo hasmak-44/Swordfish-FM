@@ -105,13 +105,13 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**WP-03 current position (22 December 2026).** Twelve issues have tested
+**WP-03 current position (22 December 2026).** Thirteen issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-43, M-087, M-088, M-089,
-M-095, M-096 and L-096. Three active WP-03 issues remain: M-105, M-161 and M-175.
+M-095, M-096, M-105 and L-096. Two active WP-03 issues remain: M-161 and M-175.
 Seven Theme Editor findings were previously deferred and are not counted as
 fixed; on 22 December the user requested all seven before WP-03 closure.
-Overall, 59/470 issues are addressed and 411 remain; M-205 is incremental.
-The 411 comprise 400 issues in WP-05–WP-23, 10 unclosed WP-03 issues, and M-205.
+Overall, 60/470 issues are addressed and 410 remain; M-205 is incremental.
+The 410 comprise 400 issues in WP-05–WP-23, 9 unclosed WP-03 issues, and M-205.
 M-089 moved from WP-16 into WP-03 with the tested theme-removal fix.
 This is the inventory from frozen baseline `69b03c20`, not a count of all
 historical project bugs or fixes.
@@ -122,6 +122,7 @@ issues have checkpointed fixes. This changes priority, not the package
 check-in rule; do not start the next package without the user's check-in.
 The user also reported incorrect theme removal and slow Apply/OK with 108
 custom themes; see the [investigation](audit/FIX-LOG.md#user-reports-under-investigation-22-december-2026).
+M-105 routes key-editor Escape and close through the same rollback as Cancel.
 M-096 stages the mount-warning delay until Apply or OK, with Cancel restoring
 the last applied value. M-095 snapshots startup and new-tab choices after Apply; independent
 baseline controls and clean debug/release checks passed. The removal behavior has a focused frozen-baseline-failing, debug/release-
@@ -129,7 +130,7 @@ passing fix; its [evidence](audit/FIX-LOG.md#selected-inactive-theme-removal-che
 does not close WP-03. A small synthetic 108-theme library did not reproduce
 the user's delay. Their portable colors directory is 172.1 MB; investigate
 actual media, storage and profile characteristics before attributing the cause.
-Next, address M-105's key-editor rollback or another remaining WP-03 issue.
+Next, address M-161's command-window lifecycle or another remaining WP-03 issue.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
 and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus

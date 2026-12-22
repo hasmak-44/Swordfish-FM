@@ -814,6 +814,17 @@ unchanged themes to be rewritten. The asset checks now modify the relevant
 themes so they exercise the copy path. WP-03 closure validation remains
 outstanding.
 
+### M-105 checkpoint: key-editor dismissal (22 December 2026)
+
+The key editor now sends Escape and window close through the same dictionary
+rollback as its Cancel button, and starts each edit session with a clear
+changed flag. Frozen RC1 failed separate Escape and close controls after
+editing both global and file-manager shortcuts; the Cancel control passed.
+Focused debug and release checks passed all three routes, reopening and
+Accept without edits, and a successful save followed by another cancelled
+edit. The focused case is included in the normal theme-workflow runner.
+This does not address the separate cached-defaults finding M-104.
+
 ### H-23 checkpoint: equals signs in named property keys
 
 - **Fix**: `Theme::decodeProperties` now permits decoded `=` characters only

@@ -28,6 +28,7 @@ FXDEFMAP(KeyBindingsBox) KeyBindingsBoxMap[] =
 {
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_ACCEPT, KeyBindingsBox::onCmdAccept),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_CANCEL, KeyBindingsBox::onCmdCancel),
+    FXMAPFUNC(SEL_COMMAND, DialogBox::ID_CANCEL, KeyBindingsBox::onCmdCancel),
     FXMAPFUNC(SEL_DOUBLECLICKED, KeyBindingsBox::ID_GLB_BINDINGS_LIST, KeyBindingsBox::onCmdDefineGlbKeyBindings),
     FXMAPFUNC(SEL_DOUBLECLICKED, KeyBindingsBox::ID_XFE_BINDINGS_LIST, KeyBindingsBox::onCmdDefineXfeKeyBindings),
     FXMAPFUNC(SEL_COMMAND, KeyBindingsBox::ID_GLB_SORT_BY_ACTIONNAME, KeyBindingsBox::onCmdGlbSortByActionName),
@@ -236,7 +237,7 @@ long KeyBindingsBox::onCmdCancel(FXObject* sender, FXSelector sel, void* ptr)
     changed = false;
 
     DialogBox::onCmdCancel(sender, sel, ptr);
-    return 0;
+    return 1;
 }
 
 
@@ -778,6 +779,7 @@ You should erase the existing key binding before assigning it again."),
 // Execute dialog box modally
 FXuint KeyBindingsBox::execute(FXuint placement)
 {
+    changed = false;
     // Save binding dicts for cancel purpose
     FXString data, regkey;
 

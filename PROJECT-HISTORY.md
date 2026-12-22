@@ -7371,6 +7371,16 @@ window layouts. All passed.
   M-105 and the reported theme-Apply delay are among the next targets.
   Full package suites and portable closure remain outstanding.
 
+### 3.234. M-105 key-editor dismissal checkpoint (22 December 2026)
+
+- Escape and window close now roll back pending shortcut edits like Cancel;
+  the next edit session starts with a clear changed flag.
+- Frozen RC1 failed the Escape and close controls; Cancel passed. Focused
+  debug and release checks passed all dismissal routes and verified a real
+  save followed by a cancelled edit. M-104 remains a separate issue.
+- Audit progress is 60/470 addressed, 410 remaining. Continue WP-03 with
+  M-161 or another remaining issue; the theme-Apply delay remains unresolved.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

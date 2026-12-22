@@ -894,6 +894,128 @@ static void copyThemeWithName(const FXString& source, const FXString& destinatio
 class ThemeWorkflowRegression
 {
 public:
+    static void keyBindingsCancel(FXApp& app, XFileExplorer& window)
+    {
+        app.reg().writeStringEntry("KEYBINDINGS", "open", "Ctrl-O");
+        app.reg().writeStringEntry("KEYBINDINGS", "refresh", "Ctrl-R");
+        assert(app.reg().write());
+        PreferencesBox preferences(&window);
+        preferences.create();
+        auto listFor = [](KeyBindingsBox* dialog, FXint page) {
+            FXTabBook* tabs = dynamic_cast<FXTabBook*>(findClass(dialog, "FXTabBook"));
+            assert(tabs);
+            IconList* list = dynamic_cast<IconList*>(findClass(tabs->childAtIndex(2 * page + 1), "IconList"));
+            assert(list);
+            return list;
+        };
+        auto rowFor = [](IconList* list, const FXString& key) {
+            for (FXint i = 0; i < list->getNumItems(); ++i)
+                if (list->getItemText(i).section('\t', 1) == key) return i;
+            return -1;
+        };
+        auto assign = [&](KeyBindingsBox* dialog, FXint page, const FXString& key, FXint code,
+                          const FXString& expected) {
+            IconList* list = listFor(dialog, page);
+            const FXint row = rowFor(list, key);
+            assert(row >= 0);
+            list->selectItem(row);
+            ActionTimer enter([&] {
+                KeyBindingsDialog* input = dynamic_cast<KeyBindingsDialog*>(app.getModalWindow());
+                assert(input);
+                FXEvent event = {};
+                event.code = code;
+                input->onCmdKeyPress(NULL, 0, &event);
+                input->handle(input, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+            });
+            app.addTimeout(&enter, 1, 50);
+            if (page) assert(dialog->onCmdDefineXfeKeyBindings(NULL, 0, NULL));
+            else assert(dialog->onCmdDefineGlbKeyBindings(NULL, 0, NULL));
+            assert(list->getItemText(row).rafter('\t') == expected);
+        };
+        const char* selectedRoute = getenv("SWORDFISH_TEST_BINDING_CANCEL_ONLY");
+        for (const char* route : {"button", "escape", "close"})
+        {
+            if (selectedRoute && FXString(selectedRoute) != "1" && FXString(selectedRoute) != route) continue;
+            ActionTimer dismiss([&] {
+                KeyBindingsBox* dialog = dynamic_cast<KeyBindingsBox*>(app.getModalWindow());
+                assert(dialog);
+                assign(dialog, 0, "open", KEY_F13, "F13");
+                assign(dialog, 1, "refresh", KEY_F14, "F14");
+                if (FXString(route) == "button")
+                    dialog->handle(dialog, FXSEL(SEL_COMMAND, KeyBindingsBox::ID_CANCEL), NULL);
+                else if (FXString(route) == "escape")
+                {
+                    FXEvent event = {};
+                    event.code = KEY_Escape;
+                    dialog->handle(dialog, FXSEL(SEL_KEYPRESS, 0), &event);
+                }
+                else dialog->handle(dialog, FXSEL(SEL_CLOSE, 0), NULL);
+            });
+            app.addTimeout(&dismiss, 1, 50);
+            preferences.onCmdChangeKeyBindings(NULL, 0, NULL);
+            ActionTimer reopen([&] {
+                KeyBindingsBox* dialog = dynamic_cast<KeyBindingsBox*>(app.getModalWindow());
+                assert(dialog);
+                IconList* global = listFor(dialog, 0);
+                IconList* filemanager = listFor(dialog, 1);
+                const FXint open = rowFor(global, "open"), refresh = rowFor(filemanager, "refresh");
+                assert(open >= 0 && refresh >= 0);
+                assert(global->getItemText(open).rafter('\t') == "Ctrl-O");
+                assert(filemanager->getItemText(refresh).rafter('\t') == "Ctrl-R");
+                dialog->handle(dialog, FXSEL(SEL_COMMAND, KeyBindingsBox::ID_ACCEPT), NULL);
+            });
+            app.addTimeout(&reopen, 1, 50);
+            preferences.onCmdChangeKeyBindings(NULL, 0, NULL);
+            FXRegistry disk(app.getAppName(), app.getVendorName());
+            assert(disk.read());
+            assert(FXString(disk.readStringEntry("KEYBINDINGS", "open", "")) == "Ctrl-O");
+            assert(FXString(disk.readStringEntry("KEYBINDINGS", "refresh", "")) == "Ctrl-R");
+            printf("PASS: key bindings %s restores both lists after reopening and Accept\n", route);
+        }
+        bool restartPrompt = false;
+        ActionTimer restart([&] {
+            MessageBox* message = dynamic_cast<MessageBox*>(app.getModalWindow());
+            assert(message && message->getTitle() == "Restart");
+            restartPrompt = true;
+            message->handle(message, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_CANCEL), NULL);
+        });
+        ActionTimer save([&] {
+            KeyBindingsBox* dialog = dynamic_cast<KeyBindingsBox*>(app.getModalWindow());
+            assert(dialog);
+            assign(dialog, 0, "open", KEY_F13, "F13");
+            app.addTimeout(&restart, 1, 50);
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, KeyBindingsBox::ID_ACCEPT), NULL);
+        });
+        app.addTimeout(&save, 1, 50);
+        preferences.onCmdChangeKeyBindings(NULL, 0, NULL);
+        assert(restartPrompt);
+        FXRegistry saved(app.getAppName(), app.getVendorName());
+        assert(saved.read());
+        assert(FXString(saved.readStringEntry("KEYBINDINGS", "open", "")) == "F13");
+        ActionTimer cancelAfterSave([&] {
+            KeyBindingsBox* dialog = dynamic_cast<KeyBindingsBox*>(app.getModalWindow());
+            assert(dialog);
+            IconList* global = listFor(dialog, 0);
+            const FXint open = rowFor(global, "open");
+            assert(open >= 0 && global->getItemText(open).rafter('\t') == "F13");
+            assign(dialog, 0, "open", KEY_F14, "F14");
+            dialog->handle(dialog, FXSEL(SEL_CLOSE, 0), NULL);
+        });
+        app.addTimeout(&cancelAfterSave, 1, 50);
+        preferences.onCmdChangeKeyBindings(NULL, 0, NULL);
+        ActionTimer verifySaved([&] {
+            KeyBindingsBox* dialog = dynamic_cast<KeyBindingsBox*>(app.getModalWindow());
+            assert(dialog);
+            IconList* global = listFor(dialog, 0);
+            const FXint open = rowFor(global, "open");
+            assert(open >= 0 && global->getItemText(open).rafter('\t') == "F13");
+            dialog->handle(dialog, FXSEL(SEL_COMMAND, KeyBindingsBox::ID_CANCEL), NULL);
+        });
+        app.addTimeout(&verifySaved, 1, 50);
+        preferences.onCmdChangeKeyBindings(NULL, 0, NULL);
+        puts("PASS: accepted key bindings persist and later dismissal preserves them");
+    }
+
     static void mountTimeoutRollback(FXApp& app, XFileExplorer& window)
     {
 #if defined(linux)
@@ -4377,6 +4499,12 @@ int main(int argc, char** argv)
     window->getCurrentPanel()->setDirectory(fixture);
     window->getCurrentPanel()->getList()->onCmdRefresh(NULL, 0, NULL);
     pump(app);
+
+    if (getenv("SWORDFISH_TEST_BINDING_CANCEL_ONLY"))
+    {
+        ThemeWorkflowRegression::keyBindingsCancel(app, *window);
+        std::_Exit(0);
+    }
 
     if (getenv("SWORDFISH_TEST_MOUNT_TIMEOUT_ONLY"))
     {
