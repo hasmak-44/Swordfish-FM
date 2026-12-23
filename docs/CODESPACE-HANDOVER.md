@@ -105,16 +105,16 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Stop point:** WP-03 is closed. The user then authorized the S19-FU-002
-libarchive notice fix (commit `4b95f014`) and a portable test build. The final
-bundle and separate printable guide were built from pushed commit `0c378eaa`
-and staged in ignored `build/download/`. The private download port is opened
-for this session on port 8765; its direct URL was shared in the conversation,
-not stored in the repository. See the latest `PROJECT-HISTORY.md` entry for
-the artifact names and checksum. If this Codespace is restarted, the
-temporary server and download link may need to be recreated.
-On a new session, read this handover and the latest project-history entry;
-wait for the user's test feedback and check in before starting WP-05. Preserve
+**Stop point:** WP-03 is closed. The user authorized and received the
+S19-FU-002 libarchive notice fix and a portable test build. The final bundle
+and separate printable guide were built from pushed commit `0c378eaa`; the
+user confirmed downloading both. The private server and port 8765 are closed.
+The ignored `build/download/` copies remain in this workspace. See the latest
+`PROJECT-HISTORY.md` entry for validation and artifact details.
+
+The user is beginning testing and will return with `resume` and results. On
+continuation, read this handover and the latest project-history entry, then
+wait for the user's findings and instructions. Do not start WP-05. Preserve
 the existing modified `.gmo` files and untracked policy artifacts; they are
 not part of the pushed checkpoints.
 

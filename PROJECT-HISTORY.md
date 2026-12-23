@@ -7615,6 +7615,21 @@ window layouts. All passed.
   delay and unchanged-OK rewrite remain unconfirmed follow-ups. No release or
   tag was created; preserve the generated translations and policy artifacts.
 
+### 3.252. Test build downloaded; testing handoff (23 December 2026)
+
+- The user confirmed downloading the portable test build and printable
+  procedure guide. The private server logged successful GETs for both files.
+  Stopped the server and verified port 8765 is no longer forwarded or serving
+  content; it was never made public.
+- The ignored `build/download/` copy remains in the workspace, but the user
+  has the downloaded files. Source branch `portable-layout` and
+  `origin/portable-layout` are both at `9fa241f1`; 25 generated `.gmo` files
+  and the two untracked policy artifacts remain untouched and unstaged.
+- The user is beginning testing and will return with `resume` and results.
+  No user testing results have been received yet. In particular, the Apply/OK
+  delay and unchanged-OK rewrite on the 1.3 GB profile remain unconfirmed.
+  Wait for the user's findings and instructions; do not start WP-05.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
