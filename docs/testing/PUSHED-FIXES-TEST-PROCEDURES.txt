@@ -93,13 +93,14 @@ These checks cover WP-01 and the associated verification/build corrections.
    Expected: the configured external editor opens the selected file. Saving
    in that editor does not remove or corrupt the file.
 
-3. Open Preferences > Keyboard (wording may vary by desktop layout). Inspect
-   file-manager actions and try to assign one shortcut to two conflicting
-   actions.
+3. Open Preferences > Keyboard (wording may vary by desktop layout). Confirm
+   Undo and Redo remain available for the Edit menu and toolbar/accelerator
+   actions after the editor's removal. If the interface exposes both sections,
+   verify Ctrl-Z and Ctrl-Y still invoke the expected file-manager actions.
 
-   Expected: the conflicting assignment is rejected or resolved without
-   corrupting the saved bindings. Reopen Preferences and confirm unrelated
-   bindings remain intact.
+   Expected: both remaining sections keep their original bindings and report
+   any conflict without overwriting the existing action. Do not change
+   unrelated shortcuts for this check.
 
 4. Close Preferences with Cancel, Escape and the window close button after
    making a temporary change.

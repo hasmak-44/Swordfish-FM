@@ -7587,6 +7587,33 @@ window layouts. All passed.
 - Preserve the 25 modified `.gmo` files and two untracked policy artifacts.
   No tag or release was created.
 
+### 3.251. Libarchive notice and portable test build (23 December 2026)
+
+- The user authorized resolving S19-FU-002 before delivering a portable test
+  build and a separate printable procedure guide. Commit `4b95f014` was pushed
+  to `origin/portable-layout`; it copies the hash-pinned libarchive 3.8.11
+  source `COPYING` into `usr/share/doc/libarchive/COPYING`. The guide is also
+  installed in the bundle as `TEST-PROCEDURES.txt`.
+- Built a clean amd64 Debian 10 portable bundle from commit `4b95f014`:
+  `Swordfish-Portable-0.0.5-rc1+test.20261223-1058.tar.gz` (84 MiB).
+  Verified the archive includes the libarchive notice and test guide and that
+  its SHA-256 checksum passes. AppRun displayed the main window and exited
+  normally under Xvfb/Openbox after Alt+F4. Direct `xdotool windowclose` is
+  not a valid WM-close test; it destroys the X window and triggered FOX's
+  guard as expected. The normal WM-close smoke is the passing result.
+- Staged the archive, relative-path checksum and separate printable
+  `TEST-PROCEDURES.txt` in ignored `build/download/`; served through private
+  Codespaces port 8765 during this session. An unauthenticated request
+  received HTTP 401, as expected for the private port. The direct URL was
+  shared in the session, not recorded in this public repository. This is a
+  test build, not a release.
+- The guide covers the 71 completed audit fixes through WP-01–WP-04 and marks
+  M-205 as incremental. Clean debug and release suites had already passed
+  18/18 at scale 1 on the final WP-03 source; this notice-only packaging
+  checkpoint did not rerun those full suites. The user's real-profile Apply/OK
+  delay and unchanged-OK rewrite remain unconfirmed follow-ups. No release or
+  tag was created; preserve the generated translations and policy artifacts.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

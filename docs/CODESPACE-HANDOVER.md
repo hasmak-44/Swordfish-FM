@@ -105,11 +105,18 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Stop point:** the user is stopping the Codespace after WP-03 closure.
+**Stop point:** WP-03 is closed. The user then authorized the S19-FU-002
+libarchive notice fix and a portable test build. Commit `4b95f014` is pushed;
+the bundle and separate printable test guide are staged in the ignored
+`build/download/` directory. The private download port is opened for this
+session on port 8765; its direct URL was shared in the conversation, not
+stored in the repository. See the latest `PROJECT-HISTORY.md` entry for the
+artifact names and checksum. If this Codespace is restarted, the temporary
+server and download link may need to be recreated.
 On a new session, read this handover and the latest project-history entry;
-if asked to resume, restore context and wait for instructions before starting
-WP-05. Preserve the existing modified `.gmo` files and untracked policy
-artifacts; they are not part of the pushed checkpoints.
+wait for the user's test feedback and check in before starting WP-05. Preserve
+the existing modified `.gmo` files and untracked policy artifacts; they are
+not part of the pushed checkpoints.
 
 **WP-03 closed (22 December 2026), with user-accepted limitations.** Twenty-four issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-24, H-43, M-087, M-088, M-089,
@@ -127,10 +134,10 @@ Full WP-03 clean debug and release suites both passed 18/18 at scale 1.
 Independent package review found no significant issues but did not complete
 portable or full lifecycle validation. Clean debug and release at `31b2c58b`
 passed 18/18 each at scale 1 after an earlier release folder responsiveness
-failure (157 ms versus 150 ms). A portable build and smoke launch also passed;
-do not distribute it because the known libarchive notice is missing. A later
-private Theme Editor method rename resolved S19-FU-004 and passed focused
-debug/release tests; subsequent full suites passed on that source.
+failure (157 ms versus 150 ms). That earlier portable build lacked the
+libarchive notice and remains unsuitable for distribution. A later private
+Theme Editor method rename resolved S19-FU-004 and passed focused debug/release
+tests; subsequent full suites passed on that source.
 At `32f9ed1d`, the full debug suite passed 17/18: Custom Actions UI failed
 an expand/collapse click assertion; its standalone rerun passed. The full
 release suite was interrupted by a Codespace restart, which also erased
@@ -141,9 +148,10 @@ install fixtures were unavailable. Clean debug validation on `d2ec7de5`
 also passed 18/18 at scale 1, longest folder event 84 ms, without compiler
 warnings. The two commits differ only in validation documentation.
 The user approved closure while tracking the unresolved real-profile delay
-and known missing portable libarchive notice separately; the portable smoke
-used `31b2c58b` before the private Theme Editor rename. Do not distribute that
-bundle until the notice is fixed. No final-source portable smoke is claimed.
+and missing portable libarchive notice separately. S19-FU-002 was resolved
+afterward in `4b95f014`; see the 23 December history entry for the final-source
+portable smoke. The earlier smoke used `31b2c58b`, before the private Theme
+Editor rename. No release or tag was created.
 On 22 December the user prioritized completing WP-03 first, then the High
 issues, starting with common-use WP-05 and WP-06 in that order. All Critical
 issues have checkpointed fixes. This changes priority, not the package
@@ -174,8 +182,8 @@ actual media, storage and profile characteristics before attributing the cause.
 The user reports local storage, no backups, and delays on both Apply and OK.
 The same profile is slow on the formerly fast older build; it totals 1.3 GB
 and contains many images, themes and icon sets. The precise cause is unknown.
-Next check in with the user before beginning WP-05; preserve the separately
-tracked real-profile performance and portable-notice follow-ups.
+Await the user's test feedback before beginning WP-05; the real-profile
+performance follow-up remains open, while S19-FU-002 is resolved.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
 and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus

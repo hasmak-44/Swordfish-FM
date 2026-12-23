@@ -29,10 +29,13 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   Independent package review reported no significant findings. Clean full
   debug/release suites passed 18/18 each at scale 1; optional attended root
   and Debian install checks were unavailable. The user accepted closure while
-  tracking the unexplained real-profile delay and known missing portable
-  libarchive licence notice separately. The portable smoke preceded the final
-  private-method rename; no distributable bundle is claimed. M-205 remains
-  incremental in WP-02. See the [closure record](FIX-LOG.md#wp-03-closure-22-december-2026).
+  tracking the unexplained real-profile delay separately. S19-FU-002 was
+  resolved in `4b95f014`; an amd64 Debian 10 test bundle from that commit
+  includes the pinned libarchive notice and printable procedures, with its
+  checksum and normal AppRun/WM-close smoke verified. This is not a release.
+  M-205 remains incremental in WP-02. See the
+  [closure record](FIX-LOG.md#wp-03-closure-22-december-2026) and
+  [notice follow-up](FIX-LOG.md#supplemental-observations-outside-the-470).
 - **WP-04 complete** (16 December 2026): all 13 package issues addressed;
   Final local debug and release suites each passed 18/18, with the
   user-accepted baseline-test exception and unavailable fixtures recorded
