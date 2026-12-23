@@ -1,0 +1,365 @@
+SWORDFISH FM 0.0.5 RC1 TEST BUILD
+DETAILED TEST PROCEDURES FOR PUSHED FIXES
+============================================================
+
+PURPOSE AND SCOPE
+-----------------
+Use this guide to test the portable test build made from portable-layout.
+It covers the 71 completed audit fixes pushed through WP-01, WP-02, WP-03
+and WP-04, WP-02's still-incremental M-205 verification item, plus the
+separate real-profile Theme Apply/OK timing follow-up.
+
+This is a test build, not a release. The audit report remains based on the
+frozen source baseline 69b03c20; building or testing this bundle does not
+change that baseline. The portable build also includes the libarchive source
+license notice and this procedure document.
+
+Build archive: _________________________________________________
+Build source commit: ___________________________________________
+Test date / tester: ____________________________________________
+Host OS / desktop / display: ___________________________________
+
+IMPORTANT DATA SAFETY
+---------------------
+1. Verify the archive checksum before extracting it.
+2. Extract into a new, empty folder. Do not overwrite another build.
+3. Keep the original portable profile unchanged. For testing with the large
+   real profile, make a complete copy first and use that copy with this test
+   build. Before the first launch, copy the contents of the original
+   portable-data directory into the test bundle's empty portable-data folder,
+   preserving hidden files and permissions. Confirm there is enough free
+   space for the copy. Do not test removal, saving or cancellation behavior
+   against the only copy of the profile.
+4. The bundled application uses its own portable-data folder. The first launch
+   creates a fresh profile there. Keep the test build and profile copy separate
+   from the older build.
+5. Record failures, exact menu/action, test data, elapsed time and screenshots.
+   Do not send private file names, theme contents or profile data unless asked.
+6. This is an X11/FOX application. Run it in a graphical desktop session.
+
+
+PART 1 - VERIFY AND START THE PORTABLE BUILD
+--------------------------------------------
+1. In the download folder, run:
+
+       sha256sum -c Swordfish-Portable-*.tar.gz.sha256
+
+   Expected: the archive reports OK. If the checksum filename differs, use
+   the exact matching .sha256 file.
+
+2. Extract the archive into a new folder:
+
+       mkdir swordfish-test
+       tar -xzf Swordfish-Portable-*.tar.gz -C swordfish-test
+
+   If the archive already contains a top-level folder, use that extracted
+   folder for the remaining steps.
+
+3. Check that the bundle contains:
+
+       AppRun
+       README.md
+       TEST-PROCEDURES.txt
+       usr/share/doc/libarchive/COPYING
+       usr/share/doc/swordfish/COPYING
+
+   Expected: every path exists and is non-empty. The libarchive file is the
+   license notice from the pinned libarchive source used by the build.
+
+4. Start the application from the extracted bundle by running AppRun or
+   double-clicking it in the file manager.
+
+   Expected: the main Swordfish window appears, the bundled portable-data
+   folder is created, and no startup error appears.
+
+5. Browse a local folder, open a text file using the configured external
+   application, and close Swordfish normally.
+
+   Expected: normal navigation and external editing work; the file manager
+   remains open if the external editor closes, and the app exits cleanly.
+
+
+PART 2 - FILE-MANAGER EDITOR RETIREMENT AND SETTINGS
+---------------------------------------------------
+These checks cover WP-01 and the associated verification/build corrections.
+
+1. Inspect the application menus and keyboard shortcuts.
+
+   Expected: Swordfish Write is not offered as an editor, no obsolete Write
+   toolbar/tab action appears, and ordinary file-manager shortcuts still work.
+
+2. Select a text file and choose the normal Edit action.
+
+   Expected: the configured external editor opens the selected file. Saving
+   in that editor does not remove or corrupt the file.
+
+3. Open Preferences > Keyboard (wording may vary by desktop layout). Inspect
+   file-manager actions and try to assign one shortcut to two conflicting
+   actions.
+
+   Expected: the conflicting assignment is rejected or resolved without
+   corrupting the saved bindings. Reopen Preferences and confirm unrelated
+   bindings remain intact.
+
+4. Close Preferences with Cancel, Escape and the window close button after
+   making a temporary change.
+
+   Expected: the temporary change is discarded on all three routes. Confirm
+   a deliberate Apply/Accept persists a change.
+
+The retired editor's save, print, search and undo features are intentionally
+not expected to work inside Swordfish; that program was removed. These checks
+verify that its old entry points are gone and that file-manager editing still
+uses the configured external application.
+
+
+PART 3 - ARCHIVE AND PACKAGE WORKFLOWS
+-------------------------------------
+These checks cover WP-04. Use disposable files and a disposable destination.
+
+1. Create a test ZIP containing two small files. Open it as an archive folder.
+   Browse and preview its contents, then close the archive view.
+
+   Expected: contents are listed without mounting a filesystem; the archive
+   and its source files remain unchanged.
+
+2. Extract the ZIP to an empty destination. Repeat with a destination that
+   already contains a same-named file. Try the available conflict choices
+   (Cancel, Skip and Rename) where offered.
+
+   Expected: Cancel stops without publishing later files; Skip preserves the
+   existing file; Rename preserves it and writes incoming bytes under a new
+   name. Check actual file contents, not only the dialog.
+
+3. Repeat archive opening and extraction with a nested archive and with a
+   damaged or truncated archive created only for this test.
+
+   Expected: stale cached contents are not returned after replacing an archive;
+   failed indexing/extraction gives an error, leaves no partial published
+   result, and a retry with a valid archive works.
+
+4. Open Add to Archive and select several formats. Change format more than
+   once for a normal filename, a dotted filename and a hidden filename.
+   Check the suggested output name before accepting.
+
+   Expected: the full old suffix is replaced exactly once, compound suffixes
+   stay intact, and selecting the current format does not alter the name.
+
+5. If the archive editor/copy workflow is available, choose Edit a Copy for
+   an archived file. Test Cancel, Skip, Rename and Replace using a disposable
+   existing destination.
+
+   Expected: Cancel and Skip do not open the original by mistake; Rename opens
+   the newly named copy; Replace uses the explicitly selected destination.
+
+6. If testing external extraction commands, test Extract Here and Extract to
+   Folder with a same-named existing file and with a single-file compressed
+   stream (.gz, .bz2 or .xz).
+
+   Expected: the original is not silently overwritten, output goes to the
+   requested location, and the source is preserved when the operation fails.
+
+7. Close an archive view and reopen it. If the test host allows reproducing a
+   slow or unavailable mounted archive, close it while it is stalled.
+
+   Expected: the GUI remains responsive and close completes; do not use a
+   valuable mounted filesystem for this test.
+
+
+PART 4 - THEMES, PALETTES AND PREFERENCES
+----------------------------------------
+Use a copy of the profile. Record the active theme and copy any theme or
+palette file before editing it. These checks cover WP-03.
+
+A. Theme removal and Preferences rollback
+
+1. Open Preferences > Appearance > Theme. Note the currently active theme.
+2. Select a different, inactive custom theme and remove it.
+3. Click OK, wait for the window to close, and inspect the application.
+4. Reopen the theme list and confirm the removed theme is absent.
+
+   Expected: removing an inactive theme does not apply its deleted appearance;
+   the previously active appearance remains active. This is the reported
+   theme-removal regression.
+
+5. Make a separate temporary theme-list or preference change. Exit using
+   Cancel, Escape, then the window close control in separate attempts.
+
+   Expected: pending changes roll back. A deliberate Apply or OK saves them.
+   Reopen Preferences after each route to confirm the result.
+
+B. Theme save state
+
+1. Open Theme Editor, change a visible property, and save to a new theme name.
+2. Reopen Edit Current, change a second property, overwrite the saved theme,
+   close and reload it.
+
+   Expected: both saved properties remain correct; Edit Current uses the
+   latest saved appearance rather than an older preview.
+
+3. In a separate attempt, change a property and cancel at the save/overwrite
+   prompt. Repeat with an invalid name or a deliberately unwritable test
+   destination if available.
+
+   Expected: a failed or cancelled save leaves the preview and undo/redo
+   history usable; successful save and undo continue to work.
+
+C. Palette and theme-file handling
+
+1. Export a palette as .gpl and open it in a text editor.
+
+   Expected: it is a GIMP Palette file, not a Swordfish data file. Import it
+   again and compare the opaque colors.
+
+2. Export a palette in Swordfish format and check that alpha/transparency
+   survives a round trip. Try an empty palette and a palette over the
+   supported 1024-color limit using disposable files.
+
+   Expected: invalid files are rejected with an explicit message. Attempting
+   a failed export does not replace an existing destination file.
+
+3. Open a shared palette with a deliberately invalid palette index only if
+   you can do so in the copied profile. Try to save, then restore a valid
+   index and retry.
+
+   Expected: the unreadable shared palette is preserved, an error is shown,
+   and valid theme-scoped palettes remain saveable.
+
+4. Change an image, texture or pattern using a test copy. If practical, test a
+   failed copy by using a full/unwritable disposable destination; do not
+   simulate this against the only copy of a real theme.
+
+   Expected: failure preserves the previous graphic and leaves no partial
+   replacement; a valid retry succeeds.
+
+5. For a locale using comma decimals, copy a theme with colors and gradients,
+   load and save it, and compare the numeric values.
+
+   Expected: saved portable color/gradient numbers use a dot decimal and
+   round-trip without changing the displayed color or gradient.
+
+D. Theme command and performance checks
+
+1. Start a long-running harmless command from Swordfish's command window.
+   Try Escape, Enter, the keypad Enter and the window close control while it
+   runs. Then repeat and explicitly press Cancel.
+
+   Expected: dismissal keys and window close do not hide a running command;
+   Cancel is the explicit stop action. After completion, all dismissal routes
+   close and clean up the window.
+
+2. Open the Theme Editor and click OK without changing anything. Repeat three
+   times, timing from the click to the dialog closing. Note whether any theme
+   definition file's content or modification time changed. The reported
+   unchanged-OK rewrite has not been confirmed fixed; report any rewrite.
+
+3. Change one harmless theme property, click Apply, then repeat with OK.
+   Record each elapsed time. Repeat on the same profile in the older build
+   only if it can be done without modifying the original profile.
+
+4. If testing the large profile, use a complete test copy and record the
+   number of themes, total theme-directory size, profile size, storage type,
+   build name and individual timings. Compare small-profile and large-profile
+   timings. Do not delete, rename or rewrite the original 1.3 GB profile.
+
+   Expected: timings are recorded, not assumed. The parser optimization was
+   measured on synthetic themes; the cause and resolution of the delay on the
+   real 1.3 GB profile are not confirmed. Report any continued delay with the
+   observations above.
+
+
+PART 5 - AUTOMATED REGRESSION SUITE (SOURCE CHECKOUT REQUIRED)
+-------------------------------------------------------------
+The portable bundle is for GUI testing. The complete regression suite requires
+a source checkout and the dependencies listed in tests/README.md. Use a normal
+unprivileged account, a clean source export for each configuration, and do not
+run the two configurations concurrently.
+
+1. Export the exact test-build source commit to a clean directory.
+2. Configure and build a clean debug tree:
+
+       PATH=/usr/bin:$PATH ./configure --enable-debug
+       make -j2
+       tests/run-all.sh
+
+3. Record the exit status, all 18 suite results, timeout scale (must be 1 for
+   timing thresholds), compiler warnings and any unavailable optional fixture.
+4. Repeat from a separate clean export with:
+
+       PATH=/usr/bin:$PATH ./configure --enable-release
+       make -j2
+       tests/run-all.sh
+
+5. Expected: exit status 0 and all 18 groups pass in each configuration.
+   Optional attended root-window and Debian install checks are not silently
+   counted as passed. See tests/README.md for prerequisites and fixture setup.
+
+The 18 groups are: icon-links, network-discovery diagnostic, portable
+launcher, custom-actions registry, system integration, network discovery,
+native directory helper, command-link, launch-error, file-copy, search-engine,
+preview, archive-folder, portable-profile, folder-expansion, search-window,
+theme-workflow and custom-actions UI.
+
+For focused Theme Editor tests, the selectors documented in tests/README.md
+include THEME_BOUNDARY_ONLY, THEME_REMOVE_ONLY, THEME_PERSISTENCE_ONLY,
+THEME_CURRENT_ONLY, THEME_SAVE_CANCEL_ONLY, PALETTE_INDEX_ONLY,
+NUMERIC_LOCALE_ONLY, GRAPHIC_REPLACE_ONLY, PALETTE_FILES_ONLY,
+COMMAND_DISMISS_ONLY and THEME_TIMING_ONLY. Run the selector through
+tests/run-theme-workflow-regression.sh with a clean configured build.
+THEME_TIMING_ONLY is diagnostic, not a fixed pass/fail performance threshold.
+
+The runner fixes also cover test/build correctness rather than a user-visible
+feature. They are verified by the clean debug/release suite: configured
+compile/link paths, release assertions and failure paths, isolated GUI
+invocations, bounded deadlines, explicit unavailable prerequisites, and
+failure propagation.
+
+
+PART 6 - FIX COVERAGE INDEX
+---------------------------
+The procedures and automated suites above cover these 71 audit fixes pushed
+through WP-01 to WP-04:
+
+WP-01, removed Swordfish Write and corrected binding collision:
+C-01 C-02 C-03 C-04 C-05 C-06 H-26 H-35 H-36 M-001 M-002 M-003 M-004
+M-005 M-102 M-103 M-109 M-146 M-197 L-001 L-002 L-003.
+
+WP-02, build and test verification foundation (12 completed fixes; M-205
+remains incremental):
+M-203 M-204 M-205 (incremental) M-206 M-211 M-213 L-175 L-176 L-177
+L-178 L-179 L-180 L-181.
+
+WP-03, themes, palettes, settings and dialog lifecycle:
+C-08 C-09 C-10 H-22 H-23 H-24 H-43 M-087 M-088 M-089 M-095 M-096
+M-105 M-131 M-141 M-143 M-144 M-154 M-157 M-161 M-175 L-091 L-095
+L-096.
+
+WP-04, archive extraction and package commands:
+C-07 C-11 H-12 H-17 H-40 H-42 M-012 M-013 M-015 M-159 L-005 L-006
+L-007.
+
+Some low-level fault-injection cases require the automated suite and cannot
+be safely reproduced against a user's only profile or valuable files.
+Preserve all source data and report untested items as untested, not passed.
+C-11's package-identity behavior is checked with fake package managers and
+validated metadata in the source regressions; it is not exercised by the
+portable tar.gz itself. The optional Debian install fixture requires a
+separate .deb and is not included in this test build.
+
+
+RESULTS
+-------
+Archive checksum: __________________________  PASS / FAIL
+Portable launch and exit: __________________  PASS / FAIL
+libarchive COPYING present: _________________  PASS / FAIL
+WP-01 manual checks: _______________________  PASS / FAIL / N/A
+WP-03 manual checks: _______________________  PASS / FAIL / N/A
+WP-04 manual checks: _______________________  PASS / FAIL / N/A
+Theme timing (unchanged OK): ________________ seconds
+Theme timing (changed Apply): _______________ seconds
+Theme timing (changed OK): __________________ seconds
+Debug suite: _______________________________ PASS / FAIL / N/A
+Release suite: ______________________________ PASS / FAIL / N/A
+Unavailable checks / failures / notes:
+________________________________________________________________
+________________________________________________________________

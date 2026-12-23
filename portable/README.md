@@ -616,8 +616,10 @@ page in the browser; printers also offer **Printer Settings on This
 Computer** (`system-config-printer`, or the CUPS page). Found media servers
 are remembered so restored `dlna://` tabs work before the next search.
 Third-party copyright notices, license texts and build package versions are in
-`usr/share/doc` and `usr/share/common-licenses`. Video codec availability depends
-on the bundled FFmpeg build. The portable download is larger with these engines.
+`usr/share/doc` and `usr/share/common-licenses`. This includes the upstream
+`COPYING` notice for the source-built libarchive. Video codec availability
+depends on the bundled FFmpeg build. The portable download is larger with
+these engines.
 
 Documents open with the host desktop's default application unless the user
 has saved a Swordfish-only extension override. Under Programs, "Swordfish default

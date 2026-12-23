@@ -188,6 +188,9 @@ done
 
 install -m 755 portable/AppRun "$output_dir/AppRun"
 install -m 644 portable/README.md "$output_dir/README.md"
+install -m 644 \
+    docs/testing/PUSHED-FIXES-TEST-PROCEDURES.txt \
+    "$output_dir/TEST-PROCEDURES.txt"
 mkdir -p "$output_dir/usr/share/doc/swordfish"
 install -m 644 COPYING "$output_dir/usr/share/doc/swordfish/COPYING"
 mkdir -p "$output_dir/usr/share/doc/unzip"
@@ -204,6 +207,10 @@ mkdir -p "$output_dir/usr/share/doc/libraw"
 for notice in COPYRIGHT LICENSE.LGPL LICENSE.CDDL; do
     install -m 644 "/tmp/LibRaw-$libraw_version/$notice" "$output_dir/usr/share/doc/libraw/$notice"
 done
+mkdir -p "$output_dir/usr/share/doc/libarchive"
+install -m 644 \
+    "/tmp/libarchive-$libarchive_version/COPYING" \
+    "$output_dir/usr/share/doc/libarchive/COPYING"
 ln -s usr/share/swordfish/app-icon "$output_dir/app-icon"
 
 data_root="$output_dir/portable-data"
