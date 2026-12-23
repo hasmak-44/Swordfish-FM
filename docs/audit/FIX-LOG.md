@@ -719,13 +719,13 @@ legacy mount polling have been corrected and independently reviewed.
 - **S19-FU-001, WP-16**: see the [layout evidence](findings/S19-post-report.md).
 - **S19-FU-002, WP-23, resolved in `4b95f014`**: the portable builder now
   installs the pinned libarchive 3.8.11 source `COPYING` at
-  `usr/share/doc/libarchive/COPYING`. Clean amd64 Debian 10 bundle
-  `Swordfish-Portable-0.0.5-rc1+test.20261223-1058` contains that notice and
-  the printable test guide. Its SHA-256 verified; AppRun opened and exited
-  normally under Xvfb/Openbox using Alt+F4. An initial `xdotool windowclose`
-  attempt was not a window-manager close: that command destroys the X window
-  and triggered FOX's window-not-created guard. It is not counted as a
-  successful close test.
+  `usr/share/doc/libarchive/COPYING`. The clean amd64 Debian 10 bundle
+  `Swordfish-Portable-0.0.5-rc1+test.20261223-1110`, built from `0c378eaa`,
+  contains that notice and the matching printable test guide. Its SHA-256
+  verified; AppRun opened and exited normally under Xvfb/Openbox using Alt+F4.
+  An initial `xdotool windowclose` attempt was not a window-manager close:
+  that command destroys the X window and triggered FOX's window-not-created
+  guard. It is not counted as a successful close test.
 - **S19-FU-003, WP-02, resolved in `0d511ec3`**: removing the configured Makefiles from Git did not
   remove them from `make distdir`. The root manifest copied `config.h` and
   the entire icon tree, including five configured Makefiles with absolute

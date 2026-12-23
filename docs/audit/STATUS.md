@@ -30,7 +30,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   debug/release suites passed 18/18 each at scale 1; optional attended root
   and Debian install checks were unavailable. The user accepted closure while
   tracking the unexplained real-profile delay separately. S19-FU-002 was
-  resolved in `4b95f014`; an amd64 Debian 10 test bundle from that commit
+  resolved in `4b95f014`; an amd64 Debian 10 test bundle from `0c378eaa`
   includes the pinned libarchive notice and printable procedures, with its
   checksum and normal AppRun/WM-close smoke verified. This is not a release.
   M-205 remains incremental in WP-02. See the

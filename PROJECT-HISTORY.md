@@ -7594,14 +7594,15 @@ window layouts. All passed.
   to `origin/portable-layout`; it copies the hash-pinned libarchive 3.8.11
   source `COPYING` into `usr/share/doc/libarchive/COPYING`. The guide is also
   installed in the bundle as `TEST-PROCEDURES.txt`.
-- Built a clean amd64 Debian 10 portable bundle from commit `4b95f014`:
-  `Swordfish-Portable-0.0.5-rc1+test.20261223-1058.tar.gz` (84 MiB).
+- Built a clean amd64 Debian 10 portable bundle from commit `0c378eaa`
+  (including the corrected test guide):
+  `Swordfish-Portable-0.0.5-rc1+test.20261223-1110.tar.gz` (84 MiB).
   Verified the archive includes the libarchive notice and test guide and that
   its SHA-256 checksum passes. AppRun displayed the main window and exited
   normally under Xvfb/Openbox after Alt+F4. Direct `xdotool windowclose` is
   not a valid WM-close test; it destroys the X window and triggered FOX's
   guard as expected. The normal WM-close smoke is the passing result.
-- Staged the archive, relative-path checksum and separate printable
+- Staged the final archive, relative-path checksum and matching separate printable
   `TEST-PROCEDURES.txt` in ignored `build/download/`; served through private
   Codespaces port 8765 during this session. An unauthenticated request
   received HTTP 401, as expected for the private port. The direct URL was
