@@ -7778,6 +7778,21 @@ window layouts. All passed.
   H-03's GIO substitution race and the broader publication race remain open.
   Continue with H-05; package closure checks and counts are unchanged.
 
+### 3.264. WP-05: directory identity and aliased self-copy (25 December 2026)
+
+- Directory recursion now uses device and inode together. The two injected
+  cross-device collisions omitted a subtree at baseline; both preserve it in
+  the debug regression. A separately discovered symlink-parent self-copy
+  created a partial destination and reported success at baseline. Copy and
+  move now reject such targets before changing either tree and report an
+  ancestor-check failure.
+- The clean-rebuilt debug file-copy and containment runners passed 62 and 33
+  cases respectively, including bind mounts, ordinary same-folder directory
+  copies and symlink-copy compatibility. See the
+  [fix log](docs/audit/FIX-LOG.md#wp-05-h-05-directory-identity-checkpoint-25-december-2026).
+  Next: H-06 and remaining WP-05 transfer races. Package closure checks and
+  issue counts are unchanged.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

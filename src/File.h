@@ -31,9 +31,10 @@ enum
 #endif
 };
 
-// To search visited inodes
+// Destination directory identities used to prevent recursive self-copy
 struct inodelist
 {
+    dev_t st_dev = 0;
     ino_t st_ino = 0;
     inodelist* next = NULL;
 };
@@ -157,6 +158,7 @@ protected:
     FXlong fullread(int, FXuchar*, FXlong);
     FXlong fullwrite(int, const FXuchar*, FXlong);
 
+    int checkTargetOutsideSource(const FXString&, const FXString&);
     int resolveConflict(const FXString&, FXString&, FXbool merge = true,
                         FXbool restart_timeout = true, FXbool confirm = true);
     int copyfile(const FXString&, const FXString&, const FXString&, const FXulong, const FXulong, const FXbool,

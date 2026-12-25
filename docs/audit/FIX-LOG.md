@@ -5,6 +5,32 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 H-05 directory-identity checkpoint (25 December 2026)
+
+**T, checkpoint only; package still open.** Directory recursion compares
+both device and inode for destination-ancestor identities, instead of inode
+alone. Copy and move also reject a directory target whose real parent is
+within the source, including through a symlinked parent, before changing
+either tree. An inability to check the destination is reported and fails
+closed. Symlink sources remain symlinks, and same-folder copies retain their
+normal renamed-copy behavior.
+
+- Both cross-filesystem inode-collision directions failed at frozen baseline
+  `69b03c20`: copy reported success but omitted the nested payload. The test
+  injects only the inode collision; `/dev/shm` provides a different device.
+- **New WP-05 defect:** an aliased directory self-copy returned success after
+  creating a partial destination inside its source. Baseline move rejected
+  the analogous case later via a rename error. The fixed copy and move reject
+  both before creating the destination, and injected parent-walk errors are
+  reported without changing the source or creating the destination.
+- After a clean header-dependent debug rebuild, the file-copy runner passed
+  62 cases and the containment runner passed 33, including six private bind
+  mount cases. Runners completed serially at timeout scale 1. Compatibility
+  controls cover same-folder directory copies and symlink sources.
+- This does not resolve concurrent path substitution, the H-03 external GIO
+  race or the separately logged publication race. Full debug/release suites,
+  actual MTP verification and independent WP-05 review remain open.
+
 ## WP-05 H-04 GIO move-finalization checkpoint (25 December 2026)
 
 **T, checkpoint only; package still open.** After a GIO copy in a

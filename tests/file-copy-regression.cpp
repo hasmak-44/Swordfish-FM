@@ -45,6 +45,10 @@ static FXbool failReadOpen = false;
 static FXbool spoofOutputType = false;
 static FXbool spoofOutputIdentity = false;
 static unsigned int outputSyncs = 0;
+static FXString collisionSource;
+static FXString collisionDestination;
+static bool collisionObserved = false;
+static bool failAncestorStep = false;
 static int observedOutput = -1;
 static int fifoReader = -1;
 
@@ -155,6 +159,43 @@ extern "C" int __wrap_close(int fd)
         }
     }
     return result;
+}
+
+extern "C" int __real_lstat(const char*, struct stat*);
+extern "C" int __wrap_lstat(const char* path, struct stat* info)
+{
+    int result = __real_lstat(path, info);
+    if (result == 0 && !collisionSource.empty() && collisionSource == path)
+    {
+        struct stat destination;
+        if (__real_lstat(collisionDestination.text(), &destination) == 0)
+        {
+            assert(info->st_dev != destination.st_dev);
+            info->st_ino = destination.st_ino;
+            collisionObserved = true;
+        }
+    }
+    return result;
+}
+
+extern "C" int __real_openat(int, const char*, int, ...);
+extern "C" int __wrap_openat(int dirfd, const char* path, int flags, ...)
+{
+    if (failAncestorStep && std::strcmp(path, "..") == 0)
+    {
+        failAncestorStep = false;
+        errno = EACCES;
+        return -1;
+    }
+    if (flags & O_CREAT)
+    {
+        va_list args;
+        va_start(args, flags);
+        mode_t mode = va_arg(args, int);
+        va_end(args);
+        return __real_openat(dirfd, path, flags, mode);
+    }
+    return __real_openat(dirfd, path, flags);
 }
 
 class CleanupNotice : public FXObject
@@ -746,6 +787,106 @@ static void checkMtpMoveFinalization(FXApp& app, const FXString& root, const cha
     assert(unlink((tools + "/gio").text()) == 0 && rmdir(tools.text()) == 0);
 }
 
+static void checkDirectoryIdentity(FXApp& app, const FXString& root, const char* selected)
+{
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second);
+    bool matched = false;
+    for (const char* direction : {"to-second", "from-second"})
+    {
+        if (selected && std::strcmp(selected, direction) != 0) continue;
+        matched = true;
+        FXbool toSecond = std::strcmp(direction, "to-second") == 0;
+        FXString sourceParent = (toSecond ? root : FXString(second)) + "/identity-source-" + direction;
+        FXString targetParent = (toSecond ? FXString(second) : root) + "/identity-target-" + direction;
+        assert(mkdir(sourceParent.text(), 0700) == 0 && mkdir(targetParent.text(), 0700) == 0);
+        FXString source = sourceParent + "/tree";
+        assert(mkdir(source.text(), 0700) == 0 && mkdir((source + "/nested").text(), 0700) == 0);
+        writeFile(source + "/nested/payload", "preserve subtree");
+        collisionSource = source + "/nested";
+        collisionDestination = targetParent + "/tree";
+        collisionObserved = false;
+        expectedTarget.clear();
+        int result = copyFile(&app, source, targetParent, 16, false);
+        collisionSource.clear();
+        assert(collisionObserved && result == true);
+        assert(readFile(collisionDestination + "/nested/payload") == "preserve subtree");
+        assert(unlink((collisionDestination + "/nested/payload").text()) == 0);
+        assert(rmdir((collisionDestination + "/nested").text()) == 0 &&
+               rmdir(collisionDestination.text()) == 0);
+        assert(unlink((source + "/nested/payload").text()) == 0);
+        assert(rmdir((source + "/nested").text()) == 0 && rmdir(source.text()) == 0);
+        assert(rmdir(sourceParent.text()) == 0 && rmdir(targetParent.text()) == 0);
+        collisionDestination.clear();
+        printf("PASS: %s preserves a subtree when different devices share an inode number\n", direction);
+    }
+    assert(matched);
+}
+
+static void checkAliasedSelfCopy(FXApp& app, const FXString& root, const char* selected)
+{
+    bool matched = false;
+    for (const char* route : {"copy", "move", "copy-check-error", "move-check-error"})
+    {
+        if (selected && std::strcmp(selected, route) != 0) continue;
+        matched = true;
+        FXString parent = root + "/self-copy-" + route;
+        FXString source = parent + "/tree";
+        FXString alias = root + "/self-copy-alias-" + route;
+        assert(mkdir(parent.text(), 0700) == 0 && mkdir(source.text(), 0700) == 0);
+        assert(mkdir((source + "/inside").text(), 0700) == 0);
+        writeFile(source + "/payload", "original");
+        assert(::symlink((source + "/inside").text(), alias.text()) == 0);
+        FXbool checkError = std::strstr(route, "check-error") != NULL;
+        CleanupNotice notice(app, checkError ? "Can't check destination" : "sub-folder");
+        app.addTimeout(&notice, 1, 10);
+        expectedTarget.clear();
+        failAncestorStep = checkError;
+        int result = copyFile(&app, source, alias, 8, false, std::strncmp(route, "move", 4) == 0);
+        app.removeTimeout(&notice, 1);
+        assert(result != true && notice.seen);
+        if (checkError) assert(!failAncestorStep);
+        struct stat info;
+        assert(lstat((source + "/inside/tree").text(), &info) != 0 && errno == ENOENT);
+        assert(readFile(source + "/payload") == "original");
+        assert(unlink(alias.text()) == 0 && unlink((source + "/payload").text()) == 0);
+        assert(rmdir((source + "/inside").text()) == 0 && rmdir(source.text()) == 0 &&
+               rmdir(parent.text()) == 0);
+        printf("PASS: %s through an alias into the source is rejected\n", route);
+    }
+    assert(matched);
+}
+
+static void checkDirectoryCopyCompatibility(FXApp& app, const FXString& root)
+{
+    FXString parent = root + "/copy-compatibility";
+    FXString source = parent + "/tree";
+    assert(mkdir(parent.text(), 0700) == 0 && mkdir(source.text(), 0700) == 0);
+    assert(mkdir((source + "/inside").text(), 0700) == 0);
+    writeFile(source + "/payload", "original");
+
+    FXString suffix = app.reg().readStringEntry("OPTIONS", "copysuffix", DEFAULT_COPY_SUFFIX);
+    FXuint suffixPosition = app.reg().readUnsignedEntry("OPTIONS", "copysuffix_pos", 0);
+    FXString duplicate = xf_buildcopyname(source, true, suffix, suffixPosition);
+    assert(copyFile(&app, source, parent, 8, false) == true);
+    assert(readFile(duplicate + "/payload") == "original");
+
+    FXString alias = parent + "/alias";
+    FXString copiedAlias = source + "/inside/alias";
+    assert(::symlink(source.text(), alias.text()) == 0);
+    assert(copyFile(&app, alias, source + "/inside", 0, false) == true);
+    struct stat info;
+    assert(lstat(copiedAlias.text(), &info) == 0 && S_ISLNK(info.st_mode));
+    assert(xf_readlink(copiedAlias) == source);
+
+    assert(unlink(copiedAlias.text()) == 0 && unlink(alias.text()) == 0);
+    assert(unlink((duplicate + "/payload").text()) == 0 && rmdir((duplicate + "/inside").text()) == 0 &&
+           rmdir(duplicate.text()) == 0);
+    assert(unlink((source + "/payload").text()) == 0 && rmdir((source + "/inside").text()) == 0 &&
+           rmdir(source.text()) == 0 && rmdir(parent.text()) == 0);
+    puts("PASS: same-folder directory copies and symlink copies retain their behavior");
+}
+
 int main(int argc, char* argv[])
 {
     assert(argc == 2);
@@ -754,26 +895,31 @@ int main(int argc, char* argv[])
     FXApp app("SwordfishCopyRegression", "Swordfish");
     app.init(argc, argv);
     app.create();
-    const char* destinationOnly = getenv("SWORDFISH_TEST_COPY_DESTINATION_ONLY");
-    const char* specialOnly = getenv("SWORDFISH_TEST_SPECIAL_DESTINATION_ONLY");
-    const char* raceOnly = getenv("SWORDFISH_TEST_OUTPUT_RACE_ONLY");
-    const char* mtpOnly = getenv("SWORDFISH_TEST_MTP_SPECIAL_ONLY");
-    const char* finalizationOnly = getenv("SWORDFISH_TEST_OUTPUT_FINALIZATION_ONLY");
-    const char* mtpFinalizationOnly = getenv("SWORDFISH_TEST_MTP_FINALIZATION_ONLY");
-    if (!specialOnly && !raceOnly && !mtpOnly && !finalizationOnly && !mtpFinalizationOnly)
-        checkDirectorySymlinkReplacement(app, root, destinationOnly);
-    if (destinationOnly) return 0;
-    if (!raceOnly && !mtpOnly && !finalizationOnly && !mtpFinalizationOnly)
-        checkSpecialDestinationReplacement(app, root, specialOnly);
-    if (specialOnly) return 0;
-    if (!mtpOnly && !finalizationOnly && !mtpFinalizationOnly) checkOutputRaces(app, root, raceOnly);
-    if (raceOnly) return 0;
-    if (!finalizationOnly && !mtpFinalizationOnly) checkMtpSpecialDestination(app, root);
-    if (mtpOnly) return 0;
-    if (!mtpFinalizationOnly) checkOutputFinalization(app, root, finalizationOnly);
-    if (finalizationOnly) return 0;
-    checkMtpMoveFinalization(app, root, mtpFinalizationOnly);
-    if (mtpFinalizationOnly) return 0;
+    if (const char* selected = getenv("SWORDFISH_TEST_COPY_DESTINATION_ONLY"))
+        { checkDirectorySymlinkReplacement(app, root, selected); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_SPECIAL_DESTINATION_ONLY"))
+        { checkSpecialDestinationReplacement(app, root, selected); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_OUTPUT_RACE_ONLY"))
+        { checkOutputRaces(app, root, selected); return 0; }
+    if (getenv("SWORDFISH_TEST_MTP_SPECIAL_ONLY"))
+        { checkMtpSpecialDestination(app, root); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_OUTPUT_FINALIZATION_ONLY"))
+        { checkOutputFinalization(app, root, selected); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_MTP_FINALIZATION_ONLY"))
+        { checkMtpMoveFinalization(app, root, selected); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_DIRECTORY_IDENTITY_ONLY"))
+        { checkDirectoryIdentity(app, root, selected); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_ALIASED_SELF_COPY_ONLY"))
+        { checkAliasedSelfCopy(app, root, selected); return 0; }
+    checkDirectorySymlinkReplacement(app, root, NULL);
+    checkSpecialDestinationReplacement(app, root, NULL);
+    checkOutputRaces(app, root, NULL);
+    checkMtpSpecialDestination(app, root);
+    checkOutputFinalization(app, root, NULL);
+    checkMtpMoveFinalization(app, root, NULL);
+    checkDirectoryIdentity(app, root, NULL);
+    checkAliasedSelfCopy(app, root, NULL);
+    checkDirectoryCopyCompatibility(app, root);
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
 
     FXMainWindow owner(&app, _("Copy regression"));

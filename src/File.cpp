@@ -962,6 +962,34 @@ static int directoryContainsSource(const FXString& source, const struct stat& de
 }
 
 
+int File::checkTargetOutsideSource(const FXString& source, const FXString& target)
+{
+    struct stat sourceInfo;
+    if (xf_lstat(source.text(), &sourceInfo) != 0)
+    {
+        int errcode = errno;
+        forceTimeout();
+        MessageBox::error(this, BOX_OK, _("Error"), _("Can't read source %s: %s"),
+                          source.text(), strerror(errcode));
+        return -1;
+    }
+    if (!S_ISDIR(sourceInfo.st_mode)) return true;
+    int contains = directoryContainsSource(target, sourceInfo);
+    if (contains != 0)
+    {
+        int errcode = errno;
+        forceTimeout();
+        if (contains > 0)
+            MessageBox::error(this, BOX_OK, _("Error"), _("Target %s is a sub-folder of source"), target.text());
+        else
+            MessageBox::error(this, BOX_OK, _("Error"), _("Can't check destination %s: %s"),
+                              target.text(), strerror(errcode));
+        return -1;
+    }
+    return true;
+}
+
+
 static FXString numberedTarget(const FXString& target, FXbool directory)
 {
     FXString name = FXPath::name(target), extension;
@@ -1932,10 +1960,10 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
     // Destination file
     destfile = target;
 
-    // See if visited this inode already
+    // See if this source directory is one of the destination ancestors.
     for (in = inodes; in; in = in->next)
     {
-        if (in->st_ino == parentinfo.st_ino)
+        if (in->st_dev == parentinfo.st_dev && in->st_ino == parentinfo.st_ino)
         {
             return true;
         }
@@ -1962,7 +1990,8 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
         return false;
     }
 
-    // Add this to the list
+    // Add this destination directory to the ancestor list.
+    inode.st_dev = linfo.st_dev;
     inode.st_ino = linfo.st_ino;
     inode.next = inodes;
 
@@ -2224,6 +2253,8 @@ int File::copy(const FXString& source, const FXString& target, const FXString& h
         MessageBox::error(this, BOX_OK, _("Error"), _("Destination %s is identical to source"), targetfile.text());
         return -1;
     }
+
+    if (checkTargetOutsideSource(source, targetfile) != true) return -1;
 
     // Copy file or directory
     return File::copyrec(source, targetfile, hsourcesize, sourcesize, tstart, NULL, preserve_date, confirm_dialog);
@@ -2552,6 +2583,8 @@ int File::fmove(const FXString& source, const FXString& target, const FXString& 
         MessageBox::error(this, BOX_OK, _("Error"), _("Destination %s is identical to source"), targetfile.text());
         return -1;
     }
+
+    if (checkTargetOutsideSource(source, targetfile) != true) return -1;
 
     // Force timeout checking for progress dialog
     checkProgressBarTimeout();
