@@ -65,9 +65,50 @@ damage-limited approach with continuous rendering only after evidence; preserve
 correct window-fixed backgrounds and responsiveness throughout resize.
 Xvfb timings alone cannot establish real-display presentation smoothness.
 
+### Rendering investigation: isolated image-overlay measurement
+
+On `aa04b94e`, the existing `BackgroundOverlay::render` was measured in
+isolation with a synthetic opaque 1600 x 900 image and a 1600 x 900 output.
+The benchmark checks every output pixel against the input for these equal-size
+cases. Three runs each had three warmups and 30 timed samples:
+
+| Mode | Median range | Per-run p95 range | Per-run maximum range |
+|---|---:|---:|---:|
+| Fit | 32.232–33.743 ms | 35.052–46.493 ms | 35.237–48.500 ms |
+| Fill | 32.211–33.207 ms | 40.981–45.147 ms | 41.002–47.898 ms |
+| Tile | 5.749–5.764 ms | 6.113–6.944 ms | 6.142–7.007 ms |
+
+This is CPU wall time for the overlay calculation alone on a shared Codespace
+(AMD EPYC 7763, GCC 13.3, FOX 1.6.57); it is not presentation or frame time,
+and does not include decoding, widget painting or compositing. The workload
+does not represent every image, size or real resize sequence. Source and
+compiler flags matching the configured release optimization are used, with
+function sections so unrelated application code can be discarded. To repeat
+from a configured tree with FOX development files:
+
+```sh
+c++ -O3 -ffast-math -fomit-frame-pointer -fno-strict-aliasing -DNDEBUG \
+  -ffunction-sections -fdata-sections -I. -Isrc $(fox-config --cflags) \
+  -c src/BackgroundImage.cpp -o /tmp/swordfish-overlay-bench.o
+c++ -O3 -ffast-math -fomit-frame-pointer -fno-strict-aliasing -DNDEBUG \
+  -ffunction-sections -fdata-sections -Isrc $(fox-config --cflags) \
+  docs/audit/tools/background-overlay-bench.cpp /tmp/swordfish-overlay-bench.o \
+  -Wl,--gc-sections $(fox-config --libs) -o /tmp/swordfish-overlay-bench
+/tmp/swordfish-overlay-bench
+```
+
+The code rebuilds the overlay when the main window dimensions or image region
+change; resize events may be coalesced, so this measurement does not establish
+how often that happens during a real drag. The Fit/Fill cost is a concrete
+image-resize lead worth profiling, not proof of the flicker cause. It cannot
+explain the reported no-image case. The recordings were also sampled against
+the Caja and Double Commander clips: their workloads and contents differ, and
+the recordings have a nominal 30 fps rate, so they cannot establish comparative
+frame-time distributions or actual 60/120 Hz presentation.
+
 The agreed priority is this short investigation, then WP-05 and WP-06 for
 file-operation safety; reassess if evidence reveals a blocker. No rendering
-fix, new benchmark result or package closure is claimed by this checkpoint.
+fix or package closure is claimed by this checkpoint.
 
 ## WP-01 - Retire Swordfish Write
 

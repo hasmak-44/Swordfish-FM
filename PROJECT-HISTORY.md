@@ -7652,6 +7652,20 @@ window layouts. All passed.
   performance target has been verified and no fix has been implemented.
   Preserve the 25 modified `.gmo` files and two untracked policy artifacts.
 
+### 3.254. Rendering investigation: image-overlay CPU cost (25 December 2026)
+
+- Added a reproducible synthetic benchmark of the existing image-overlay
+  calculation. At 1600 x 900, three release-optimized runs measured Fit/Fill
+  medians of roughly 32–34 ms and Tile roughly 5.7 ms on the shared Codespace.
+  Each output was checked against its equal-size opaque input. The
+  [fix log](docs/audit/FIX-LOG.md#rendering-investigation-isolated-image-overlay-measurement)
+  records the per-run ranges, build command and limitations.
+- These are component CPU wall times, not display frame times or proof of the
+  flicker root cause; no-image flicker needs a separate explanation. The user
+  videos are not controlled equal-workload or high-refresh comparisons.
+  Next reproduce actual resize, scroll and copy paths and instrument their
+  paint/event behavior. No application fix or package closure is claimed.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
