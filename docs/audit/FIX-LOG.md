@@ -5,6 +5,70 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## User test feedback and rendering investigation (25 December 2026)
+
+The user reports that the fixes tested in portable build
+`0.0.5-rc1+test.20261223-1110` passed. Further feedback, not yet assigned
+new audit IDs or counted against the frozen 470:
+
+- Preferences opens with its right side and vertical scrollbar out of view
+  until resized. The supplied screenshot also shows horizontal scrolling.
+  The user reports similar undersized dialogs and requests a broader review.
+- Theme Apply/OK feels reasonable with a clean profile and takes about three
+  seconds subjectively with the loaded profile; the cause remains unconfirmed.
+- Flicker, tearing, stutter and pixelation are reported with image and texture
+  backgrounds, and flicker during copy and resize without an image. The user
+  reports a subtler inherited XFE issue. Screen recordings were supplied for
+  image, texture, solid-background resize, copy, Caja resize and Double
+  Commander resize. The user prefers continuous visual updates while resizing,
+  not deferring the display until the resize ends.
+- Current thumbnail and left-pane previews are reported smaller since
+  selectable icon sizes were introduced. The user requests fuller thumbnails,
+  separate 96/128/192/256-pixel thumbnail settings and improved scaling. The
+  old/current screenshots use different files and layouts, so a controlled
+  like-for-like comparison is still needed.
+
+The uploaded screenshots and recordings are untracked local test evidence in
+`build/`; do not commit them or assume they survive a Codespace replacement.
+No application change has been made for these reports.
+
+### Rendering investigation: first code-trace checkpoint
+
+The following are candidate mechanisms, **not an established root cause**:
+
+1. `IconList::onPaint` in `src/IconList.cpp` draws directly to an
+   `FXDCWindow`, filling the background and then drawing each visible row or
+   tile. `moveContents` requests a viewport repaint for window-fixed effects
+   and image overlays, instead of scrolling old pixels. This is intentional:
+   the 19 November fix prevented scrolled backgrounds from smearing.
+2. `windowBackground` in `src/BackgroundImage.cpp` rebuilds the overlay when
+   its dimensions or region change; `BackgroundOverlay::render` calculates
+   the new image per pixel. On resize it also schedules descendant updates.
+   `IconList::getEffectLayer` rebuilds size-dependent list layers, and
+   `drawBackgroundImage` creates an image for a painted rectangle. These
+   paths could increase work during resizing; they do not explain all
+   no-image cases by themselves.
+3. `File::processProgressEvents` in `src/File.cpp` processes modal events and
+   calls `getApp()->repaint()` for independent transfers; it is called at
+   multiple transfer progress points. The same calls are present at frozen
+   baseline `69b03c20`. Whether they cause the recorded copy flicker requires
+   measurement. The baseline is Swordfish RC1, not proof of XFE provenance.
+
+The next investigation should reproduce resize, scroll and copy separately
+with solid, texture and image backgrounds. Instrument paint, invalidation,
+event processing and presentation timing; compare identical interactions
+with XFE and Caja on the same display/compositor, and record display rate,
+CPU/GPU load and idle work. Use frame-time distributions and visible missed
+frames, not just averages: 16.7 ms at 60 Hz and 8.3 ms at 120 Hz are initial
+reference budgets, not universal guarantees. Compare an event-driven,
+damage-limited approach with continuous rendering only after evidence; preserve
+correct window-fixed backgrounds and responsiveness throughout resize.
+Xvfb timings alone cannot establish real-display presentation smoothness.
+
+The agreed priority is this short investigation, then WP-05 and WP-06 for
+file-operation safety; reassess if evidence reveals a blocker. No rendering
+fix, new benchmark result or package closure is claimed by this checkpoint.
+
 ## WP-01 - Retire Swordfish Write
 
 **Closed, 15 December 2026.** Source `f23ca6e2` pushed and verified on

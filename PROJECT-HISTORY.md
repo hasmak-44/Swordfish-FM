@@ -7630,6 +7630,28 @@ window layouts. All passed.
   delay and unchanged-OK rewrite on the 1.3 GB profile remain unconfirmed.
   Wait for the user's findings and instructions; do not start WP-05.
 
+### 3.253. User test feedback and rendering trace (25 December 2026)
+
+- The user reports the fixes tested in portable build
+  `0.0.5-rc1+test.20261223-1110` passed. A loaded profile takes approximately
+  three seconds subjectively for theme Apply/OK, compared with reasonable
+  responsiveness on a clean profile; the cause is not confirmed.
+- New feedback covers clipped Preferences/dialog sizing, flicker during resize
+  and copying with solid, textured and image themes, and small thumbnails and
+  left-pane previews. The user requests 96/128/192/256-pixel thumbnail sizes
+  separately from icon sizes and better resizing quality.
+- The user supplied recordings and screenshots in ignored `build/`, including
+  Caja and Double Commander resize comparisons. They prefer updates during
+  resize rather than a static display until resize completes. The recordings
+  are local evidence, not committed artifacts; do not assume they survive
+  Codespace replacement.
+- Agreed to a short rendering root-cause investigation before WP-05 and
+  WP-06, and to commit and push each verified step promptly. The first
+  [code trace and measurement plan](docs/audit/FIX-LOG.md#user-test-feedback-and-rendering-investigation-25-december-2026)
+  records candidate paint, image-rebuild and copy-event paths; no cause or
+  performance target has been verified and no fix has been implemented.
+  Preserve the 25 modified `.gmo` files and two untracked policy artifacts.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

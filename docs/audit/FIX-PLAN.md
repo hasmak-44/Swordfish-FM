@@ -3,6 +3,11 @@
 **Status:** originally agreed on 15 December 2026; on 22 December the user
 prioritized completing WP-03, then the remaining High issues, starting with
 common-use cases WP-05 and WP-06.
+On 25 December the user agreed to a short rendering investigation before
+WP-05, followed by WP-05 and WP-06 unless the evidence identifies a blocker.
+The [feedback and initial trace](FIX-LOG.md#user-test-feedback-and-rendering-investigation-25-december-2026)
+also track the reported dialog sizing and thumbnail issues separately from
+the frozen audit inventory. Their relative scheduling remains to be agreed.
 Package boundaries, dependencies and the R10 user check-in remain in force.
 Prepared after the final report ([REPORT.md](REPORT.md), baseline `69b03c20`).
 The report stays frozen; this plan and the [fix log](FIX-LOG.md) record progress.

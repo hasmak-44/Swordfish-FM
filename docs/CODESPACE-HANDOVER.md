@@ -105,18 +105,19 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Stop point:** WP-03 is closed. The user authorized and received the
-S19-FU-002 libarchive notice fix and a portable test build. The final bundle
-and separate printable guide were built from pushed commit `0c378eaa`; the
-user confirmed downloading both. The private server and port 8765 are closed.
-The ignored `build/download/` copies remain in this workspace. See the latest
-`PROJECT-HISTORY.md` entry for validation and artifact details.
+**Current checkpoint:** WP-03 is closed. The user reports the fixes tested in
+portable build `0.0.5-rc1+test.20261223-1110` passed and supplied new feedback
+and visual evidence. See [the feedback and rendering trace](audit/FIX-LOG.md#user-test-feedback-and-rendering-investigation-25-december-2026)
+and the latest `PROJECT-HISTORY.md` entry. The uploaded evidence remains in
+ignored `build/`; preserve it and do not assume it survives Codespace
+replacement. The private download server and port 8765 are closed.
 
-The user is beginning testing and will return with `resume` and results. On
-continuation, read this handover and the latest project-history entry, then
-wait for the user's findings and instructions. Do not start WP-05. Preserve
-the existing modified `.gmo` files and untracked policy artifacts; they are
-not part of the pushed checkpoints.
+The user agreed to a short root-cause rendering investigation before WP-05
+and WP-06, with focused verified steps committed and pushed promptly. The
+initial code trace identifies hypotheses, not a confirmed cause. Next:
+measure and reproduce rendering and refresh behavior, then check in before
+starting a full rendering fix or WP-05. Preserve the existing modified `.gmo`
+files and untracked policy artifacts; they are not part of the checkpoints.
 
 **WP-03 closed (22 December 2026), with user-accepted limitations.** Twenty-four issues have tested
 checkpoints: C-08, C-09, C-10, H-22, H-23, H-24, H-43, M-087, M-088, M-089,
@@ -182,8 +183,8 @@ actual media, storage and profile characteristics before attributing the cause.
 The user reports local storage, no backups, and delays on both Apply and OK.
 The same profile is slow on the formerly fast older build; it totals 1.3 GB
 and contains many images, themes and icon sets. The precise cause is unknown.
-Await the user's test feedback before beginning WP-05; the real-profile
-performance follow-up remains open, while S19-FU-002 is resolved.
+The user reports about three seconds for Apply/OK on the loaded profile; the
+real-profile performance follow-up remains open. S19-FU-002 is resolved.
 
 H-43 uses a regular-file pinning gate: Linux pins with `O_PATH|O_NOFOLLOW`
 and reopens the pinned `/proc/self/fd` object; fallback builds use lstat plus
