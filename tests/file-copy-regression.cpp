@@ -40,6 +40,11 @@ static FXbool failOutputStat = false;
 static FXbool failTruncate = false;
 static FXbool failOutputSync = false;
 static FXbool failOutputClose = false;
+static FXbool trackReadOutput = false;
+static FXbool failReadOpen = false;
+static FXbool spoofOutputType = false;
+static FXbool spoofOutputIdentity = false;
+static unsigned int outputSyncs = 0;
 static int observedOutput = -1;
 static int fifoReader = -1;
 
@@ -47,7 +52,14 @@ extern "C" int __real_open(const char*, int, ...);
 extern "C" int __wrap_open(const char* path, int flags, ...)
 {
     bool output = !interceptedOutput.empty() && interceptedOutput == path &&
-                  (flags & O_ACCMODE) == O_WRONLY;
+                  ((flags & O_ACCMODE) == O_WRONLY ||
+                   (trackReadOutput && (flags & O_ACCMODE) == O_RDONLY));
+    if (output && failReadOpen && (flags & O_ACCMODE) == O_RDONLY)
+    {
+        failReadOpen = false;
+        errno = EIO;
+        return -1;
+    }
     if (output && substituteFifo)
     {
         substituteFifo = false;
@@ -84,7 +96,21 @@ extern "C" int __wrap_fstat(int fd, struct stat* info)
         errno = EIO;
         return -1;
     }
-    return __real_fstat(fd, info);
+    int result = __real_fstat(fd, info);
+    if (result == 0 && fd == observedOutput)
+    {
+        if (spoofOutputType)
+        {
+            spoofOutputType = false;
+            info->st_mode = (info->st_mode & ~S_IFMT) | S_IFIFO;
+        }
+        if (spoofOutputIdentity)
+        {
+            spoofOutputIdentity = false;
+            info->st_ino ^= 1;
+        }
+    }
+    return result;
 }
 
 extern "C" int __wrap_ftruncate(int fd, off_t length)
@@ -101,11 +127,15 @@ extern "C" int __wrap_ftruncate(int fd, off_t length)
 extern "C" int __real_fdatasync(int);
 extern "C" int __wrap_fdatasync(int fd)
 {
-    if (failOutputSync && fd == observedOutput)
+    if (fd == observedOutput)
     {
-        failOutputSync = false;
-        errno = EIO;
-        return -1;
+        ++outputSyncs;
+        if (failOutputSync)
+        {
+            failOutputSync = false;
+            errno = EIO;
+            return -1;
+        }
     }
     return __real_fdatasync(fd);
 }
@@ -628,6 +658,94 @@ static void checkOutputFinalization(FXApp& app, const FXString& root, const char
     app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
 }
 
+static void checkMtpMoveFinalization(FXApp& app, const FXString& root, const char* selected)
+{
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second);
+    FXString tools = root + "/finalize-tools";
+    assert(mkdir(tools.text(), 0700) == 0);
+    writeFile(tools + "/gio", "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "copy) /bin/cp -n \"$2\" \"$3\" ;;\n"
+        "move) /bin/mv \"$3\" \"$4\" ;;\n"
+        "*) exit 64 ;;\n"
+        "esac\n");
+    assert(chmod((tools + "/gio").text(), 0700) == 0);
+    const char* previous = getenv("SWORDFISH_HOST_PATH");
+    FXString saved = previous ? previous : "";
+    bool hadPrevious = previous != NULL;
+    assert(setenv("SWORDFISH_HOST_PATH", (tools + ":/usr/bin:/bin").text(), 1) == 0);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    bool matched = false;
+    for (const char* mode : {"direct", "staged"})
+    {
+        for (const char* fault : {"open", "stat", "type", "identity", "sync", "close", "none"})
+        {
+            FXString name = FXString(mode) + "-" + fault;
+            if (selected && name != selected) continue;
+            matched = true;
+            FXbool staged = std::strcmp(mode, "staged") == 0;
+            FXString sourceDir = FXString(second) + "/mtp-finalize-source-" + name;
+            FXString targetDir = root + "/mtp:host=finalize-" + name;
+            assert(mkdir(sourceDir.text(), 0700) == 0 && mkdir(targetDir.text(), 0700) == 0);
+            FXString source = sourceDir + "/item";
+            FXString destination = targetDir + "/item";
+            writeFile(source, "incoming");
+            if (staged) writeFile(destination, "previous");
+            app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate",
+                                         staged ? COPY_INTERMEDIATE_ALWAYS : COPY_INTERMEDIATE_NEVER);
+            interceptedOutput = destination + (staged ? ".part" : "");
+            observedOutput = -1;
+            outputSyncs = 0;
+            trackReadOutput = true;
+            failReadOpen = std::strcmp(fault, "open") == 0;
+            failOutputStat = std::strcmp(fault, "stat") == 0;
+            spoofOutputType = std::strcmp(fault, "type") == 0;
+            spoofOutputIdentity = std::strcmp(fault, "identity") == 0;
+            failOutputSync = std::strcmp(fault, "sync") == 0;
+            failOutputClose = std::strcmp(fault, "close") == 0;
+            CleanupNotice notice(app, "sync");
+            app.addTimeout(&notice, 1, 10);
+            expectedTarget.clear();
+            int result = copyFile(&app, source, targetDir, 8, false, true);
+            app.removeTimeout(&notice, 1);
+            interceptedOutput.clear();
+            trackReadOutput = false;
+            if (std::strcmp(fault, "none") == 0)
+            {
+                struct stat info;
+                assert(result == true && !notice.seen && outputSyncs > 0);
+                assert(lstat(source.text(), &info) != 0 && errno == ENOENT);
+                assert(readFile(destination) == "incoming");
+                assert(unlink(destination.text()) == 0 && rmdir(sourceDir.text()) == 0 &&
+                       rmdir(targetDir.text()) == 0);
+                printf("PASS: GIO %s move syncs before removing the source\n", mode);
+                continue;
+            }
+            assert(result != true && notice.seen);
+            assert(!failReadOpen && !failOutputStat && !spoofOutputType && !spoofOutputIdentity &&
+                   !failOutputSync && !failOutputClose);
+            assert(readFile(source) == "incoming");
+            struct stat info;
+            assert(lstat((destination + ".part").text(), &info) != 0 && errno == ENOENT);
+            if (staged)
+            {
+                assert(readFile(destination) == "previous");
+                assert(unlink(destination.text()) == 0);
+            }
+            else assert(lstat(destination.text(), &info) != 0 && errno == ENOENT);
+            assert(unlink(source.text()) == 0 && rmdir(sourceDir.text()) == 0 && rmdir(targetDir.text()) == 0);
+            printf("PASS: GIO %s move reports the sync failure and preserves the source\n", name.text());
+        }
+    }
+    assert(matched);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+    if (hadPrevious) assert(setenv("SWORDFISH_HOST_PATH", saved.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_HOST_PATH") == 0);
+    assert(unlink((tools + "/gio").text()) == 0 && rmdir(tools.text()) == 0);
+}
+
 int main(int argc, char* argv[])
 {
     assert(argc == 2);
@@ -641,17 +759,21 @@ int main(int argc, char* argv[])
     const char* raceOnly = getenv("SWORDFISH_TEST_OUTPUT_RACE_ONLY");
     const char* mtpOnly = getenv("SWORDFISH_TEST_MTP_SPECIAL_ONLY");
     const char* finalizationOnly = getenv("SWORDFISH_TEST_OUTPUT_FINALIZATION_ONLY");
-    if (!specialOnly && !raceOnly && !mtpOnly && !finalizationOnly)
+    const char* mtpFinalizationOnly = getenv("SWORDFISH_TEST_MTP_FINALIZATION_ONLY");
+    if (!specialOnly && !raceOnly && !mtpOnly && !finalizationOnly && !mtpFinalizationOnly)
         checkDirectorySymlinkReplacement(app, root, destinationOnly);
     if (destinationOnly) return 0;
-    if (!raceOnly && !mtpOnly && !finalizationOnly) checkSpecialDestinationReplacement(app, root, specialOnly);
+    if (!raceOnly && !mtpOnly && !finalizationOnly && !mtpFinalizationOnly)
+        checkSpecialDestinationReplacement(app, root, specialOnly);
     if (specialOnly) return 0;
-    if (!mtpOnly && !finalizationOnly) checkOutputRaces(app, root, raceOnly);
+    if (!mtpOnly && !finalizationOnly && !mtpFinalizationOnly) checkOutputRaces(app, root, raceOnly);
     if (raceOnly) return 0;
-    if (!finalizationOnly) checkMtpSpecialDestination(app, root);
+    if (!finalizationOnly && !mtpFinalizationOnly) checkMtpSpecialDestination(app, root);
     if (mtpOnly) return 0;
-    checkOutputFinalization(app, root, finalizationOnly);
+    if (!mtpFinalizationOnly) checkOutputFinalization(app, root, finalizationOnly);
     if (finalizationOnly) return 0;
+    checkMtpMoveFinalization(app, root, mtpFinalizationOnly);
+    if (mtpFinalizationOnly) return 0;
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
 
     FXMainWindow owner(&app, _("Copy regression"));

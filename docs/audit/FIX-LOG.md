@@ -5,6 +5,30 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 H-04 GIO move-finalization checkpoint (25 December 2026)
+
+**T, checkpoint only; package still open.** After a GIO copy in a
+cross-filesystem move, the output is opened without following links, checked
+as a regular file, synced and closed before the source can be removed. An
+owned staged or new output must retain its observed identity. If the backend
+cannot be opened or synced, the operation reports the error and retains the
+source; this can affect phone or remote backends that do not support sync.
+
+- Fourteen fake-GIO direct/staged cases failed on baseline `69b03c20`:
+  open, stat, type, identity, sync and close faults, plus successful moves
+  for which no output sync occurred. The eight injected open/stat/sync/close
+  cases removed the baseline source. Tests used `/dev/shm` as a second
+  filesystem and a controlled local GIO stand-in, not an actual MTP device.
+- The fixed debug file-copy runner passed 55 cases, including all fourteen
+  fake-GIO cases and earlier native and special-destination checks. Successful
+  direct and staged moves synced and removed their sources; fault cases
+  retained their sources, and staged failures preserved the old destination.
+  Timeout scale 1. Real MTP behavior and GIO's own close/error reporting remain
+  unverified.
+- This does not resolve the H-03 concurrent GIO destination-substitution
+  race, or the separately logged general publication race. Full debug/release
+  suites and independent WP-05 review remain required.
+
 ## WP-05 H-04 native output-finalization checkpoint (25 December 2026)
 
 **T, partial checkpoint; H-04 and package remain open.** Native copies now

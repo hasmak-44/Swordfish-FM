@@ -1458,6 +1458,45 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                                                      FXMIN(100.0, (100.0 * totaldataread) / sourcesize));
                     }
                     ok = verify ? verifycopy(source, writefile, "") : true;
+                    if (ok == true && syncBeforeRemoval)
+                    {
+                        int failure = 0;
+                        int output = ::open(writefile.text(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+                        if (output < 0)
+                            failure = errno;
+                        else
+                        {
+                            struct stat current;
+                            if (fstat(output, &current) != 0)
+                                failure = errno;
+                            else if (!S_ISREG(current.st_mode))
+                                failure = EINVAL;
+                            else if ((usePart && !partPending) ||
+                                     (partPending && (current.st_dev != writtenInfo.st_dev ||
+                                                      current.st_ino != writtenInfo.st_ino)))
+                                failure = ESTALE;
+                            else if (fdatasync(output) != 0)
+                                failure = errno;
+                            if (::close(output) != 0)
+                            {
+                                if (!failure) failure = errno;
+                                else appLog(APP_LOG_ERRORS, "copy-output-close-failed",
+                                            writefile + ": " + strerror(errno));
+                            }
+                        }
+                        if (failure)
+                        {
+                            ::close(src);
+                            forceTimeout();
+                            FXString message;
+                            message.format(_("Can't sync copied file %s: %s"),
+                                           writefile.text(), strerror(failure));
+                            FXuint answer = showFileError(mbox, independent, message);
+                            restartTimeout();
+                            if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+                            return answer == BOX_CLICKED_CANCEL ? false : -2;
+                        }
+                    }
                 }
             }
     

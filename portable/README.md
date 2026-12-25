@@ -156,6 +156,10 @@ skipped transfers without errors or warnings close after 750 ms; errors and
 warnings remain visible. Real SMB transfer and 32-bit login testing are still
 needed for the current local test build.
 
+For regular-file moves across filesystems, the source is kept if the copy
+cannot be synced or finalized. Some phone or remote-storage backends may not
+support syncing.
+
 **Copy Path** copies full paths as text. The context menu groups
 editing/rename separately from copy/move/link actions; Other Pane commands
 use the other pane's active tab.

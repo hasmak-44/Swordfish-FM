@@ -7768,6 +7768,16 @@ window layouts. All passed.
   GIO/MTP move finalization and the transfer races remain open; the package
   has not had its closing review or full debug/release suites.
 
+### 3.263. WP-05: GIO move finalization (25 December 2026)
+
+- GIO cross-filesystem moves now check and sync the copied regular file before
+  deleting the source, failing safely if the backend cannot support it. The
+  focused debug transfer suite passed 55 cases, including fourteen fake-GIO
+  cases that failed at baseline. Actual MTP testing remains unavailable.
+- See the [fix log](docs/audit/FIX-LOG.md#wp-05-h-04-gio-move-finalization-checkpoint-25-december-2026).
+  H-03's GIO substitution race and the broader publication race remain open.
+  Continue with H-05; package closure checks and counts are unchanged.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
