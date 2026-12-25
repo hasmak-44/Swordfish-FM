@@ -7793,6 +7793,18 @@ window layouts. All passed.
   Next: H-06 and remaining WP-05 transfer races. Package closure checks and
   issue counts are unchanged.
 
+### 3.265. WP-05: directory enumeration errors (25 December 2026)
+
+- Directory copy/move now report read and close failures rather than treating
+  them as successful end-of-directory. Six injected failure cases failed on
+  baseline; two stale-`errno` controls passed both before and after.
+- The debug file-copy and containment runners passed 70 and 33 cases,
+  respectively, including bind mounts. Cross-filesystem moves are incremental,
+  so children moved before an error are not rolled back. See the
+  [fix log](docs/audit/FIX-LOG.md#wp-05-h-06-directory-enumeration-checkpoint-25-december-2026).
+  Next: remaining WP-05 issues and transfer races; package closure checks and
+  issue counts are unchanged.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

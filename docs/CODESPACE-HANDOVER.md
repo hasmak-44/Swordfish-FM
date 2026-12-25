@@ -106,10 +106,11 @@ an untracked build artifact unless the user asks to store it elsewhere.
 ## Current work context
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,
-H-04, H-05 and a partial H-03 safeguard have focused checkpoints; actual MTP testing,
+H-04, H-05, H-06 and a partial H-03 safeguard have focused checkpoints; actual MTP testing,
 the external GIO special-destination race, broader concurrent transfer race
-and WP-05 closure checks remain open. Next, continue with H-06 and the
-remaining transfer races. See the
+and WP-05 closure checks remain open. Next, address the remaining WP-05 issues
+and transfer races. See the
+[H-06 evidence](audit/FIX-LOG.md#wp-05-h-06-directory-enumeration-checkpoint-25-december-2026),
 [H-05 evidence](audit/FIX-LOG.md#wp-05-h-05-directory-identity-checkpoint-25-december-2026),
 [GIO finalization evidence](audit/FIX-LOG.md#wp-05-h-04-gio-move-finalization-checkpoint-25-december-2026),
 [H-04 evidence](audit/FIX-LOG.md#wp-05-h-04-native-output-finalization-checkpoint-25-december-2026),

@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <fstream>
@@ -49,6 +50,13 @@ static FXString collisionSource;
 static FXString collisionDestination;
 static bool collisionObserved = false;
 static bool failAncestorStep = false;
+static FXString watchedDirectory;
+static DIR* watchedStream = NULL;
+static bool failDirectoryRead = false;
+static bool failDirectoryClose = false;
+static bool poisonDirectoryErrno = false;
+static bool directoryEntrySeen = false;
+static bool directoryFaultObserved = false;
 static int observedOutput = -1;
 static int fifoReader = -1;
 
@@ -198,13 +206,58 @@ extern "C" int __wrap_openat(int dirfd, const char* path, int flags, ...)
     return __real_openat(dirfd, path, flags);
 }
 
+extern "C" DIR* __real_opendir(const char*);
+extern "C" struct dirent* __real_readdir(DIR*);
+extern "C" int __real_closedir(DIR*);
+extern "C" DIR* __wrap_opendir(const char* path)
+{
+    DIR* stream = __real_opendir(path);
+    if (stream && !watchedDirectory.empty() && watchedDirectory == path) watchedStream = stream;
+    return stream;
+}
+
+extern "C" struct dirent* __wrap_readdir(DIR* stream)
+{
+    if (stream == watchedStream && failDirectoryRead && directoryEntrySeen)
+    {
+        failDirectoryRead = false;
+        directoryFaultObserved = true;
+        errno = EIO;
+        return NULL;
+    }
+    struct dirent* entry = __real_readdir(stream);
+    if (stream == watchedStream && entry)
+    {
+        if (std::strcmp(entry->d_name, ".") != 0 && std::strcmp(entry->d_name, "..") != 0)
+            directoryEntrySeen = true;
+        if (poisonDirectoryErrno) errno = EIO;
+    }
+    return entry;
+}
+
+extern "C" int __wrap_closedir(DIR* stream)
+{
+    bool watched = stream == watchedStream;
+    if (watched) watchedStream = NULL;
+    int result = __real_closedir(stream);
+    if (watched && failDirectoryClose && result == 0)
+    {
+        failDirectoryClose = false;
+        directoryFaultObserved = true;
+        errno = EIO;
+        return -1;
+    }
+    return result;
+}
+
 class CleanupNotice : public FXObject
 {
     FXApp& app;
-    FXString expected;
+    FXString expected, expectedExtra;
 public:
     FXbool seen = false;
-    CleanupNotice(FXApp& application, const FXString& text) : app(application), expected(text) {}
+    CleanupNotice(FXApp& application, const FXString& text, const FXString& extra = FXString::null) :
+        app(application), expected(text), expectedExtra(extra) {}
     long handle(FXObject*, FXSelector, void*) override
     {
         MessageBox* dialog = dynamic_cast<MessageBox*>(app.getModalWindow());
@@ -212,7 +265,8 @@ public:
         // MessageBox inserts line breaks based on the length of the fixture path.
         FXString text = dialog->getText();
         text.substitute("\n", "");
-        if (dialog->getTitle() != "Error" || !text.contains(expected))
+        if (dialog->getTitle() != "Error" || !text.contains(expected) ||
+            (!expectedExtra.empty() && !text.contains(expectedExtra)))
         {
             fprintf(stderr, "Expected Error containing '%s', got '%s': %s\n",
                     expected.text(), dialog->getTitle().text(), text.text());
@@ -887,6 +941,65 @@ static void checkDirectoryCopyCompatibility(FXApp& app, const FXString& root)
     puts("PASS: same-folder directory copies and symlink copies retain their behavior");
 }
 
+static void checkDirectoryEnumeration(FXApp& app, const FXString& root, const char* selected)
+{
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second);
+    bool matched = false;
+    for (const char* route : {"copy-read", "copy-close", "copy-both", "copy-errno",
+                              "move-read", "move-close", "move-both", "move-errno"})
+    {
+        if (selected && std::strcmp(selected, route) != 0) continue;
+        matched = true;
+        FXbool moving = std::strncmp(route, "move", 4) == 0;
+        FXbool bothFail = std::strstr(route, "-both") != NULL;
+        FXbool readFailure = bothFail || std::strstr(route, "-read") != NULL;
+        FXbool closeFailure = bothFail || std::strstr(route, "-close") != NULL;
+        FXString parent = root + "/enumeration-source-" + route;
+        FXString source = parent + "/tree";
+        FXString targetParent = (moving ? FXString(second) : root) + "/enumeration-target-" + route;
+        FXString destination = targetParent + "/tree";
+        assert(mkdir(parent.text(), 0700) == 0 && mkdir(source.text(), 0700) == 0 &&
+               mkdir(targetParent.text(), 0700) == 0);
+        writeFile(source + "/first", "first");
+        writeFile(source + "/second", "second");
+        CleanupNotice notice(app, readFailure ? "read folder" : "close folder", bothFail ? "close folder" : "");
+        if (readFailure || closeFailure) app.addTimeout(&notice, 1, 10);
+        watchedDirectory = source;
+        watchedStream = NULL;
+        failDirectoryRead = readFailure;
+        failDirectoryClose = closeFailure;
+        poisonDirectoryErrno = !readFailure && !closeFailure;
+        directoryEntrySeen = directoryFaultObserved = false;
+        int result = copyFile(&app, source, targetParent, 0, false, moving);
+        app.removeTimeout(&notice, 1);
+        watchedDirectory.clear();
+        poisonDirectoryErrno = false;
+        assert(watchedStream == NULL && directoryEntrySeen && !failDirectoryRead && !failDirectoryClose);
+        assert((readFailure || closeFailure) ? (directoryFaultObserved && result != true && notice.seen) :
+                                               (result == true && !notice.seen));
+        struct stat info;
+        bool sourcePresent = lstat(source.text(), &info) == 0 && S_ISDIR(info.st_mode);
+        assert(sourcePresent == (!moving || readFailure || closeFailure));
+        unsigned int sourceFiles = 0, destinationFiles = 0;
+        for (const char* name : {"first", "second"})
+        {
+            FXString src = source + "/" + name, dst = destination + "/" + name;
+            bool srcPresent = lstat(src.text(), &info) == 0;
+            bool dstPresent = lstat(dst.text(), &info) == 0;
+            assert(srcPresent || dstPresent);
+            if (srcPresent) { assert(readFile(src) == name); ++sourceFiles; assert(unlink(src.text()) == 0); }
+            if (dstPresent) { assert(readFile(dst) == name); ++destinationFiles; assert(unlink(dst.text()) == 0); }
+        }
+        if (readFailure) assert(destinationFiles == 1 && sourceFiles == (moving ? 1U : 2U));
+        else assert(destinationFiles == 2 && sourceFiles == (moving ? 0U : 2U));
+        if (sourcePresent) assert(rmdir(source.text()) == 0);
+        assert(rmdir(parent.text()) == 0 && rmdir(destination.text()) == 0 && rmdir(targetParent.text()) == 0);
+        printf("PASS: %s handles directory enumeration correctly\n", route);
+    }
+    assert(matched);
+}
+
 int main(int argc, char* argv[])
 {
     assert(argc == 2);
@@ -911,6 +1024,8 @@ int main(int argc, char* argv[])
         { checkDirectoryIdentity(app, root, selected); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_ALIASED_SELF_COPY_ONLY"))
         { checkAliasedSelfCopy(app, root, selected); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_DIRECTORY_ENUMERATION_ONLY"))
+        { checkDirectoryEnumeration(app, root, selected); return 0; }
     checkDirectorySymlinkReplacement(app, root, NULL);
     checkSpecialDestinationReplacement(app, root, NULL);
     checkOutputRaces(app, root, NULL);
@@ -920,6 +1035,7 @@ int main(int argc, char* argv[])
     checkDirectoryIdentity(app, root, NULL);
     checkAliasedSelfCopy(app, root, NULL);
     checkDirectoryCopyCompatibility(app, root);
+    checkDirectoryEnumeration(app, root, NULL);
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
 
     FXMainWindow owner(&app, _("Copy regression"));

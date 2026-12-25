@@ -1995,9 +1995,18 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
     inode.st_ino = linfo.st_ino;
     inode.next = inodes;
 
+    int copyResult = true;
+    int readError = 0;
     // Copy stuff
-    while ((dp = readdir(dirp)) != NULL)
+    while (true)
     {
+        errno = 0;
+        dp = readdir(dirp);
+        if (!dp)
+        {
+            readError = errno;
+            break;
+        }
         if ((dp->d_name[0] != '.') || ((dp->d_name[1] != '\0') && ((dp->d_name[1] != '.') || (dp->d_name[2] != '\0'))))
         {
             oldchild = source;
@@ -2018,14 +2027,14 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
             {
                 if (result < 0)
                 {
-                    closedir(dirp);
-                    return result;
+                    copyResult = result;
+                    break;
                 }
                 // If the cancel button was pressed
                 if (cancelled)
                 {
-                    closedir(dirp);
-                    return false;
+                    copyResult = false;
+                    break;
                 }
                 // Or a permission problem occured
                 else
@@ -2048,9 +2057,9 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
                     restartTimeout();
                     if (answer == BOX_CLICKED_CANCEL)
                     {
-                        closedir(dirp);
                         cancelled = true;
-                        return false;
+                        copyResult = false;
+                        break;
                     }
                 }
             }
@@ -2058,7 +2067,30 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
     }
 
     // Close directory
-    closedir(dirp);
+    errno = 0;
+    int closeStatus = closedir(dirp);
+    int closeError = closeStatus == 0 ? 0 : (errno ? errno : EIO);
+    if (readError || closeError)
+    {
+        FXString message;
+        if (readError)
+            message.format(_("Can't read folder %s: %s"), source.text(), strerror(readError));
+        if (closeError)
+        {
+            FXString detail;
+            detail.format(_("Can't close folder %s: %s"), source.text(), strerror(closeError));
+            if (!message.empty()) message += "\n";
+            message += detail;
+        }
+        appLog(APP_LOG_ERRORS, "directory-enumeration-failed", message);
+        warned = true;
+        forceTimeout();
+        FXuint answer = showFileError(mbox, independent, message);
+        restartTimeout();
+        if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+        return cancelled ? false : -2;
+    }
+    if (copyResult != true) return copyResult;
 
     // Keep original date if asked
     if (preserve_date && !target.contains("mtp:host="))  // Don't report error if MTP mount

@@ -5,6 +5,29 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 H-06 directory-enumeration checkpoint (25 December 2026)
+
+**T, checkpoint only; package still open.** Directory copy and move now
+distinguish end-of-directory from `readdir` errors, check `closedir` even
+when stopping early, and report and log either or both errors instead of
+returning success. A stale `errno` from a successful read does not turn a
+normal end-of-directory into an error.
+
+- Six injected read/close failure cases failed at frozen baseline
+  `69b03c20`, including simultaneous read and close failures for copy and
+  cross-filesystem move. Two stale-`errno` controls passed on baseline.
+  Failures were injected after one entry or at close.
+- The debug file-copy runner passed 70 cases, including all eight enumeration
+  cases; the containment runner passed 33, including six private bind-mount
+  cases. Runners completed serially at timeout scale 1, using `/dev/shm` as a
+  second filesystem. The failure cases verify that every child remains in
+  the source or destination and that the source directory remains.
+- A cross-filesystem move processes children incrementally: earlier children
+  can already have moved before a later enumeration error. This checkpoint
+  reports partial completion; it does not roll those children back. Concurrent
+  transfer races, actual MTP verification, full debug/release suites and
+  independent WP-05 review remain open.
+
 ## WP-05 H-05 directory-identity checkpoint (25 December 2026)
 
 **T, checkpoint only; package still open.** Directory recursion compares
