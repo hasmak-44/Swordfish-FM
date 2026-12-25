@@ -118,6 +118,9 @@ and transfer races. See the
 [H-03 evidence](audit/FIX-LOG.md#wp-05-h-03-special-destination-checkpoint-25-december-2026),
 [H-02 evidence](audit/FIX-LOG.md#wp-05-h-02-directory-symlink-checkpoint-25-december-2026)
 and [H-01 evidence](audit/FIX-LOG.md#wp-05-h-01-containment-checkpoint-25-december-2026).
+Local-GIO follow-up probes found that a FIFO without a reader can block
+`gio copy -T`, and `gio copy -i -T` can exit zero after declining an
+overwrite at EOF. They do not establish actual MTP backend behavior.
 The user reports the fixes tested in
 portable build `0.0.5-rc1+test.20261223-1110` passed and supplied new feedback
 and visual evidence. See [the feedback and rendering trace](audit/FIX-LOG.md#user-test-feedback-and-rendering-investigation-25-december-2026)

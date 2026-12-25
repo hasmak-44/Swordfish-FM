@@ -29,6 +29,11 @@ The user's staging preference is unchanged.
   staging-name changes are not eliminated by `-T`. The GIO publication and
   broader transfer races, actual MTP verification, full debug/release suites,
   and independent WP-05 review remain open.
+- Follow-up local-GIO probes: `gio copy -T` blocked on a FIFO without a
+  reader and was terminated after one second. Also, `gio copy -i -T` with
+  an existing target and stdin at EOF preserved the target but exited zero
+  after printing a prompt. Neither probe used an MTP device. In particular,
+  simply adding `-i` and trusting the exit status cannot prove a copy occurred.
 
 ## WP-05 H-06 directory-enumeration checkpoint (25 December 2026)
 

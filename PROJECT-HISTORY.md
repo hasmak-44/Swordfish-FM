@@ -7817,6 +7817,10 @@ window layouts. All passed.
   not an MTP device. See the
   [fix log](docs/audit/FIX-LOG.md#wp-05-gio-exact-target-checkpoint-25-december-2026).
   H-03's special-file race and the wider publication race remain open.
+- Further local-GIO probes found that `gio copy -T` can block on a FIFO
+  without a reader, and `gio copy -i -T` reports exit zero when an overwrite
+  is declined at EOF. This makes its exit status alone unsuitable as proof
+  of an exclusive copy; neither probe tests an actual MTP backend.
 
 ## 4. The archive-command / false idle-timeout bug
 
