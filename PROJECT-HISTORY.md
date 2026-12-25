@@ -7660,11 +7660,23 @@ window layouts. All passed.
   Each output was checked against its equal-size opaque input. The
   [fix log](docs/audit/FIX-LOG.md#rendering-investigation-isolated-image-overlay-measurement)
   records the per-run ranges, build command and limitations.
-- These are component CPU wall times, not display frame times or proof of the
+- These are component elapsed times, not display frame times or proof of the
   flicker root cause; no-image flicker needs a separate explanation. The user
   videos are not controlled equal-workload or high-refresh comparisons.
-  Next reproduce actual resize, scroll and copy paths and instrument their
-  paint/event behavior. No application fix or package closure is claimed.
+  No application fix or package closure is claimed.
+
+### 3.255. Rendering investigation: solid splitter repaint probe (25 December 2026)
+
+- A clean release source export with temporary paint instrumentation was
+  exercised under Xvfb/Openbox. Three scripted solid-background divider drags
+  produced 73–76 list paint calls each; most damage rectangles covered an
+  entire list, while three idle controls produced none. The
+  [fix log](docs/audit/FIX-LOG.md#rendering-investigation-solid-background-splitter-probe)
+  records geometry, limitations, the instrumentation patch and driver.
+- These are not display frames and do not prove redundant work or visible
+  flicker. The probe does not establish the invalidation source or measure
+  scroll/copy. Next trace those paths and assess real-display presentation
+  before deciding on a fix or starting WP-05.
 
 ## 4. The archive-command / false idle-timeout bug
 

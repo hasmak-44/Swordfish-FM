@@ -1,0 +1,46 @@
+diff --git a/src/IconList.cpp b/src/IconList.cpp
+--- a/src/IconList.cpp
++++ b/src/IconList.cpp
+@@ -15,0 +16 @@
++#include <chrono>
+@@ -30,0 +32,38 @@ extern FXString xdgconfighome;
++namespace
++{
++struct PaintSample
++{
++    long long start;
++    long long elapsed;
++    const void* widget;
++    int width, height, x, y, w, h;
++};
++
++struct PaintTimer
++{
++    PaintSample sample;
++    std::chrono::steady_clock::time_point start;
++    PaintTimer(const void* widget, int width, int height, const FXRectangle& rect)
++        : sample{0, 0, widget, width, height, rect.x, rect.y, rect.w, rect.h},
++          start(std::chrono::steady_clock::now())
++    {
++        sample.start = std::chrono::duration_cast<std::chrono::microseconds>(start.time_since_epoch()).count();
++    }
++    ~PaintTimer()
++    {
++        sample.elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
++            std::chrono::steady_clock::now() - start).count();
++        const char* path = getenv("SWORDFISH_PAINT_PROBE");
++        FILE* file = path ? fopen(path, "a") : NULL;
++        if (path && !file) perror("paint probe");
++        if (file)
++        {
++            if (fprintf(file, "%lld,%lld,%p,%d,%d,%d,%d,%d,%d\n",
++                    sample.start, sample.elapsed, sample.widget, sample.width, sample.height,
++                    sample.x, sample.y, sample.w, sample.h) < 0)
++                perror("paint probe write");
++            if (fclose(file) != 0) perror("paint probe close");
++        }
++    }
++};
++}
+@@ -4021,0 +4061 @@ long IconList::onPaint(FXObject*, FXSelector, void* ptr)
++    PaintTimer timer(this, width, height, event->rect);

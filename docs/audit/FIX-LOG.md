@@ -78,7 +78,7 @@ cases. Three runs each had three warmups and 30 timed samples:
 | Fill | 32.211–33.207 ms | 40.981–45.147 ms | 41.002–47.898 ms |
 | Tile | 5.749–5.764 ms | 6.113–6.944 ms | 6.142–7.007 ms |
 
-This is CPU wall time for the overlay calculation alone on a shared Codespace
+This is elapsed wall-clock time for the CPU-side overlay calculation on a shared Codespace
 (AMD EPYC 7763, GCC 13.3, FOX 1.6.57); it is not presentation or frame time,
 and does not include decoding, widget painting or compositing. The workload
 does not represent every image, size or real resize sequence. Source and
@@ -105,6 +105,54 @@ explain the reported no-image case. The recordings were also sampled against
 the Caja and Double Commander clips: their workloads and contents differ, and
 the recordings have a nominal 30 fps rate, so they cannot establish comparative
 frame-time distributions or actual 60/120 Hz presentation.
+
+### Rendering investigation: solid-background splitter probe
+
+An instrumented clean release build of `575c7e66` was run under Xvfb and
+Openbox with a private profile, no list effect or image, two file panels and
+50 synthetic files. An `xdotool` drag moved the panel divider 128 pixels using
+33 requested positions, 4 pixels and approximately 20 ms apart. The measured drag
+intervals were 872–931 ms including command overhead; the right panel's outer
+width changed from 398 to 270 pixels in each of three runs.
+
+The probe recorded 73, 76 and 76 `IconList::onPaint` calls during the drag.
+The growing list received 46–49 calls across 25–27 distinct widths, all with
+damage rectangles covering the list widget; the shrinking list received
+25–30 calls, of which 25–27 covered the widget. Three approximately 917–922 ms
+idle controls each recorded zero list paints. These are paint-handler calls,
+not presented frames, and logging each call changes scheduling. Full-list
+damage during resizing is not by itself proof of redundant work or flicker.
+The result does confirm that an image is not required for substantial list
+repainting during a drag. It does not identify who invalidated the lists or
+explain copying, tree/other widget painting or real-display presentation.
+
+The temporary instrumentation and driver are preserved as
+`tools/solid-paint-probe.patch` and `tools/solid-paint-probe.sh`. Apply the
+patch **only to a disposable clean export**, not the working tree; the probe
+logs monotonic start/duration in microseconds, widget pointer, widget width
+and height, then damage x/y/width/height in CSV. The driver requires Xvfb,
+Openbox, xdotool, xwininfo and Python 3; it writes the raw records, drag
+timestamps and before/after window trees into a new output directory. Its
+fixed coordinates and private profile are specific to this 1024 x 768 window
+on a 1600 x 900 virtual screen; verify the divider geometry when repeating.
+The script must be run via `bash` and the working directory must not already
+exist. For example, from this checkout:
+
+```sh
+repo=$(pwd -P)
+mkdir /tmp/swordfish-paint-build
+git archive 575c7e66 | tar -x -C /tmp/swordfish-paint-build
+cd /tmp/swordfish-paint-build
+patch -p1 < "$repo/docs/audit/tools/solid-paint-probe.patch"
+PATH=/usr/bin:/bin ./configure --enable-release
+PATH=/usr/bin:/bin make -j4
+timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-paint-drag drag
+timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-paint-idle idle
+```
 
 The agreed priority is this short investigation, then WP-05 and WP-06 for
 file-operation safety; reassess if evidence reveals a blocker. No rendering
