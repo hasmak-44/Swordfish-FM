@@ -55,7 +55,7 @@ else
   else ifeq ($(TEST),file-copy)
     test_ldflags = -Wl,--wrap=open -Wl,--wrap=fstat -Wl,--wrap=ftruncate \
                    -Wl,--wrap=fdatasync -Wl,--wrap=close -Wl,--wrap=lstat -Wl,--wrap=openat \
-                   -Wl,--wrap=opendir -Wl,--wrap=readdir -Wl,--wrap=closedir
+                   -Wl,--wrap=opendir -Wl,--wrap=readdir -Wl,--wrap=closedir -Wl,--wrap=chmod
   endif
 endif
 

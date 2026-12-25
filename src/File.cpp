@@ -1992,6 +1992,7 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
         return false;
     }
     if (made == 0) notifyChange(destfile);
+    FXbool madeDestination = made == 0;
 
     // Can we stat it
     if ((xf_lstat(destfile.text(), &linfo) != 0) || !S_ISDIR(linfo.st_mode))
@@ -2107,6 +2108,25 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
         return cancelled ? false : -2;
     }
     if (copyResult != true) return copyResult;
+
+    // The temporary owner-write bit allows recursion to populate a newly
+    // created directory. Restore the source mode before reporting success.
+    if (madeDestination)
+    {
+        errno = 0;
+        if (::chmod(destfile.text(), parentinfo.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO | S_ISUID | S_ISGID | S_ISVTX)) != 0)
+        {
+            int errcode = errno ? errno : EIO;
+            warned = true;
+            forceTimeout();
+            FXString str;
+            str.format(_("Can't restore permissions for copied folder %s: %s"), destfile.text(), strerror(errcode));
+            FXuint answer = showFileError(mbox, independent, str);
+            restartTimeout();
+            if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+            return cancelled ? false : -1;
+        }
+    }
 
     // Keep original date if asked
     if (preserve_date && !target.contains("mtp:host="))  // Don't report error if MTP mount

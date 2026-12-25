@@ -57,6 +57,8 @@ static bool failDirectoryClose = false;
 static bool poisonDirectoryErrno = false;
 static bool directoryEntrySeen = false;
 static bool directoryFaultObserved = false;
+static bool failDirectoryChmod = false;
+static FXString watchedDirectoryChmod;
 static int observedOutput = -1;
 static int fifoReader = -1;
 
@@ -248,6 +250,19 @@ extern "C" int __wrap_closedir(DIR* stream)
         return -1;
     }
     return result;
+}
+
+extern "C" int __real_chmod(const char*, mode_t);
+extern "C" int __wrap_chmod(const char* path, mode_t mode)
+{
+    if (failDirectoryChmod && !watchedDirectoryChmod.empty() &&
+        watchedDirectoryChmod == path)
+    {
+        failDirectoryChmod = false;
+        errno = EIO;
+        return -1;
+    }
+    return __real_chmod(path, mode);
 }
 
 class CleanupNotice : public FXObject
@@ -1083,6 +1098,52 @@ static void checkAliasedSelfCopy(FXApp& app, const FXString& root, const char* s
     assert(matched);
 }
 
+static void checkDirectoryModeRestoration(FXApp& app, const FXString& root)
+{
+    FXString parent = root + "/directory-mode-parent";
+    FXString source = parent + "/tree";
+    FXString targetParent = root + "/directory-mode-target";
+    assert(mkdir(parent.text(), 0700) == 0 && mkdir(source.text(), 0700) == 0 &&
+           mkdir(targetParent.text(), 0700) == 0);
+    assert(mkdir((source + "/nested").text(), 0700) == 0);
+    writeFile(source + "/nested/payload", "preserved");
+    assert(chmod(source.text(), 0550) == 0);
+    assert(chmod((source + "/nested").text(), 0550) == 0);
+
+    assert(copyFile(&app, source, targetParent, 9, false) == true);
+    FXString destination = targetParent + "/tree";
+    struct stat sourceInfo, destinationInfo, nestedDestination;
+    assert(stat(source.text(), &sourceInfo) == 0);
+    assert(stat(destination.text(), &destinationInfo) == 0);
+    assert(stat((destination + "/nested").text(), &nestedDestination) == 0);
+    assert((destinationInfo.st_mode & 07777) == (sourceInfo.st_mode & 07777));
+    assert((nestedDestination.st_mode & 07777) == 0550);
+
+    assert(chmod(destination.text(), 0700) == 0);
+    assert(chmod((destination + "/nested").text(), 0700) == 0);
+    unlink((destination + "/nested/payload").text());
+    rmdir((destination + "/nested").text());
+    rmdir(destination.text());
+
+    watchedDirectoryChmod = destination + "/nested";
+    failDirectoryChmod = true;
+    CleanupNotice notice(app, "Can't restore permissions");
+    app.addTimeout(&notice, 1, 10);
+    assert(copyFile(&app, source, targetParent, 9, false) != true);
+    app.removeTimeout(&notice, 1);
+    assert(notice.seen);
+    watchedDirectoryChmod.clear();
+
+    assert(chmod((source + "/nested").text(), 0700) == 0);
+    assert(chmod(source.text(), 0700) == 0);
+    assert(unlink((source + "/nested/payload").text()) == 0);
+    rmdir((source + "/nested").text());
+    rmdir(source.text());
+    rmdir(parent.text());
+    rmdir(targetParent.text());
+    puts("PASS: directory copies restore source modes and report restoration failures");
+}
+
 static void checkDirectoryCopyCompatibility(FXApp& app, const FXString& root)
 {
     FXString parent = root + "/copy-compatibility";
@@ -1204,6 +1265,8 @@ int main(int argc, char* argv[])
         { checkAliasedSelfCopy(app, root, selected); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_DIRECTORY_ENUMERATION_ONLY"))
         { checkDirectoryEnumeration(app, root, selected); return 0; }
+    if (getenv("SWORDFISH_TEST_DIRECTORY_MODE_ONLY"))
+        { checkDirectoryModeRestoration(app, root); return 0; }
     checkDirectorySymlinkReplacement(app, root, NULL);
     checkSpecialDestinationReplacement(app, root, NULL);
     checkOutputRaces(app, root, NULL);
@@ -1215,6 +1278,7 @@ int main(int argc, char* argv[])
     checkMtpMoveFinalization(app, root, NULL);
     checkDirectoryIdentity(app, root, NULL);
     checkAliasedSelfCopy(app, root, NULL);
+    checkDirectoryModeRestoration(app, root);
     checkDirectoryCopyCompatibility(app, root);
     checkDirectoryEnumeration(app, root, NULL);
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);

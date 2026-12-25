@@ -5,6 +5,31 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 M-006 directory-mode checkpoint (25 December 2026)
+
+**T, checkpoint only; H-03 and package remain open.** Newly created copy
+and cross-filesystem-move destination directories no longer keep the
+temporary owner-write bit used during recursive population. After children
+are copied, the destination directory receives the source permission and
+special mode bits; a `chmod` failure is reported instead of being published
+as success. Existing destination directories merged by copy retain their
+own mode, because restoring the source mode there would incorrectly rewrite
+an already-existing target.
+
+- The frozen baseline assertion failed in a focused `/tmp` worktree at
+  `69b03c20`: a source directory and nested directory with `0550` modes
+  copied as broader temporary-write modes.
+- The fixed focused run passed success and injected-`chmod` failure cases.
+  The full debug file-copy runner passed 79 cases, and the containment runner
+  passed 33. Independent diff review found no significant issues.
+- Caller sweep: `copydir` is shared by direct directory copies and
+  cross-filesystem move fallback. The fix runs only for directories it
+  creates, while recursive children get the same restoration at their own
+  `copydir` call.
+- This does not close H-03, staged-output ownership or the broader transfer
+  races. Actual MTP verification, full debug/release suites and independent
+  package review remain open.
+
 ## WP-05 GIO staged-name collision checkpoint (25 December 2026)
 
 **T, partial checkpoint; H-03 and package remain open.** For GIO copies

@@ -7838,6 +7838,20 @@ window layouts. All passed.
   alternative. Unlike `gio copy`, it did not preserve the test source's mode
   or modification time, so it is not a safe drop-in without metadata handling.
 
+### 3.268. WP-05: directory-mode restoration (25 December 2026)
+
+- Newly created copied directories now restore source permission and special
+  mode bits after recursive population. An injected `chmod` failure is reported
+  instead of claiming success. Existing destination directories in merge
+  operations keep their existing modes.
+- A focused frozen-baseline worktree failed the mode assertion at
+  `69b03c20`; the fixed focused run passed. The debug file-copy runner passed
+  79 cases and the containment runner passed 33. Independent diff review found
+  no significant issues.
+- Preserve the 25 modified `.gmo` files and untracked policy artifacts outside
+  checkpoints. H-03, actual MTP behavior, broader transfer races and package
+  closure remain open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
