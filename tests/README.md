@@ -28,7 +28,7 @@ when measuring responsiveness.
   Use FOX 1.6 and libarchive with encrypted ZIP support.
 - Bash, GNU make and coreutils, binutils (`objcopy`), Python 3, `tar`,
   `gzip`, `zip`, `unzip`, `rsvg-convert` (librsvg2-bin),
-  `ffmpegthumbnailer`, `lsblk` and `mcookie` (util-linux), `strace` with
+  `ffmpegthumbnailer`, `gio`, `lsblk` and `mcookie` (util-linux), `strace` with
   `--kill-on-exit`, Xvfb and `xvfb-run`, `xauth`, `xdotool`, `xprop`
   (x11-utils), libXtst, Openbox and fonts. ImageMagick `import`
   is needed for optional window captures outside the theme suite.

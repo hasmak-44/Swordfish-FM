@@ -7805,6 +7805,19 @@ window layouts. All passed.
   Next: remaining WP-05 issues and transfer races; package closure checks and
   issue counts are unchanged.
 
+### 3.266. WP-05: GIO exact-target checkpoint (25 December 2026)
+
+- Fixed a newly reproduced GIO staged-copy failure: real `gio move` rejects
+  the previous `-f` option. Both copy and staged publication now use `-T` so
+  GIO does not reinterpret the final target as a directory. Staging choices
+  are unchanged. Two controlled directory-substitution cases and a real-GIO
+  staged replacement pass; the preceding checkpoint failed all three.
+- Debug transfer and containment runners passed 73 and 33 cases respectively.
+  The substitute tests use a mock; real GIO was tested on a local filesystem,
+  not an MTP device. See the
+  [fix log](docs/audit/FIX-LOG.md#wp-05-gio-exact-target-checkpoint-25-december-2026).
+  H-03's special-file race and the wider publication race remain open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

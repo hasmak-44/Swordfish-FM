@@ -110,6 +110,7 @@ H-04, H-05, H-06 and a partial H-03 safeguard have focused checkpoints; actual M
 the external GIO special-destination race, broader concurrent transfer race
 and WP-05 closure checks remain open. Next, address the remaining WP-05 issues
 and transfer races. See the
+[GIO exact-target evidence](audit/FIX-LOG.md#wp-05-gio-exact-target-checkpoint-25-december-2026),
 [H-06 evidence](audit/FIX-LOG.md#wp-05-h-06-directory-enumeration-checkpoint-25-december-2026),
 [H-05 evidence](audit/FIX-LOG.md#wp-05-h-05-directory-identity-checkpoint-25-december-2026),
 [GIO finalization evidence](audit/FIX-LOG.md#wp-05-h-04-gio-move-finalization-checkpoint-25-december-2026),

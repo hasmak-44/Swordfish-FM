@@ -5,6 +5,31 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 GIO exact-target checkpoint (25 December 2026)
+
+**T, partial checkpoint; H-03 and package remain open.** GIO copy and
+staged publication now use `-T` so the command-line tool does not reinterpret
+the final target as a destination directory. Publication uses `gio move -T`
+instead of the unsupported `gio move -f`; overwrite remains the GIO default.
+The user's staging preference is unchanged.
+
+- **New WP-05 defect:** on the preceding checkpoint `e8953743`, a staged
+  copy using real local GIO 2.80.0 failed because `gio move` rejected `-f`.
+  The new real-GIO regression passes with the fix. Existing fake GIO scripts
+  had incorrectly accepted the unsupported option. Source inspection confirms
+  both `-T` options also exist in GLib 2.58.3, the portable baseline generation.
+- Two controlled fake-GIO directory-substitution cases returned success at
+  `e8953743` and now fail before redirecting the copy or publication into
+  the substituted directory. The mock models GIO's target-directory handling;
+  it does not prove all backends are race-free.
+- The debug file-copy runner passed 73 cases, including real local GIO and the
+  two substitution cases; the containment runner passed 33, including six
+  private bind mounts. Both ran serially at timeout scale 1.
+- **Still open:** special-file substitutions and other concurrent target or
+  staging-name changes are not eliminated by `-T`. The GIO publication and
+  broader transfer races, actual MTP verification, full debug/release suites,
+  and independent WP-05 review remain open.
+
 ## WP-05 H-06 directory-enumeration checkpoint (25 December 2026)
 
 **T, checkpoint only; package still open.** Directory copy and move now

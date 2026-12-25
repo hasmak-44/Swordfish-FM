@@ -674,8 +674,8 @@ static void checkMtpSpecialDestination(FXApp& app, const FXString& root)
     assert(reader >= 0);
     writeFile(tools + "/gio", "#!/bin/sh\n"
         "case \"$1\" in\n"
-        "copy) /bin/cat \"$2\" > \"$3\" ;;\n"
-        "move) /bin/mv \"$3\" \"$4\" ;;\n"
+        "copy) shift; [ \"$1\" != -T ] || shift; /bin/cat \"$1\" > \"$2\" ;;\n"
+        "move) shift; [ \"$1\" != -T ] || shift; /bin/mv -T \"$1\" \"$2\" ;;\n"
         "*) exit 64 ;;\n"
         "esac\n");
     assert(chmod((tools + "/gio").text(), 0700) == 0);
@@ -699,6 +699,103 @@ static void checkMtpSpecialDestination(FXApp& app, const FXString& root)
     assert(unlink(source.text()) == 0 && unlink(destination.text()) == 0);
     assert(unlink((tools + "/gio").text()) == 0 && rmdir(tools.text()) == 0 && rmdir(targetDir.text()) == 0);
     puts("PASS: GIO stages a special destination without writing into it");
+}
+
+static void checkRealGioStagedCopy(FXApp& app, const FXString& root)
+{
+    FXString targetDir = root + "/mtp:host=real-gio";
+    FXString source = root + "/gio-source";
+    FXString destination = targetDir + "/gio-source";
+    assert(mkdir(targetDir.text(), 0700) == 0);
+    writeFile(source, "incoming");
+    writeFile(destination, "previous");
+    const char* previous = getenv("SWORDFISH_HOST_PATH");
+    FXString saved = previous ? previous : "";
+    bool hadPrevious = previous != NULL;
+    const char* path = getenv("PATH");
+    assert(path && *path && setenv("SWORDFISH_HOST_PATH", path, 1) == 0);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
+    CleanupNotice notice(app, "Unknown option");
+    app.addTimeout(&notice, 1, 10);
+    expectedTarget.clear();
+    int result = copyFile(&app, source, targetDir, 8, false);
+    app.removeTimeout(&notice, 1);
+    assert(result == true && !notice.seen);
+    assert(readFile(source) == "incoming" && readFile(destination) == "incoming");
+    struct stat info;
+    assert(lstat((destination + ".part").text(), &info) != 0 && errno == ENOENT);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+    if (hadPrevious) assert(setenv("SWORDFISH_HOST_PATH", saved.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_HOST_PATH") == 0);
+    assert(unlink(source.text()) == 0 && unlink(destination.text()) == 0 && rmdir(targetDir.text()) == 0);
+    puts("PASS: real GIO publishes a staged replacement");
+}
+
+static void checkGioDirectorySubstitution(FXApp& app, const FXString& root, const char* selected)
+{
+    FXString tools = root + "/gio-substitution-tools";
+    assert(mkdir(tools.text(), 0700) == 0);
+    writeFile(tools + "/gio", "#!/bin/sh\n"
+        "operation=$1; shift\n"
+        "[ \"$1\" != -f ] || shift\n"
+        "exact=0; if [ \"$1\" = -T ]; then exact=1; shift; fi\n"
+        "if [ \"$operation\" = \"$SWF_GIO_SUBSTITUTE\" ]; then\n"
+        "  /bin/mv \"$2\" \"$2.displaced\" || exit 1\n"
+        "  /bin/mkdir \"$2\" || exit 1\n"
+        "  printf sentinel > \"$2/${1##*/}\"\n"
+        "fi\n"
+        "if [ \"$exact\" = 1 ] && [ -d \"$2\" ]; then echo 'target is a directory' >&2; exit 1; fi\n"
+        "case \"$operation\" in\n"
+        "copy) /bin/cp \"$1\" \"$2\" ;;\n"
+        "move) /bin/mv \"$1\" \"$2\" ;;\n"
+        "*) exit 64 ;;\n"
+        "esac\n");
+    assert(chmod((tools + "/gio").text(), 0700) == 0);
+    const char* previous = getenv("SWORDFISH_HOST_PATH");
+    FXString saved = previous ? previous : "";
+    bool hadPrevious = previous != NULL;
+    assert(setenv("SWORDFISH_HOST_PATH", (tools + ":/usr/bin:/bin").text(), 1) == 0);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    bool matched = false;
+    for (const char* route : {"copy", "move"})
+    {
+        if (selected && std::strcmp(selected, route) != 0) continue;
+        matched = true;
+        FXbool publish = std::strcmp(route, "move") == 0;
+        FXString parent = root + "/gio-substitution-source-" + route;
+        FXString targetDir = root + "/mtp:host=substitution-" + route;
+        FXString source = parent + "/item";
+        FXString destination = targetDir + "/item";
+        FXString child = destination + (publish ? "/item.part" : "/item");
+        assert(mkdir(parent.text(), 0700) == 0 && mkdir(targetDir.text(), 0700) == 0);
+        writeFile(source, "incoming");
+        writeFile(destination, "previous");
+        app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate",
+                                     publish ? COPY_INTERMEDIATE_ALWAYS : COPY_INTERMEDIATE_NEVER);
+        assert(setenv("SWF_GIO_SUBSTITUTE", route, 1) == 0);
+        CleanupNotice notice(app, publish ? "finish copying" : "copy file");
+        app.addTimeout(&notice, 1, 10);
+        expectedTarget.clear();
+        int result = copyFile(&app, source, targetDir, 8, false);
+        app.removeTimeout(&notice, 1);
+        assert(result != true && notice.seen);
+        assert(readFile(source) == "incoming" && readFile(destination + ".displaced") == "previous");
+        assert(readFile(child) == "sentinel");
+        struct stat info;
+        assert(lstat((destination + ".part").text(), &info) != 0 && errno == ENOENT);
+        assert(unlink(source.text()) == 0 && unlink(child.text()) == 0 && rmdir(destination.text()) == 0 &&
+               unlink((destination + ".displaced").text()) == 0 && rmdir(parent.text()) == 0 &&
+               rmdir(targetDir.text()) == 0);
+        printf("PASS: GIO %s does not redirect into a substituted directory\n", route);
+    }
+    assert(matched && unsetenv("SWF_GIO_SUBSTITUTE") == 0);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+    if (hadPrevious) assert(setenv("SWORDFISH_HOST_PATH", saved.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_HOST_PATH") == 0);
+    assert(unlink((tools + "/gio").text()) == 0 && rmdir(tools.text()) == 0);
 }
 
 static void checkOutputFinalization(FXApp& app, const FXString& root, const char* selected)
@@ -761,8 +858,8 @@ static void checkMtpMoveFinalization(FXApp& app, const FXString& root, const cha
     assert(mkdir(tools.text(), 0700) == 0);
     writeFile(tools + "/gio", "#!/bin/sh\n"
         "case \"$1\" in\n"
-        "copy) /bin/cp -n \"$2\" \"$3\" ;;\n"
-        "move) /bin/mv \"$3\" \"$4\" ;;\n"
+        "copy) shift; [ \"$1\" != -T ] || shift; /bin/cp -n \"$1\" \"$2\" ;;\n"
+        "move) shift; [ \"$1\" != -T ] || shift; /bin/mv -T \"$1\" \"$2\" ;;\n"
         "*) exit 64 ;;\n"
         "esac\n");
     assert(chmod((tools + "/gio").text(), 0700) == 0);
@@ -1016,6 +1113,10 @@ int main(int argc, char* argv[])
         { checkOutputRaces(app, root, selected); return 0; }
     if (getenv("SWORDFISH_TEST_MTP_SPECIAL_ONLY"))
         { checkMtpSpecialDestination(app, root); return 0; }
+    if (getenv("SWORDFISH_TEST_REAL_GIO_STAGED_ONLY"))
+        { checkRealGioStagedCopy(app, root); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_GIO_DIRECTORY_SUBSTITUTION_ONLY"))
+        { checkGioDirectorySubstitution(app, root, selected); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_OUTPUT_FINALIZATION_ONLY"))
         { checkOutputFinalization(app, root, selected); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_MTP_FINALIZATION_ONLY"))
@@ -1030,6 +1131,8 @@ int main(int argc, char* argv[])
     checkSpecialDestinationReplacement(app, root, NULL);
     checkOutputRaces(app, root, NULL);
     checkMtpSpecialDestination(app, root);
+    checkRealGioStagedCopy(app, root);
+    checkGioDirectorySubstitution(app, root, NULL);
     checkOutputFinalization(app, root, NULL);
     checkMtpMoveFinalization(app, root, NULL);
     checkDirectoryIdentity(app, root, NULL);
@@ -1128,8 +1231,8 @@ int main(int argc, char* argv[])
     assert(mkdir(remoteTarget.text(), 0700) == 0 && mkdir(tools.text(), 0700) == 0);
     writeFile(tools + "/gio", "#!/bin/sh\n"
         "case \"$1\" in\n"
-        "copy) /bin/cp -n \"$2\" \"$3\" || exit $?; /bin/sleep 0.2 ;;\n"
-        "move) /bin/mv \"$3\" \"$4\" ;;\n"
+        "copy) shift; [ \"$1\" != -T ] || shift; /bin/cp -n \"$1\" \"$2\" || exit $?; /bin/sleep 0.2 ;;\n"
+        "move) shift; [ \"$1\" != -T ] || shift; /bin/mv -T \"$1\" \"$2\" ;;\n"
         "*) exit 64 ;;\n"
         "esac\n");
     assert(chmod((tools + "/gio").text(), 0700) == 0);

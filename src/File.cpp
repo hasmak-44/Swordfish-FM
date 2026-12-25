@@ -1448,7 +1448,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                         partPending = true;
                     notifyChange(writefile);
                 };
-                FXString cmd = "gio copy " + xf_quote(source) + " " + xf_quote(writefile);
+                FXString cmd = "gio copy -T " + xf_quote(source) + " " + xf_quote(writefile);
                 FXString ret;
                 FXbool copied = runHostCopy(cmd, ret, observe);
 
@@ -1917,7 +1917,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
         FXbool renamed = false;
         if (!owned) detail = strerror(ESTALE);
         else if (destfile.contains("mtp:host="))
-            renamed = runHostCopy("gio move -f " + xf_quote(partfile) + " " + xf_quote(destfile), detail);
+            renamed = runHostCopy("gio move -T " + xf_quote(partfile) + " " + xf_quote(destfile), detail);
         else
         {
             renamed = ::rename(partfile.text(), destfile.text()) == 0;
