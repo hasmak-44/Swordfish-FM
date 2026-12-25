@@ -154,6 +154,46 @@ timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
   /tmp/swordfish-paint-build /tmp/swordfish-paint-idle idle
 ```
 
+### Rendering investigation: layout invalidation ablation
+
+`IconList::layout()` unconditionally calls `update()` after laying out its
+children. In the disposable instrumented build only, this call and its
+comment were temporarily removed; no application change was made to the
+repository. Three otherwise identical scripted drags recorded 44, 47 and 47
+paint calls, compared with 73, 76 and 76 before the ablation and 79, 77 and
+75 after restoring the call. During the ablation, the growing list received
+20–25 calls over 19–23 distinct observed widths, and no shrinking-list damage
+rectangle covered the entire list. In the restored runs, the growing list
+received 48–51 calls over 26–28 observed widths and every shrinking-list
+paint rectangle covered the list.
+
+The observed widths and timing differ between runs because resize/paint events
+may be coalesced and per-paint file logging perturbs scheduling. These results
+implicate the layout invalidation in this synthetic repaint pattern; they do
+not isolate every cause or quantify on-screen flicker. Removing the call is
+**not a proposed fix**: drawing correctness, including size-dependent effects,
+images, scrolling, both panel modes and real-display presentation, was not
+validated for that ablation. The no-image copy case remains unmeasured.
+
+For replication, after the instrumented build above, apply
+`tools/layout-repaint-ablation.patch` in that disposable export, rebuild
+`src/swordfish`, and run the same driver with a fresh output directory. Apply
+the patch in reverse and rebuild before the restored control:
+
+```sh
+cd /tmp/swordfish-paint-build
+patch -p1 < "$repo/docs/audit/tools/layout-repaint-ablation.patch"
+PATH=/usr/bin:/bin make -C src -j4 swordfish
+timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-paint-ablated drag
+patch -R -p1 < "$repo/docs/audit/tools/layout-repaint-ablation.patch"
+PATH=/usr/bin:/bin make -C src -j4 swordfish
+timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-paint-restored drag
+```
+
 The agreed priority is this short investigation, then WP-05 and WP-06 for
 file-operation safety; reassess if evidence reveals a blocker. No rendering
 fix or package closure is claimed by this checkpoint.

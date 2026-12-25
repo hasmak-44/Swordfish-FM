@@ -1,0 +1,7 @@
+diff --git a/src/IconList.cpp b/src/IconList.cpp
+--- a/src/IconList.cpp
++++ b/src/IconList.cpp
+@@ -2616,3 +2615,0 @@ void IconList::layout()
+-    // Force repaint
+-    update();
+-

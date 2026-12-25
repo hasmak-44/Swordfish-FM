@@ -7675,8 +7675,20 @@ window layouts. All passed.
   records geometry, limitations, the instrumentation patch and driver.
 - These are not display frames and do not prove redundant work or visible
   flicker. The probe does not establish the invalidation source or measure
-  scroll/copy. Next trace those paths and assess real-display presentation
-  before deciding on a fix or starting WP-05.
+  scroll/copy.
+
+### 3.256. Rendering investigation: layout invalidation ablation (25 December 2026)
+
+- A temporary, disposable-build-only ablation of the unconditional update in
+  `IconList::layout()` reduced paint-handler counts during the synthetic
+  splitter drag; restoring the call brought them back. The
+  [fix log](docs/audit/FIX-LOG.md#rendering-investigation-layout-invalidation-ablation)
+  records the three runs per condition and the reproducible diagnostic patch.
+- This implicates a contributor to repaint activity, not a proven flicker
+  cause or a safe fix. Different resize event coalescing, logging overhead,
+  drawing correctness, images, scroll, copy and real-display presentation
+  remain limitations. The repository application source was not modified.
+  Check in before starting a rendering fix or WP-05.
 
 ## 4. The archive-command / false idle-timeout bug
 
