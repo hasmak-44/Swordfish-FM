@@ -5,6 +5,35 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 H-03 special-destination checkpoint (25 December 2026)
+
+**T, partial checkpoint; H-03 and package remain open.** An existing special
+destination is replaced through a staged regular file, rather than opened
+for file data. Native direct copies now open without truncating, verify the
+opened descriptor is regular, then truncate; `O_NONBLOCK` avoids waiting for
+a substituted FIFO. A failed descriptor check or truncation is reported. If
+the identity of a newly created file cannot be checked, it is left in place
+rather than risking removal of another program's file, and the warning says so.
+
+- Frozen baseline tests wrote into FIFOs for copy, merge and cross-device
+  move when a reader was present; without a reader, those three cases timed
+  out. Socket replacement failed or waited for an error-dialog response.
+  Staged-name collisions, a fake-GIO FIFO destination, two injected native
+  FIFO substitutions, and injected output-stat and truncate failures also
+  failed the focused baseline controls. The baseline truncated an existing
+  regular destination before the injected stat error.
+- Fixed debug file-copy regression: 34 passing cases including 11 FIFO/socket
+  cases, six substitution/stat/truncate cases, fake-GIO FIFO replacement, the
+  eight H-02 cases and the existing copy tests. The H-01 containment runner
+  also passed 33 cases, including private nested bind mounts. Timeout scale 1;
+  no real device was written or tested. `/dev/shm` supplied the second device.
+- **Remaining race:** the external GIO path with staging set to Never can
+  still have a regular or absent destination replaced by a special file after
+  the type check and before `gio copy` opens it. The native substitution test
+  does not cover that external operation. Do not claim H-03 fully fixed;
+  resolve this with the separately logged WP-05 concurrent-publication work,
+  without silently changing the user's staging preference.
+
 ## WP-05 H-02 directory-symlink checkpoint (25 December 2026)
 
 **T, checkpoint only; package still open.** `copyfile` now treats the path

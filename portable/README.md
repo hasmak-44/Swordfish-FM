@@ -149,9 +149,9 @@ Intermediate file** selects **Never** (default), **Local Only** or **Always**.
 When staging is used, files are written to `.part` before replacing the
 destination. Without staging, a cancelled or failed copy can leave a partial
 destination or overwrite an existing file. MTP destinations keep their existing
-transfer behavior. Destination symlinks are staged where supported so their
-targets are not overwritten. A crash can leave a `.part` file; remove it only
-after checking that no transfer is still running. Successful, cancelled and
+transfer behavior. Destination symlinks and special files are staged where
+supported so data is not written into them. A crash can leave a `.part` file;
+remove it only after checking that no transfer is still running. Successful, cancelled and
 skipped transfers without errors or warnings close after 750 ms; errors and
 warnings remain visible. Real SMB transfer and 32-bit login testing are still
 needed for the current local test build.

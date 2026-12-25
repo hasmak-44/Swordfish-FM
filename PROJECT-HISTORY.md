@@ -7743,6 +7743,19 @@ window layouts. All passed.
   See the [fix log](docs/audit/FIX-LOG.md#wp-05-h-02-directory-symlink-checkpoint-25-december-2026).
   Continue with H-03; the concurrent race and WP-05 package checks remain open.
 
+### 3.261. WP-05: special-destination safeguard (25 December 2026)
+
+- Existing FIFO, socket and other nonregular destinations now use staged
+  replacement. Native direct writes check the opened type before truncation,
+  and report failures without truncating an existing file. The focused debug
+  transfer suite passed 34 cases, including baseline-failing FIFO, socket,
+  substitution, stat and truncate probes; the containment suite passed 33.
+- H-03 remains open: with GIO and staging set to Never, a concurrent
+  substitution after the type check can still direct data into a special
+  file. The [fix log](docs/audit/FIX-LOG.md#wp-05-h-03-special-destination-checkpoint-25-december-2026)
+  records this and the lack of a real-device test. Continue WP-05 with H-04
+  and the concurrent-publication work; full package verification remains.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

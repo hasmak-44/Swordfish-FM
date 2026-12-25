@@ -10,15 +10,19 @@
 #include "xfeutils.h"
 
 #include <cassert>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <errno.h>
+#include <fcntl.h>
 #include <fstream>
 #include <glib.h>
 #include <iterator>
 #include <string>
 #include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -30,6 +34,67 @@ static FXbool directSeen = false;
 static FXbool cancelAtPart = false;
 static FXbool replaceAtPart = false;
 static FXbool denyCleanupAtPart = false;
+static FXString interceptedOutput;
+static FXbool substituteFifo = false;
+static FXbool failOutputStat = false;
+static FXbool failTruncate = false;
+static int observedOutput = -1;
+static int fifoReader = -1;
+
+extern "C" int __real_open(const char*, int, ...);
+extern "C" int __wrap_open(const char* path, int flags, ...)
+{
+    bool output = !interceptedOutput.empty() && interceptedOutput == path &&
+                  (flags & O_ACCMODE) == O_WRONLY;
+    if (output && substituteFifo)
+    {
+        substituteFifo = false;
+        assert(rename(path, (interceptedOutput + ".displaced").text()) == 0);
+        assert(mkfifo(path, 0600) == 0);
+        fifoReader = __real_open(path, O_RDONLY | O_NONBLOCK);
+        assert(fifoReader >= 0);
+    }
+    bool hasMode = (flags & O_CREAT) != 0;
+#ifdef O_TMPFILE
+    hasMode = hasMode || (flags & O_TMPFILE) == O_TMPFILE;
+#endif
+    int result;
+    if (hasMode)
+    {
+        va_list args;
+        va_start(args, flags);
+        mode_t mode = va_arg(args, int);
+        va_end(args);
+        result = __real_open(path, flags, mode);
+    }
+    else result = __real_open(path, flags);
+    if (output && result >= 0) observedOutput = result;
+    return result;
+}
+
+extern "C" int __real_ftruncate(int, off_t);
+extern "C" int __real_fstat(int, struct stat*);
+extern "C" int __wrap_fstat(int fd, struct stat* info)
+{
+    if (failOutputStat && fd == observedOutput)
+    {
+        failOutputStat = false;
+        errno = EIO;
+        return -1;
+    }
+    return __real_fstat(fd, info);
+}
+
+extern "C" int __wrap_ftruncate(int fd, off_t length)
+{
+    if (failTruncate && fd == observedOutput)
+    {
+        failTruncate = false;
+        errno = ENOSPC;
+        return -1;
+    }
+    return __real_ftruncate(fd, length);
+}
 
 class CleanupNotice : public FXObject
 {
@@ -280,6 +345,206 @@ static void checkDirectorySymlinkReplacement(FXApp& app, const FXString& root, c
     app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
 }
 
+static void checkSpecialDestinationReplacement(FXApp& app, const FXString& root, const char* selected)
+{
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_NEVER);
+    bool matched = false;
+    for (const char* route : {"copy", "merge", "move"})
+    {
+        FXbool moving = std::strcmp(route, "move") == 0;
+        FXbool merging = std::strcmp(route, "merge") == 0;
+        for (const char* kind : {"fifo-reader", "fifo-no-reader", "fifo-collision", "socket"})
+        {
+            FXbool collision = std::strcmp(kind, "fifo-collision") == 0;
+            if (merging && collision) continue;
+            FXbool socketNode = std::strcmp(kind, "socket") == 0;
+            FXString name = FXString(route) + "-" + kind;
+            if (selected && name != selected) continue;
+            matched = true;
+            FXString sourceDir = (moving ? FXString(second) : root) + "/special-source-" + name;
+            FXString targetDir = root + "/special-target-" + name;
+            assert(mkdir(sourceDir.text(), 0700) == 0);
+            assert(mkdir(targetDir.text(), 0700) == 0);
+            if (merging)
+            {
+                assert(mkdir((sourceDir + "/group").text(), 0700) == 0);
+                assert(mkdir((targetDir + "/group").text(), 0700) == 0);
+            }
+            FXString source = sourceDir + (merging ? "/group/item" : "/item");
+            FXString destination = targetDir + (merging ? "/group/item" : "/item");
+            writeFile(source, "incoming");
+            int observer = -1;
+            if (socketNode)
+            {
+                observer = ::socket(AF_UNIX, SOCK_STREAM, 0);
+                assert(observer >= 0);
+                struct sockaddr_un address = {};
+                address.sun_family = AF_UNIX;
+                assert(destination.length() < static_cast<FXint>(sizeof(address.sun_path)));
+                std::strcpy(address.sun_path, destination.text());
+                assert(bind(observer, reinterpret_cast<struct sockaddr*>(&address), sizeof(address)) == 0);
+            }
+            else
+            {
+                assert(mkfifo(destination.text(), 0600) == 0);
+                if (std::strcmp(kind, "fifo-no-reader") != 0)
+                {
+                    observer = ::open(destination.text(), O_RDONLY | O_NONBLOCK);
+                    assert(observer >= 0);
+                }
+            }
+            if (collision) writeFile(destination + ".part", "unrelated");
+            expectedTarget.clear();
+            int result = copyFile(&app, merging ? sourceDir + "/group" : source,
+                                  targetDir, 8, false, moving);
+            if (!socketNode && observer >= 0)
+            {
+                char data[32];
+                assert(read(observer, data, sizeof(data)) == 0);
+            }
+            if (observer >= 0) assert(close(observer) == 0);
+            struct stat info;
+            assert(lstat(destination.text(), &info) == 0);
+            if (collision)
+            {
+                assert(result != true && S_ISFIFO(info.st_mode));
+                assert(readFile(destination + ".part") == "unrelated");
+                assert(unlink((destination + ".part").text()) == 0);
+            }
+            else
+            {
+                assert(result == true && S_ISREG(info.st_mode));
+                assert(readFile(destination) == "incoming");
+            }
+            if (moving && !collision) assert(lstat(source.text(), &info) != 0 && errno == ENOENT);
+            else assert(readFile(source) == "incoming" && unlink(source.text()) == 0);
+            assert(unlink(destination.text()) == 0);
+            if (merging)
+                assert(rmdir((sourceDir + "/group").text()) == 0 &&
+                       rmdir((targetDir + "/group").text()) == 0);
+            assert(rmdir(sourceDir.text()) == 0 && rmdir(targetDir.text()) == 0);
+            printf("PASS: %s never writes data into a special destination\n", name.text());
+        }
+    }
+    assert(matched);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+}
+
+static void checkOutputRaces(FXApp& app, const FXString& root, const char* selected)
+{
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_NEVER);
+    bool matched = false;
+    for (const char* name : {"copy-fifo-race", "move-fifo-race", "stat-existing", "stat-new",
+                             "truncate-existing", "truncate-new"})
+    {
+        if (selected && std::strcmp(selected, name) != 0) continue;
+        matched = true;
+        FXbool moving = std::strcmp(name, "move-fifo-race") == 0;
+        FXbool fifoRace = std::strstr(name, "fifo-race") != NULL;
+        FXbool statError = std::strncmp(name, "stat-", 5) == 0;
+        FXbool existing = std::strcmp(name, "truncate-new") != 0 && std::strcmp(name, "stat-new") != 0;
+        FXString sourceDir = (moving ? FXString(second) : root) + "/race-source-" + name;
+        FXString targetDir = root + "/race-target-" + name;
+        assert(mkdir(sourceDir.text(), 0700) == 0 && mkdir(targetDir.text(), 0700) == 0);
+        FXString source = sourceDir + "/item";
+        FXString destination = targetDir + "/item";
+        writeFile(source, "incoming");
+        if (existing) writeFile(destination, "original");
+        interceptedOutput = destination;
+        substituteFifo = fifoRace;
+        failOutputStat = statError;
+        failTruncate = !fifoRace && !statError;
+        observedOutput = -1;
+        fifoReader = -1;
+        CleanupNotice notice(app, fifoRace ? "regular file" : statError ?
+                             (existing ? "check" : "may have been left") : "prepare");
+        app.addTimeout(&notice, 1, 10);
+        expectedTarget.clear();
+        int result = copyFile(&app, source, targetDir, 8, false, moving);
+        app.removeTimeout(&notice, 1);
+        interceptedOutput.clear();
+        assert(result != true && notice.seen);
+        assert(readFile(source) == "incoming");
+        struct stat info;
+        if (fifoRace)
+        {
+            assert(!substituteFifo && fifoReader >= 0);
+            char data[32];
+            assert(read(fifoReader, data, sizeof(data)) == 0 && close(fifoReader) == 0);
+            assert(lstat(destination.text(), &info) == 0 && S_ISFIFO(info.st_mode));
+            assert(readFile(destination + ".displaced") == "original");
+            assert(unlink(destination.text()) == 0 && unlink((destination + ".displaced").text()) == 0);
+        }
+        else
+        {
+            assert(statError ? !failOutputStat : !failTruncate);
+            if (existing)
+            {
+                assert(readFile(destination) == "original");
+                assert(unlink(destination.text()) == 0);
+            }
+            else if (statError)
+            {
+                assert(readFile(destination).empty());
+                assert(unlink(destination.text()) == 0);
+            }
+            else assert(lstat(destination.text(), &info) != 0 && errno == ENOENT);
+        }
+        assert(unlink(source.text()) == 0 && rmdir(sourceDir.text()) == 0 && rmdir(targetDir.text()) == 0);
+        printf("PASS: %s fails safely without writing into the wrong file\n", name);
+    }
+    assert(matched);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+}
+
+static void checkMtpSpecialDestination(FXApp& app, const FXString& root)
+{
+    FXString targetDir = root + "/mtp:host=special";
+    FXString tools = root + "/special-tools";
+    assert(mkdir(targetDir.text(), 0700) == 0 && mkdir(tools.text(), 0700) == 0);
+    FXString source = root + "/item";
+    FXString destination = targetDir + "/item";
+    writeFile(source, "incoming");
+    assert(mkfifo(destination.text(), 0600) == 0);
+    int reader = ::open(destination.text(), O_RDONLY | O_NONBLOCK);
+    assert(reader >= 0);
+    writeFile(tools + "/gio", "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "copy) /bin/cat \"$2\" > \"$3\" ;;\n"
+        "move) /bin/mv \"$3\" \"$4\" ;;\n"
+        "*) exit 64 ;;\n"
+        "esac\n");
+    assert(chmod((tools + "/gio").text(), 0700) == 0);
+    const char* previous = getenv("SWORDFISH_HOST_PATH");
+    FXString saved = previous ? previous : "";
+    bool hadPrevious = previous != NULL;
+    assert(setenv("SWORDFISH_HOST_PATH", (tools + ":/usr/bin:/bin").text(), 1) == 0);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_NEVER);
+    expectedTarget.clear();
+    int result = copyFile(&app, source, targetDir, 8, false);
+    char data[32];
+    assert(read(reader, data, sizeof(data)) == 0 && close(reader) == 0);
+    struct stat info;
+    assert(result == true && lstat(destination.text(), &info) == 0 && S_ISREG(info.st_mode));
+    assert(readFile(destination) == "incoming" && readFile(source) == "incoming");
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+    if (hadPrevious) assert(setenv("SWORDFISH_HOST_PATH", saved.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_HOST_PATH") == 0);
+    assert(unlink(source.text()) == 0 && unlink(destination.text()) == 0);
+    assert(unlink((tools + "/gio").text()) == 0 && rmdir(tools.text()) == 0 && rmdir(targetDir.text()) == 0);
+    puts("PASS: GIO stages a special destination without writing into it");
+}
+
 int main(int argc, char* argv[])
 {
     assert(argc == 2);
@@ -289,8 +554,17 @@ int main(int argc, char* argv[])
     app.init(argc, argv);
     app.create();
     const char* destinationOnly = getenv("SWORDFISH_TEST_COPY_DESTINATION_ONLY");
-    checkDirectorySymlinkReplacement(app, root, destinationOnly);
+    const char* specialOnly = getenv("SWORDFISH_TEST_SPECIAL_DESTINATION_ONLY");
+    const char* raceOnly = getenv("SWORDFISH_TEST_OUTPUT_RACE_ONLY");
+    const char* mtpOnly = getenv("SWORDFISH_TEST_MTP_SPECIAL_ONLY");
+    if (!specialOnly && !raceOnly && !mtpOnly) checkDirectorySymlinkReplacement(app, root, destinationOnly);
     if (destinationOnly) return 0;
+    if (!raceOnly && !mtpOnly) checkSpecialDestinationReplacement(app, root, specialOnly);
+    if (specialOnly) return 0;
+    if (!mtpOnly) checkOutputRaces(app, root, raceOnly);
+    if (raceOnly) return 0;
+    checkMtpSpecialDestination(app, root);
+    if (mtpOnly) return 0;
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
 
     FXMainWindow owner(&app, _("Copy regression"));

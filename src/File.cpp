@@ -1310,8 +1310,20 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
             destfile = target;
             writefile = destfile;
             struct stat destinationInfo;
-            FXbool replacingSymlink = xf_lstat(destfile.text(), &destinationInfo) == 0 &&
-                                      S_ISLNK(destinationInfo.st_mode);
+            int destinationStatus = xf_lstat(destfile.text(), &destinationInfo);
+            if (destinationStatus != 0 && errno != ENOENT)
+            {
+                int failure = errno;
+                ::close(src);
+                forceTimeout();
+                FXString message;
+                message.format(_("Can't read destination %s: %s"), destfile.text(), strerror(failure));
+                FXuint answer = showFileError(mbox, independent, message);
+                restartTimeout();
+                if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+                return answer == BOX_CLICKED_CANCEL ? false : -2;
+            }
+            FXbool replacingNonRegular = destinationStatus == 0 && !S_ISREG(destinationInfo.st_mode);
             FXint locality = xf_filesystemlocality(FXPath::directory(destfile));
             if (locality < 0)
             {
@@ -1333,8 +1345,8 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
             }
             FXuint intermediate = getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
                                                                     COPY_INTERMEDIATE_NEVER);
-            // Replace symlinks through a staged file so copying never truncates their targets.
-            if (replacingSymlink || intermediate == COPY_INTERMEDIATE_ALWAYS ||
+            // Replace links and special files without opening their contents for writing.
+            if (replacingNonRegular || intermediate == COPY_INTERMEDIATE_ALWAYS ||
                 (intermediate == COPY_INTERMEDIATE_LOCAL && localTarget))
             {
                 partfile = destfile + ".part";
@@ -1458,8 +1470,12 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                 }
 
                 // Copy file block by block
-                int flags = O_WRONLY | O_CREAT | O_NOFOLLOW | (usePart ? O_EXCL : O_TRUNC);
-                if ((dst = ::open(writefile.text(), flags, info.st_mode)) >= 0)
+                int flags = O_WRONLY | O_NOFOLLOW | O_NONBLOCK;
+                dst = ::open(writefile.text(), flags | O_CREAT | O_EXCL, info.st_mode);
+                FXbool created = dst >= 0;
+                if (dst < 0 && errno == EEXIST && !usePart)
+                    dst = ::open(writefile.text(), flags);
+                if (dst >= 0)
                 {
                     if (fstat(dst, &writtenInfo) != 0)
                     {
@@ -1469,10 +1485,43 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                         appLog(APP_LOG_ERRORS, "copy-output-stat-failed", writefile + ": " + strerror(failure));
                         forceTimeout();
                         FXString message;
-                        message.format(_("Can't check incomplete file %s: %s"), writefile.text(), strerror(failure));
+                        if (created)
+                            message.format(_("Can't check incomplete file %s: %s\n"
+                                             "The newly created file may have been left in place."),
+                                           writefile.text(), strerror(failure));
+                        else
+                            message.format(_("Can't check incomplete file %s: %s"),
+                                           writefile.text(), strerror(failure));
                         showFileError(mbox, independent, message);
                         restartTimeout();
                         return -2;
+                    }
+                    if (!S_ISREG(writtenInfo.st_mode))
+                    {
+                        ::close(dst);
+                        ::close(src);
+                        forceTimeout();
+                        FXString message;
+                        message.format(_("Can't copy file %s: destination is not a regular file"),
+                                       writefile.text());
+                        FXuint answer = showFileError(mbox, independent, message);
+                        restartTimeout();
+                        if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+                        return answer == BOX_CLICKED_CANCEL ? false : -2;
+                    }
+                    if (!usePart && ftruncate(dst, 0) != 0)
+                    {
+                        int failure = errno;
+                        partPending = created;
+                        ::close(dst);
+                        ::close(src);
+                        forceTimeout();
+                        FXString message;
+                        message.format(_("Can't prepare file %s: %s"), writefile.text(), strerror(failure));
+                        FXuint answer = showFileError(mbox, independent, message);
+                        restartTimeout();
+                        if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+                        return answer == BOX_CLICKED_CANCEL ? false : -2;
                     }
                     partPending = true;
                     notifyChange(writefile);
