@@ -5,6 +5,28 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 H-02 directory-symlink checkpoint (25 December 2026)
+
+**T, checkpoint only; package still open.** `copyfile` now treats the path
+passed by `copyrec` as the final name. It no longer follows a destination
+symlink to a directory and appends the source basename a second time.
+Existing staging replaces the link itself; the linked directory and its
+contents remain untouched.
+
+- Eight cases failed at baseline `69b03c20`: direct and staged top-level
+  copies, directory merges and cross-filesystem moves, plus staged-name
+  collision cases for copy and move. In each isolated baseline case, the
+  same-named file inside the linked directory was overwritten.
+- The fixed debug file-copy regression passed all eight new cases and its
+  existing checks, at timeout scale 1. Collision cases preserved the link,
+  source, linked file and unrelated `.part` file. The two-filesystem move
+  cases used `/dev/shm`.
+- Caller sweep: `copyrec` is the sole `copyfile` caller and is reached by
+  top-level copies, recursive merges and the cross-device move fallback. The
+  existing `copy` and `fmove` entry points still expand a chosen destination
+  directory before passing its final name. H-03 special-file handling and the
+  separately logged concurrent replacement race remain open.
+
 ## WP-05 H-01 containment checkpoint (25 December 2026)
 
 **T, checkpoint only; package still open.** Before replacing or merging an

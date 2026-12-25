@@ -7733,6 +7733,16 @@ window layouts. All passed.
   refreshes, the uploaded visual evidence and the existing generated worktree
   artifacts. No tag or release was made.
 
+### 3.260. WP-05: directory-symlink replacement checkpoint (25 December 2026)
+
+- Copy and cross-device move now replace the selected directory symlink
+  itself instead of writing to a same-named file inside the linked directory.
+  Directory merges follow the same corrected path.
+- Eight cases failed on the frozen baseline by overwriting that linked file;
+  they passed on the fixed debug build, including `.part` collision checks.
+  See the [fix log](docs/audit/FIX-LOG.md#wp-05-h-02-directory-symlink-checkpoint-25-december-2026).
+  Continue with H-03; the concurrent race and WP-05 package checks remain open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

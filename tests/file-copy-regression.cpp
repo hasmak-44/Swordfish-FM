@@ -12,6 +12,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <errno.h>
 #include <fstream>
 #include <glib.h>
@@ -210,6 +211,75 @@ static int copyFile(FXApp* app, const FXString& source, const FXString& target,
                     transfer.copy(source, target, "", size, xf_getcurrenttime(), false, false);
 }
 
+static void checkDirectorySymlinkReplacement(FXApp& app, const FXString& root, const char* selected)
+{
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    bool matched = false;
+    for (const char* route : {"copy", "merge", "move"})
+    {
+        FXbool moving = std::strcmp(route, "move") == 0;
+        FXbool merging = std::strcmp(route, "merge") == 0;
+        for (const char* mode : {"direct", "staged", "collision"})
+        {
+            FXbool staged = std::strcmp(mode, "staged") == 0;
+            FXbool collision = std::strcmp(mode, "collision") == 0;
+            if (merging && collision) continue;
+            FXString name = FXString(route) + "-" + mode;
+            if (selected && name != selected) continue;
+            matched = true;
+            FXString sourceDir = (moving ? FXString(second) : root) + "/source-" + name;
+            FXString targetDir = root + "/destination-" + name;
+            FXString referent = root + "/referent-" + name;
+            assert(mkdir(sourceDir.text(), 0700) == 0);
+            assert(mkdir(targetDir.text(), 0700) == 0);
+            assert(mkdir(referent.text(), 0700) == 0);
+            if (merging)
+            {
+                assert(mkdir((sourceDir + "/group").text(), 0700) == 0);
+                assert(mkdir((targetDir + "/group").text(), 0700) == 0);
+            }
+            FXString source = sourceDir + (merging ? "/group/item" : "/item");
+            FXString destination = targetDir + (merging ? "/group/item" : "/item");
+            writeFile(source, "incoming");
+            writeFile(referent + "/item", "untouched");
+            assert(::symlink(referent.text(), destination.text()) == 0);
+            if (collision) writeFile(destination + ".part", "unrelated");
+            app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate",
+                                         staged ? COPY_INTERMEDIATE_ALWAYS : COPY_INTERMEDIATE_NEVER);
+            expectedTarget.clear();
+            int result = copyFile(&app, merging ? sourceDir + "/group" : source,
+                                  targetDir, 8, false, moving);
+            struct stat info;
+            assert(readFile(referent + "/item") == "untouched");
+            assert(lstat(destination.text(), &info) == 0);
+            if (collision)
+            {
+                assert(result != true && S_ISLNK(info.st_mode));
+                assert(readFile(destination + ".part") == "unrelated");
+                assert(unlink((destination + ".part").text()) == 0);
+            }
+            else
+            {
+                assert(result == true && S_ISREG(info.st_mode));
+                assert(readFile(destination) == "incoming");
+            }
+            if (moving && !collision) assert(lstat(source.text(), &info) != 0 && errno == ENOENT);
+            else assert(readFile(source) == "incoming" && unlink(source.text()) == 0);
+            assert(unlink(destination.text()) == 0 && unlink((referent + "/item").text()) == 0);
+            if (merging)
+                assert(rmdir((sourceDir + "/group").text()) == 0 &&
+                       rmdir((targetDir + "/group").text()) == 0);
+            assert(rmdir(sourceDir.text()) == 0 && rmdir(targetDir.text()) == 0 && rmdir(referent.text()) == 0);
+            printf("PASS: %s preserves the directory symlink's referent\n", name.text());
+        }
+    }
+    assert(matched);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+}
+
 int main(int argc, char* argv[])
 {
     assert(argc == 2);
@@ -218,6 +288,9 @@ int main(int argc, char* argv[])
     FXApp app("SwordfishCopyRegression", "Swordfish");
     app.init(argc, argv);
     app.create();
+    const char* destinationOnly = getenv("SWORDFISH_TEST_COPY_DESTINATION_ONLY");
+    checkDirectorySymlinkReplacement(app, root, destinationOnly);
+    if (destinationOnly) return 0;
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
 
     FXMainWindow owner(&app, _("Copy regression"));

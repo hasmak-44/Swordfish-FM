@@ -1306,15 +1306,8 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
     {
         if (xf_stat(source.text(), &info) == 0)
         {
-            // If destination is a directory
-            if (xf_isdirectory(target))
-            {
-                destfile = target + PATHSEPSTRING + FXPath::name(source);
-            }
-            else
-            {
-                destfile = target;
-            }
+            // copyrec passes the resolved final name, not a destination folder.
+            destfile = target;
             writefile = destfile;
             struct stat destinationInfo;
             FXbool replacingSymlink = xf_lstat(destfile.text(), &destinationInfo) == 0 &&
