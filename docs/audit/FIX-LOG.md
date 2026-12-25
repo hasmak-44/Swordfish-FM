@@ -188,6 +188,27 @@ the existing cleanup guard handles the incomplete output.
   and actual MTP behavior also need verification. The wider concurrent
   destination race and full package checks remain open.
 
+## WP-05 H-03 MTP staged-output completion checkpoint (25 December 2026)
+
+**T, checkpoint; H-03 may now close; package remains open.** MTP/GIO
+destinations are always staged for regular copies, regardless of the local
+`COPY_INTERMEDIATE_NEVER` preference. The user's authorization to stage MTP
+outputs is therefore enabled as narrowly as H-03 requires. Local Never
+behavior remains unchanged.
+
+- A frozen-baseline control at `69b03c20` failed when a fake GIO replacement
+  substituted the direct MTP target. The fixed build passed a focused
+  MTP-`Never` substitution case that refuses to publish the substituted
+  staged path.
+- The complete fixed file-copy runner passed all transfer cases, including
+  staged GIO publication, GIO exact targets, staged-name collisions,
+  native/special destinations and MTP finalization fixtures. Independent
+  diff review found no significant issues.
+- This resolves the direct external-GIO destination-substitution gap covered
+  by H-03, but actual MTP-device and concurrent publication behavior remain
+  unverified. The staged publication race and package full-suite/release
+  closure checks remain open under the WP-05 rules.
+
 ## WP-05 H-03 special-destination checkpoint (25 December 2026)
 
 **T, partial checkpoint; H-03 and package remain open.** An existing special

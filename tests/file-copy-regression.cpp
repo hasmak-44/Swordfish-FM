@@ -748,6 +748,54 @@ static void checkRealGioStagedCopy(FXApp& app, const FXString& root)
     puts("PASS: real GIO publishes a staged replacement");
 }
 
+static void checkMtpNeverStagingRace(FXApp& app, const FXString& root)
+{
+    FXString tools = root + "/mtp-never-race-tools";
+    assert(mkdir(tools.text(), 0700) == 0);
+    writeFile(tools + "/gio",
+        "#!/bin/sh\n"
+        "operation=$1; shift\n"
+        "[ \"$operation\" = copy ] || exit 64\n"
+        "[ \"$1\" != -T ] || shift\n"
+        "[ \"$1\" != -i ] || shift\n"
+        "/bin/mv \"$2\" \"$2.displaced\" 2>/dev/null || true\n"
+        "/bin/mkdir \"$2\" || exit 1\n"
+        "/bin/cp \"$1\" \"$2\" || exit 1\n");
+    assert(chmod((tools + "/gio").text(), 0700) == 0);
+    const char* previous = getenv("SWORDFISH_HOST_PATH");
+    FXString saved = previous ? previous : "";
+    bool hadPrevious = previous != NULL;
+    assert(setenv("SWORDFISH_HOST_PATH", (tools + ":/usr/bin:/bin").text(), 1) == 0);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_NEVER);
+
+    FXString parent = root + "/mtp-never-race-source";
+    FXString targetDir = root + "/mtp:host=never-race";
+    FXString source = parent + "/item";
+    FXString destination = targetDir + "/item";
+    assert(mkdir(parent.text(), 0700) == 0 && mkdir(targetDir.text(), 0700) == 0);
+    writeFile(source, "incoming");
+    CleanupNotice notice(app, "finish copying");
+    app.addTimeout(&notice, 1, 10);
+    expectedTarget.clear();
+    int result = copyFile(&app, source, targetDir, 8, false);
+    app.removeTimeout(&notice, 1);
+    assert(result != true && notice.seen);
+    assert(readFile(source) == "incoming");
+    struct stat info;
+    assert(lstat((destination + ".part").text(), &info) == 0 && S_ISDIR(info.st_mode));
+    assert(unlink((destination + ".part/item").text()) == 0);
+    assert(rmdir((destination + ".part").text()) == 0);
+    assert(unlink(source.text()) == 0 && rmdir(parent.text()) == 0 && rmdir(targetDir.text()) == 0);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_NEVER);
+    if (hadPrevious) assert(setenv("SWORDFISH_HOST_PATH", saved.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_HOST_PATH") == 0);
+    assert(unlink((tools + "/gio").text()) == 0 && rmdir(tools.text()) == 0);
+    puts("PASS: MTP Never staging refuses a substituted staged target");
+}
+
 static void checkGioDirectorySubstitution(FXApp& app, const FXString& root, const char* selected)
 {
     FXString tools = root + "/gio-substitution-tools";
@@ -798,13 +846,25 @@ static void checkGioDirectorySubstitution(FXApp& app, const FXString& root, cons
         int result = copyFile(&app, source, targetDir, 8, false);
         app.removeTimeout(&notice, 1);
         assert(result != true && notice.seen);
-        assert(readFile(source) == "incoming" && readFile(destination + ".displaced") == "previous");
-        assert(readFile(child) == "sentinel");
+        assert(readFile(source) == "incoming");
         struct stat info;
-        assert(lstat((destination + ".part").text(), &info) != 0 && errno == ENOENT);
-        assert(unlink(source.text()) == 0 && unlink(child.text()) == 0 && rmdir(destination.text()) == 0 &&
-               unlink((destination + ".displaced").text()) == 0 && rmdir(parent.text()) == 0 &&
-               rmdir(targetDir.text()) == 0);
+        if (!publish)
+        {
+            assert(readFile(destination) == "previous");
+            assert(lstat((destination + ".part").text(), &info) != 0 && errno == ENOENT);
+            assert(lstat((destination + ".displaced").text(), &info) != 0 && errno == ENOENT);
+            assert(unlink(source.text()) == 0 && unlink(destination.text()) == 0 &&
+                   rmdir(parent.text()) == 0 && rmdir(targetDir.text()) == 0);
+        }
+        else
+        {
+            assert(readFile(destination + ".displaced") == "previous");
+            assert(readFile(child) == "sentinel");
+            assert(lstat((destination + ".part").text(), &info) != 0 && errno == ENOENT);
+            assert(unlink(source.text()) == 0 && unlink(child.text()) == 0 && rmdir(destination.text()) == 0 &&
+                   unlink((destination + ".displaced").text()) == 0 && rmdir(parent.text()) == 0 &&
+                   rmdir(targetDir.text()) == 0);
+        }
         printf("PASS: GIO %s does not redirect into a substituted directory\n", route);
     }
     assert(matched && unsetenv("SWF_GIO_SUBSTITUTE") == 0);
@@ -960,7 +1020,7 @@ static void checkMtpMoveFinalization(FXApp& app, const FXString& root, const cha
     FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
     app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
     bool matched = false;
-    for (const char* mode : {"direct", "staged"})
+    for (const char* mode : {"staged"})
     {
         for (const char* fault : {"open", "stat", "type", "identity", "sync", "close", "none"})
         {
@@ -1251,6 +1311,8 @@ int main(int argc, char* argv[])
         { checkMtpSpecialDestination(app, root); return 0; }
     if (getenv("SWORDFISH_TEST_REAL_GIO_STAGED_ONLY"))
         { checkRealGioStagedCopy(app, root); return 0; }
+    if (getenv("SWORDFISH_TEST_MTP_NEVER_RACE_ONLY"))
+        { checkMtpNeverStagingRace(app, root); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_GIO_DIRECTORY_SUBSTITUTION_ONLY"))
         { checkGioDirectorySubstitution(app, root, selected); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_GIO_STAGE_COLLISION_ONLY"))
@@ -1272,6 +1334,7 @@ int main(int argc, char* argv[])
     checkOutputRaces(app, root, NULL);
     checkMtpSpecialDestination(app, root);
     checkRealGioStagedCopy(app, root);
+    checkMtpNeverStagingRace(app, root);
     checkGioDirectorySubstitution(app, root, NULL);
     checkGioStageCollision(app, root, NULL);
     checkOutputFinalization(app, root, NULL);
@@ -1388,7 +1451,7 @@ int main(int argc, char* argv[])
         assert(access(phoneTarget.text(), F_OK) != 0 && access((phoneTarget + ".part").text(), F_OK) != 0);
         assert(readFile(source) == replacement);
         assert(copyFile(&app, source, phoneTarget, replacement.size(), false) == true);
-        assert(readFile(phoneTarget) == replacement && partSeen == (mode == COPY_INTERMEDIATE_ALWAYS));
+        assert(readFile(phoneTarget) == replacement && partSeen);
         assert(unlink(phoneTarget.text()) == 0);
     }
     puts("PASS: GIO copies honor all staging choices and remove cancelled partials");

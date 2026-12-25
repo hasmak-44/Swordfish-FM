@@ -7852,6 +7852,17 @@ window layouts. All passed.
   checkpoints. H-03, actual MTP behavior, broader transfer races and package
   closure remain open.
 
+### 3.269. WP-05: MTP H-03 staged-output completion (25 December 2026)
+
+- MTP/GIO regular copies now stage output even when the local staging preference
+  is Never, preventing a direct external-GIO write from following a substituted
+  destination. Local Never behavior remains unchanged.
+- A frozen-baseline focused control failed and the fixed control passed. The
+  complete file-copy regression passed, and independent diff review found no
+  significant issues.
+- Actual MTP hardware, backend publication races and full package closure remain
+  open. Preserve generated `.gmo` and policy artifacts unstaged.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

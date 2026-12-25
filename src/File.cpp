@@ -1375,7 +1375,11 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
             FXuint intermediate = getApp()->reg().readUnsignedEntry("OPTIONS", "copy_intermediate",
                                                                     COPY_INTERMEDIATE_NEVER);
             // Replace links and special files without opening their contents for writing.
-            if (replacingNonRegular || intermediate == COPY_INTERMEDIATE_ALWAYS ||
+            // MTP/GIO destinations cannot be safely opened through a race-prone
+            // direct target: stage regular output on all MTP copies, even when
+            // the ordinary local staging preference is Never.
+            FXbool mtpTarget = destfile.contains("mtp:host=");
+            if (mtpTarget || replacingNonRegular || intermediate == COPY_INTERMEDIATE_ALWAYS ||
                 (intermediate == COPY_INTERMEDIATE_LOCAL && localTarget))
             {
                 partfile = destfile + ".part";
