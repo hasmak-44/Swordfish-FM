@@ -1,0 +1,35 @@
+# Bundled third-party dependencies
+libsn/
+st/
+
+# Build artifacts, packaging and test output directories
+build/
+autom4te.cache/
+.deps/
+*.o
+*.a
+*.so
+*.tar.gz
+*.zip
+*.deb
+
+# Autotools and translation generated files (never hand-edit or scan)
+config.log
+config.status
+config.h
+stamp-h1
+po/*.gmo
+org.swordfish.root.policy
+org.swordfish.root.policy.in
+
+# Binaries
+src/swordfish
+src/swfw
+src/swordfish-command-link
+src/swordfish-network
+src/swordfish-preview
+automount/swf-automount
+
+# Test run scratch directories
+tests/.custom-actions-run-*/
+tests/.custom-actions-ui-run-*/

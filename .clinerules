@@ -1,0 +1,40 @@
+# Swordfish FM - Cline Rules
+
+## 0. Session start
+- Read AGENTS.md, docs/CODESPACE-HANDOVER.md and the latest dated section of PROJECT-HISTORY.md before changing code.
+- Check `git status --short --branch` first. Treat the live repository state as authoritative.
+
+## 1. Zero Error Tolerance Policy
+- Any compiler warning, bug, broken/stale test, or defect encountered during a session must be resolved immediately, never dismissed as "pre-existing" or "unrelated". If a fix needs a user decision, ask.
+
+## 2. Audit & Verification Discipline (R1-R10)
+- R1 (Fail before, pass after): verify behavioral defect failures against baseline before confirming a fix.
+- R2 (Pattern sweep & all entry points): check all UI and CLI paths reaching modified logic (menus, toolbars, shortcuts, context menus, drag-and-drop, command-line arguments).
+- R3 (Failure injection): test failure and error-recovery paths (read-only targets, full disks, interrupted copies), not just success paths.
+- R4 (Dual configuration testing): verify both `./configure --enable-debug && make` and `./configure --enable-release && make` builds.
+- R5 (No stale objects): run tests with clean, verified object links; no skipped checks without recording them as unavailable.
+- R8 (Full test suite): run `tests/run-all.sh` and check its exit status before completing a package.
+- R9 (Build hygiene): after changing C++ headers in `src/`, run `make -C src clean` before rebuilding. Build in a clean tree under /tmp when practical.
+- R10 (Check-in): work one audit package at a time and check in with the user before starting the next.
+
+## 3. FOX Toolkit & UI Event Safety
+- The GUI is single-threaded. Never add blocking waits or sleeps that stall the FOX event dispatcher.
+- Flush pending pointer releases before long operations or mount actions so desktop input is never locked.
+- Respect `SIGCHLD` handlers and signal guards; never clobber global signal state around `popen`/`fork` (see PROJECT-HISTORY.md section 4). Do not hide errors by raising timeouts.
+- Keep dual file panes, tabs, directory tree, places, address bars and zoom levels consistent. Do not change message maps (`FXDEFMAP`), selector IDs or targets without tracing all callers.
+- Before unmounting, close tabs and stop previews/size scans under the mount.
+- UI changes need screenshots (default and narrow size, light and dark theme).
+
+## 4. Worktree & Autotools Conventions
+- Never run `git clean`, `git reset --hard` or checkout/revert commands that discard work. Stage only intentional source, test and docs files.
+- Generated `.gmo`, `org.swordfish.root.policy*` and Autotools outputs stay unstaged.
+- Do not hand-edit `configure`, `config.h`, `Makefile.in`, `aclocal.m4` or generated translations. Run `./autogen.sh` when changing Autotools inputs.
+- Never overwrite, delete or package `portable-data/`. Preserve everything under `build/` (user test evidence).
+- Do not create, move or publish tags/releases unless explicitly asked.
+- Push verified work promptly so an interrupted session or Codespace failure loses as little as possible. Once a change is verified (focused pass/fail evidence and a clean `git diff --check`), commit only the intended source, test and docs paths and push normally to `origin/portable-layout`. Check the outgoing commits first, verify the remote commit afterwards, and report any work still local if the push is blocked.
+- Pushing never includes creating or moving tags or releases. Never force-push; ask before changing the destination or handling divergent history.
+- Unverified or experimental work is not pushed. Keep generated `.gmo` and policy files unstaged.
+- Do not modify vendored `st/` or `libsn/` unless the task explicitly requires it.
+
+## 5. Style
+- Keep changes small and consistent with existing XFE/Swordfish C++ style (FOX 1.6). No new dependencies or frameworks.
