@@ -53,7 +53,8 @@ else
   else ifeq ($(TEST),file-containment)
     test_ldflags = -Wl,--wrap=openat -Wl,--wrap=statx -Wl,--wrap=readlink
   else ifeq ($(TEST),file-copy)
-    test_ldflags = -Wl,--wrap=open -Wl,--wrap=fstat -Wl,--wrap=ftruncate
+    test_ldflags = -Wl,--wrap=open -Wl,--wrap=fstat -Wl,--wrap=ftruncate \
+                   -Wl,--wrap=fdatasync -Wl,--wrap=close
   endif
 endif
 

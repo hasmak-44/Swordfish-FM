@@ -1243,7 +1243,8 @@ FXulong File::sourceSize(const FXString& path) const
 // Return -1 to prevent displaying an error message in the calling function
 // Return -2 when an error has occurred during the copy
 int File::copyfile(const FXString& source, const FXString& target, const FXString& hsourcesize,
-                   const FXulong sourcesize, const FXulong tstart, const FXbool preserve_date)
+                   const FXulong sourcesize, const FXulong tstart, const FXbool preserve_date,
+                   const FXbool syncBeforeRemoval)
 {
     FXString destfile;
     FXString writefile;
@@ -1708,12 +1709,14 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                         if (copied < 0) syncError = errno;
                         else if (ftruncate(dst, copied) != 0) syncError = errno;
                     }
-                    if (ok == true && (srcsum || (usePart && localTarget)) && !syncError && fdatasync(dst) != 0)
+                    if (ok == true && (syncBeforeRemoval || srcsum || (usePart && localTarget)) &&
+                        !syncError && fdatasync(dst) != 0)
                         syncError = errno;
                     if (ok == true && syncError)
                     {
                         int errcode = syncError;
-                        ::close(dst);
+                        if (::close(dst) != 0)
+                            appLog(APP_LOG_ERRORS, "copy-output-close-failed", writefile + ": " + strerror(errno));
                         ::close(src);
                         notifyChange(writefile);
                         forceTimeout();
@@ -1728,8 +1731,21 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                         }
                         return -2;
                     }
-                    ::close(dst);
+                    int closeResult = ::close(dst);
+                    int closeError = errno;
                     notifyChange(writefile);
+                    if (closeResult != 0)
+                    {
+                        ::close(src);
+                        forceTimeout();
+                        FXString message;
+                        message.format(_("Can't finish writing file %s: %s"),
+                                       writefile.text(), strerror(closeError));
+                        FXuint answer = showFileError(mbox, independent, message);
+                        restartTimeout();
+                        if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+                        return answer == BOX_CLICKED_CANCEL ? false : -2;
+                    }
 
                     FXbool verifyfailed = false;
                     if (ok == true && srcsum)
@@ -2040,7 +2056,8 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
 
 // Recursive copy
 int File::copyrec(const FXString& source, const FXString& target, const FXString& hsourcesize, const FXulong sourcesize,
-                  const FXulong tstart, inodelist* inodes, const FXbool preserve_date, const FXbool confirm)
+                  const FXulong tstart, inodelist* inodes, const FXbool preserve_date, const FXbool confirm,
+                  const FXbool syncBeforeRemoval)
 {
     struct stat linfo1, linfo2;
     FXString destination = target;
@@ -2079,7 +2096,7 @@ int File::copyrec(const FXString& source, const FXString& target, const FXString
     // Source is regular file: copy block by block
     if (S_ISREG(linfo1.st_mode))
     {
-        return File::copyfile(source, destination, hsourcesize, sourcesize, tstart, preserve_date);
+        return File::copyfile(source, destination, hsourcesize, sourcesize, tstart, preserve_date, syncBeforeRemoval);
     }
 
     // Source is fifo: make a new one
@@ -2645,7 +2662,7 @@ int File::fmove(const FXString& source, const FXString& target, const FXString& 
     {
         return copydir(source, targetfile, hsourcesize, sourcesize, tstart, srcinfo, NULL, true, true);
     }
-    int ret = copyrec(source, targetfile, hsourcesize, sourcesize, tstart, NULL, true, false);
+    int ret = copyrec(source, targetfile, hsourcesize, sourcesize, tstart, NULL, true, false, true);
 
     // Success
     if (ret == true)

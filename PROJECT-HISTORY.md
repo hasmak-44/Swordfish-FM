@@ -7756,6 +7756,18 @@ window layouts. All passed.
   records this and the lack of a real-device test. Continue WP-05 with H-04
   and the concurrent-publication work; full package verification remains.
 
+### 3.262. WP-05: native output finalization (25 December 2026)
+
+- Native copy output-close failures are now reported before success or staged
+  publication. Native cross-filesystem moves also sync data before source
+  removal. Five focused failure cases failed on baseline; the three move cases
+  removed their sources. Two staged-sync controls passed before and after.
+- After a clean header-dependent debug rebuild, the transfer runner passed
+  41 cases and the containment runner passed 33. See the
+  [fix log](docs/audit/FIX-LOG.md#wp-05-h-04-native-output-finalization-checkpoint-25-december-2026).
+  GIO/MTP move finalization and the transfer races remain open; the package
+  has not had its closing review or full debug/release suites.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

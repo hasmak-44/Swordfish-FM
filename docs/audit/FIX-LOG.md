@@ -5,6 +5,28 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 H-04 native output-finalization checkpoint (25 December 2026)
+
+**T, partial checkpoint; H-04 and package remain open.** Native copies now
+check the destination `close` result before reporting success or publishing
+a staged file. Cross-filesystem moves also require `fdatasync` before closing
+their output and removing their source. A sync or close error is reported;
+the existing cleanup guard handles the incomplete output.
+
+- Five new failure cases failed on baseline `69b03c20`: close errors during
+  direct and staged copy and cross-filesystem move, and a direct cross-device
+  move whose output could not be synced. The three move cases removed their
+  sources on baseline. Two staged-sync error controls already passed baseline
+  and remain passing.
+- After a clean `src` rebuild for the header change, the debug file-copy
+  runner passed 41 cases, including all seven finalization cases and the
+  previous transfer regressions. The containment runner passed 33 cases with
+  private bind mounts. Timeout scale was 1; `/dev/shm` was the second device.
+- **Still open:** the GIO/MTP copy branch does not yet sync its output before
+  a cross-filesystem move removes the source. GIO's own close/error reporting
+  and actual MTP behavior also need verification. The wider concurrent
+  destination race and full package checks remain open.
+
 ## WP-05 H-03 special-destination checkpoint (25 December 2026)
 
 **T, partial checkpoint; H-03 and package remain open.** An existing special

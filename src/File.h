@@ -159,11 +159,12 @@ protected:
 
     int resolveConflict(const FXString&, FXString&, FXbool merge = true,
                         FXbool restart_timeout = true, FXbool confirm = true);
-    int copyfile(const FXString&, const FXString&, const FXString&, const FXulong, const FXulong, const FXbool);
+    int copyfile(const FXString&, const FXString&, const FXString&, const FXulong, const FXulong, const FXbool,
+                 const FXbool syncBeforeRemoval);
     int md5file(const FXString&, FXString&, int&);
     int verifycopy(const FXString&, const FXString&, const FXString&);
     int copyrec(const FXString&, const FXString&, const FXString&, const FXulong, const FXulong, inodelist*,
-                const FXbool, const FXbool confirm = true);
+                const FXbool, const FXbool confirm = true, const FXbool syncBeforeRemoval = false);
     int copydir(const FXString&, const FXString&, const FXString&, const FXulong, const FXulong, struct stat&,
                 inodelist*, const FXbool, const FXbool moving = false);
     int rchmod(char*, char*, mode_t, const FXbool, const FXbool);

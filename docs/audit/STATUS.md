@@ -4,7 +4,7 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **WP-05 in progress:** H-01, H-02 and a partial H-03 safeguard have focused
+- **WP-05 in progress:** H-01, H-02 and partial H-03/H-04 safeguards have focused
   checkpoints with baseline-failing tests and passing debug regressions. The separate
   concurrent transfer race, package review and full debug/release suites
   remain open; the inventory counts below have not yet been changed.

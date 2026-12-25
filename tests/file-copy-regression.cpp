@@ -38,6 +38,8 @@ static FXString interceptedOutput;
 static FXbool substituteFifo = false;
 static FXbool failOutputStat = false;
 static FXbool failTruncate = false;
+static FXbool failOutputSync = false;
+static FXbool failOutputClose = false;
 static int observedOutput = -1;
 static int fifoReader = -1;
 
@@ -94,6 +96,35 @@ extern "C" int __wrap_ftruncate(int fd, off_t length)
         return -1;
     }
     return __real_ftruncate(fd, length);
+}
+
+extern "C" int __real_fdatasync(int);
+extern "C" int __wrap_fdatasync(int fd)
+{
+    if (failOutputSync && fd == observedOutput)
+    {
+        failOutputSync = false;
+        errno = EIO;
+        return -1;
+    }
+    return __real_fdatasync(fd);
+}
+
+extern "C" int __real_close(int);
+extern "C" int __wrap_close(int fd)
+{
+    int result = __real_close(fd);
+    if (fd == observedOutput)
+    {
+        observedOutput = -1;
+        if (failOutputClose && result == 0)
+        {
+            failOutputClose = false;
+            errno = EIO;
+            return -1;
+        }
+    }
+    return result;
 }
 
 class CleanupNotice : public FXObject
@@ -545,6 +576,58 @@ static void checkMtpSpecialDestination(FXApp& app, const FXString& root)
     puts("PASS: GIO stages a special destination without writing into it");
 }
 
+static void checkOutputFinalization(FXApp& app, const FXString& root, const char* selected)
+{
+    const char* second = getenv("SWORDFISH_TEST_SECOND_DIR");
+    assert(second);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    bool matched = false;
+    for (const char* name : {"copy-direct-close", "copy-staged-close", "move-direct-close",
+                             "move-staged-close", "move-direct-sync", "copy-staged-sync", "move-staged-sync"})
+    {
+        if (selected && std::strcmp(selected, name) != 0) continue;
+        matched = true;
+        FXbool moving = std::strncmp(name, "move-", 5) == 0;
+        FXbool staged = std::strstr(name, "-staged-") != NULL;
+        FXbool syncError = std::strstr(name, "-sync") != NULL;
+        FXString sourceDir = (moving ? FXString(second) : root) + "/finalize-source-" + name;
+        FXString targetDir = root + "/finalize-target-" + name;
+        assert(mkdir(sourceDir.text(), 0700) == 0 && mkdir(targetDir.text(), 0700) == 0);
+        FXString source = sourceDir + "/item";
+        FXString destination = targetDir + "/item";
+        writeFile(source, "incoming");
+        writeFile(destination, "previous");
+        app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate",
+                                     staged ? COPY_INTERMEDIATE_ALWAYS : COPY_INTERMEDIATE_NEVER);
+        interceptedOutput = destination + (staged ? ".part" : "");
+        observedOutput = -1;
+        failOutputSync = syncError;
+        failOutputClose = !syncError;
+        CleanupNotice notice(app, syncError ? "Can't copy file" : "finish writing");
+        app.addTimeout(&notice, 1, 10);
+        expectedTarget.clear();
+        int result = copyFile(&app, source, targetDir, 8, false, moving);
+        app.removeTimeout(&notice, 1);
+        interceptedOutput.clear();
+        assert(result != true && notice.seen);
+        assert(syncError ? !failOutputSync : !failOutputClose);
+        assert(readFile(source) == "incoming");
+        struct stat info;
+        assert(lstat((destination + ".part").text(), &info) != 0 && errno == ENOENT);
+        if (staged)
+        {
+            assert(readFile(destination) == "previous");
+            assert(unlink(destination.text()) == 0);
+        }
+        else assert(lstat(destination.text(), &info) != 0 && errno == ENOENT);
+        assert(unlink(source.text()) == 0 && rmdir(sourceDir.text()) == 0 && rmdir(targetDir.text()) == 0);
+        printf("PASS: %s reports the output failure and preserves the source\n", name);
+    }
+    assert(matched);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+}
+
 int main(int argc, char* argv[])
 {
     assert(argc == 2);
@@ -557,14 +640,18 @@ int main(int argc, char* argv[])
     const char* specialOnly = getenv("SWORDFISH_TEST_SPECIAL_DESTINATION_ONLY");
     const char* raceOnly = getenv("SWORDFISH_TEST_OUTPUT_RACE_ONLY");
     const char* mtpOnly = getenv("SWORDFISH_TEST_MTP_SPECIAL_ONLY");
-    if (!specialOnly && !raceOnly && !mtpOnly) checkDirectorySymlinkReplacement(app, root, destinationOnly);
+    const char* finalizationOnly = getenv("SWORDFISH_TEST_OUTPUT_FINALIZATION_ONLY");
+    if (!specialOnly && !raceOnly && !mtpOnly && !finalizationOnly)
+        checkDirectorySymlinkReplacement(app, root, destinationOnly);
     if (destinationOnly) return 0;
-    if (!raceOnly && !mtpOnly) checkSpecialDestinationReplacement(app, root, specialOnly);
+    if (!raceOnly && !mtpOnly && !finalizationOnly) checkSpecialDestinationReplacement(app, root, specialOnly);
     if (specialOnly) return 0;
-    if (!mtpOnly) checkOutputRaces(app, root, raceOnly);
+    if (!mtpOnly && !finalizationOnly) checkOutputRaces(app, root, raceOnly);
     if (raceOnly) return 0;
-    checkMtpSpecialDestination(app, root);
+    if (!finalizationOnly) checkMtpSpecialDestination(app, root);
     if (mtpOnly) return 0;
+    checkOutputFinalization(app, root, finalizationOnly);
+    if (finalizationOnly) return 0;
     app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
 
     FXMainWindow owner(&app, _("Copy regression"));
