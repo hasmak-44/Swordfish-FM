@@ -50,6 +50,8 @@ else
   else ifeq ($(TEST),search-window)
     test_ldflags = -Wl,--wrap=_ZN2FX5FXApp15beginWaitCursorEv -Wl,--wrap=_ZN2FX5FXApp13endWaitCursorEv \
                    -Wl,--wrap=readdir -Wl,--wrap=closedir -Wl,--wrap=setmntent
+  else ifeq ($(TEST),file-containment)
+    test_ldflags = -Wl,--wrap=openat -Wl,--wrap=statx -Wl,--wrap=readlink
   endif
 endif
 

@@ -5,6 +5,41 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 H-01 containment checkpoint (25 December 2026)
+
+**T, checkpoint only; package still open.** Before replacing or merging an
+existing destination directory, `resolveConflict` walks the source's actual
+parent-directory identities and rejects a directory containing the source.
+It reports and fails closed if that walk cannot be completed. The walk
+distinguishes mount IDs when equal inode/device identities occur; on older
+kernels it checks the descriptor path instead and fails closed if that check
+is unavailable. Symlinks in source paths are followed by the kernel, while
+the destination itself is inspected with `lstat`.
+
+- At frozen baseline `69b03c20`, the five containment variants (direct,
+  symlinked parent, symlink plus `..`, symlink source and directory source)
+  failed for each of copy, move and link. Direct and symlink-parent file
+  cases removed the original in the isolated fixtures. Error-injection cases
+  also failed on the baseline, which did not perform the new checks. The
+  baseline's tracked `configure` referenced missing desktop inputs; the
+  isolated baseline build required `./autogen.sh` before configuration.
+- On the fixed clean debug build, the focused runner passed 27 cases: those
+  five containment variants, injected `openat` failure and unavailable
+  root-probe failure, plus ordinary replacement and the older-kernel fallback,
+  for all three operations. Six additional cases passed in private mount
+  namespaces, testing a real nested bind mount with and without `statx`.
+  The existing file-copy regression also passed, including cross-device move
+  cancellation and destination-preservation cases. Timeout scale was 1.
+- Caller sweep: panel and tree actions, list drag/drop, independent transfers,
+  archive publication, Trash/restore and the main-window move path use these
+  shared `File` operations. The separate rename path already rejects
+  directory destinations. A concurrent destination substitution can still
+  race a later destructive operation; the separately logged WP-04 transfer
+  race remains open for WP-05. This checkpoint does not claim atomicity.
+- Full clean debug/release suites and independent package review remain
+  required before WP-05 closes. Do not count this provisional checkpoint as a
+  closed audit issue until the package's race and review are resolved.
+
 ## User test feedback and rendering investigation (25 December 2026)
 
 The user reports that the fixes tested in portable build

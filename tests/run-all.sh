@@ -46,7 +46,7 @@ printf 'Build: %s\nTimeout scale: %s\n' "$native" "$SWORDFISH_TEST_TIMEOUT_SCALE
 for test in icon-links-regression network-discovery-diagnostic-test portable-launcher-regression; do
     check "$test" run_for 120 python3 "$root/tests/$test.py"
 done
-for test in custom-actions system-integration network-discovery command-link launch-error file-copy \
+for test in custom-actions system-integration network-discovery command-link launch-error file-copy file-containment \
             search-engine preview archive-folder portable-profile folder-expansion search-window \
             theme-workflow custom-actions-ui; do
     runner="$root/tests/run-$test-regression.sh"

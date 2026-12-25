@@ -4,6 +4,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-05 in progress:** H-01 has a focused containment checkpoint with
+  baseline-failing tests and a passing debug regression. The separate
+  concurrent transfer race, package review and full debug/release suites
+  remain open; the inventory counts below have not yet been changed.
 - **All audit stages are complete.** The final consolidated report is
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High

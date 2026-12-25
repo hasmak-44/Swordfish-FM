@@ -65,6 +65,7 @@ separate configured build, run the scripts from its own source checkout:
 
 ```sh
 tests/run-file-copy-regression.sh /tmp/swordfish-build
+tests/run-file-containment-regression.sh /tmp/swordfish-build
 tests/run-folder-expansion-regression.sh /tmp/swordfish-build
 SWORDFISH_TEST_WM=1 tests/run-custom-actions-ui-regression.sh
 SWORDFISH_TEST_DROPS_ONLY=1 tests/run-search-window-regression.sh
@@ -88,6 +89,11 @@ instead of omitting positive discovery on an unsuitable host.
 machines or instrumented builds. It does not alter production timeouts.
 Record the scale with the results; a scaled timing check is not evidence
 of meeting the unscaled bound.
+
+For the optional nested bind-mount containment cases, run
+`SWORDFISH_TEST_BIND_MOUNTS=1 tests/run-file-containment-regression.sh`.
+They require unprivileged user and mount namespaces and use a private mount
+namespace; a failure to create it fails the requested run.
 
 ## GUI cases and captures
 

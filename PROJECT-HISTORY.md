@@ -7718,6 +7718,21 @@ window layouts. All passed.
   file-list updates. Review findings with the user before starting a rendering
   fix or WP-05.
 
+### 3.259. WP-05: containing-destination checkpoint (25 December 2026)
+
+- The user directed WP-05, then WP-06, with each verified step pushed promptly.
+  Copy, move and link now reject an existing destination directory containing
+  the source, including symlinked paths and nested bind-mount aliases. An
+  uncheckable parent path is reported instead of proceeding.
+- The [fix log](docs/audit/FIX-LOG.md#wp-05-h-01-containment-checkpoint-25-december-2026)
+  records baseline failures, 33 passing focused debug cases and the existing
+  file-copy regression. The concurrent transfer race remains open; package
+  review and clean debug/release full suites are still required. The audit
+  count has not changed yet. Continue WP-05 with H-02 and destination types.
+- Rendering remains an investigation, not a production fix. Preserve timely
+  refreshes, the uploaded visual evidence and the existing generated worktree
+  artifacts. No tag or release was made.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

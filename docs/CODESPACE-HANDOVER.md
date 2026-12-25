@@ -105,7 +105,12 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Current checkpoint:** WP-03 is closed. The user reports the fixes tested in
+**Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01 has a
+focused containment checkpoint; the concurrent transfer race and WP-05
+closure checks remain open. Next, continue WP-05 with H-02 and the related
+destination-type findings, preserving source and destination data. See the
+[H-01 evidence](audit/FIX-LOG.md#wp-05-h-01-containment-checkpoint-25-december-2026).
+The user reports the fixes tested in
 portable build `0.0.5-rc1+test.20261223-1110` passed and supplied new feedback
 and visual evidence. See [the feedback and rendering trace](audit/FIX-LOG.md#user-test-feedback-and-rendering-investigation-25-december-2026)
 and the latest `PROJECT-HISTORY.md` entry. The uploaded evidence remains in
@@ -128,9 +133,8 @@ The user notes that 32–34 ms exceeds the provisional 60 Hz frame budget.
 A controlled independent-copy trace showed that main-process transfer refreshes
 were followed by full paints of both lists, even though neither displayed the
 destination. The worker's own `FXApp` is separate. See the fix log for
-measurements and limitations. Next: review the investigation with the user,
-including real-display validation needs, before starting a full rendering fix
-or WP-05.
+measurements and limitations. The user directed WP-05 and WP-06 next;
+rendering changes remain separate and need real-display validation.
 Preserve the existing modified `.gmo` files and untracked policy artifacts;
 they are not part of the checkpoints.
 

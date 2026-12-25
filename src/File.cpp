@@ -885,6 +885,83 @@ static FXuint conflictKind(mode_t mode)
 }
 
 
+static int sameDirectoryMount(int fd, int parentfd)
+{
+#if defined(__linux__) && defined(STATX_MNT_ID) && defined(AT_EMPTY_PATH)
+    struct statx current, parent;
+    if (statx(fd, "", AT_EMPTY_PATH, STATX_MNT_ID, &current) == 0 &&
+        statx(parentfd, "", AT_EMPTY_PATH, STATX_MNT_ID, &parent) == 0 &&
+        (current.stx_mask & STATX_MNT_ID) && (parent.stx_mask & STATX_MNT_ID))
+        return current.stx_mnt_id == parent.stx_mnt_id;
+#endif
+    // Older kernels can identify the real root through the descriptor link.
+    char path[64], resolved[2];
+    snprintf(path, sizeof(path), "/proc/self/fd/%d", fd);
+    ssize_t length = readlink(path, resolved, sizeof(resolved));
+    if (length < 0) return -1;
+    return length == 1 && resolved[0] == '/';
+}
+
+
+// Walk actual parent directories so symlinked paths and mount aliases are handled.
+static int directoryContainsSource(const FXString& source, const struct stat& destination)
+{
+    int flags = O_DIRECTORY | O_CLOEXEC;
+#ifdef O_PATH
+    flags |= O_PATH;
+#else
+    flags |= O_RDONLY;
+#endif
+    FXString parent = FXPath::directory(source);
+    if (parent.empty()) parent = ".";
+    int fd = ::open(parent.text(), flags);
+    if (fd < 0) return -1;
+
+    int result = -1;
+    struct stat current;
+    if (fstat(fd, &current) == 0)
+    {
+        while (true)
+        {
+            if (current.st_dev == destination.st_dev && current.st_ino == destination.st_ino)
+            {
+                result = 1;
+                break;
+            }
+            int nextfd = openat(fd, "..", flags);
+            if (nextfd < 0) break;
+            struct stat next;
+            if (fstat(nextfd, &next) != 0)
+            {
+                int errcode = errno;
+                ::close(nextfd);
+                errno = errcode;
+                break;
+            }
+            if (current.st_dev == next.st_dev && current.st_ino == next.st_ino)
+            {
+                int same = sameDirectoryMount(fd, nextfd);
+                if (same != 0)
+                {
+                    int errcode = errno;
+                    ::close(nextfd);
+                    errno = errcode;
+                    if (same > 0) result = 0;
+                    break;
+                }
+            }
+            ::close(fd);
+            fd = nextfd;
+            current = next;
+        }
+    }
+    int errcode = errno;
+    ::close(fd);
+    errno = errcode;
+    return result;
+}
+
+
 static FXString numberedTarget(const FXString& target, FXbool directory)
 {
     FXString name = FXPath::name(target), extension;
@@ -980,6 +1057,38 @@ int File::resolveConflict(const FXString& source, FXString& destination, FXbool 
         // Recheck after the modal dialog, which may have processed other file operations.
         destination = numberedTarget(destination, S_ISDIR(srcinfo.st_mode));
         return OVWBOX_CLICKED_OVERWRITE;
+    }
+    if (answer == OVWBOX_CLICKED_OVERWRITE)
+    {
+        // The destination may have changed while the conflict dialog was open.
+        if (xf_lstat(destination.text(), &dstinfo) != 0)
+        {
+            int errcode = errno;
+            if (errcode != ENOENT)
+            {
+                forceTimeout();
+                MessageBox::error(this, BOX_OK, _("Error"), _("Can't read destination %s: %s"),
+                                  destination.text(), strerror(errcode));
+                return -1;
+            }
+        }
+        else if (S_ISDIR(dstinfo.st_mode))
+        {
+            int contains = directoryContainsSource(source, dstinfo);
+            if (contains != 0)
+            {
+                int errcode = errno;
+                forceTimeout();
+                if (contains > 0)
+                    MessageBox::error(this, BOX_OK, _("Error"),
+                                      _("Destination folder %s contains the source and cannot be replaced"),
+                                      destination.text());
+                else
+                    MessageBox::error(this, BOX_OK, _("Error"), _("Can't check source %s: %s"),
+                                      source.text(), strerror(errcode));
+                return -1;
+            }
+        }
     }
     if (answer == OVWBOX_CLICKED_CANCEL)
     {
