@@ -121,10 +121,13 @@ solid-background flicker. A separate Xvfb splitter-drag probe recorded repeated
 full-list paint requests with no image, unlike matched idle controls. A
 temporary ablation implicates an unconditional `IconList::layout()` update in
 that synthetic pattern, but does not establish visible flicker or safe redraw
-behavior without it. See the fix log for reproducible measurements and
-limitations. Next: separately reproduce scroll and copy and assess real-display
-presentation when available, then check in before starting a full rendering fix
-or WP-05.
+behavior without it. A separate controlled scroll probe confirms that the
+window-fixed gradient path repaints much larger regions than the solid path;
+this is intentional for background alignment and is not a flicker diagnosis.
+The user notes that 32–34 ms exceeds the provisional 60 Hz frame budget.
+See the fix log for measurements and limitations. Next: reproduce copy and
+assess real-display presentation when available, then check in before starting
+a full rendering fix or WP-05.
 Preserve the existing modified `.gmo` files and untracked policy artifacts;
 they are not part of the checkpoints.
 

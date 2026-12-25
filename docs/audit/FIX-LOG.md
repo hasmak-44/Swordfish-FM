@@ -97,6 +97,13 @@ c++ -O3 -ffast-math -fomit-frame-pointer -fno-strict-aliasing -DNDEBUG \
 /tmp/swordfish-overlay-bench
 ```
 
+The user correctly noted that the 32–34 ms Fit/Fill medians fall short of the
+provisional 16.7 ms budget for a 60 Hz frame (and the 8.3 ms budget at
+120 Hz). Since the overlay is calculated synchronously, that calculation
+alone can exceed those budgets when it runs. A candidate improvement needs
+substantial headroom for the remaining work, not merely a result at the
+budget. These component timings are not measured frame or presentation rates.
+
 The code rebuilds the overlay when the main window dimensions or image region
 change; resize events may be coalesced, so this measurement does not establish
 how often that happens during a real drag. The Fit/Fill cost is a concrete
@@ -193,6 +200,52 @@ timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
   bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
   /tmp/swordfish-paint-build /tmp/swordfish-paint-restored drag
 ```
+
+### Rendering investigation: solid versus gradient scrolling
+
+The same instrumented release source and Xvfb/Openbox setup were extended to
+record `IconList::moveContents`. A private profile displayed 200 synthetic
+files; each run sent 20 downward wheel notches, 25 ms apart, followed by one
+second for pending scrolling. Three solid and three window-fixed gradient
+runs each moved the list from vertical position 0 to -3200. The respective
+move calls were 37–40 and 36–40, reflecting scrolling and event coalescing.
+
+In the timed interval, the solid runs recorded 42–45 paints for the moving
+list; none of their damage rectangles had an area at least 85% of the list
+widget. The gradient runs recorded 37–41 paints; 36–40 rectangles reached
+that area threshold. All sampled vertical moves in the gradient runs recorded
+a nonempty background effect, while those in the solid runs recorded none.
+The source explains the distinction: the solid path scrolls existing pixels,
+whereas an effect invalidates the viewport so the background stays fixed to
+the window.
+
+This confirms a real difference in paint work, not a frame-time or flicker
+measurement, and a gradient is not a substitute for testing the user's
+texture or image. The probes write files per call and affect scheduling. Do
+not replace the effect path with ordinary pixel scrolling: that previously
+caused background smearing.
+
+To reproduce, use the same clean, already paint-instrumented export as above,
+with the layout ablation reversed. Apply `tools/scroll-paint-probe.patch`,
+rebuild, then use fresh output directories:
+
+```sh
+cd /tmp/swordfish-paint-build
+patch -p1 < "$repo/docs/audit/tools/scroll-paint-probe.patch"
+PATH=/usr/bin:/bin make -C src -j4 swordfish
+timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-scroll-solid scroll-solid
+timeout 30s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-scroll-gradient scroll-gradient
+```
+
+`scroll.csv` records the monotonic timestamp, widget pointer, old x/y, new x/y
+and whether the effect specification is nonempty. Match its widget pointer to
+`paint.csv` and filter both files between `start.txt` and `end.txt`; also
+check the old/new positions before interpreting the paint data. These are
+diagnostic traces, not production instrumentation.
 
 The agreed priority is this short investigation, then WP-05 and WP-06 for
 file-operation safety; reassess if evidence reveals a blocker. No rendering

@@ -1,0 +1,16 @@
+diff --git a/src/IconList.cpp b/src/IconList.cpp
+--- a/src/IconList.cpp
++++ b/src/IconList.cpp
+@@ -1417,0 +1418,12 @@ void IconList::moveContents(int x, int y)
++    const char* probe = getenv("SWORDFISH_SCROLL_PROBE");
++    FILE* trace = probe ? fopen(probe, "a") : NULL;
++    if (probe && !trace) perror("scroll probe");
++    if (trace)
++    {
++        const auto now = std::chrono::steady_clock::now().time_since_epoch();
++        const long long usec = std::chrono::duration_cast<std::chrono::microseconds>(now).count();
++        if (fprintf(trace, "%lld,%p,%d,%d,%d,%d,%d\n", usec, static_cast<void*>(this),
++                    pos_x, pos_y, x, y, backgroundEffect.empty() ? 0 : 1) < 0)
++            perror("scroll probe write");
++        if (fclose(trace) != 0) perror("scroll probe close");
++    }

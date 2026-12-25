@@ -7690,6 +7690,21 @@ window layouts. All passed.
   remain limitations. The repository application source was not modified.
   Check in before starting a rendering fix or WP-05.
 
+### 3.257. Rendering investigation: scroll paths (25 December 2026)
+
+- The user noted that the measured 32–34 ms image-overlay calculation is
+  slower than the provisional 16.7 ms 60 Hz frame budget. The calculation is
+  synchronous, but its component timings are not presented frame times.
+- A controlled Xvfb scroll probe compared a solid list with a window-fixed
+  gradient. Solid damage rectangles were small; the gradient path typically
+  repainted at least 85% of the list widget on each paint. The
+  [fix log](docs/audit/FIX-LOG.md#rendering-investigation-solid-versus-gradient-scrolling)
+  records three runs per condition and the reproducible instrumentation.
+  Background-fixed scrolling intentionally avoids smearing, and the result
+  does not measure real-display flicker or prove the effect path is faulty.
+- Next investigate copy and real-display presentation. No rendering fix or
+  new audit package has been started.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
