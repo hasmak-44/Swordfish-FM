@@ -674,7 +674,7 @@ static void checkMtpSpecialDestination(FXApp& app, const FXString& root)
     assert(reader >= 0);
     writeFile(tools + "/gio", "#!/bin/sh\n"
         "case \"$1\" in\n"
-        "copy) shift; [ \"$1\" != -T ] || shift; /bin/cat \"$1\" > \"$2\" ;;\n"
+        "copy) shift; [ \"$1\" != -T ] || shift; [ \"$1\" != -i ] || shift; /bin/cat \"$1\" > \"$2\" ;;\n"
         "move) shift; [ \"$1\" != -T ] || shift; /bin/mv -T \"$1\" \"$2\" ;;\n"
         "*) exit 64 ;;\n"
         "esac\n");
@@ -741,6 +741,7 @@ static void checkGioDirectorySubstitution(FXApp& app, const FXString& root, cons
         "operation=$1; shift\n"
         "[ \"$1\" != -f ] || shift\n"
         "exact=0; if [ \"$1\" = -T ]; then exact=1; shift; fi\n"
+        "[ \"$1\" != -i ] || shift\n"
         "if [ \"$operation\" = \"$SWF_GIO_SUBSTITUTE\" ]; then\n"
         "  /bin/mv \"$2\" \"$2.displaced\" || exit 1\n"
         "  /bin/mkdir \"$2\" || exit 1\n"
@@ -792,6 +793,79 @@ static void checkGioDirectorySubstitution(FXApp& app, const FXString& root, cons
         printf("PASS: GIO %s does not redirect into a substituted directory\n", route);
     }
     assert(matched && unsetenv("SWF_GIO_SUBSTITUTE") == 0);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
+    if (hadPrevious) assert(setenv("SWORDFISH_HOST_PATH", saved.text(), 1) == 0);
+    else assert(unsetenv("SWORDFISH_HOST_PATH") == 0);
+    assert(unlink((tools + "/gio").text()) == 0 && rmdir(tools.text()) == 0);
+}
+
+static void checkGioStageCollision(FXApp& app, const FXString& root, const char* selected)
+{
+    gchar* realGio = g_find_program_in_path("gio");
+    assert(realGio);
+    FXString tools = root + "/gio-collision-tools";
+    assert(mkdir(tools.text(), 0700) == 0);
+    writeFile(tools + "/gio", "#!/bin/sh\n"
+        "if [ \"$1\" = move ]; then shift; exec \"$SWF_REAL_GIO\" move \"$@\"; fi\n"
+        "[ \"$1\" = copy ] || exit 64; shift\n"
+        "[ \"$1\" != -T ] || shift\n"
+        "interactive=0; if [ \"$1\" = -i ]; then interactive=1; shift; fi\n"
+        "case \"$SWF_GIO_COLLISION\" in\n"
+        "race) printf unrelated > \"$2\" ;;\n"
+        "race-fifo) mkfifo \"$2\" ;;\n"
+        "post-fifo) mkfifo \"$2\"; exit $? ;;\n"
+        "esac\n"
+        "if [ \"$SWF_GIO_COLLISION\" = output ]; then\n"
+        "  \"$SWF_REAL_GIO\" copy -T -i \"$1\" \"$2\" || exit $?\n"
+        "  echo 'unexpected output'; exit 0\n"
+        "fi\n"
+        "if [ \"$interactive\" = 1 ]; then exec \"$SWF_REAL_GIO\" copy -T -i \"$1\" \"$2\"; fi\n"
+        "exec \"$SWF_REAL_GIO\" copy -T \"$1\" \"$2\"\n");
+    assert(chmod((tools + "/gio").text(), 0700) == 0);
+    const char* previous = getenv("SWORDFISH_HOST_PATH");
+    FXString saved = previous ? previous : "";
+    bool hadPrevious = previous != NULL;
+    assert(setenv("SWORDFISH_HOST_PATH", (tools + ":/usr/bin:/bin").text(), 1) == 0);
+    assert(setenv("SWF_REAL_GIO", realGio, 1) == 0);
+    g_free(realGio);
+    FXuint previousConfirm = app.reg().readUnsignedEntry("OPTIONS", "confirm_overwrite", true);
+    app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    app.reg().writeUnsignedEntry("OPTIONS", "copy_intermediate", COPY_INTERMEDIATE_ALWAYS);
+    bool matched = false;
+    for (const char* route : {"preexisting", "race", "fifo", "race-fifo", "output", "post-fifo"})
+    {
+        if (selected && std::strcmp(selected, route) != 0) continue;
+        matched = true;
+        FXString parent = root + "/gio-collision-source-" + route;
+        FXString targetDir = root + "/mtp:host=collision-" + route;
+        FXString source = parent + "/item";
+        FXString destination = targetDir + "/item";
+        FXString partial = destination + ".part";
+        assert(mkdir(parent.text(), 0700) == 0 && mkdir(targetDir.text(), 0700) == 0);
+        writeFile(source, "incoming");
+        writeFile(destination, "previous");
+        FXbool fifo = std::strstr(route, "fifo") != NULL;
+        if (std::strcmp(route, "preexisting") == 0) writeFile(partial, "unrelated");
+        if (std::strcmp(route, "fifo") == 0) assert(mkfifo(partial.text(), 0600) == 0);
+        assert(setenv("SWF_GIO_COLLISION", route, 1) == 0);
+        CleanupNotice notice(app, std::strcmp(route, "post-fifo") == 0 ? "finish copying" : "left untouched");
+        app.addTimeout(&notice, 1, 10);
+        expectedTarget.clear();
+        int result = copyFile(&app, source, targetDir, 8, false);
+        app.removeTimeout(&notice, 1);
+        if (fifo)
+        {
+            struct stat info;
+            assert(lstat(partial.text(), &info) == 0 && S_ISFIFO(info.st_mode));
+        }
+        else assert(readFile(partial) == (std::strcmp(route, "output") == 0 ? "incoming" : "unrelated"));
+        assert(result != true && notice.seen);
+        assert(readFile(source) == "incoming" && readFile(destination) == "previous");
+        assert(unlink(source.text()) == 0 && unlink(destination.text()) == 0 && unlink(partial.text()) == 0 &&
+               rmdir(parent.text()) == 0 && rmdir(targetDir.text()) == 0);
+        printf("PASS: GIO preserves a %s staged-name collision\n", route);
+    }
+    assert(matched && unsetenv("SWF_GIO_COLLISION") == 0 && unsetenv("SWF_REAL_GIO") == 0);
     app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", previousConfirm);
     if (hadPrevious) assert(setenv("SWORDFISH_HOST_PATH", saved.text(), 1) == 0);
     else assert(unsetenv("SWORDFISH_HOST_PATH") == 0);
@@ -858,7 +932,8 @@ static void checkMtpMoveFinalization(FXApp& app, const FXString& root, const cha
     assert(mkdir(tools.text(), 0700) == 0);
     writeFile(tools + "/gio", "#!/bin/sh\n"
         "case \"$1\" in\n"
-        "copy) shift; [ \"$1\" != -T ] || shift; /bin/cp -n \"$1\" \"$2\" ;;\n"
+        "copy) shift; [ \"$1\" != -T ] || shift; [ \"$1\" != -i ] || shift; "
+        "[ ! -e \"$2\" ] || exit 1; /bin/cp \"$1\" \"$2\" ;;\n"
         "move) shift; [ \"$1\" != -T ] || shift; /bin/mv -T \"$1\" \"$2\" ;;\n"
         "*) exit 64 ;;\n"
         "esac\n");
@@ -1117,6 +1192,8 @@ int main(int argc, char* argv[])
         { checkRealGioStagedCopy(app, root); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_GIO_DIRECTORY_SUBSTITUTION_ONLY"))
         { checkGioDirectorySubstitution(app, root, selected); return 0; }
+    if (const char* selected = getenv("SWORDFISH_TEST_GIO_STAGE_COLLISION_ONLY"))
+        { checkGioStageCollision(app, root, selected); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_OUTPUT_FINALIZATION_ONLY"))
         { checkOutputFinalization(app, root, selected); return 0; }
     if (const char* selected = getenv("SWORDFISH_TEST_MTP_FINALIZATION_ONLY"))
@@ -1133,6 +1210,7 @@ int main(int argc, char* argv[])
     checkMtpSpecialDestination(app, root);
     checkRealGioStagedCopy(app, root);
     checkGioDirectorySubstitution(app, root, NULL);
+    checkGioStageCollision(app, root, NULL);
     checkOutputFinalization(app, root, NULL);
     checkMtpMoveFinalization(app, root, NULL);
     checkDirectoryIdentity(app, root, NULL);
@@ -1231,7 +1309,8 @@ int main(int argc, char* argv[])
     assert(mkdir(remoteTarget.text(), 0700) == 0 && mkdir(tools.text(), 0700) == 0);
     writeFile(tools + "/gio", "#!/bin/sh\n"
         "case \"$1\" in\n"
-        "copy) shift; [ \"$1\" != -T ] || shift; /bin/cp -n \"$1\" \"$2\" || exit $?; /bin/sleep 0.2 ;;\n"
+        "copy) shift; [ \"$1\" != -T ] || shift; [ \"$1\" != -i ] || shift; "
+        "[ ! -e \"$2\" ] || exit 1; /bin/cp \"$1\" \"$2\" || exit $?; /bin/sleep 0.2 ;;\n"
         "move) shift; [ \"$1\" != -T ] || shift; /bin/mv -T \"$1\" \"$2\" ;;\n"
         "*) exit 64 ;;\n"
         "esac\n");

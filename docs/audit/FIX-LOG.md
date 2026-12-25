@@ -5,6 +5,33 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 GIO staged-name collision checkpoint (25 December 2026)
+
+**T, partial checkpoint; H-03 and package remain open.** For GIO copies
+already using an intermediate name, request no-overwrite behavior and close
+stdin. Because GIO exits zero after an unanswered overwrite prompt, any
+command output on a zero exit is treated as unconfirmed: the operation fails
+and the intermediate path is left untouched. A newly observed output must
+be regular before it can be treated as an owned partial.
+
+- At `c429b1de`, real local GIO overwrote a pre-existing `.part` file. A
+  wrapper that inserted another `.part` file just before invoking real GIO
+  also caused the preceding implementation to lose that file. A mock
+  successful GIO copy yielding a FIFO was incorrectly published as the final
+  target. These controls now fail safely.
+- The debug file-copy runner passed 79 cases and the containment runner
+  passed 33, including six private bind mounts. New tests include existing
+  and late regular/FIFO collisions, unexpected successful-command output,
+  and a nonregular reported output. Local GIO was real; substitution timing
+  and the nonregular-success case used controlled wrappers. Runners completed
+  serially at timeout scale 1.
+- The user authorized safety staging on MTP even when Never is selected.
+  **That preference exception has not yet been enabled.** Before enabling it,
+  address the remaining staged-output ownership/publication race; exclusive
+  creation alone does not establish that a later path still names our file.
+  Direct GIO special-file substitution, actual MTP behavior, broader transfer
+  races and package closure checks also remain open.
+
 ## WP-05 GIO exact-target checkpoint (25 December 2026)
 
 **T, partial checkpoint; H-03 and package remain open.** GIO copy and

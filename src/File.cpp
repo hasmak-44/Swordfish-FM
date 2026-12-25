@@ -1444,13 +1444,28 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                 FXbool absent = xf_lstat(writefile.text(), &previous) != 0 && errno == ENOENT;
                 auto observe = [&]()
                 {
-                    if (absent && !partPending && xf_lstat(writefile.text(), &writtenInfo) == 0)
+                    struct stat current;
+                    if (absent && !partPending && xf_lstat(writefile.text(), &current) == 0 &&
+                        S_ISREG(current.st_mode))
+                    {
+                        writtenInfo = current;
                         partPending = true;
+                    }
                     notifyChange(writefile);
                 };
-                FXString cmd = "gio copy -T " + xf_quote(source) + " " + xf_quote(writefile);
+                FXString cmd = "gio copy -T ";
+                if (usePart) cmd += "-i ";
+                cmd += xf_quote(source) + " " + xf_quote(writefile);
+                if (usePart) cmd += " < /dev/null";
                 FXString ret;
                 FXbool copied = runHostCopy(cmd, ret, observe);
+                FXbool unconfirmed = usePart && copied && !ret.empty();
+                if (unconfirmed)
+                {
+                    // GIO reports an unanswered overwrite prompt as success.
+                    copied = false;
+                    partPending = false;
+                }
 
                 // An error has occurred
                 if (cancelled)
@@ -1463,6 +1478,7 @@ int File::copyfile(const FXString& source, const FXString& target, const FXStrin
                     forceTimeout();
                     FXString str;
                     str.format(_("Can't copy file %s: %s"), target.text(), ret.text());
+                    if (unconfirmed) str += _("\nThe intermediate path has been left untouched.");
                     FXuint answer = showFileError(mbox, independent, str);
                     if (answer == BOX_CLICKED_CANCEL)
                     {

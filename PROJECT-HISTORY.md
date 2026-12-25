@@ -7822,6 +7822,19 @@ window layouts. All passed.
   is declined at EOF. This makes its exit status alone unsuitable as proof
   of an exclusive copy; neither probe tests an actual MTP backend.
 
+### 3.267. WP-05: GIO staged-name collisions (25 December 2026)
+
+- The user authorized safety staging on MTP even when Never is selected.
+  It is not enabled yet: staged-output ownership and publication still need
+  protection against later path substitution.
+- GIO staged copies now request no-overwrite behavior and do not trust a
+  zero exit accompanied by command output. Existing or late regular/FIFO
+  `.part` collisions are preserved, and a nonregular observed output is not
+  published. The debug transfer and containment runners passed 79 and 33
+  cases. See the
+  [fix log](docs/audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026).
+  Direct GIO and broader transfer races and actual MTP verification remain open.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.
