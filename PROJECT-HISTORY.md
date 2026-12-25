@@ -7863,6 +7863,17 @@ window layouts. All passed.
 - Actual MTP hardware, backend publication races and full package closure remain
   open. Preserve generated `.gmo` and policy artifacts unstaged.
 
+### 3.270. WP-05: M-007 symlink replacement (25 December 2026)
+
+- Replacing a file or symlink now creates a bounded sibling temporary symlink
+  first, verifies it, and atomically renames it over the old destination.
+  Temporary symlink or rename failures preserve the existing destination.
+- Frozen baseline `69b03c20` failed the injected failure control; the fixed
+  isolated control passed. The containment runner fixture was corrected so
+  the M-007 case runs once with a unique root.
+- Full WP-05 package and cross-platform directory replacement validation remain
+  open. Preserve `.gmo` and policy artifacts unstaged.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

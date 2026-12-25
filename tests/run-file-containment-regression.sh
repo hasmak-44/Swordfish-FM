@@ -10,6 +10,8 @@ for operation in copy move link; do
             "$run_dir/$operation-$variant" "$operation" "$variant"
     done
 done
+run_xvfb 30 1280x900x24 "" "$run_dir/regression" \
+    "$run_dir/link-symlink-failure" link symlink-failure
 if [[ ${SWORDFISH_TEST_BIND_MOUNTS:-0} == 1 ]]; then
     require_tools unshare
     for operation in copy move link; do

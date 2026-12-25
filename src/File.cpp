@@ -2888,39 +2888,83 @@ int File::symlink(const FXString& source, const FXString& target)
     int answer = resolveConflict(source, targetfile, false);
     if (answer == OVWBOX_CLICKED_SKIP) return true;
     if (answer != OVWBOX_CLICKED_OVERWRITE) return answer;
-    if (xf_existfile(targetfile))
-    {
-        int result = remove(targetfile);
-        if (result != true) return result;
-    }
 
     // Create symbolic link using the standard C function
-    errno = 0;
-
-    // Use the relative path for the symbolic link
     FXString relativepath;
     relativepath = FXPath::relative(FXPath::directory(targetfile), source);
 
-    int ret = ::symlink(relativepath.text(), targetfile.text());
+    FXString temporary;
+    struct stat occupied;
+    for (int attempt = 0; attempt < 100; ++attempt)
+    {
+        temporary.format("%s%s.swordfish-link-%ld-%d",
+                         FXPath::directory(targetfile).text(), PATHSEPSTRING, (long)getpid(), attempt);
+        int status = lstat(temporary.text(), &occupied);
+        if (status != 0 && errno == ENOENT) break;
+        if (status != 0)
+        {
+            int errcode = errno;
+            forceTimeout();
+            MessageBox::error(this, BOX_OK, _("Error"), _("Can't check temporary symbolic link %s: %s"),
+                              temporary.text(), strerror(errcode));
+            return -1;
+        }
+        temporary.clear();
+    }
+    if (temporary.empty())
+    {
+        forceTimeout();
+        MessageBox::error(this, BOX_OK, _("Error"), _("Can't create a temporary symbolic link for %s"),
+                          targetfile.text());
+        return -1;
+    }
+
+    errno = 0;
+    int ret = ::symlink(relativepath.text(), temporary.text());
+    if (ret == 0)
+    {
+        struct stat linkinfo;
+        if (lstat(temporary.text(), &linkinfo) != 0 || !S_ISLNK(linkinfo.st_mode))
+        {
+            if (lstat(temporary.text(), &linkinfo) == 0) ::unlink(temporary.text());
+            forceTimeout();
+            MessageBox::error(this, BOX_OK, _("Error"), _("Temporary symbolic link %s is not a link"),
+                              temporary.text());
+            return -1;
+        }
+    }
 
     int errcode = errno;
     if (ret == 0)
     {
-        return true;
+        struct stat existing;
+        if (lstat(targetfile.text(), &existing) == 0 && S_ISDIR(existing.st_mode))
+        {
+            int result = remove(targetfile);
+            if (result != true)
+            {
+                ::unlink(temporary.text());
+                return result;
+            }
+        }
+        if (::rename(temporary.text(), targetfile.text()) == 0)
+        {
+            notifyChange(targetfile);
+            return true;
+        }
+        errcode = errno;
+        ::unlink(temporary.text());
+    }
+    forceTimeout();
+    if (errcode)
+    {
+        MessageBox::error(this, BOX_OK, _("Error"), _("Can't symlink %s: %s"), target.text(), strerror(errcode));
     }
     else
     {
-        forceTimeout();
-        if (errcode)
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't symlink %s: %s"), target.text(), strerror(errcode));
-        }
-        else
-        {
-            MessageBox::error(this, BOX_OK, _("Error"), _("Can't symlink %s"), target.text());
-        }
-        return -1;
+        MessageBox::error(this, BOX_OK, _("Error"), _("Can't symlink %s"), target.text());
     }
+    return -1;
 }
 
 

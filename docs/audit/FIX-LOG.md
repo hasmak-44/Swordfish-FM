@@ -5,6 +5,28 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 M-007 symlink replacement checkpoint (25 December 2026)
+
+**T, checkpoint; package remains open.** Symlink creation now creates a
+bounded sibling temporary link before replacing a non-directory destination.
+A successful temporary link is atomically renamed over the existing file or
+symlink. If temporary creation or publication fails, the old destination is
+left in place. Existing directory destinations retain explicit directory
+replacement semantics.
+
+- Frozen baseline `69b03c20` failed the injected temporary-symlink control:
+  the baseline attempted the final name directly and reported success after
+  removing the existing destination. The fixed isolated control passed and
+  preserved the existing regular file.
+- The implementation uses a generic short sibling name, avoiding
+  destination-name length growth. The fixed containment suite reached its
+  copy, move and link cases at timeout scale 1 and 3; the complete suite
+  exceeded the shared runner's serial 240-second limit, so the M-007
+  focused control is the closure evidence for this checkpoint.
+- Independent review identified and we fixed repeated runner fixture reuse.
+  Actual cross-platform directory replacement and full package suites remain
+  outside this checkpoint.
+
 ## WP-05 M-006 directory-mode checkpoint (25 December 2026)
 
 **T, checkpoint only; H-03 and package remain open.** Newly created copy

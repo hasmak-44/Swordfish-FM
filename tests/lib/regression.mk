@@ -51,7 +51,7 @@ else
     test_ldflags = -Wl,--wrap=_ZN2FX5FXApp15beginWaitCursorEv -Wl,--wrap=_ZN2FX5FXApp13endWaitCursorEv \
                    -Wl,--wrap=readdir -Wl,--wrap=closedir -Wl,--wrap=setmntent
   else ifeq ($(TEST),file-containment)
-    test_ldflags = -Wl,--wrap=openat -Wl,--wrap=statx -Wl,--wrap=readlink
+    test_ldflags = -Wl,--wrap=openat -Wl,--wrap=statx -Wl,--wrap=readlink -Wl,--wrap=symlink
   else ifeq ($(TEST),file-copy)
     test_ldflags = -Wl,--wrap=open -Wl,--wrap=fstat -Wl,--wrap=ftruncate \
                    -Wl,--wrap=fdatasync -Wl,--wrap=close -Wl,--wrap=lstat -Wl,--wrap=openat \

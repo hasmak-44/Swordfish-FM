@@ -26,6 +26,21 @@ static bool failAncestorOpen = false;
 static bool failStatx = false;
 static bool failRootProbe = false;
 static unsigned int statxFailures = 0;
+static bool failTemporarySymlink = false;
+static bool temporarySymlinkAttempt = false;
+
+extern "C" int __real_symlink(const char*, const char*);
+extern "C" int __wrap_symlink(const char* target, const char* linkpath)
+{
+    if (failTemporarySymlink && strstr(linkpath, ".swordfish-link-") != NULL)
+    {
+        failTemporarySymlink = false;
+        temporarySymlinkAttempt = true;
+        errno = EACCES;
+        return -1;
+    }
+    return __real_symlink(target, linkpath);
+}
 
 extern "C" int __real_statx(int, const char*, int, unsigned int, struct statx*);
 extern "C" int __wrap_statx(int dirfd, const char* path, int flags, unsigned int mask, struct statx* info)
@@ -175,6 +190,28 @@ int main(int argc, char* argv[])
     app.init(foxargc, argv);
     app.create();
     app.reg().writeUnsignedEntry("OPTIONS", "confirm_overwrite", false);
+    if (operation == "link" && variant == "symlink-failure")
+    {
+        FXString source = root + "/source";
+        FXString destination = root + "/destination";
+        writeFile(source, "incoming");
+        writeFile(destination, "existing");
+        failTemporarySymlink = true;
+        temporarySymlinkAttempt = false;
+        ErrorNotice notice(app);
+        app.addTimeout(&notice, 1, 10);
+        File transfer(&app, "Symlink replacement regression", SYMLINK);
+        transfer.create();
+        int result = transfer.symlink(source, destination);
+        app.removeTimeout(&notice, 1);
+        assert(result != true && notice.seen && failTemporarySymlink == false && temporarySymlinkAttempt);
+        assert(readFile(source) == "incoming");
+        assert(readFile(destination) == "existing");
+        struct stat info;
+        assert(lstat(destination.text(), &info) == 0 && S_ISREG(info.st_mode));
+        puts("PASS: failed temporary symlink creation preserves the existing destination");
+        return 0;
+    }
     ErrorNotice notice(app);
     app.addTimeout(&notice, 1, 10);
     int result;
