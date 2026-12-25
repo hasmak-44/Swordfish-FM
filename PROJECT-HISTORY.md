@@ -7874,6 +7874,15 @@ window layouts. All passed.
 - Full WP-05 package and cross-platform directory replacement validation remain
   open. Preserve `.gmo` and policy artifacts unstaged.
 
+### 3.271. Next-session discussion handoff (25 December 2026)
+
+- The user will start the next session with `resume` and wants discussion
+  before work begins. Discuss delegating an independent investigation of
+  flicker, tearing and rendering root causes to Claude Opus or similar;
+  no investigation or implementation is authorized merely by resuming.
+- No MTP hardware is available. Actual-device verification remains unavailable
+  and must be recorded as a limitation; WP-05 has not closed.
+
 ## 4. The archive-command / false idle-timeout bug
 
 This is important enough to preserve separately.

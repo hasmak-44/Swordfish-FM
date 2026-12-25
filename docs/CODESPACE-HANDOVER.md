@@ -105,15 +105,18 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
+**Next session:** On `resume`, restore the handoff and wait for discussion.
+The user wants to discuss delegating an independent flicker, tearing and
+rendering root-cause investigation to Claude Opus or a similar model. Do not
+start investigation or audit implementation until the discussion directs it.
+No MTP hardware is available; record actual-device verification as unavailable.
+
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,
-H-04, H-05, H-06 and a partial H-03 safeguard have focused checkpoints; actual MTP testing,
-the external GIO special-destination race, broader concurrent transfer race
-and WP-05 closure checks remain open. M-006 and H-03 now have focused success
-and failure-injection checkpoints. MTP/GIO copies always stage output, while
-local Never behavior is unchanged. Next, address the remaining WP-05 transfer
-races and package closure. The user authorized safety staging on MTP even when Never
-is selected; this exception is **not yet enabled**. Resolve staged-output
-ownership/publication before enabling it. See the
+H-03, H-04, H-05, H-06, M-006 and M-007 have focused checkpoints.
+MTP/GIO copies now stage output even when Never is selected, as authorized by
+the user. Staged-output ownership/publication, broader concurrent transfer
+races, actual MTP testing and WP-05 closure checks remain open. The staged
+publication gap must be resolved before claiming H-03 fully safe. See the
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),
 [GIO exact-target evidence](audit/FIX-LOG.md#wp-05-gio-exact-target-checkpoint-25-december-2026),
 [H-06 evidence](audit/FIX-LOG.md#wp-05-h-06-directory-enumeration-checkpoint-25-december-2026),
