@@ -7702,8 +7702,21 @@ window layouts. All passed.
   records three runs per condition and the reproducible instrumentation.
   Background-fixed scrolling intentionally avoids smearing, and the result
   does not measure real-display flicker or prove the effect path is faulty.
-- Next investigate copy and real-display presentation. No rendering fix or
-  new audit package has been started.
+- No rendering fix or new audit package has been started.
+
+### 3.258. Rendering investigation: independent-copy refreshes (25 December 2026)
+
+- A controlled 256 MiB local copy showed three main-process transfer refresh
+  callbacks per run, each followed within 50 ms by full paints in both lists
+  in three runs. Three idle controls had no callbacks or full-list paints.
+  Neither pane displayed the destination. The [fix log](docs/audit/FIX-LOG.md#rendering-investigation-independent-copy-refresh-trace)
+  records reproduction, process identity checks and limitations.
+- The worker has its own `FXApp`, so its `repaint()` does not directly
+  repaint the main application's windows. Change notifications cause the
+  main manager to force-scan both lists, a more concrete repaint lead.
+  Real-display flicker and other copy paths remain unconfirmed; preserve timely
+  file-list updates. Review findings with the user before starting a rendering
+  fix or WP-05.
 
 ## 4. The archive-command / false idle-timeout bug
 

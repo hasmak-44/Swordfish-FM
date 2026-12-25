@@ -1,0 +1,17 @@
+diff --git a/src/Transfer.cpp b/src/Transfer.cpp
+--- a/src/Transfer.cpp
++++ b/src/Transfer.cpp
+@@ -1167,0 +1168,13 @@ long TransferManager::onRefresh(FXObject*, FXSelector, void*)
++    const char* probe = getenv("SWORDFISH_TRANSFER_PROBE");
++    FILE* trace = probe ? fopen(probe, "a") : NULL;
++    if (probe && !trace) perror("transfer probe");
++    if (trace)
++    {
++        timespec now;
++        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
++            perror("transfer probe clock");
++        else if (fprintf(trace, "%lld,%ld\n", static_cast<long long>(now.tv_sec) * 1000000 + now.tv_nsec / 1000,
++                         static_cast<long>(getpid())) < 0)
++            perror("transfer probe write");
++        if (fclose(trace) != 0) perror("transfer probe close");
++    }

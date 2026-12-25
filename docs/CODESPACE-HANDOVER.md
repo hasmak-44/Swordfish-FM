@@ -125,9 +125,12 @@ behavior without it. A separate controlled scroll probe confirms that the
 window-fixed gradient path repaints much larger regions than the solid path;
 this is intentional for background alignment and is not a flicker diagnosis.
 The user notes that 32–34 ms exceeds the provisional 60 Hz frame budget.
-See the fix log for measurements and limitations. Next: reproduce copy and
-assess real-display presentation when available, then check in before starting
-a full rendering fix or WP-05.
+A controlled independent-copy trace showed that main-process transfer refreshes
+were followed by full paints of both lists, even though neither displayed the
+destination. The worker's own `FXApp` is separate. See the fix log for
+measurements and limitations. Next: review the investigation with the user,
+including real-display validation needs, before starting a full rendering fix
+or WP-05.
 Preserve the existing modified `.gmo` files and untracked policy artifacts;
 they are not part of the checkpoints.
 

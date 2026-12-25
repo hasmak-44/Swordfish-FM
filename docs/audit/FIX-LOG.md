@@ -51,8 +51,11 @@ The following are candidate mechanisms, **not an established root cause**:
 3. `File::processProgressEvents` in `src/File.cpp` processes modal events and
    calls `getApp()->repaint()` for independent transfers; it is called at
    multiple transfer progress points. The same calls are present at frozen
-   baseline `69b03c20`. Whether they cause the recorded copy flicker requires
-   measurement. The baseline is Swordfish RC1, not proof of XFE provenance.
+   baseline `69b03c20`, which is Swordfish RC1, not proof of XFE provenance.
+   The subsequent worker-process trace below narrows this lead: the independent
+   worker has its own `FXApp`, while change notifications trigger separate
+   scans and repaints in the main process. The user's recorded flicker remains
+   unconfirmed.
 
 The next investigation should reproduce resize, scroll and copy separately
 with solid, texture and image backgrounds. Instrument paint, invalidation,
@@ -246,6 +249,59 @@ and whether the effect specification is nonempty. Match its widget pointer to
 `paint.csv` and filter both files between `start.txt` and `end.txt`; also
 check the old/new positions before interpreting the paint data. These are
 diagnostic traces, not production instrumentation.
+
+### Rendering investigation: independent-copy refresh trace
+
+The independent transfer is forked and execs a worker with its own `FXApp`.
+Its `getApp()->repaint()` is therefore not a direct repaint request on the
+main file manager's `FXApp`; shared-display/compositor effects and other copy
+paths remain possible. A more direct main-window path is
+`File::notifyChange` → worker notification → `TransferManager::changed()` →
+the 200 ms refresh timeout → forced `scan(true)` of both file lists. A local
+forced scan calls `listItems(force)`, which calls `recalc()`; the list layout
+subsequently requests a repaint. This path is not by itself proof of the
+user's reported flicker.
+
+In three controlled Xvfb/Openbox runs, a 256 MiB sparse zero-filled source
+file was copied independently to a private destination outside both displayed
+directories. The left pane displayed the source directory; the right pane
+displayed the private home. The driver compared the copied file with its
+source and verified the worker exited. Each 2.89–2.93 second observation
+included the copy, comparison and a two-second settling wait. The instrumented
+main process recorded three transfer refresh callbacks per run. Each callback
+was followed within 50 ms by full-widget paint events in **both** lists:
+six such paints per run. Three roughly three-second idle controls recorded
+zero transfer refreshes and zero full-widget list paints.
+
+The 50 ms window is a correlation check, not a measured frame budget. The
+recorded callbacks came from the main-process PID, and the code above
+establishes how notifications can lead to list invalidation. The experiment
+does not establish which individual invalidation caused every paint, does not
+measure on-screen presentation, and does not cover the user's particular
+storage, background or other copy paths. Avoid removing refreshes without
+preserving timely, correct updates, including both panels and remote folders.
+
+For replication, after the paint instrumentation above, apply
+`tools/transfer-paint-probe.patch` to the same disposable source export and
+rebuild. The scroll patch is optional. The copy needs at least 256 MiB of
+free space for its destination and uses only generated fixture data:
+
+```sh
+cd /tmp/swordfish-paint-build
+patch -p1 < "$repo/docs/audit/tools/transfer-paint-probe.patch"
+PATH=/usr/bin:/bin make -C src -j4 swordfish
+timeout 45s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-copy-check copy
+timeout 45s xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+  bash "$repo/docs/audit/tools/solid-paint-probe.sh" \
+  /tmp/swordfish-paint-build /tmp/swordfish-copy-idle copy-idle
+```
+
+`transfer.csv` contains the callback's monotonic timestamp and process ID;
+compare it with `app-pid.txt`, and filter both transfer and paint records
+between `start.txt` and `end.txt`. The driver uses fixed GUI coordinates, so
+verify that the intended file and destination were selected when adapting it.
 
 The agreed priority is this short investigation, then WP-05 and WP-06 for
 file-operation safety; reassess if evidence reveals a blocker. No rendering
