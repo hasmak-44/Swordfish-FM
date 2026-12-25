@@ -31,6 +31,12 @@ be regular before it can be treated as an owned partial.
   creation alone does not establish that a later path still names our file.
   Direct GIO special-file substitution, actual MTP behavior, broader transfer
   races and package closure checks also remain open.
+- A local `gio save -c` probe showed why it is not a drop-in replacement
+  for `gio copy`: a `0600` source with an old modification time was copied
+  with those attributes by `gio copy`, while `gio save` created a `0646` file
+  with a current modification time in that test environment. Any stream-based
+  replacement needs to preserve appropriate metadata without introducing
+  another path-substitution race. This probe did not use an MTP device.
 
 ## WP-05 GIO exact-target checkpoint (25 December 2026)
 

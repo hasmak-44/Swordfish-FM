@@ -7834,6 +7834,9 @@ window layouts. All passed.
   cases. See the
   [fix log](docs/audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026).
   Direct GIO and broader transfer races and actual MTP verification remain open.
+- Local `gio save -c` was also evaluated as an exclusive stream-creation
+  alternative. Unlike `gio copy`, it did not preserve the test source's mode
+  or modification time, so it is not a safe drop-in without metadata handling.
 
 ## 4. The archive-command / false idle-timeout bug
 
