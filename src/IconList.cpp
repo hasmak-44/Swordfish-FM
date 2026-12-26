@@ -2586,12 +2586,8 @@ void IconList::layout()
 
     placeInlineEditor(true);
 
-    // Only queue repaint if content bounds or items actually changed,
-    // avoiding redundant full-window paint flooding on 1-pixel splitter adjustments
-    if (flags & FLAG_DIRTY)
-    {
-        update();
-    }
+    // Force repaint when content items, directory, or layout changed
+    update();
 
     flags &= ~FLAG_DIRTY;
 }
