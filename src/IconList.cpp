@@ -18,6 +18,10 @@
 #include <mntent.h>
 #endif
 
+#ifndef WIN32
+#include <X11/Xlib.h>
+#endif
+
 #include "xfedefs.h"
 #include "icons.h"
 #include "IconList.h"
@@ -1331,7 +1335,15 @@ void IconList::create()
         items[i]->create();
     }
     font->create();
+#ifndef WIN32
+    // Suppress X11 background erase on expose/resize so server does not flash intermediate blank pixels
+    if (xid)
+    {
+        XSetWindowBackgroundPixmap((Display*)getApp()->getDisplay(), xid, None);
+    }
+#endif
 }
+
 
 
 // Detach window
@@ -2574,8 +2586,12 @@ void IconList::layout()
 
     placeInlineEditor(true);
 
-    // Force repaint
-    update();
+    // Only queue repaint if content bounds or items actually changed,
+    // avoiding redundant full-window paint flooding on 1-pixel splitter adjustments
+    if (flags & FLAG_DIRTY)
+    {
+        update();
+    }
 
     flags &= ~FLAG_DIRTY;
 }
