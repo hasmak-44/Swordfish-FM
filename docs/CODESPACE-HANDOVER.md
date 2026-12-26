@@ -105,11 +105,34 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Next session:** On `resume`, restore the handoff and wait for discussion.
-The user wants to discuss delegating an independent flicker, tearing and
-rendering root-cause investigation to Claude Opus or a similar model. Do not
-start investigation or audit implementation until the discussion directs it.
-No MTP hardware is available; record actual-device verification as unavailable.
+**Branch:** `render-engine-overhaul` (stable baseline preserved on `portable-layout`).
+
+**Session checkpoint (27 December 2026):**
+The render engine fixes are committed at `cdbfed41`:
+1. `src/FileList.cpp`: Decoupled background polling (FUSE every 3 s, normal every 30 s)
+   from unsolicited viewport invalidation by tracking `itemsChanged`.
+2. `src/IconList.cpp`: Fixed viewport gutter clipping leak in `IconItem::drawDetails`.
+3. `src/IconList.cpp` & `src/IconList.h`: Implemented native off-screen double-buffering
+   via `FXImage` backbuffer in `IconList::onPaint()`, blitting atomically via `screenDc.drawArea()`.
+4. `src/Transfer.cpp`: Throttled transfer progress refresh interval to 1000 ms.
+
+**User validation & active status:**
+- Verified by user on `Swordfish-Portable-0.0.5-rc1+test.20261227-0018-doublebuf-amd64`:
+  - **No flicker at rest**: Idle flicker completely eliminated.
+  - Gutter text leak resolved.
+  - Resize tearing significantly improved.
+- **Pending follow-up for next session**:
+  1. *Narrow-pane layout bug*: Shrinking a pane to very narrow width causes a horizontal
+     scrollbar to appear at the top and vertically compresses the tab buttons / labels
+     (see `/media/Hassanein/Projects/sfm/screenshot/scrolbar.png`).
+  2. *Copy flicker refinement*: Target pane experiences subtle flicker during active transfers
+     because `itemsChanged` is genuinely true on chunk writes and `TransferManager` issues
+     `scan(true)`. Needs target-only refresh isolation and avoiding full viewport layout
+     invalidation during simple file size progress ticks.
+
+**Next session start:** Resume directly on `render-engine-overhaul` to fix the narrow-pane
+top-scrollbar layout bug and refine the copy target refresh isolation.
+
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,
 H-03, H-04, H-05, H-06, M-006 and M-007 have focused checkpoints.

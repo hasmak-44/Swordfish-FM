@@ -7874,6 +7874,45 @@ window layouts. All passed.
 - Full WP-05 package and cross-platform directory replacement validation remain
   open. Preserve `.gmo` and policy artifacts unstaged.
 
+### 3.272. Render engine: viewport double-buffering and idle-refresh decoupling (27 December 2026)
+
+- Scope: independent root-cause analysis and implementation on the
+  `render-engine-overhaul` branch addressing idle flicker, copy strobing, and
+  gutter text clipping.
+- Empirical findings from user log analysis (`ui.log`, `listing-diagnostic.log`):
+  1. Idle flicker was caused by FUSE directory polling (`fuse-rescan`) every 3 s
+     and periodic rescans (`counter-zero`) every 30 s calling `recalc()`
+     unconditionally in `FileList::listItems()` despite 0 item changes, triggering
+     complete expose events on the unbuffered X11 window.
+  2. Gutter text flashing was caused by `IconItem::drawDetails` calling
+     `dc.clearClipRectangle()`, stripping the gutter protection clip during
+     repaints and allowing filename/date text to leak into the gutter.
+  3. Copy strobing was caused by unthrottled 200 ms progress notifications in
+     `TransferManager::changed()` issuing `scan(true)` to both panes.
+- Changes implemented:
+  - `src/FileList.cpp`: track `itemsChanged` during `listItems()`; only call
+    `recalc()` if items were actually added, removed, or changed.
+  - `src/IconList.cpp`: restore viewport clipping bounds instead of clearing
+    clipping in `IconItem::drawDetails`.
+  - `src/IconList.cpp` & `src/IconList.h`: add native off-screen double-buffering
+    via `FXImage` backbuffer in `IconList::onPaint()`, blitting completed frames
+    atomically via `screenDc.drawArea()`.
+  - `src/Transfer.cpp`: throttle transfer refresh notifications from 200 ms to
+    1000 ms.
+- Test verification:
+  - User live test of build `Swordfish-Portable-0.0.5-rc1+test.20261227-0018-doublebuf-amd64`
+    confirmed: **no flicker at rest (idle flicker completely eliminated)**,
+    gutter text leak resolved, and resize tearing significantly dampened.
+  - New defect reported during narrow-pane resize: shrinking a pane to very narrow
+    width causes a horizontal scrollbar to appear at the top and vertically
+    compresses the tab buttons / labels (recorded in screenshot `scrolbar.png`).
+  - Slight residual flicker noted in the active copy target pane due to ongoing
+    `scan(true)` calls during file chunk progress.
+- Status: changes committed to `render-engine-overhaul` (`cdbfed41`). Ready for
+  next session to address the narrow-pane scrollbar layout bug and copy target
+  refresh isolation.
+
+
 ### 3.271. Next-session discussion handoff (25 December 2026)
 
 - The user will start the next session with `resume` and wants discussion
