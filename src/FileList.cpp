@@ -5954,6 +5954,8 @@ long FileList::onCmdRefreshTimer(FXObject*, FXSelector, void*)
             boostcount = 0;
             FXbool previewsChanged = loadsPreviews() && previewRevision != Preview::revision();
             previewRevision = Preview::revision();
+            appLog(APP_LOG_UI, "filelist-timer-tick",
+                   FXString("dir=\"") + directory + "\" counter=" + FXStringVal(counter));
             scan(false);
             if (previewsChanged)
             {
@@ -7146,6 +7148,12 @@ void FileList::scan(FXbool force)
             if (force || subchanged || (timestamp != newdate) || (counter == 0) || fusedir ||
                 (inTrash && counter % 3 == 0))
             {
+                FXString reason = force ? "forced" : (subchanged ? "subfolder-changed" :
+                    ((timestamp != newdate) ? "mtime-changed" :
+                    ((counter == 0) ? "counter-zero" :
+                    (fusedir ? "fuse-rescan" : "trash-cycle"))));
+                appLog(APP_LOG_UI, "filelist-rescan-trigger",
+                       FXString("dir=\"") + directory + "\" reason=" + reason);
                 // And do the refresh
 #if defined(linux)
                 refreshMtdevices();
@@ -7838,6 +7846,7 @@ void FileList::listItems(FXbool force)
               " filter_folders=" + FXStringVal(filter_folders) + " pattern=\"" + diagnosticPath(pattern) + "\"");
     FXlong metadataTime = 0, permissionTime = 0;
     FXint metadataCalls = 0, permissionCalls = 0;
+    FXbool itemsChanged = false;
     std::map<uid_t, FXString> users;
     std::map<gid_t, FXString> groups;
     FileItem* oldlist, * newlist;
@@ -8259,6 +8268,7 @@ fnd:
                     (item->date != filemtime) || (item->cdate != filectime) || (archiveItem != item->isArchive()) ||
                     (archiveItem && item->size != (archiveSized ? archiveSize : (FXulong)linfo.st_size)))
                 {
+                    itemsChanged = true;
                     if (remote) item->remoteRevision = remoteEntry->revision;
                     // Obtain user name
                     std::map<uid_t, FXString>::iterator user = users.find(linfo.st_uid);
@@ -8826,6 +8836,7 @@ fnd:
     }
 
     // Wipe items remaining in list:- they have disappeared!!
+    if (oldlist) itemsChanged = true;
     for (item = oldlist; item; item = link)
     {
         link = item->link;
@@ -8849,8 +8860,11 @@ fnd:
     // Remember new list
     list = newlist;
 
-    // Gotta recalc size of content
-    recalc();
+    // Only recalc and trigger repaints if items actually changed or force was requested
+    if (itemsChanged || force)
+    {
+        recalc();
+    }
     if (diagnostic)
         trace("scan-end", "read=" + FXStringVal(readEntries) + " skipped=" + FXStringVal(skippedEntries) +
               " completed=" + FXStringVal(completedEntries) + " visible=" + FXStringVal(items.no()) +

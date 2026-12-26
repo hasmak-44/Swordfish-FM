@@ -1160,13 +1160,15 @@ long TransferWatch::onRead(FXObject*, FXSelector, void*)
 void TransferManager::changed()
 {
     if (!owner->getApp()->hasTimeout(this, ID_REFRESH))
-        owner->getApp()->addTimeout(this, ID_REFRESH, 200);
+        owner->getApp()->addTimeout(this, ID_REFRESH, 1000);
 }
 
 long TransferManager::onRefresh(FXObject*, FXSelector, void*)
 {
     FileList* left = owner->getLeftPanel()->getList();
     FileList* right = owner->getRightPanel()->getList();
+    appLog(APP_LOG_UI, "transfer-manager-refresh",
+           FXString("left=\"") + left->getDirectory() + "\" right=\"" + right->getDirectory() + "\"");
     left->scan(true);
     if (right != left) right->scan(true);
     return 1;

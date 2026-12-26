@@ -308,6 +308,12 @@ protected:
     void clearBackgroundEffect();
     const BackgroundOverlay* imageOverlay(int& x, int& y, FXuint& serial) const;
 
+    FXImage* backBuffer = NULL;
+    int backBufferWidth = 0;
+    int backBufferHeight = 0;
+    void ensureBackBuffer(int w, int h);
+    void freeBackBuffer();
+
 protected:
     IconList()
     {

@@ -18,16 +18,13 @@
 #include <mntent.h>
 #endif
 
-#ifndef WIN32
-#include <X11/Xlib.h>
-#endif
-
 #include "xfedefs.h"
 #include "icons.h"
 #include "IconList.h"
 #include "FileList.h"
 #include "BackgroundImage.h"
 #include "Theme.h"
+#include "AppLogger.h"
 
 extern FXString execpath;
 extern FXString xdgconfighome;
@@ -639,7 +636,15 @@ void IconItem::drawDetails(IconList* list, FXDC& dc, int x, int y, int, int h) c
             dc.drawIcon(miniIconBadge, xx, y + (h - ih) / 2);
         }
 
-        dc.clearClipRectangle();
+        int gutter = list->getBackgroundGutter();
+        if (gutter)
+        {
+            dc.setClipRectangle(0, header->getDefaultHeight(), FXMAX(1, list->getViewportWidth() - gutter), list->getViewportHeight());
+        }
+        else
+        {
+            dc.clearClipRectangle();
+        }
         xx += iw + DETAIL_TEXT_SPACING;
     }
     if (!label.empty())
@@ -694,7 +699,15 @@ void IconItem::drawDetails(IconList* list, FXDC& dc, int x, int y, int, int h) c
                     dc.setClipRectangle(xx, y, space, h);
                     dc.drawText(xx + 2, yt + font->getFontAscent() + 2, &label[tbeg], drw);
                     dc.drawText(xx + tw + 2, yt + font->getFontAscent() + 2, "...", 3);
-                    dc.clearClipRectangle();
+                    int gutter = list->getBackgroundGutter();
+                    if (gutter)
+                    {
+                        dc.setClipRectangle(0, header->getDefaultHeight(), FXMAX(1, list->getViewportWidth() - gutter), list->getViewportHeight());
+                    }
+                    else
+                    {
+                        dc.clearClipRectangle();
+                    }
                 }
                 else
                 {
@@ -1335,15 +1348,11 @@ void IconList::create()
         items[i]->create();
     }
     font->create();
-#ifndef WIN32
-    // Suppress X11 background erase on expose/resize so server does not flash intermediate blank pixels
-    if (xid)
+    if (backBuffer)
     {
-        XSetWindowBackgroundPixmap((Display*)getApp()->getDisplay(), xid, None);
+        backBuffer->create();
     }
-#endif
 }
-
 
 
 // Detach window
@@ -1351,6 +1360,10 @@ void IconList::detach()
 {
     int i;
 
+    if (backBuffer)
+    {
+        backBuffer->detach();
+    }
     FXScrollArea::detach();
     for (i = 0; i < items.no(); i++)
     {
@@ -2586,7 +2599,7 @@ void IconList::layout()
 
     placeInlineEditor(true);
 
-    // Force repaint when content items, directory, or layout changed
+    // Force repaint
     update();
 
     flags &= ~FLAG_DIRTY;
@@ -4028,17 +4041,31 @@ long IconList::onFocusOut(FXObject* sender, FXSelector sel, void* ptr)
 // Draw item list
 long IconList::onPaint(FXObject*, FXSelector, void* ptr)
 {
+    static unsigned long paintCounter = 0;
+    paintCounter++;
+    FXEvent* event = (FXEvent*)ptr;
+    FileList* fl = dynamic_cast<FileList*>(this);
+    FXString listId = fl ? (FXString("FileList[") + fl->getDirectory() + "]") : FXString("IconList");
+    appLog(APP_LOG_UI, "paint-event",
+           listId + " count=" + FXStringVal((FXlong)paintCounter) +
+           " rect=(" + FXStringVal(event->rect.x) + "," + FXStringVal(event->rect.y) +
+           " " + FXStringVal(event->rect.w) + "x" + FXStringVal(event->rect.h) + ")");
+
+    // Ensure double-buffer is sized to viewport
+    ensureBackBuffer(width, height);
+
     int rlo, rhi, clo, chi, yy, xx;
     int x, y, r, c, index;
-    FXEvent* event = (FXEvent*)ptr;
-    FXDCWindow dc(this, event);
+    FXDCWindow dc(backBuffer);
+    dc.setClipRectangle(event->rect.x, event->rect.y, event->rect.w, event->rect.h);
 
     // Only draw the rectangle background if item height hasn't been computed yet
     // This avoids an ugly transient drawing on older hardware
     if (itemHeight == ITEM_HEIGHT)
     {
         fillBackground(dc, event->rect.x, event->rect.y, event->rect.w, event->rect.h);
-
+        FXDCWindow screenDc(this, event);
+        screenDc.drawArea(backBuffer, event->rect.x, event->rect.y, event->rect.w, event->rect.h, event->rect.x, event->rect.y);
         return 0;
     }
 
@@ -4160,6 +4187,10 @@ long IconList::onPaint(FXObject*, FXSelector, void* ptr)
             fillBackground(dc, FXMAX(0, viewport_w - gutter), 0, gutter, height);
         }
     }
+
+    // Atomically blit back-buffer to screen
+    FXDCWindow screenDc(this, event);
+    screenDc.drawArea(backBuffer, event->rect.x, event->rect.y, event->rect.w, event->rect.h, event->rect.x, event->rect.y);
 
     return 1;
 }
@@ -6436,9 +6467,38 @@ long IconList::onReduceSelection(FXObject*, FXSelector, void*)
 }
 
 
+void IconList::ensureBackBuffer(int w, int h)
+{
+    w = FXMAX(1, w);
+    h = FXMAX(1, h);
+    if (!backBuffer || backBufferWidth < w || backBufferHeight < h)
+    {
+        freeBackBuffer();
+        backBufferWidth = FXMAX(w, backBufferWidth);
+        backBufferHeight = FXMAX(h, backBufferHeight);
+        backBuffer = new FXImage(getApp(), NULL, IMAGE_OWNED, backBufferWidth, backBufferHeight);
+        if (xid)
+        {
+            backBuffer->create();
+        }
+    }
+}
+
+void IconList::freeBackBuffer()
+{
+    if (backBuffer)
+    {
+        delete backBuffer;
+        backBuffer = NULL;
+    }
+    backBufferWidth = 0;
+    backBufferHeight = 0;
+}
+
 // Cleanup
 IconList::~IconList()
 {
+    freeBackBuffer();
     clearBackgroundEffect();
     getApp()->removeTimeout(this, ID_TIPTIMER);
     getApp()->removeTimeout(this, ID_LOOKUPTIMER);
