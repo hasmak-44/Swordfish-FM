@@ -108,30 +108,28 @@ an untracked build artifact unless the user asks to store it elsewhere.
 **Branch:** `render-engine-overhaul` (stable baseline preserved on `portable-layout`).
 
 **Session checkpoint (27 December 2026):**
-The render engine fixes are committed at `cdbfed41`:
+The render engine overhaul and layout bug fixes are committed:
 1. `src/FileList.cpp`: Decoupled background polling (FUSE every 3 s, normal every 30 s)
    from unsolicited viewport invalidation by tracking `itemsChanged`.
 2. `src/IconList.cpp`: Fixed viewport gutter clipping leak in `IconItem::drawDetails`.
 3. `src/IconList.cpp` & `src/IconList.h`: Implemented native off-screen double-buffering
    via `FXImage` backbuffer in `IconList::onPaint()`, blitting atomically via `screenDc.drawArea()`.
-4. `src/Transfer.cpp`: Throttled transfer progress refresh interval to 1000 ms.
+4. `src/FilePanel.cpp`: Fixed narrow-pane tab bar layout by setting `HSCROLLER_NEVER | VSCROLLER_NEVER`
+   and proper button height on `tabscroll`, preventing horizontal scrollbars from stealing vertical space
+   and compressing tab labels.
+5. `src/TabButtons.cpp`: Added automatic scroll-into-view for the selected tab in `setCurrentTab()`.
+6. `src/Transfer.cpp`: Throttled transfer progress refresh to 1000 ms and isolated notifications to
+   only refresh panels that are actually displaying active destination directories.
 
 **User validation & active status:**
 - Verified by user on `Swordfish-Portable-0.0.5-rc1+test.20261227-0018-doublebuf-amd64`:
   - **No flicker at rest**: Idle flicker completely eliminated.
   - Gutter text leak resolved.
   - Resize tearing significantly improved.
-- **Pending follow-up for next session**:
-  1. *Narrow-pane layout bug*: Shrinking a pane to very narrow width causes a horizontal
-     scrollbar to appear at the top and vertically compresses the tab buttons / labels
-     (see `/media/Hassanein/Projects/sfm/screenshot/scrolbar.png`).
-  2. *Copy flicker refinement*: Target pane experiences subtle flicker during active transfers
-     because `itemsChanged` is genuinely true on chunk writes and `TransferManager` issues
-     `scan(true)`. Needs target-only refresh isolation and avoiding full viewport layout
-     invalidation during simple file size progress ticks.
+- Addressed narrow-pane top scrollbar layout bug and copy target refresh isolation in
+  build `Swordfish-Portable-0.0.5-rc1+test.20261227-1425-narrowtabs-amd64`.
 
-**Next session start:** Resume directly on `render-engine-overhaul` to fix the narrow-pane
-top-scrollbar layout bug and refine the copy target refresh isolation.
+**Next session start:** Continue verification of portable test build and proceed with next planned audit package.
 
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,

@@ -1609,6 +1609,30 @@ void TabButtons::setCurrentTab(FXuint index)
     tabButtons[currentTab]->setState(STATE_DOWN);
     setTabColor(prevTab, basecolor);
     setTabColor(currentTab, activecolor);
+    // Ensure the active tab is scrolled into view in its parent scroll area
+    if (FXScrollArea* scroller = dynamic_cast<FXScrollArea*>(getParent()))
+    {
+        FXWindow* tabFrame = tabButtons[currentTab]->getParent();
+        if (tabFrame)
+        {
+            FXint tabX = tabFrame->getX();
+            FXint tabW = tabFrame->getWidth();
+            FXint viewW = scroller->getViewportWidth();
+            FXint posX = scroller->getXPosition();
+            // tabX is relative to TabButtons, posX <= 0 is scroll offset
+            // Content window's x coordinate is posX
+            FXint winX = tabX + posX;
+            if (winX < 0)
+            {
+                scroller->setPosition(-tabX, scroller->getYPosition());
+            }
+            else if (winX + tabW > viewW)
+            {
+                scroller->setPosition(viewW - (tabX + tabW), scroller->getYPosition());
+            }
+        }
+    }
+
 }
 
 

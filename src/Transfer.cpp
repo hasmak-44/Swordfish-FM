@@ -1027,14 +1027,16 @@ private:
     FXbool blocked = false;
     std::vector<FileMoveRecord> moveRecords;
     std::set<std::string> remoteParents;
+    std::set<std::string> destinationParents;
 public:
     enum { ID_READ = 1, ID_LAST };
-    TransferWatch(TransferManager* parent, int fd, std::set<std::string>&& paths) :
-        manager(parent), channel(fd), remoteParents(std::move(paths)) {}
+    TransferWatch(TransferManager* parent, int fd, std::set<std::string>&& paths, std::set<std::string>&& dests = std::set<std::string>()) :
+        manager(parent), channel(fd), remoteParents(std::move(paths)), destinationParents(std::move(dests)) {}
     ~TransferWatch();
     FXbool start();
     const std::vector<FileMoveRecord>& getMoveRecords() const { return moveRecords; }
     FXbool hasBlockedMove() const { return blocked; }
+    const std::set<std::string>& getDestinationParents() const { return destinationParents; }
     void refreshRemoteParents() const;
     long onRead(FXObject*, FXSelector, void*);
 };
@@ -1169,8 +1171,27 @@ long TransferManager::onRefresh(FXObject*, FXSelector, void*)
     FileList* right = owner->getRightPanel()->getList();
     appLog(APP_LOG_UI, "transfer-manager-refresh",
            FXString("left=\"") + left->getDirectory() + "\" right=\"" + right->getDirectory() + "\"");
-    left->scan(true);
-    if (right != left) right->scan(true);
+
+    // If active transfers have known destination directories, only refresh panels displaying them
+    std::set<std::string> activeDests;
+    for (TransferWatch* watch : watches)
+    {
+        for (const std::string& d : watch->getDestinationParents())
+            activeDests.insert(d);
+    }
+
+    if (activeDests.empty())
+    {
+        left->scan(true);
+        if (right != left) right->scan(true);
+    }
+    else
+    {
+        if (activeDests.count(left->getDirectory().text()) > 0)
+            left->scan(true);
+        if (right != left && activeDests.count(right->getDirectory().text()) > 0)
+            right->scan(true);
+    }
     return 1;
 }
 
@@ -1224,6 +1245,13 @@ FXbool TransferManager::start(FXWindow* initiator, FXuint operation, const std::
         return false;
     }
     std::set<std::string> remoteParents;
+    std::set<std::string> targetParents;
+    for (const TransferItem& item : items)
+    {
+        FXString destDir = FXPath::directory(FXPath::absolute(item.target));
+        if (!destDir.empty())
+            targetParents.insert(destDir.text());
+    }
     if (!writeRequest(temporary, owner->getApp(), operation, items, pins, remoteParents))
     {
         int failure = errno;
@@ -1268,7 +1296,7 @@ FXbool TransferManager::start(FXWindow* initiator, FXuint operation, const std::
         MessageBox::error(initiator, BOX_OK, _("Transfer could not start"), "%s", strerror(failure));
         return false;
     }
-    TransferWatch* watch = new TransferWatch(this, sockets[0], std::move(remoteParents));
+    TransferWatch* watch = new TransferWatch(this, sockets[0], std::move(remoteParents), std::move(targetParents));
     if (!watch->start())
     {
         delete watch;

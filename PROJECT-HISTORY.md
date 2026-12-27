@@ -7913,6 +7913,30 @@ window layouts. All passed.
   refresh isolation.
 
 
+### 3.273. Render engine: narrow-pane tab bar layout and copy-target refresh isolation (27 December 2026)
+
+- Scope: resolving narrow-pane tab bar horizontal scrollbar compression bug and
+  isolating file transfer progress refreshes to destination panels.
+- Issues addressed:
+  1. *Narrow-pane tab bar compression & top scrollbar*:
+     In `FilePanel.cpp`, `tabscroll` was instantiated with `VSCROLLER_NEVER` but without
+     `HSCROLLER_NEVER`. When shrinking a pane so that tab buttons overflowed horizontally,
+     `FXScrollArea::layout()` activated its horizontal scrollbar, subtracting scrollbar height
+     from the viewport and placing the chunky scrollbar over the tab buttons / headers.
+     Fixed by adding `HSCROLLER_NEVER`, sizing `tabscroll` to clean button height, and
+     adding automatic scroll-into-view for the selected tab in `TabButtons::setCurrentTab()`.
+  2. *Copy refresh isolation*:
+     In `Transfer.cpp`, `TransferManager::onRefresh()` previously unconditionally forced
+     `scan(true)` on both file panels, triggering list rescans on the source panel and any
+     unrelated pane. `TransferWatch` now tracks destination parent directories, and
+     `TransferManager::onRefresh()` only refreshes panels displaying those active destinations.
+- Verification:
+  - Clean compilation with zero warnings.
+  - Portable AppDir bundle built successfully:
+    `build/Swordfish-Portable-0.0.5-rc1+test.20261227-1425-narrowtabs-amd64.tar.gz`.
+- Status: staged and committed to `render-engine-overhaul`.
+
+
 ### 3.271. Next-session discussion handoff (25 December 2026)
 
 - The user will start the next session with `resume` and wants discussion
