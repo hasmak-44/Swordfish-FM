@@ -7978,6 +7978,8 @@ window layouts. All passed.
      - Track: dark themes use a recessed, darkened trough (`0.70x–0.75x`), and light themes use a sunken, dimmed trough (`0.92x–0.95x`).
      - Thumb: elevated with distinct gradient contrast (`1.35x` to `1.10x` on dark themes, `0.82x` to `0.72x` on light themes) and clear border framing.
      - Grab handle (3 dashes): drawn as a paired highlight and shadow emboss for tactile clarity across all color themes.
+  5. *Follow-up To-Do for Next Build (`scrolbar-color-1.png`)*:
+     In dark themes with medium/light custom scrollbar color configurations (e.g. `Gray-Blue` with `#9CBACD`), determine dark/light environment from `getApp()->getBaseColor()` rather than `backColor`. Recess the trough track to match the surrounding dark container (`0.80 * baseColor` ~ `RGB(28, 38, 48)`), allowing the light thumb slider (`RGB(156, 186, 205)`) to stand out boldly with a distinct 4.5:1 contrast ratio. Scheduled for implementation with the next test build.
 - Verification:
   - Clean compilation with zero compiler warnings under `-Wall -g -DDEBUG`.
   - All non-GUI regression test suites passed (icon links, network discovery, portable launcher, custom actions).

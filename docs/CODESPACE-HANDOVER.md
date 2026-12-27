@@ -135,8 +135,10 @@ The render engine overhaul and layout bug fixes are committed:
   3. Increased rounded upper corner radius on tab frames from 4 to 5 with smooth curve points.
   4. Enhanced scrollbar contrast across all light and dark themes (recessed trough, elevated/distinct thumb, and embossed 3-dash grab handle).
   5. Inactive pane activation on tab click and remote GVFS/Samba permission error bypass retained and verified.
+- **Pending To-Do for Next Build (`scrolbar-color-1.png`):**
+  - Refine `moderncontrols.cpp` (`FXScrollBar::onPaint`): check `getApp()->getBaseColor()` for theme luminance. In dark themes where `scrollbarcolor` is medium/light (e.g. `Gray-Blue` with `#9CBACD`), sink the trough track to match the container frame (`0.80 * baseColor` ~ `RGB(28, 38, 48)`), allowing the light thumb slider (`RGB(156, 186, 205)`) to stand out boldly with a distinct 4.5:1 contrast ratio.
 
-**Next session start:** Validate portable test build `20261227-1821-tab-and-scrollbar-fixes-amd64` against tab geometry and scrollbar appearance, then proceed with WP-05 completion.
+**Next session start:** Continue WP-05 completion (staged publication gap, concurrent transfer races, and MTP transfer checks) on `portable-layout` branch; implement scrollbar trough contrast to-do with the next test package.
 
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,
