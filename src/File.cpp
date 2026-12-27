@@ -2576,7 +2576,8 @@ int File::rename(const FXString& source, const FXString& target)
             int answer = resolveConflict(source, destination, false, false);
             if (answer == OVWBOX_CLICKED_SKIP) return true;
             if (answer != OVWBOX_CLICKED_OVERWRITE) return answer;
-            overwritten = true;
+            // If conflict resolution picked a new numbered destination, it did not overwrite an existing item
+            overwritten = (destination == target);
         }
     }
 
@@ -3051,7 +3052,7 @@ int File::chmod(char* path, char* file, mode_t mode, FXbool rec, const FXbool di
     }
     else // Directory
     {
-        if ((rec == false) && !fileonly)
+        if (rec == false)
         {
             // Force timeout checking for progress dialog
             checkProgressBarTimeout();
@@ -3261,7 +3262,7 @@ int File::chown(char* path, char* file, uid_t uid, gid_t gid, const FXbool rec,
     }
     else // Directory
     {
-        if ((rec == false) && !fileonly)
+        if (rec == false)
         {
             // Force timeout checking for progress dialog
             checkProgressBarTimeout();

@@ -1666,8 +1666,7 @@ static char transferProcessState(pid_t pid)
 
 static int lockTransferPath(const FXString& path)
 {
-    FXString directory;
-    directory.format("/tmp/swordfish-transfer-%lu", static_cast<unsigned long>(getuid()));
+    FXString directory = xf_transferLockRoot();
     assert(mkdir(directory.text(), 0700) == 0 || errno == EEXIST);
     FXString canonical = xf_realpath(FXPath::absolute(path));
     gchar* digest = g_compute_checksum_for_string(G_CHECKSUM_SHA256, canonical.text(), canonical.length());

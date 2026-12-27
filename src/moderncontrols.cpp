@@ -1262,10 +1262,12 @@ long FXScrollBar::onPaint(FXObject*, FXSelector, void* ptr)
         scrollbarcolor = (getUserData() == xf_dialogscrollbartag()) ? DialogColors::scrollthumb : backColor;
 
         // Compute gradient colors from the base color
-        // Decompose the base color
-        FXuint r = FXREDVAL(backColor);
-        FXuint g = FXGREENVAL(backColor);
-        FXuint b = FXBLUEVAL(backColor);
+        // Use getApp()->getBaseColor() to accurately determine theme luminance,
+        // because dark themes (e.g. Gray-Blue) can set backColor/scrollbarcolor to a light slate blue (#9CBACD).
+        FXColor baseCol = getApp() ? getApp()->getBaseColor() : backColor;
+        FXuint r = FXREDVAL(baseCol);
+        FXuint g = FXGREENVAL(baseCol);
+        FXuint b = FXBLUEVAL(baseCol);
 
         // Check whether this is a dark theme
         FXbool isDark = ((r + g + b) / 3 < DARK_COLOR_THRESHOLD);

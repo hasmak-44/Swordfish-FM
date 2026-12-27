@@ -604,8 +604,7 @@ public:
 
     FXbool open(const Request& request, FXString& error)
     {
-        FXString root;
-        root.format("/tmp/swordfish-transfer-%lu", static_cast<unsigned long>(getuid()));
+        FXString root = xf_transferLockRoot();
         if (mkdir(root.text(), 0700) != 0 && errno != EEXIST)
         {
             error = root + ": " + strerror(errno);
@@ -930,9 +929,10 @@ int xf_runTransferWorker(int requestFd, int channel, char* executable)
                     break;
                 }
             }
+            FXString actualTarget;
             int result = request.operation == COPY ?
                          progress->copy(item.source, target, humanSize, total, started) :
-                         progress->fmove(item.source, target, humanSize, total, started, item.restore);
+                         progress->fmove(item.source, target, humanSize, total, started, item.restore, &actualTarget);
             if (sourcePin >= 0)
             {
                 PathIdentity remaining;
@@ -959,13 +959,14 @@ int xf_runTransferWorker(int requestFd, int channel, char* executable)
                 errno == ENOENT && trashPath.empty() && !trashOperation)
             {
                 PathIdentity moved;
-                if (previousTarget.exists)
+                const FXString& finalTarget = actualTarget.empty() ? historyTarget : actualTarget;
+                if (finalTarget == historyTarget && previousTarget.exists)
                 {
                     if (!sendBlockedMove(channel)) errors = true;
                 }
-                else if (pathIdentity(historyTarget, false, moved) && moved.exists)
+                else if (pathIdentity(finalTarget, false, moved) && moved.exists)
                 {
-                    if (!sendMoveRecord(channel, item.source, historyTarget, moved)) errors = true;
+                    if (!sendMoveRecord(channel, item.source, finalTarget, moved)) errors = true;
                 }
                 else
                 {
@@ -1375,4 +1376,21 @@ TransferManager* xf_createTransferManager(XFileExplorer* owner)
 void xf_destroyTransferManager(TransferManager* manager)
 {
     delete manager;
+}
+
+FXString xf_transferLockRoot()
+{
+    const char* runtime = getenv("XDG_RUNTIME_DIR");
+    if (runtime && *runtime)
+    {
+        FXString root = FXString(runtime) + "/swordfish-transfer";
+        return root;
+    }
+    FXString root;
+    root.format("/run/user/%lu/swordfish-transfer", static_cast<unsigned long>(getuid()));
+    struct stat info;
+    if (stat(FXPath::directory(root).text(), &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid())
+        return root;
+    root.format("/tmp/swordfish-transfer-%lu", static_cast<unsigned long>(getuid()));
+    return root;
 }

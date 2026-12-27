@@ -7,6 +7,7 @@
 #include "xfedefs.h"
 #include "File.h"
 #include "MessageBox.h"
+#include "Transfer.h"
 #include "xfeutils.h"
 
 #include <cassert>
@@ -338,8 +339,7 @@ static std::string readFile(const FXString& path)
 static void assertTransferLockRemoved(const FXString& path)
 {
     gchar* digest = g_compute_checksum_for_string(G_CHECKSUM_SHA256, path.text(), path.length());
-    FXString lock;
-    lock.format("/tmp/swordfish-transfer-%lu/%s", static_cast<unsigned long>(getuid()), digest);
+    FXString lock = xf_transferLockRoot() + "/" + digest;
     g_free(digest);
     assert(access(lock.text(), F_OK) != 0 && errno == ENOENT);
 }

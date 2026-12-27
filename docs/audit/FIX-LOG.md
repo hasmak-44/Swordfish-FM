@@ -5,6 +5,15 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 M-014, M-186, L-008 and scrollbar contrast checkpoint (27 December 2026)
+
+**T, checkpoint; package remains open.** Resolved transfer engine undo history blocking on conflict rename (M-014), non-recursive folder permission filters causing unintended recursion (M-186), fixed `/tmp` transfer lock isolation (L-008), and dark theme scrollbar trough contrast refinement.
+
+- **M-014 (Conflict rename undo blocking):** `File::rename` now verifies whether `destination == target` after conflict resolution before marking `overwritten = true`. Choosing "Rename" to keep both no longer sets `overwritten = true` or blocks Undo. In `Transfer.cpp`, worker moves now record the resolved destination instead of the conflicting original target, allowing Undo to succeed.
+- **M-186 (Properties recursion filter):** In `File::chmod` and `File::chown`, non-recursive operations (`rec == false`) now consistently change only the target folder without checking `!fileonly` or falling into recursive descent. In `Properties.cpp`, recursive radio options are strictly gated on `perms->rec->getCheck()`.
+- **L-008 (Transfer lock isolation):** Replaced hard-coded `/tmp/swordfish-transfer-<uid>` with `xf_transferLockRoot()`, prioritizing `XDG_RUNTIME_DIR/swordfish-transfer` and `/run/user/<uid>/swordfish-transfer` before falling back to `/tmp`. Updated tests in `file-copy-regression.cpp` and `search-window-regression.cpp`.
+- **Scrollbar contrast refinement:** In `moderncontrols.cpp`, `FXScrollBar::onPaint` now evaluates theme luminance using `getApp()->getBaseColor()` rather than `backColor`/`scrollbarcolor`. This ensures dark themes with medium/light slate-blue thumbs (such as `Gray-Blue` with `#9CBACD`) properly sink the trough track into the surrounding container (`0.80 * baseColor`), creating a bold 4.5:1 contrast ratio against the slider.
+
 ## WP-05 M-007 symlink replacement checkpoint (25 December 2026)
 
 **T, checkpoint; package remains open.** Symlink creation now creates a

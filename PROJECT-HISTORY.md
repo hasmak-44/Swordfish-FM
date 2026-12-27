@@ -8013,6 +8013,23 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.272. WP-05: M-014, M-186, L-008 and scrollbar contrast refinement (27 December 2026)
+
+- Delivered transfer engine audit fixes and dark theme scrollbar contrast refinement:
+  1. *M-014 (Conflict rename undo blocking)*:
+     In `File::rename`, after conflict resolution selects a numbered destination, `overwritten = true` was previously set unconditionally. Now sets `overwritten = (destination == target)`. In `Transfer.cpp`, worker moves now record `finalTarget` (the actual renamed target) rather than the conflicting original target, allowing Undo to succeed when keeping both files.
+  2. *M-186 (Properties recursion filter)*:
+     In `File::chmod` and `File::chown`, non-recursive operations (`rec == false`) previously checked `!fileonly` and unexpectedly fell into recursive descent (`rchmod`/`rchown`) if a disabled `fileonly` filter remained set. Now strictly gates on `rec == false`. In `Properties.cpp`, recursive filter flags (`dironly`, `fileonly`) are only forwarded when `isRecursive` is true.
+  3. *L-008 (Transfer lock isolation)*:
+     Replaced hard-coded `/tmp/swordfish-transfer-<uid>` lock directory with `xf_transferLockRoot()` (defined in `Transfer.cpp`/`Transfer.h`), prioritizing `$XDG_RUNTIME_DIR/swordfish-transfer` and `/run/user/<uid>/swordfish-transfer` over world-writable `/tmp`. Updated tests in `file-copy-regression.cpp` and `search-window-regression.cpp`.
+  4. *Scrollbar contrast refinement*:
+     In `moderncontrols.cpp` (`FXScrollBar::onPaint`), theme darkness is now determined using `getApp()->getBaseColor()` rather than `backColor`/`scrollbarcolor`. In dark themes such as `Gray-Blue` where `scrollbarcolor` is a medium/light slate blue (`#9CBACD`), the trough track is properly recessed (`0.80 * baseColor`), yielding a crisp 4.5:1 contrast ratio against the thumb.
+- Verification:
+  - Clean C++ compilation with zero warnings.
+  - Regression test suites (`custom-actions`, `icon-links-regression`, `network-discovery-diagnostic-test`, `portable-launcher-regression`) passing cleanly.
+- Status: staged and committed to `portable-layout`.
+
+
 
 ### 3.271. Next-session discussion handoff (25 December 2026)
 

@@ -1507,8 +1507,10 @@ long PropertiesBox::onCmdAcceptSingle(FXObject* sender, FXSelector sel, void* pt
 
         // Perform chown on the selected file or directory
         errno = 0;
-        rc = f->chown((char*)targetpath.text(), file, uid, gid, perms->rec->getCheck(), perms->dironly->getCheck(),
-                      perms->fileonly->getCheck());
+        FXbool isRecursive = perms->rec->getCheck();
+        rc = f->chown((char*)targetpath.text(), file, uid, gid, isRecursive,
+                      isRecursive && perms->dironly->getCheck(),
+                      isRecursive && perms->fileonly->getCheck());
         int errcode = errno;
 
         // If action is cancelled in progress dialog
@@ -1589,8 +1591,10 @@ long PropertiesBox::onCmdAcceptSingle(FXObject* sender, FXSelector sel, void* pt
 
         // Perform chmod on the selected file or directory
         errno = 0;
-        rc = f->chmod((char*)targetpath.text(), file, m, perms->rec->getCheck(), perms->dironly->getCheck(),
-                      perms->fileonly->getCheck());
+        FXbool isRecursive = perms->rec->getCheck();
+        rc = f->chmod((char*)targetpath.text(), file, m, isRecursive,
+                      isRecursive && perms->dironly->getCheck(),
+                      isRecursive && perms->fileonly->getCheck());
         int errcode = errno;
 
         // If action is cancelled in progress dialog
@@ -1700,8 +1704,10 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
         errno = 0;
         if (files[i] != "..")
         {
-            rc = f->chown((char*)pathname.text(), file, uid, gid, perms->rec->getCheck(), perms->dironly->getCheck(),
-                          perms->fileonly->getCheck());
+            FXbool isRecursive = perms->rec->getCheck();
+            rc = f->chown((char*)pathname.text(), file, uid, gid, isRecursive,
+                          isRecursive && perms->dironly->getCheck(),
+                          isRecursive && perms->fileonly->getCheck());
         }
         int errcode = errno;
 
@@ -1787,8 +1793,10 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
             if ((files[i] != "..") && !perms->own->getCheck())
             {
                 errno = 0;
-                rc = f->chmod((char*)pathname.text(), file, m, perms->rec->getCheck(), perms->dironly->getCheck(),
-                              perms->fileonly->getCheck());
+                FXbool isRecursive = perms->rec->getCheck();
+                rc = f->chmod((char*)pathname.text(), file, m, isRecursive,
+                              isRecursive && perms->dironly->getCheck(),
+                              isRecursive && perms->fileonly->getCheck());
                 int errcode = errno;
 
                 // If action is cancelled in progress dialog

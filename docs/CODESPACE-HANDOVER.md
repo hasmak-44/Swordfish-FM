@@ -135,14 +135,17 @@ The render engine overhaul and layout bug fixes are committed:
   3. Increased rounded upper corner radius on tab frames from 4 to 5 with smooth curve points.
   4. Enhanced scrollbar contrast across all light and dark themes (recessed trough, elevated/distinct thumb, and embossed 3-dash grab handle).
   5. Inactive pane activation on tab click and remote GVFS/Samba permission error bypass retained and verified.
-- **Pending To-Do for Next Build (`scrolbar-color-1.png`):**
-  - Refine `moderncontrols.cpp` (`FXScrollBar::onPaint`): check `getApp()->getBaseColor()` for theme luminance. In dark themes where `scrollbarcolor` is medium/light (e.g. `Gray-Blue` with `#9CBACD`), sink the trough track to match the container frame (`0.80 * baseColor` ~ `RGB(28, 38, 48)`), allowing the light thumb slider (`RGB(156, 186, 205)`) to stand out boldly with a distinct 4.5:1 contrast ratio.
+- **Delivered (`moderncontrols.cpp` & WP-05 transfer engine items):**
+  - Refined `moderncontrols.cpp` (`FXScrollBar::onPaint`): checks `getApp()->getBaseColor()` for theme luminance. In dark themes where `scrollbarcolor` is medium/light (e.g. `Gray-Blue` with `#9CBACD`), sinks the trough track to match the container frame (`0.80 * baseColor` ~ `RGB(28, 38, 48)`), allowing the light thumb slider (`RGB(156, 186, 205)`) to stand out boldly with a distinct 4.5:1 contrast ratio.
+  - Addressed M-014: `File::rename` now verifies `destination == target` before setting `overwritten = true`; conflict Rename to keep both no longer blocks Undo. `Transfer.cpp` records the final chosen destination for worker moves.
+  - Addressed M-186: `File::chmod` and `File::chown` no longer evaluate `!fileonly` when `rec == false`, and `Properties.cpp` disables recursive filter options when non-recursive.
+  - Addressed L-008: Transfer lock directories now use `xf_transferLockRoot()` under `XDG_RUNTIME_DIR` / `/run/user/<uid>` rather than world-accessible fixed `/tmp`.
 
-**Next session start:** Continue WP-05 completion (staged publication gap, concurrent transfer races, and MTP transfer checks) on `portable-layout` branch; implement scrollbar trough contrast to-do with the next test package.
+**Next session start:** Continue WP-05 completion (MTP transfer verification and closing checks) on `portable-layout` branch.
 
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,
-H-03, H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, and L-004 have checkpoints.
+H-03, H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, M-014, M-186, L-004, and L-008 have checkpoints.
 MTP/GIO copies now stage output even when Never is selected, as authorized by
 the user. Staged-output ownership/publication, broader concurrent transfer
 races, actual MTP testing and WP-05 closure checks remain open. The staged

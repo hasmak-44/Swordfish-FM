@@ -38,6 +38,7 @@ FXbool xf_hasTransferStarter();
 FXbool xf_startTransfer(FXWindow*, FXuint, const std::vector<TransferItem>&);
 FXbool xf_startDroppedTransfer(FXWindow*, FXuint, const FXString&, const FXString&, FXbool);
 void xf_recordRename(const FXString&, const FXString&, FXbool);
+FXString xf_transferLockRoot();
 
 class XFileExplorer;
 class TransferManager;
