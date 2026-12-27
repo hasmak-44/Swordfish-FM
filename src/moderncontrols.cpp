@@ -930,7 +930,7 @@ long FXToggleButton::onPaint(FXObject*, FXSelector, void* ptr)
 
 // Draw scrollbar button with gradient effect and grip
 static void drawGradientScrollButton(FXDCWindow& dc, FXColor topcolor, FXColor bottomcolor, FXColor shadecolor,
-                                     FXColor lightcolor, FXColor gripcolor,
+                                     FXColor lightcolor, FXColor gripcolor, FXColor gripshadow,
                                      FXuint options, int x, int y, int w, int h)
 {
     // Fill rectangle with gradient in the right direction (vertical or horizontal)
@@ -945,21 +945,29 @@ static void drawGradientScrollButton(FXDCWindow& dc, FXColor topcolor, FXColor b
     dc.fillRectangle(x, y + h - 1, w, 1);
     dc.fillRectangle(x + w - 1, y, 1, h);
 
-    // Draw grip lines for horizontal scrollbar
+    // Draw grip lines for horizontal scrollbar (highlight line + shadow line pair for tactile contrast)
     if ((options & SCROLLBAR_HORIZONTAL))
     {
-        dc.setForeground(gripcolor);
-        dc.fillRectangle(x + w / 2 - 3, y + 4, 1, h - 7);
-        dc.fillRectangle(x + w / 2, y + 4, 1, h - 7);
-        dc.fillRectangle(x + w / 2 + 3, y + 4, 1, h - 7);
+        int offsets[] = {-3, 0, 3};
+        for (int i = 0; i < 3; i++)
+        {
+            dc.setForeground(gripcolor);
+            dc.fillRectangle(x + w / 2 + offsets[i], y + 4, 1, h - 7);
+            dc.setForeground(gripshadow);
+            dc.fillRectangle(x + w / 2 + offsets[i] + 1, y + 4, 1, h - 7);
+        }
     }
     // Draw grip lines for vertical scrollbar
     else
     {
-        dc.setForeground(gripcolor);
-        dc.fillRectangle(x + 4, y + h / 2 - 3, w - 7, 1);
-        dc.fillRectangle(x + 4, y + h / 2, w - 7, 1);
-        dc.fillRectangle(x + 4, y + h / 2 + 3, w - 7, 1);
+        int offsets[] = {-3, 0, 3};
+        for (int i = 0; i < 3; i++)
+        {
+            dc.setForeground(gripcolor);
+            dc.fillRectangle(x + 4, y + h / 2 + offsets[i], w - 7, 1);
+            dc.setForeground(gripshadow);
+            dc.fillRectangle(x + 4, y + h / 2 + offsets[i] + 1, w - 7, 1);
+        }
     }
 }
 
@@ -1244,7 +1252,7 @@ long FXScrollBar::onPaint(FXObject*, FXSelector, void* ptr)
 
     FXColor bg_topcolor, bg_bottomcolor, bg_shadecolor, bg_bordercolor;
     FXColor sb_topcolor, sb_bottomcolor, sb_shadecolor, sb_bordercolor;
-    FXColor sb_lightcolor, scrollbarcolor, gripcolor;
+    FXColor sb_lightcolor, scrollbarcolor, gripcolor, gripshadow;
 
     FXEvent* ev = (FXEvent*)ptr;
     int total;
@@ -1259,39 +1267,66 @@ long FXScrollBar::onPaint(FXObject*, FXSelector, void* ptr)
         FXuint g = FXGREENVAL(backColor);
         FXuint b = FXBLUEVAL(backColor);
 
-        // Compute the gradient colors from the base color (background)
-        bg_topcolor = FXRGB(FXMIN(1.1 * r, 255), FXMIN(1.1 * g, 255), FXMIN(1.1 * b, 255));
-        bg_bottomcolor = FXRGB(0.9 * r, 0.9 * g, 0.9 * b);
-        bg_shadecolor = FXRGB(0.8 * r, 0.8 * g, 0.8 * b);
-        bg_bordercolor = FXRGB(0.9 * r, 0.9 * g, 0.9 * b);
+        // Check whether this is a dark theme
+        FXbool isDark = ((r + g + b) / 3 < DARK_COLOR_THRESHOLD);
 
-        // Compute the gradient colors from the base color (scrollbar)
+        // Compute the gradient colors from the base color (background / track)
+        if (isDark)
+        {
+            // Dark theme: track is recessed/darkened relative to window base
+            bg_topcolor = FXRGB(0.70 * r, 0.70 * g, 0.70 * b);
+            bg_bottomcolor = FXRGB(0.75 * r, 0.75 * g, 0.75 * b);
+            bg_shadecolor = FXRGB(0.60 * r, 0.60 * g, 0.60 * b);
+            bg_bordercolor = FXRGB(0.72 * r, 0.72 * g, 0.72 * b);
+        }
+        else
+        {
+            // Light theme: track is sunken/dimmed relative to window base
+            bg_topcolor = FXRGB(0.92 * r, 0.92 * g, 0.92 * b);
+            bg_bottomcolor = FXRGB(0.95 * r, 0.95 * g, 0.95 * b);
+            bg_shadecolor = FXRGB(0.85 * r, 0.85 * g, 0.85 * b);
+            bg_bordercolor = FXRGB(0.92 * r, 0.92 * g, 0.92 * b);
+        }
+
+        // Compute the gradient colors from the scrollbar thumb color
         r = FXREDVAL(scrollbarcolor);
         g = FXGREENVAL(scrollbarcolor);
         b = FXBLUEVAL(scrollbarcolor);
-        sb_topcolor = FXRGB(FXMIN(1.1 * r, 255), FXMIN(1.1 * g, 255), FXMIN(1.1 * b, 255));
-        sb_bottomcolor = FXRGB(0.9 * r, 0.9 * g, 0.9 * b);
-        sb_shadecolor = FXRGB(0.8 * r, 0.8 * g, 0.8 * b);
-        sb_bordercolor = FXRGB(0.9 * r, 0.9 * g, 0.9 * b);
-        (void)sb_bordercolor; // Hack to avoid unused variable compiler warning
-        sb_lightcolor = FXRGB(FXMIN(1.3 * r, 255), FXMIN(1.3 * g, 255), FXMIN(1.3 * b, 255));
+        if (isDark)
+        {
+            // Dark theme: thumb is elevated/brighter than track with clear definition
+            sb_topcolor = FXRGB(FXMIN(1.35 * r, 255), FXMIN(1.35 * g, 255), FXMIN(1.35 * b, 255));
+            sb_bottomcolor = FXRGB(FXMIN(1.10 * r, 255), FXMIN(1.10 * g, 255), FXMIN(1.10 * b, 255));
+            sb_shadecolor = FXRGB(0.85 * r, 0.85 * g, 0.85 * b);
+            sb_bordercolor = FXRGB(0.90 * r, 0.90 * g, 0.90 * b);
+            (void)sb_bordercolor;
+            sb_lightcolor = FXRGB(FXMIN(1.50 * r, 255), FXMIN(1.50 * g, 255), FXMIN(1.50 * b, 255));
+        }
+        else
+        {
+            // Light theme: thumb is distinctly darker/shaded relative to light track
+            sb_topcolor = FXRGB(0.82 * r, 0.82 * g, 0.82 * b);
+            sb_bottomcolor = FXRGB(0.72 * r, 0.72 * g, 0.72 * b);
+            sb_shadecolor = FXRGB(0.58 * r, 0.58 * g, 0.58 * b);
+            sb_bordercolor = FXRGB(0.65 * r, 0.65 * g, 0.65 * b);
+            (void)sb_bordercolor;
+            sb_lightcolor = FXRGB(0.95 * r, 0.95 * g, 0.95 * b);
+        }
 
-        // Compute scrollbar grip color, supporting dark theme
+        // Compute scrollbar grip color (highlight and shadow pair for tactile contrast)
         FXuint rs = FXREDVAL(scrollbarcolor);
         FXuint gs = FXGREENVAL(scrollbarcolor);
         FXuint bs = FXBLUEVAL(scrollbarcolor);
 
-        r = FXREDVAL(borderColor);
-        g = FXGREENVAL(borderColor);
-        b = FXBLUEVAL(borderColor);
-
         if ((rs + gs + bs) / 3 < DARK_COLOR_THRESHOLD)
         {
-            gripcolor = FXRGB(FXMIN(1.5 * r, 255), FXMIN(1.5 * g, 255), FXMIN(1.5 * b, 255));
+            gripcolor = FXRGB(FXMIN(1.65 * rs, 255), FXMIN(1.65 * gs, 255), FXMIN(1.65 * bs, 255));
+            gripshadow = FXRGB(0.60 * rs, 0.60 * gs, 0.60 * bs);
         }
         else
         {
-            gripcolor = FXRGB(0.5 * r, 0.5 * g, 0.5 * b);
+            gripcolor = FXRGB(FXMIN(1.25 * rs, 255), FXMIN(1.25 * gs, 255), FXMIN(1.25 * bs, 255));
+            gripshadow = FXRGB(0.50 * rs, 0.50 * gs, 0.50 * bs);
         }
 
     }
@@ -1302,7 +1337,7 @@ long FXScrollBar::onPaint(FXObject*, FXSelector, void* ptr)
         total = width - height - height;
         if (thumbsize < total)                            // Scrollable
         {
-            drawGradientScrollButton(dc, sb_topcolor, sb_bottomcolor, sb_shadecolor, sb_lightcolor, gripcolor, options,
+            drawGradientScrollButton(dc, sb_topcolor, sb_bottomcolor, sb_shadecolor, sb_lightcolor, gripcolor, gripshadow, options,
                                      thumbpos, 0, thumbsize, height);
             dc.setForeground(bg_bordercolor);
             dc.setBackground(backColor);
@@ -1326,7 +1361,7 @@ long FXScrollBar::onPaint(FXObject*, FXSelector, void* ptr)
         total = height - width - width;
         if (thumbsize < total)                            // Scrollable
         {
-            drawGradientScrollButton(dc, sb_topcolor, sb_bottomcolor, sb_shadecolor, sb_lightcolor, gripcolor, options,
+            drawGradientScrollButton(dc, sb_topcolor, sb_bottomcolor, sb_shadecolor, sb_lightcolor, gripcolor, gripshadow, options,
                                      0, thumbpos, width, thumbsize);
             dc.setForeground(bg_bordercolor);
             dc.setBackground(backColor);

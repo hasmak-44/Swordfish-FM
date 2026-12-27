@@ -129,12 +129,14 @@ The render engine overhaul and layout bug fixes are committed:
   - Narrow-pane layout: no top scrollbar.
   - Copy refresh isolation: confirmed passing.
   - Archive filename parsing: confirmed passing.
-- Feedback fixes delivered in `Swordfish-Portable-0.0.5-rc1+test.20261227-1650-feedbackfixes-amd64`:
-  1. Restored full vertical height to tab strip (`tabscroll`) so tab labels/buttons are no longer squished.
-  2. Clicking on any tab button in an inactive pane now activates that pane immediately.
-  3. Gracefully bypassed `EOPNOTSUPP` / `ENOTSUP` / `EPERM` on remote GVFS/Samba shares when restoring directory permissions after copying.
+- Feedback fixes delivered in `Swordfish-Portable-0.0.5-rc1+test.20261227-1821-tab-and-scrollbar-fixes-amd64`:
+  1. Restored full vertical baseline height to tab strip (`tabscroll`) so tab labels/buttons and descenders (`p`, `g`, `y`) are completely unclipped.
+  2. Increased tab frame separation padding by 1 pixel (`hspacing = 3`).
+  3. Increased rounded upper corner radius on tab frames from 4 to 5 with smooth curve points.
+  4. Enhanced scrollbar contrast across all light and dark themes (recessed trough, elevated/distinct thumb, and embossed 3-dash grab handle).
+  5. Inactive pane activation on tab click and remote GVFS/Samba permission error bypass retained and verified.
 
-**Next session start:** Continue verification of portable test build `20261227-1650-feedbackfixes-amd64` and proceed with WP-05 completion.
+**Next session start:** Validate portable test build `20261227-1821-tab-and-scrollbar-fixes-amd64` against tab geometry and scrollbar appearance, then proceed with WP-05 completion.
 
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,

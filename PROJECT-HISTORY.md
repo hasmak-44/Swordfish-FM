@@ -7962,6 +7962,31 @@ window layouts. All passed.
     `build/Swordfish-Portable-0.0.5-rc1+test.20261227-1448-wp05batch-amd64.tar.gz`.
 - Status: staged and committed to `render-engine-overhaul`.
 
+### 3.276. Tab bar geometry & scrollbar contrast refinements (27 December 2026)
+
+- Scope: user feedback on tab strip height, tab label separation padding, rounded tab corner radius, and scrollbar slider/track contrast.
+- Issues addressed:
+  1. *Tab button vertical height (`tab-hight.png`)*:
+     Restored `tabscroll` height in `FilePanel.cpp` to the original full baseline formula:
+     `fontHeight + 12 + tabscroll->horizontalScrollBar()->getDefaultHeight()`. This completely resolves lower label clipping (such as descenders on letters `p`, `g`, `y`) while retaining `HSCROLLER_NEVER | VSCROLLER_NEVER`.
+  2. *Tab label separation padding*:
+     In `TabButtons.cpp`, increased horizontal spacing between tab frames (`hspacing`) from 2 to 3 pixels for distinct visual separation between tabs.
+  3. *Rounded corner radius*:
+     In `TabButtons.cpp` (`TabFrame::onPaint`), increased corner radius from 4 to 5 and updated corner point rendering to draw a smoother, slightly larger rounded upper corner profile.
+  4. *Scrollbar slider, track, and grip contrast*:
+     In `moderncontrols.cpp` (`FXScrollBar::onPaint` and `drawGradientScrollButton`), addressed low contrast between the slider thumb, trough track, and grab handle dashes:
+     - Track: dark themes use a recessed, darkened trough (`0.70x–0.75x`), and light themes use a sunken, dimmed trough (`0.92x–0.95x`).
+     - Thumb: elevated with distinct gradient contrast (`1.35x` to `1.10x` on dark themes, `0.82x` to `0.72x` on light themes) and clear border framing.
+     - Grab handle (3 dashes): drawn as a paired highlight and shadow emboss for tactile clarity across all color themes.
+- Verification:
+  - Clean compilation with zero compiler warnings under `-Wall -g -DDEBUG`.
+  - All non-GUI regression test suites passed (icon links, network discovery, portable launcher, custom actions).
+  - Portable AppDir package generated:
+    `build/Swordfish-Portable-0.0.5-rc1+test.20261227-1821-tab-and-scrollbar-fixes-amd64.tar.gz`.
+- Status: staged and committed to `render-engine-overhaul`.
+
+
+
 ### 3.275. Render engine & file ops: tab bar height restoration, inactive pane tab activation, and remote copy chmod error handling (27 December 2026)
 
 - Scope: addressing user test feedback on squished tab buttons, inactive pane tab clicks, and remote SMB share chmod errors during copying.

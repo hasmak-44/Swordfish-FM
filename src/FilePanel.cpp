@@ -1451,7 +1451,8 @@ FilePanel::FilePanel(FXWindow* owner, const char* nm, FXComposite* p, DirPanel* 
 
     tabbar = new FXHorizontalFrame(cont, FRAME_NONE | LAYOUT_FILL_X, 0, 0, 0, 0, 0, 0, 0, 0);
     FXScrollWindow* tabscroll = new FXScrollWindow(tabbar, LAYOUT_FILL_X | LAYOUT_FIX_HEIGHT | HSCROLLER_NEVER | VSCROLLER_NEVER);
-    tabscroll->setHeight(getApp()->getNormalFont()->getFontHeight() + 20);
+    tabscroll->setHeight(getApp()->getNormalFont()->getFontHeight() + 12 +
+                         tabscroll->horizontalScrollBar()->getDefaultHeight());
     tabbuttons = new TabButtons(tabscroll, this, dirpanel, FRAME_NONE | LAYOUT_FILL_X | LAYOUT_FILL_Y);
 
     // File list

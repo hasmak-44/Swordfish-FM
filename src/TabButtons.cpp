@@ -72,11 +72,13 @@ public:
             return 1;
         }
 
-        const FXint radius = 4;
+        const FXint radius = 5;
         const FXPoint corners[] = {
-            FXPoint(radius - 1, 0), FXPoint(radius - 2, 1), FXPoint(radius - 3, 2), FXPoint(0, radius - 1),
-            FXPoint(width - radius, 0), FXPoint(width - radius + 1, 1),
-            FXPoint(width - radius + 2, 2), FXPoint(width - 1, radius - 1)};
+            FXPoint(radius - 1, 0), FXPoint(radius - 2, 0), FXPoint(radius - 3, 1),
+            FXPoint(radius - 4, 2), FXPoint(0, radius - 2), FXPoint(0, radius - 1),
+            FXPoint(width - radius, 0), FXPoint(width - radius + 1, 0),
+            FXPoint(width - radius + 2, 1), FXPoint(width - radius + 3, 2),
+            FXPoint(width - 1, radius - 2), FXPoint(width - 1, radius - 1)};
         dc.drawLine(radius, 0, width - radius - 1, 0);
         dc.drawLine(0, radius, 0, height - 1);
         dc.drawLine(width - 1, radius, width - 1, height - 1);
@@ -656,7 +658,7 @@ void TabButtons::setTabColor(int index, FXColor color)
 
 // Construct
 TabButtons::TabButtons(FXComposite* a, FilePanel* fpanel, DirPanel* dpanel, FXuint opts) :
-    FXHorizontalFrame(a, opts, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2)
+    FXHorizontalFrame(a, opts, 0, 0, 0, 0, 0, 0, 0, 2, 3, 2)
 {
     textcolor = getApp()->getForeColor();
     activeTextColor = getApp()->getSelforeColor();
