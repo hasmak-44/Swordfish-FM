@@ -122,14 +122,19 @@ The render engine overhaul and layout bug fixes are committed:
    only refresh panels that are actually displaying active destination directories.
 
 **User validation & active status:**
-- Verified by user on `Swordfish-Portable-0.0.5-rc1+test.20261227-0018-doublebuf-amd64`:
+- Verified by user on `Swordfish-Portable-0.0.5-rc1+test.20261227-0018-doublebuf-amd64` and `1448`:
   - **No flicker at rest**: Idle flicker completely eliminated.
   - Gutter text leak resolved.
   - Resize tearing significantly improved.
-- Addressed narrow-pane top scrollbar layout bug and copy target refresh isolation in
-  build `Swordfish-Portable-0.0.5-rc1+test.20261227-1425-narrowtabs-amd64`.
+  - Narrow-pane layout: no top scrollbar.
+  - Copy refresh isolation: confirmed passing.
+  - Archive filename parsing: confirmed passing.
+- Feedback fixes delivered in `Swordfish-Portable-0.0.5-rc1+test.20261227-1650-feedbackfixes-amd64`:
+  1. Restored full vertical height to tab strip (`tabscroll`) so tab labels/buttons are no longer squished.
+  2. Clicking on any tab button in an inactive pane now activates that pane immediately.
+  3. Gracefully bypassed `EOPNOTSUPP` / `ENOTSUP` / `EPERM` on remote GVFS/Samba shares when restoring directory permissions after copying.
 
-**Next session start:** Continue verification of portable test build and proceed with next planned audit package.
+**Next session start:** Continue verification of portable test build `20261227-1650-feedbackfixes-amd64` and proceed with WP-05 completion.
 
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,

@@ -7962,6 +7962,30 @@ window layouts. All passed.
     `build/Swordfish-Portable-0.0.5-rc1+test.20261227-1448-wp05batch-amd64.tar.gz`.
 - Status: staged and committed to `render-engine-overhaul`.
 
+### 3.275. Render engine & file ops: tab bar height restoration, inactive pane tab activation, and remote copy chmod error handling (27 December 2026)
+
+- Scope: addressing user test feedback on squished tab buttons, inactive pane tab clicks, and remote SMB share chmod errors during copying.
+- Issues addressed:
+  1. *Tab button vertical squish (`tab-lable-error.png`)*:
+     In `FilePanel.cpp`, `tabscroll` height was previously reduced to `fontHeight + 12` (~26px),
+     which clipped the tab labels and buttons vertically because `TabButtons` and `TabFrame`
+     have vertical padding and borders. Restored `tabscroll` height to `fontHeight + 20` (~36px)
+     while retaining `HSCROLLER_NEVER | VSCROLLER_NEVER`.
+  2. *Clicking tab in inactive pane*:
+     In `TabButtons.cpp` (`TabDragButton::onLeftBtnPress`), clicking on any tab button in an
+     inactive pane now immediately activates that pane (`filepanel->setActive()`).
+  3. *Remote share permission error during copy (`copy-permission-errorr-2.png`)*:
+     In `File.cpp` (`File::copydir`), copying directories to remote mounts (Samba/CIFS over GVFS,
+     MTP, etc.) failed with "Operation not supported" because remote servers do not support POSIX
+     `chmod(2)`. Now ignores `EOPNOTSUPP` / `ENOTSUP` (and `EPERM` / `EACCES` on remote filesystems
+     or under `/gvfs/`), allowing folder copies to complete without false error dialogs.
+- Verification:
+  - Clean compilation with zero warnings.
+  - Portable AppDir bundle built successfully:
+    `build/Swordfish-Portable-0.0.5-rc1+test.20261227-1650-feedbackfixes-amd64.tar.gz`.
+- Status: staged and committed to `render-engine-overhaul`.
+
+
 
 ### 3.271. Next-session discussion handoff (25 December 2026)
 

@@ -2115,20 +2115,30 @@ int File::copydir(const FXString& source, const FXString& target, const FXString
 
     // The temporary owner-write bit allows recursion to populate a newly
     // created directory. Restore the source mode before reporting success.
+    // Remote filesystems (SMB/CIFS over GVFS, MTP, etc.) may not support POSIX chmod.
     if (madeDestination)
     {
         errno = 0;
         if (::chmod(destfile.text(), parentinfo.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO | S_ISUID | S_ISGID | S_ISVTX)) != 0)
         {
             int errcode = errno ? errno : EIO;
-            warned = true;
-            forceTimeout();
-            FXString str;
-            str.format(_("Can't restore permissions for copied folder %s: %s"), destfile.text(), strerror(errcode));
-            FXuint answer = showFileError(mbox, independent, str);
-            restartTimeout();
-            if (answer == BOX_CLICKED_CANCEL) cancelled = true;
-            return cancelled ? false : -1;
+            FXbool unsupported = (errcode == EOPNOTSUPP || errcode == ENOTSUP);
+            if (!unsupported && (errcode == EPERM || errcode == EACCES))
+            {
+                if (xf_filesystemlocality(destfile) <= 0 || destfile.contains("/gvfs/"))
+                    unsupported = true;
+            }
+            if (!unsupported)
+            {
+                warned = true;
+                forceTimeout();
+                FXString str;
+                str.format(_("Can't restore permissions for copied folder %s: %s"), destfile.text(), strerror(errcode));
+                FXuint answer = showFileError(mbox, independent, str);
+                restartTimeout();
+                if (answer == BOX_CLICKED_CANCEL) cancelled = true;
+                return cancelled ? false : -1;
+            }
         }
     }
 

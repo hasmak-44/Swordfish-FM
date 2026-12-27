@@ -287,6 +287,10 @@ public:
 
     long onLeftBtnPress(FXObject* sender, FXSelector sel, void* ptr)
     {
+        if (tabs() && tabs()->getFilePanel())
+        {
+            tabs()->getFilePanel()->setActive();
+        }
         FXEvent* event = (FXEvent*)ptr;
         pressx = event->root_x;
         pressy = event->root_y;

@@ -162,6 +162,11 @@ public:
         return currentTab;
     }
     
+    FilePanel* getFilePanel() const
+    {
+        return filepanel;
+    }
+
     // Set current tab from index
     void setCurrentTab(FXuint);
     void moveTab(FXuint, FXuint);
