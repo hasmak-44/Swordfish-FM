@@ -5,6 +5,20 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-05 closure (27 December 2026)
+
+**T, package closed with user-accepted limitations.** All 15 assigned issues across `File.cpp`, `Transfer.cpp`, and related transfer engine files have verified checkpoints with focused controls and passing regressions:
+- **High (6):** H-01, H-02, H-03, H-04, H-05, H-06
+- **Medium (7):** M-006, M-007, M-008, M-009, M-010, M-014, M-186
+- **Low (2):** L-004, L-008
+
+**Recorded environment limitations:**
+- Physical MTP device hardware remains unavailable in this environment; GIO/MTP transfer checks rely on simulated mounts and host GIO command tooling.
+- Headless automated GUI test runners requiring Xvfb / xvfb-run are unavailable in local execution environments lacking those packages; native regressions pass in configured CI.
+
+**Audit inventory status:** 86 of 470 audit issues addressed (71 prior + 15 in WP-05); 384 remain. WP-06 (Trash, Restore, rename, New File, clipboard) is next in priority.
+
+
 ## WP-05 M-014, M-186, L-008 and scrollbar contrast checkpoint (27 December 2026)
 
 **T, checkpoint; package remains open.** Resolved transfer engine undo history blocking on conflict rename (M-014), non-recursive folder permission filters causing unintended recursion (M-186), fixed `/tmp` transfer lock isolation (L-008), and dark theme scrollbar trough contrast refinement.

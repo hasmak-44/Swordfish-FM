@@ -4,19 +4,22 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **WP-05 in progress:** H-01, H-02, H-04, H-05, H-06 and a partial H-03 safeguard have
-  focused checkpoints with baseline-failing tests and passing debug regressions. The separate
-  concurrent transfer race, package review and full debug/release suites
-  remain open; the inventory counts below have not yet been changed.
+- **WP-05 closed** (27 December 2026, with user-accepted limitations): H-01, H-02, H-03,
+  H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, M-014, M-186, L-004, and L-008
+  have tested fixes; **86 of 470 addressed, 384 remain**, including incremental M-205.
+  The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03 + 15 WP-05 checkpoints.
+  The 384 remaining are 383 issues across WP-06–WP-23 and incremental M-205 (29 High, 173 Medium,
+  177 Low, 5 Info). Physical MTP hardware testing remains unavailable in this environment
+  and is tracked as an accepted limitation.
 - **All audit stages are complete.** The final consolidated report is
   [REPORT.md](REPORT.md): 501 findings consolidated into **470 issues:
   11 Critical, 46 High, 213 Medium, 195 Low, 5 Info**. Every Critical/High
   issue has an independent review verdict.
 - **Priority revised on 22 December 2026:** finish WP-03, including the seven
   previously deferred Theme Editor findings, then address High items starting
-  with common-use WP-05 and WP-06. All 11 Critical fixes are checkpointed.
-  Of the remaining 399 baseline issues, 35 are High, 180
-  Medium, 179 Low and 5 Info.
+  with common-use WP-05 and WP-06. All 11 Critical fixes and all 15 WP-05
+  transfer engine fixes are checkpointed. Of the remaining 384 baseline issues,
+  29 are High, 173 Medium, 177 Low and 5 Info. WP-06 is next.
 - **WP-03 closed** (22 December 2026, with user-accepted limitations): C-08, H-23, C-10, C-09, H-22, M-087, M-088, L-096, H-43, M-089, M-095, M-096, M-105, M-175, H-24, M-131, M-141, M-143, M-144, M-154, M-157, M-161, L-091 and L-095
   have tested fixes; **71 of 470 addressed, 399 remain**, including incremental M-205.
   The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03

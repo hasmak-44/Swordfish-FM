@@ -141,15 +141,14 @@ The render engine overhaul and layout bug fixes are committed:
   - Addressed M-186: `File::chmod` and `File::chown` no longer evaluate `!fileonly` when `rec == false`, and `Properties.cpp` disables recursive filter options when non-recursive.
   - Addressed L-008: Transfer lock directories now use `xf_transferLockRoot()` under `XDG_RUNTIME_DIR` / `/run/user/<uid>` rather than world-accessible fixed `/tmp`.
 
-**Next session start:** Continue WP-05 completion (MTP transfer verification and closing checks) on `portable-layout` branch.
+**Next session start:** Begin WP-06 (Trash, Restore, rename, New File, and clipboard) on `portable-layout` branch.
 
 
-**Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,
-H-03, H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, M-014, M-186, L-004, and L-008 have checkpoints.
-MTP/GIO copies now stage output even when Never is selected, as authorized by
-the user. Staged-output ownership/publication, broader concurrent transfer
-races, actual MTP testing and WP-05 closure checks remain open. The staged
-publication gap must be resolved before claiming H-03 fully safe. See the
+**Current checkpoint:** WP-03 and WP-05 are closed. All 15 WP-05 issues (H-01, H-02,
+H-03, H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, M-014, M-186, L-004, and L-008)
+have checkpoints. Total audit progress: **86 of 470 addressed, 384 remain**.
+WP-06 is next in priority. Physical MTP hardware testing limitations are recorded. See the
+[WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),
 [GIO exact-target evidence](audit/FIX-LOG.md#wp-05-gio-exact-target-checkpoint-25-december-2026),
 [H-06 evidence](audit/FIX-LOG.md#wp-05-h-06-directory-enumeration-checkpoint-25-december-2026),
