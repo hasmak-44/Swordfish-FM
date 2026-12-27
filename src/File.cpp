@@ -2340,7 +2340,6 @@ int File::remove(const FXString& file)
 {
     FXString dirname;
     struct stat linfo;
-    static FXbool ISDIR = false; // Caution! ISDIR is common to all File instances, is that we want?
 
     if (xf_lstat(file.text(), &linfo) == 0)
     {
@@ -2353,8 +2352,8 @@ int File::remove(const FXString& file)
                 struct dirent* dp;
                 FXString child;
 
-                // Used to display only one progress dialog when deleting a directory
-                ISDIR = true;
+                FXbool previousRemoving = removingDirectory;
+                removingDirectory = true;
 
                 // Force timeout checking for progress dialog
                 checkProgressBarTimeout();
@@ -2386,11 +2385,20 @@ int File::remove(const FXString& file)
                 if (cancelled)
                 {
                     closedir(dirp);
+                    removingDirectory = previousRemoving;
                     return false;
                 }
 
-                while ((dp = readdir(dirp)) != NULL)
+                int readError = 0;
+                while (true)
                 {
+                    errno = 0;
+                    dp = readdir(dirp);
+                    if (!dp)
+                    {
+                        readError = errno;
+                        break;
+                    }
                     if ((dp->d_name[0] != '.') ||
                         ((dp->d_name[1] != '\0') && ((dp->d_name[1] != '.') || (dp->d_name[2] != '\0'))))
                     {
@@ -2403,11 +2411,18 @@ int File::remove(const FXString& file)
                         if (!File::remove(child))
                         {
                             closedir(dirp);
+                            removingDirectory = previousRemoving;
                             return false;
                         }
                     }
                 }
                 closedir(dirp);
+                removingDirectory = previousRemoving;
+                if (readError != 0)
+                {
+                    errno = readError;
+                    return false;
+                }
             }
             if (rmdir(file.text()) == -1)
             {
@@ -2444,7 +2459,7 @@ int File::remove(const FXString& file)
         else
         {
             // If it was not a directory
-            if (!ISDIR)
+            if (!removingDirectory)
             {
                 // Force timeout checking for progress dialog
                 checkProgressBarTimeout();
@@ -3126,8 +3141,16 @@ int File::rchmod(char* path, char* file, mode_t mode, const FXbool dironly, cons
         return -1;
     }
 
-    for (; (entry = readdir(dir)); )
+    int readError = 0;
+    while (true)
     {
+        errno = 0;
+        entry = readdir(dir);
+        if (!entry)
+        {
+            readError = errno;
+            break;
+        }
         if ((entry->d_name[0] != '.') || ((entry->d_name[1] != '\0') &&
                                           ((entry->d_name[1] != '.') ||
                                            (entry->d_name[2] != '\0'))))
@@ -3152,8 +3175,12 @@ int File::rchmod(char* path, char* file, mode_t mode, const FXbool dironly, cons
         }
     }
 
-    if (closedir(dir))
+    if (closedir(dir) || readError != 0)
     {
+        if (readError != 0)
+        {
+            errno = readError;
+        }
         return -1;
     }
 
@@ -3318,8 +3345,16 @@ int File::rchown(char* path, char* file, uid_t uid, gid_t gid, const FXbool diro
         return -1;
     }
 
-    for ( ; (entry = readdir(dir)); )
+    int readError = 0;
+    while (true)
     {
+        errno = 0;
+        entry = readdir(dir);
+        if (!entry)
+        {
+            readError = errno;
+            break;
+        }
         if ((entry->d_name[0] != '.') || ((entry->d_name[1] != '\0') &&
                                           ((entry->d_name[1] != '.') ||
                                            (entry->d_name[2] != '\0'))))
@@ -3342,8 +3377,12 @@ int File::rchown(char* path, char* file, uid_t uid, gid_t gid, const FXbool diro
         }
     }
 
-    if (closedir(dir))
+    if (closedir(dir) || readError != 0)
     {
+        if (readError != 0)
+        {
+            errno = readError;
+        }
         return -1;
     }
 

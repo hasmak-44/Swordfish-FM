@@ -70,9 +70,9 @@ FXString itemName(FXString line)
             break;
         }
     }
-    if (line.right(2) == "OK")
+    if (line.right(3) == " OK" || line.right(4) == "\tOK")
     {
-        line.trunc(line.length() - 2);
+        line.trunc(line.length() - (line.right(3) == " OK" ? 3 : 4));
         line.trim();
     }
     return line;

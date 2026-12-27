@@ -7937,6 +7937,32 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.274. WP-05: M-008, M-009, M-010 and L-004 error-handling and safety checkpoints (27 December 2026)
+
+- Scope: addressing remaining File operations error-handling and safety findings in `File.cpp`, `Transfer.cpp`, and `ExtractProgress.cpp`.
+- Issues addressed:
+  1. *M-008 (Recursive ownership/permission enumeration errors)*:
+     In `File::rchmod` and `File::rchown`, `readdir` loop termination did not distinguish
+     normal end-of-directory from a read error. Now tracks `errno` on null return and
+     propagates `-1` when a directory read fails, preventing false success.
+  2. *M-009 (File deletion progress suppression / cancellation lock)*:
+     In `File::remove`, replaced the static `ISDIR` boolean flag with an instance member
+     `removingDirectory` scoped with RAII/saved state per recursive directory removal.
+     Single-file and top-level removals now correctly update progress and check cancellation.
+     Also added `errno` verification to `File::remove`'s directory enumeration.
+  3. *M-010 (Transfer request serialization pre-flight bounds)*:
+     In `Transfer.cpp::writeRequest()`, added per-item buffer size checking before writing
+     to the temporary file to fail with `E2BIG` before exceeding `maxRequestSize` (64 MiB).
+  4. *L-004 (Archive progress parsing truncates filenames ending in OK)*:
+     In `ExtractProgress.cpp::itemName()`, changed the suffix check from naked `"OK"` to
+     `" OK"` or `"\tOK"`, preventing truncation of valid filenames like `BOOK` or `reportOK`.
+- Verification:
+  - Clean compilation with zero warnings.
+  - Portable AppDir bundle built successfully:
+    `build/Swordfish-Portable-0.0.5-rc1+test.20261227-1448-wp05batch-amd64.tar.gz`.
+- Status: staged and committed to `render-engine-overhaul`.
+
+
 ### 3.271. Next-session discussion handoff (25 December 2026)
 
 - The user will start the next session with `resume` and wants discussion

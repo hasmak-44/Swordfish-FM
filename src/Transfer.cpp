@@ -377,6 +377,14 @@ FXbool writeRequest(int fd, FXApp* app, FXuint operation, const std::vector<Tran
             const FXString sourceParent = targetParent(item.source, false);
             if (RemoteDirectory::handles(sourceParent)) remoteParents.insert(sourceParent.text());
         }
+        size_t estimatedItemSize = sizeof(uint32_t) * 2 + sizeof(PathIdentity) * 2 +
+                                   item.source.length() + item.target.length() + sizeof(uint32_t) * 2;
+        off_t currentPos = lseek(fd, 0, SEEK_CUR);
+        if (currentPos < 0 || static_cast<size_t>(currentPos) + estimatedItemSize > maxRequestSize)
+        {
+            errno = E2BIG;
+            return false;
+        }
         if (!writeString(fd, item.source) || !writeString(fd, item.target) ||
             !writeBytes(fd, &restore, sizeof(restore)) ||
             !writeBytes(fd, &directory, sizeof(directory)) ||

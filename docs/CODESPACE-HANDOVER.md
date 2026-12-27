@@ -133,7 +133,7 @@ The render engine overhaul and layout bug fixes are committed:
 
 
 **Current checkpoint:** WP-03 is closed and WP-05 is in progress. H-01, H-02,
-H-03, H-04, H-05, H-06, M-006 and M-007 have focused checkpoints.
+H-03, H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, and L-004 have checkpoints.
 MTP/GIO copies now stage output even when Never is selected, as authorized by
 the user. Staged-output ownership/publication, broader concurrent transfer
 races, actual MTP testing and WP-05 closure checks remain open. The staged

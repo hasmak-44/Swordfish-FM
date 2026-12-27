@@ -125,6 +125,8 @@ private:
     void (*changeCallback)(void*, const FXString&) = NULL;
     void* changeData = NULL;
     std::map<FXString, FXulong> sourceSizes;
+    FXbool removingDirectory = false;
+
 
     void initialize(FXWindow*, const FXuint, const FXuint);
     void notifyChange(const FXString&);
