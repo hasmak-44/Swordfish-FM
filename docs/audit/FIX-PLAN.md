@@ -218,16 +218,24 @@ H-09 H-10 H-11 H-13 H-14 H-15 H-16 H-18 H-30 H-44
 M-021 M-024 M-025 M-028 M-046 M-049 M-054 M-059 M-074 M-075 M-202
 L-023 L-159
 
-Approach (themes 3 and 9): Trash only after the restore record is written and
-closed; Restore gets a named entry point instead of positional booleans; read
-names and dates from the metadata, not from display text; one immutable
-paths-plus-operation value and one encoder per target, shared by the panel
-and the tree (M-046); exclusive creation for New File; row identity carried
-through dialogs.
+Detailed Scope & Technical Sub-themes:
+1. **Trash & Restore transactions**:
+   - `H-14`: Do not move or trash an item until its restore `.trashinfo` metadata record is written, flushed, and verified.
+   - `H-13`: `fmove` calls for restore passed `restore` as a boolean in the `sourcesize` argument position; give Restore an explicit named entry point `frestore()` rather than positional booleans.
+   - `H-10`: Drive Trash inline rename source path reconstruction.
+   - `M-024`, `M-028`, `M-202`, `L-023`, `L-159`: Read names and dates from the sidecar metadata, not parsed from UI display text.
+2. **Clipboard & Selection Encoding**:
+   - `H-11`: Paste without an operation header defaults safely to Copy instead of inheriting prior cut/move state.
+   - `M-046`: Unify clipboard path-plus-operation encoding between `FilePanel.cpp` and `DirPanel.cpp`.
+   - `M-021`, `M-025`, `M-049`, `M-054`, `M-059`, `M-074`, `M-075`, `H-30`, `H-44`: Handle hostile file names (tabs, newlines, quotes, shell chars) in clipboard data and selections.
+3. **Item Label & Filename Delimiters**:
+   - `H-09`: Tab character in file names shifts column fields in `FileList`, causing actions to target wrong files.
+   - `H-15`, `H-16`, `H-18`: Row identity preservation across inline and bulk renames and dialog executions.
 
-Tests: file names with tabs, newlines and shell characters on every
-operation; paste with and without operation header; stalled incremental
-clipboard transfer; Restore under failure injection.
+Tests:
+- File names containing tabs, newlines, spaces, quotes, and shell metacharacters across copy, move, trash, and rename.
+- Clipboard paste with and without `xfe-action:` headers.
+- Restore with failure injection on `.trashinfo` parsing and target conflicts.
 
 ### WP-07 Properties (2 issues; H 2)
 

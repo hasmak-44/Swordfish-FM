@@ -1,8 +1,12 @@
 # Swordfish FM - Cline Rules
 
-## 0. Session start
-- Read AGENTS.md, docs/CODESPACE-HANDOVER.md and the latest dated section of PROJECT-HISTORY.md before changing code.
-- Check `git status --short --branch` first. Treat the live repository state as authoritative.
+## 0. Session start & "Resume" Protocol
+- When starting a task or when the user prompt says "resume", immediately:
+  1. Check `git status --short --branch` and `git log -1 --oneline`. Treat the live repository state as authoritative.
+  2. Read `AGENTS.md`, `docs/CODESPACE-HANDOVER.md` and the latest dated section of `PROJECT-HISTORY.md` before changing code.
+  3. Consult `docs/audit/FIX-PLAN.md` for the active Work Package specifications, and `docs/audit/FIX-LOG.md` for recent checkpoint evidence.
+- Treat these files as the single source of truth for continuity: immediately identify what was just completed, what is pending, and resume execution without asking the user to re-explain context.
+- **Immediate Status Sync Rule**: As soon as any fix, issue, or checkpoint is verified, immediately document its technical evidence in `docs/audit/FIX-LOG.md`, record it in `PROJECT-HISTORY.md`, and update `docs/CODESPACE-HANDOVER.md` and `docs/audit/STATUS.md`. Never defer documentation to the end of a package or session. Push verified commits promptly.
 
 ## 1. Zero Error Tolerance Policy
 - Any compiler warning, bug, broken/stale test, or defect encountered during a session must be resolved immediately, never dismissed as "pre-existing" or "unrelated". If a fix needs a user decision, ask.

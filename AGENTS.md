@@ -1,11 +1,15 @@
 # AGENTS.md
 
-## Session-start handover
+## Session-start handover & Task Continuity
 
-At the start of each Codespace session, read [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md)
-and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md). The handover
-file explains how to recover current branch state, build and test safely, preserve
-worktree changes, and leave the next session a useful update.
+At the start of each task or continuation session, or when the user prompt says `resume`:
+1. Check `git status --short --branch` and `git log -1 --oneline` (treat live repository state as authoritative).
+2. Read [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md).
+3. Read [docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md) and [docs/audit/STATUS.md](docs/audit/STATUS.md) for the active Work Package specifications.
+4. Immediately resume execution based on the documented handover without asking the user to re-explain context.
+
+Immediate Status Sync Rule:
+As soon as any issue or checkpoint within a Work Package is verified, immediately document its technical evidence in [docs/audit/FIX-LOG.md](docs/audit/FIX-LOG.md), record it in [PROJECT-HISTORY.md](PROJECT-HISTORY.md), and update [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and [docs/audit/STATUS.md](docs/audit/STATUS.md). Never defer documentation to the end of a package or session. Push verified commits promptly.
 
 Session planning: at the start of each continuation session, state an approximate
 expected duration (normally 3–4 hours, not a hard limit) and the solid push point
