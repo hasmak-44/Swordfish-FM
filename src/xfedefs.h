@@ -10,6 +10,9 @@ enum
     COPY_CLIPBOARD,
     COPYNAME_CLIPBOARD,
     CUT_CLIPBOARD,
+    // No transfer operation is pending (clipboard not owned or only held by
+    // an external application); a headerless paste then defaults to copy.
+    NO_CLIPBOARD,
 };
 
 #endif

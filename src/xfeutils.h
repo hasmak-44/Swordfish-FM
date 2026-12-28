@@ -695,6 +695,13 @@ FXString xf_filefromuri(FXString);
 FXString xf_filetouri(const FXString&);
 FXString xf_encodeuripath(const FXString&);
 
+// Serialize a URI list for the GNOME/xfelistType clipboard, adding the
+// "copy\n" or "cut\n" operation header exactly once without modifying the
+// stored list (H-11, M-021, M-046, M-049).
+FXString xf_clipboardlist(const FXString&, FXbool);
+// Decode a single file:/// URI list entry into a local path (M-046, M-059)
+FXString xf_uritopath(const FXString&);
+
 // XDND Direct Save (XDS) drops, used by archive managers such as Engrampa and File Roller
 enum
 {

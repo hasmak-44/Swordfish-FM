@@ -2506,7 +2506,7 @@ long FileList::onBeginDrag(FXObject* sender, FXSelector sel, void* ptr)
         if (getItemFilename(i) == "..") deselectItem(i);
         else
         {
-            dragfiles += FXURL::encode(::xf_filetouri(getItemFullPathname(i)));
+            dragfiles += ::xf_filetouri(getItemFullPathname(i));
             dragfiles += "\r\n";
         }
     }

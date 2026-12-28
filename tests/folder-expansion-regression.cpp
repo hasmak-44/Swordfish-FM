@@ -2688,8 +2688,8 @@ int main(int argc, char** argv)
     assert(xf_gvfsmount(simulatedMount + "/nested") == simulatedMount);
     assert(xf_gvfsmount(fixture).empty());
     secondDropShare = gvfsBase + "smb-share:server=unmount.test,share=Other";
-    assert(xf_defaultdropaction(FXURL::encode(xf_filetouri(simulatedMount + "/file.txt")), simulatedMount) == DRAG_MOVE);
-    assert(xf_defaultdropaction(FXURL::encode(xf_filetouri(secondDropShare + "/file.txt")), simulatedMount) == DRAG_COPY);
+    assert(xf_defaultdropaction(xf_filetouri(simulatedMount + "/file.txt"), simulatedMount) == DRAG_MOVE);
+    assert(xf_defaultdropaction(xf_filetouri(secondDropShare + "/file.txt"), simulatedMount) == DRAG_COPY);
     secondDropShare.clear();
     puts("PASS: same-device GVFS drops move within one share and copy across shares on the same server");
     assert(xf_gvfsmounturi(simulatedMount) == "smb://unmount.test/Team%20files/");

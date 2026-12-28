@@ -4,6 +4,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 Stage 2 checkpoint** (28 December 2026): H-11, H-30, H-44, M-021, M-025,
+  M-046, M-049, M-054, M-059, M-074, and M-075 addressed and verified;
+  **105 of 470 addressed, 365 remain**, including incremental M-205. The total
+  reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03 + 15 WP-05 + 19 WP-06
+  checkpoints. The 365 remaining are 364 issues across WP-06–WP-23 and incremental
+  M-205 (24 High, 161 Medium, 175 Low, 5 Info). Stage 3 (Item Label & Filename
+  Delimiters: H-09, H-15, H-16, H-18) is next. Local debug suite: 13 suites passed
+  and 7 failed for environment reasons recorded in the
+  [fix log](FIX-LOG.md#wp-06-stage-2-clipboard--selection-encoding-checkpoint-28-december-2026);
+  `clipboard` and `search-window` pass, and the two non-obvious failures
+  (`archive-folder`, `theme-workflow`) were reproduced on the stashed baseline.
+
 - **WP-06 Stage 1 checkpoint** (28 December 2026): H-14, H-13, H-10, M-024, M-028,
   M-202, L-023, and L-159 addressed and verified; **94 of 470 addressed, 376 remain**,
   including incremental M-205. The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03 + 15 WP-05 + 8 WP-06 checkpoints.

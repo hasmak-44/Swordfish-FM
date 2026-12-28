@@ -8013,6 +8013,49 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.279. WP-06: Stage 2 Clipboard & Selection Encoding checkpoint (28 December 2026)
+
+- Delivered Stage 2 of WP-06 (Trash, Restore, rename, New File, clipboard), addressing 11 issues:
+  1. *H-30 (exported file URIs)*: `src/xfeutils.cpp` (`xf_filetouri`) now returns
+     `"file://" + xf_encodeuripath(file)`, escaping `#`, `?`, space, `%` and
+     non-ASCII exactly once. The five producers that wrapped it in `FXURL::encode(...)`
+     (`FilePanel.cpp`, `DirPanel.cpp`, `FileList.cpp`, `DirList.cpp`, `RenameDialog.cpp`)
+     now call it directly. `FXURL::encode` is unchanged so the Places bookmark and Trash
+     `.trashinfo` encodings stay compatible.
+  2. *H-11 (headerless paste inherits the previous operation)*: `FilePanel::onCmdPaste`
+     and `DirPanel::onCmdPaste` resolve a fresh local operation defaulting to Copy, so a
+     list with no `copy`/`cut` header cannot dispatch Move.
+  3. *M-021 / M-046 (one format request changes another)*: added `xf_clipboardlist(uris, cut)`;
+     `onClipboardRequest` in both panels serializes the GNOME header into a local buffer
+     instead of mutating the shared `clipboard` string, and the KDE flag branch returns handled.
+  4. *M-025 (Copy Path keeps Paste disabled)*: added the `NO_CLIPBOARD` sentinel; `onClipboardLost`
+     in both panels clears the internal operation when another application takes the clipboard.
+  5. *M-049 (adding a cut selection turns a Copy into Move)*: `onCmdCopyCut` in both panels keeps
+     the established operation when adding to a non-empty clipboard.
+  6. *M-054 (tree Copy truncates two characters)*: removed the plain-text `mid(0, length - 2)`
+     slice from `DirPanel::onClipboardRequest`.
+  7. *M-059 (Tree Link Here obsolete URI parser)*: `DirList::onDNDDrop` now parses the dropped
+     list line by line (LF or CRLF), trims `\r`, skips comment/empty lines and decodes each entry
+     with the new `xf_uritopath`.
+  8. *H-44 (stalled incremental transfer accepted as complete)*: `src/foxhacks.cpp` `fxrecvdata`
+     tracks completion separately and discards a timed-out or allocation-failed transfer;
+     `fxrecvprop` reports read/allocation failure.
+  9. *M-074 (selection waits consume the wrong reply)*: `fxsendrequest` matches the outstanding
+     selection and target and treats a `None` property as the owner's refusal.
+  10. *M-075 (late selection-clear drops the new owner's types)*: `FXApp::dispatchEvent` retires
+      the offered type list with the ownership before the loss callback.
+- Tests: new `tests/clipboard-regression.cpp` and `tests/run-clipboard-regression.sh`, wired into
+  `tests/run-all.sh`; `search-window` and `folder-expansion` fixtures updated for the single-encoding
+  contract (they previously double-encoded `FXURL::encode(xf_filetouri(...))`).
+- Verification: clean debug build with zero warnings; `clipboard` and `search-window` (both cases)
+  pass; the local suite reported 13 passed and 7 failed, all environment-limited (missing
+  `rsvg-convert`/`openbox`/`ffmpegthumbnailer`, the libselinux static-init crash in the
+  `folder-expansion` fixture, and the libarchive truncated-tar case). `archive-folder` and
+  `theme-workflow` were reproduced on the stashed baseline and are not caused by this change.
+- Issue counts: 105 of 470 addressed, 365 remain.
+- Next: WP-06 Stage 3 (Item Label & Filename Delimiters: H-09, H-15, H-16, H-18).
+
+
 ### 3.278. CI regression fixes after the WP-06 Stage 1 push (28 December 2026)
 
 - Both native regression jobs failed on `1c445c49`. Three defects were found:

@@ -5,6 +5,94 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 2: Clipboard & Selection Encoding Checkpoint (28 December 2026)
+
+**T, checkpoint; WP-06 in progress.** Addressed 11 issues in Stage 2 of WP-06:
+`H-11`, `H-30`, `H-44`, `M-021`, `M-025`, `M-046`, `M-049`, `M-054`, `M-059`,
+`M-074`, `M-075`.
+
+- **H-30 (exported file URIs name a different path):** `src/xfeutils.cpp`
+  (`xf_filetouri`) now returns `"file://" + xf_encodeuripath(file)`, escaping the
+  path components (`#`, `?`, space, `%`, non-ASCII) exactly once. The five
+  producers that previously wrapped the result in `FXURL::encode(...)`
+  (`FilePanel.cpp:2046`, `DirPanel.cpp:3757`, `FileList.cpp:2509`,
+  `DirList.cpp:1130`, `RenameDialog.cpp:1954`) now call `xf_filetouri` directly.
+  `FXURL::encode` is deliberately unchanged so the Places bookmark name and the
+  Trash `.trashinfo` `Path=` encodings stay compatible. A GLib reader previously
+  resolved `file:///tmp/Q#1.txt` to `/tmp/Q`.
+- **H-11 (headerless paste inherits the previous operation):**
+  `FilePanel::onCmdPaste` and `DirPanel::onCmdPaste` now parse the `xfelistType`
+  payload into a fresh local `operation` that defaults to `COPY_CLIPBOARD`; the
+  dispatched selector and the global `clipboard_type` are set from that value, so
+  a list with no `copy`/`cut` first line can no longer inherit a stale Cut and
+  dispatch Move.
+- **M-021 / M-046 (one format request changes another):** added
+  `xf_clipboardlist(uris, cut)` to `src/xfeutils.{h,cpp}`. `onClipboardRequest` in
+  both panels serializes the GNOME header into a local buffer instead of
+  prepending `"copy\n"`/`"cut\n"` to the shared `clipboard` string, so the strict
+  `urilistType`/`utf8Type` replies are no longer polluted by an earlier
+  `xfelistType` request. The KDE flag branch now returns handled after supplying
+  its byte. The helper is the single encoder both panels share.
+- **M-025 (Copy Path keeps Paste disabled):** `onClipboardLost` in both panels
+  resets `clipboard_type` to the new `NO_CLIPBOARD` sentinel (`src/xfedefs.h`), so
+  a stale Copy Path state no longer keeps Paste greyed out after another
+  application takes the clipboard.
+- **M-049 (adding a cut selection turns a Copy into Move):** `onCmdCopyCut` in both
+  panels keeps the established operation when adding to a non-empty clipboard, so
+  a prior Copy is never silently escalated to a destructive Move.
+- **M-054 (tree Copy truncates two characters):** `DirPanel::onClipboardRequest`
+  no longer slices `str.mid(0, length - 2)` from the plain-text export; decoded
+  paths are joined only with the delimiters actually present.
+- **M-059 (Tree Link Here obsolete URI parser):** `DirList::onDNDDrop` now parses
+  the dropped URI list line by line (LF or CRLF), trims a trailing `\r`, skips
+  comment and empty lines, and decodes each entry with the new
+  `xf_uritopath`, so Link Here resolves percent-encoded names and cannot overrun
+  on a lone CR.
+- **H-44 (a stalled incremental transfer is accepted as complete):**
+  `src/foxhacks.cpp` `fxrecvdata` tracks completion separately from the byte
+  count. A timed-out or allocation-failed transfer frees the partial buffer,
+  zeroes the length and returns `None`, so a prefix is never dispatched as a
+  paste. `fxrecvprop` now reports read/allocation failure.
+- **M-074 (selection waits consume the wrong reply):** `fxsendrequest` matches the
+  `SelectionNotify` against the outstanding selection and target (a `None`
+  property is the owner's refusal and is returned as such), ignoring a delayed
+  reply to an earlier request on the same window.
+- **M-075 (late selection-clear drops the new owner's types):**
+  `FXApp::dispatchEvent` retires the offered type list together with the
+  ownership, before the loss callback, so an ownership the callback reacquires
+  keeps its own fresh type list.
+
+**Tests.** New `tests/clipboard-regression.cpp` and
+`tests/run-clipboard-regression.sh`, wired into `tests/run-all.sh`. It asserts the
+single-encoding of `#`/`?`/space/`%` (`xf_filetouri`), the one-header GNOME
+payload and header-free strict URI list (`xf_clipboardlist`), the M-021
+no-pollution round trip on a real panel that owns the clipboard, and the
+percent-decode round trip (`xf_uritopath`). It **passes** on the clean debug
+build; the encoding and header-free assertions fail against the baseline
+behaviour.
+
+**Test fixtures updated for the single-encoding contract (they had the old
+double-encode).** `tests/search-window-regression.cpp:1863` and `:5813`, and
+`tests/folder-expansion-regression.cpp:2691-2692` dropped the now-redundant
+`FXURL::encode(xf_filetouri(...))` wrapper. `search-window` (both the default and
+`SEARCH_LIMIT` cases) **passes** after the change.
+
+**Suite result (local debug build).** `tests/run-all.sh`: **13 suites passed, 7
+failed**. The failures are all environment-limited and were reproduced
+independently of this change (baseline re-check where not obviously tool-gated):
+
+- `preview` (exit 77), `portable-profile` (77), `custom-actions-ui` (77): missing
+  `ffmpegthumbnailer`, `openbox`, `rsvg-convert` on this host.
+- `system-integration` (77): needs a private directory chain under `$HOME`.
+- `folder-expansion` (139): libselinux's static initializer calls the test's
+  interposed `fopen` (folder-expansion-regression.cpp:117) before the test's
+  globals are constructed — a pre-existing environment crash, unrelated to this
+  change.
+- `archive-folder` (134) and `theme-workflow` (134): fail identically on the
+  stashed baseline (libarchive truncated-tar behaviour; bundled-icon selection
+  without `rsvg-convert`).
+
+
 ## CI regression fixes after the WP-06 Stage 1 push (28 December 2026)
 
 **T, checkpoint support.** The `1c445c49` push failed both native regression jobs.

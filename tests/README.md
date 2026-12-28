@@ -67,6 +67,7 @@ separate configured build, run the scripts from its own source checkout:
 tests/run-file-copy-regression.sh /tmp/swordfish-build
 tests/run-file-containment-regression.sh /tmp/swordfish-build
 tests/run-folder-expansion-regression.sh /tmp/swordfish-build
+tests/run-clipboard-regression.sh /tmp/swordfish-build
 SWORDFISH_TEST_WM=1 tests/run-custom-actions-ui-regression.sh
 SWORDFISH_TEST_DROPS_ONLY=1 tests/run-search-window-regression.sh
 ```

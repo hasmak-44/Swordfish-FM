@@ -1721,7 +1721,42 @@ FXString xf_filefromuri(FXString uri)
 // Return URI of filename
 FXString xf_filetouri(const FXString& file)
 {
-    return "file://" + file;
+    // Escape the path components exactly once so that characters such as '#'
+    // and '?' are not read as URI fragment or query delimiters by the
+    // receiving application (H-30).
+    return "file://" + xf_encodeuripath(file);
+}
+
+
+// Serialize a URI list for the GNOME/xfelistType clipboard format
+FXString xf_clipboardlist(const FXString& uris, const FXbool cut)
+{
+    if (uris.empty())
+    {
+        return uris;
+    }
+    // Already carries an operation header as its first line
+    if ((uris.left(5) == "copy\n") || (uris.left(4) == "cut\n"))
+    {
+        return uris;
+    }
+    return FXString(cut ? "cut\n" : "copy\n") + uris;
+}
+
+
+// Decode a single file URI list entry into a local path
+FXString xf_uritopath(const FXString& uri)
+{
+    FXString value = uri;
+    if (!value.empty() && (value.right(1) == "\n"))
+    {
+        value.trunc(value.length() - 1);
+    }
+    if (!value.empty() && (value.right(1) == "\r"))
+    {
+        value.trunc(value.length() - 1);
+    }
+    return FXURL::decode(FXURL::fileFromURL(value));
 }
 
 

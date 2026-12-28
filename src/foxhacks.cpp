@@ -1737,17 +1737,26 @@ Atom fxsendrequest(Display* display, Window window, Atom selection, Atom prop, A
     XEvent ev;
 
     XConvertSelection(display, selection, type, prop, window, time);
-    while (!XCheckTypedWindowEvent(display, window, SelectionNotify, &ev))
+    while (loops)
     {
-        if (loops == 0)
+        if (XCheckTypedWindowEvent(display, window, SelectionNotify, &ev))
         {
-            //fxwarning("fxsendrequest:timed out!\n");
-            return None;
+            // Ignore a delayed reply to an earlier request on this window and
+            // accept only the answer matching this selection and target; a None
+            // property is the owner's refusal and is returned as such (M-074).
+            if ((ev.xselection.selection == selection) && (ev.xselection.target == type))
+            {
+                return ev.xselection.property;
+            }
         }
-        FXThread::sleep(10000000); // Don't burn too much CPU here:- the other guy needs it more....
+        else
+        {
+            FXThread::sleep(10000000); // Don't burn too much CPU here:- the other guy needs it more....
+        }
         loops--;
     }
-    return ev.xselection.property;
+    //fxwarning("fxsendrequest:timed out!\n");
+    return None;
 }
 
 
@@ -1774,13 +1783,14 @@ static FXbool fxwaitforevent(Display* display, Window window, int type, XEvent& 
 // The four following functions are not modified but are necessary here because the previous ones are not called directly
 
 // Read property in chunks smaller than maximum transfer length,
-// appending to data array; returns amount read from the property.
-static FXuint fxrecvprop(Display* display, Window window, Atom prop, Atom& type, FXuchar*& data, FXuint& size)
+// appending to data array; returns true when the property was fully read.
+static FXbool fxrecvprop(Display* display, Window window, Atom prop, Atom& type, FXuchar*& data, FXuint& size)
 {
     unsigned long maxtfrsize = XMaxRequestSize(display) * 4;
     unsigned long tfroffset, tfrsize, tfrleft;
     FXuchar* ptr;
     int format;
+    FXbool complete = true;
 
     tfroffset = 0;
 
@@ -1794,6 +1804,7 @@ static FXuint fxrecvprop(Display* display, Window window, Atom prop, Atom& type,
         if (!FXRESIZE(&data, FXuchar, size + tfrsize + 1))
         {
             XFree(ptr);
+            complete = false;
             break;
         }
 
@@ -1811,7 +1822,7 @@ static FXuint fxrecvprop(Display* display, Window window, Atom prop, Atom& type,
     // Delete property after we're done
     XDeleteProperty(display, window, prop);
     XFlush(display);
-    return tfroffset;
+    return complete;
 }
 
 
@@ -1822,6 +1833,7 @@ Atom fxrecvdata(Display* display, Window window, Atom prop, Atom incr, Atom& typ
     FXuchar* ptr;
     XEvent ev;
     int format;
+    FXbool complete = false;
 
     data = NULL;
     size = 0;
@@ -1861,11 +1873,15 @@ Atom fxrecvdata(Display* display, Window window, Atom prop, Atom incr, Atom& typ
                             // Delete property so the other side knows we've got the data
                             XDeleteProperty(display, window, prop);
                             XFlush(display);
+                            complete = true;
                             break;
                         }
 
                         // Read and delete the property
-                        fxrecvprop(display, window, prop, type, data, size);
+                        if (!fxrecvprop(display, window, prop, type, data, size))
+                        {
+                            break;
+                        }
                     }
                 }
             }
@@ -1873,8 +1889,17 @@ Atom fxrecvdata(Display* display, Window window, Atom prop, Atom incr, Atom& typ
             else
             {
                 // Read and delete the property
-                fxrecvprop(display, window, prop, type, data, size);
+                complete = fxrecvprop(display, window, prop, type, data, size);
             }
+        }
+
+        // A stalled or truncated transfer must never be handed to the caller as
+        // a complete list: discard the partial buffer and report failure (H-44).
+        if (!complete)
+        {
+            FXFREE(&data);
+            size = 0;
+            return None;
         }
         return prop;
     }
@@ -2982,32 +3007,38 @@ bool FXApp::dispatchEvent(FXRawEvent& ev)
                 // We lost the primary selection if the new selection owner is different from selectionWindow
                 if (selectionWindow && (selectionWindow->id() != XGetSelectionOwner((Display*)display, XA_PRIMARY)))
                 {
+                    // Retire the offered types together with the ownership they
+                    // belong to, before the callback, so any ownership the
+                    // callback reacquires keeps its own fresh type list (M-075).
+                    FXWindow* lost = selectionWindow;
+                    selectionWindow = NULL;
+                    FXFREE(&xselTypeList);
+                    xselNumTypes = 0;
                     event.type = SEL_SELECTION_LOST;
                     event.time = ev.xselectionclear.time;
-                    if (selectionWindow->handle(this, FXSEL(SEL_SELECTION_LOST, 0), &event))
+                    if (lost->handle(this, FXSEL(SEL_SELECTION_LOST, 0), &event))
                     {
                         refresh();
                     }
-                    selectionWindow = NULL;
                 }
-                FXFREE(&xselTypeList);
-                xselNumTypes = 0;
             }
             else if (ev.xselectionclear.selection == xcbSelection)
             {
                 // We lost the clipboard selection if the new clipboard owner is different from clipboardWindow
                 if (clipboardWindow && (clipboardWindow->id() != XGetSelectionOwner((Display*)display, xcbSelection)))
                 {
+                    // Retire the types with the ownership (see the primary case)
+                    FXWindow* lost = clipboardWindow;
+                    clipboardWindow = NULL;
+                    FXFREE(&xcbTypeList);
+                    xcbNumTypes = 0;
                     event.time = ev.xselectionclear.time;
                     event.type = SEL_CLIPBOARD_LOST;
-                    if (clipboardWindow->handle(this, FXSEL(SEL_CLIPBOARD_LOST, 0), &event))
+                    if (lost->handle(this, FXSEL(SEL_CLIPBOARD_LOST, 0), &event))
                     {
                         refresh();
                     }
-                    clipboardWindow = NULL;
                 }
-                FXFREE(&xcbTypeList);
-                xcbNumTypes = 0;
             }
             return true;
 

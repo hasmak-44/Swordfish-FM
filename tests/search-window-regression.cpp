@@ -1860,7 +1860,7 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     tabs->addTab(inactive);
     FXuint inactiveTab = tabs->getCurrentTab();
     tabs->setCurrentTab(previousTab);
-    FXString uris = FXURL::encode(xf_filetouri(unusual)) + "\r\n";
+    FXString uris = xf_filetouri(unusual) + "\r\n";
     assert(xf_startDroppedTransfer(explorer, COPY, uris, inactive, false));
     waitTransferWindow(app, "Copy Files", true, 3000000000LL);
     waitTransferSize(app, inactive + "/" + FXPath::name(unusual), 16, 5000000000LL);
@@ -5810,7 +5810,7 @@ int main(int argc, char** argv)
         std::ifstream browser(browserLog.text());
         std::string uri;
         std::getline(browser, uri);
-        assert(FXURL::decode(uri.c_str()) == xf_filetouri(prefix + "/share/swordfish/manual/index.html"));
+        assert(FXURL::decode(uri.c_str()) == "file://" + prefix + "/share/swordfish/manual/index.html");
         assert(uri.find(' ') == std::string::npos && uri.find("%25") != std::string::npos);
     }
     assert(unlink(browserLog.text()) == 0);

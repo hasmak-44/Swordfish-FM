@@ -1951,7 +1951,7 @@ long RenameDialog::onCmdCopyName(FXObject*, FXSelector sel, void*)
         if (list->isItemSelected(u))
         {
             FXString name = FXPath::name(*static_cast<FXString*>(list->getItemData(u)));
-            clipboard += FXURL::encode(::xf_filetouri(name));
+            clipboard += ::xf_filetouri(name);
         }
     }
 

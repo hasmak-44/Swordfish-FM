@@ -163,9 +163,37 @@ M-202/M-028 fixtures now use the registered `homeTrash` and clean up their dupli
 container ran `tests/run-all.sh` with 18 suites passed and `command-link` unavailable
 only because its Docker client (API 1.52) cannot reach the host daemon (API 1.41).
 
-**Next session target:** WP-06 Stage 2 (Clipboard & Selection Encoding: H-11, H-30, H-44, M-046, M-021, M-025, M-049, M-054, M-059, M-074, M-075).
+**Session checkpoint (28 December 2026 — WP-06 Stage 2):**
+WP-06 Stage 2 (Clipboard & Selection Encoding: H-11, H-30, H-44, M-021, M-025,
+M-046, M-049, M-054, M-059, M-074, M-075) is completed and verified:
+1. `src/xfeutils.cpp` (`xf_filetouri`): returns `"file://" + xf_encodeuripath(file)`,
+   escaping `#`, `?`, space and `%` exactly once; the five producers that wrapped it
+   in `FXURL::encode(...)` now call it directly (H-30). `FXURL::encode` is unchanged
+   for the Places and Trash encodings.
+2. `src/FilePanel.cpp` & `src/DirPanel.cpp` (`onCmdPaste`): the headerless
+   `xfelistType` list resolves a fresh local operation defaulting to Copy (H-11).
+3. `src/xfeutils.{h,cpp}` (`xf_clipboardlist`) + both panels' `onClipboardRequest`:
+   the GNOME header is serialized into a local buffer, so one format request no
+   longer mutates another (M-021, M-046); the KDE flag branch returns handled.
+4. `src/xfedefs.h` (`NO_CLIPBOARD`) + both panels' `onClipboardLost`: a lost
+   clipboard clears the internal operation (M-025).
+5. Both panels' `onCmdCopyCut`: adding to a non-empty clipboard keeps the
+   established operation (M-049).
+6. `src/DirPanel.cpp` (`onClipboardRequest`): removed the plain-text `mid(0, len-2)`
+   truncation (M-054).
+7. `src/DirList.cpp` (`onDNDDrop`) + `xf_uritopath`: LF/CRLF line parsing with
+   percent decoding (M-059).
+8. `src/foxhacks.cpp`: `fxrecvdata` discards a stalled/truncated INCR transfer
+   (H-44); `fxsendrequest` matches the outstanding selection/target (M-074);
+   `dispatchEvent` retires offered types with their ownership before the loss
+   callback (M-075).
+9. New `tests/clipboard-regression.cpp` and `run-clipboard-regression.sh`, wired
+   into `tests/run-all.sh`; `search-window` and `folder-expansion` fixtures updated
+   for the single-encoding contract.
 
-**Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 is verified. Total audit progress: **94 of 470 addressed, 376 remain**.
+**Next session target:** WP-06 Stage 3 (Item Label & Filename Delimiters: H-09, H-15, H-16, H-18).
+
+**Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 and Stage 2 are verified. Total audit progress: **105 of 470 addressed, 365 remain**.
 WP-06 is next in priority. Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

@@ -769,11 +769,9 @@ long DirList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
     {
         FXRESIZE(&data, FXuchar, len + 1);
         data[len] = '\0';
-        char* p, * q;
-        p = q = (char*)data;
 
         // Number of selected items
-        FXString buf = p;
+        FXString buf((char*)data);
         int num = buf.contains('\n') + 1;
 
         // Possibly correct the number of selected items
@@ -864,15 +862,33 @@ long DirList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
             }
         }
 
-        // Process sources
-        while (*p)
+        // Process sources. Parse the URI list line by line, tolerating LF or
+        // CRLF endings, and decode each entry so percent-encoded names resolve
+        // to the real path (M-059).
         {
-            while (*q && *q != '\r')
+        FXString urilist = buf;
+        while (!urilist.empty())
+        {
+            int nl = urilist.find('\n');
+            FXString entry = urilist;
+            if (nl >= 0)
             {
-                q++;
+                entry = urilist.left(nl);
+                urilist.erase(0, nl + 1);
             }
-            FXString url(p, q - p);
-            FXString source(FXURL::fileFromURL(url));
+            else
+            {
+                urilist.clear();
+            }
+            if (!entry.empty() && entry.right(1) == "\r")
+            {
+                entry.trunc(entry.length() - 1);
+            }
+            if (entry.empty() || entry[0] == '#')
+            {
+                continue;
+            }
+            FXString source = xf_uritopath(entry);
             FXString target(targetdir);
             FXString sourcedir = FXPath::directory(source);
 
@@ -1041,13 +1057,9 @@ long DirList::onDNDDrop(FXObject* sender, FXSelector sel, void* ptr)
                 f->create();
                 f->symlink(source, target);
             }
-            if (*q == '\r')
-            {
-                q += 2;
-            }
-            p = q;
 
             getApp()->endWaitCursor();
+        }
         }
 out:
         delete f;
@@ -1125,7 +1137,7 @@ long DirList::onBeginDrag(FXObject* sender, FXSelector sel, void* ptr)
                 {
                     dragfiles += "\r\n";
                 }
-                dragfiles += FXURL::encode(::xf_filetouri(getItemPathname(item)));
+                dragfiles += ::xf_filetouri(getItemPathname(item));
             }
             if (item->first)
             {

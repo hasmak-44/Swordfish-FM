@@ -1853,6 +1853,11 @@ long FilePanel::onClipboardGained(FXObject* sender, FXSelector sel, void* ptr)
 long FilePanel::onClipboardLost(FXObject* sender, FXSelector sel, void* ptr)
 {
     FXVerticalFrame::onClipboardLost(sender, sel, ptr);
+
+    // An external owner now holds the clipboard; forget the internal operation
+    // so a stale Copy Path state cannot keep Paste disabled (M-025).
+    clipboard_type = NO_CLIPBOARD;
+
     return 1;
 }
 
@@ -1881,35 +1886,17 @@ long FilePanel::onClipboardRequest(FXObject* sender, FXSelector sel, void* ptr)
     // Clipboard target is xfelistType (Xfe, Gnome or XFCE)
     if (event->target == xfelistType)
     {
-        // Don't modify the clipboard if we are called from updPaste()
-        if (!clipboard_locked)
+        // Serialize into a local buffer with the "copy\n"/"cut\n" header so the
+        // stored list is never modified for the other formats (M-021, M-046)
+        FXString payload = xf_clipboardlist(clipboard, clipboard_type == CUT_CLIPBOARD);
+        if (!payload.empty())
         {
-            // Prepend "copy" or "cut" as in the Gnome way and avoid duplicating these strings
-            if ((clipboard.find("copy\n") < 0) && (clipboard.find("cut\n") < 0))
-            {
-                if (clipboard_type == CUT_CLIPBOARD)
-                {
-                    clipboard = "cut\n" + clipboard;
-                }
-                else
-                {
-                    clipboard = "copy\n" + clipboard;
-                }
-            }
-        }
+            len = payload.length();
+            FXMEMDUP(&data, payload.text(), FXuchar, len);
+            setDNDData(FROM_CLIPBOARD, event->target, data, len);
 
-        // Return clipboard content
-        if (event->target == xfelistType)
-        {
-            if (!clipboard.empty())
-            {
-                len = clipboard.length();
-                FXMEMDUP(&data, clipboard.text(), FXuchar, len);
-                setDNDData(FROM_CLIPBOARD, event->target, data, len);
-
-                // Return because xfelistType is not compatible with other types
-                return 1;
-            }
+            // Return because xfelistType is not compatible with other types
+            return 1;
         }
     }
 
@@ -1918,22 +1905,10 @@ long FilePanel::onClipboardRequest(FXObject* sender, FXSelector sel, void* ptr)
     {
         // The only data to be passed in this case is "0" for copy and "1" for cut
         // The uri data are passed using the standard uri-list type
-        FXString flag;
-        if (clipboard_type == CUT_CLIPBOARD)
-        {
-            flag = "1";
-        }
-        else
-        {
-            flag = "0";
-        }
-
-        // Return clipboard content
-        if (event->target == kdelistType)
-        {
-            FXMEMDUP(&data, flag.text(), FXuchar, 1);
-            setDNDData(FROM_CLIPBOARD, event->target, data, 1);
-        }
+        FXString flag = (clipboard_type == CUT_CLIPBOARD) ? "1" : "0";
+        FXMEMDUP(&data, flag.text(), FXuchar, 1);
+        setDNDData(FROM_CLIPBOARD, event->target, data, 1);
+        return 1;
     }
 
     // Clipboard target is urilistType (KDE apps ; non Gnome, non XFCE and non Xfe apps)
@@ -2041,14 +2016,14 @@ long FilePanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
     }
 
     // Clipboard type
-    if ((FXSELID(sel) == ID_CUT_CLIPBOARD) || (FXSELID(sel) == ID_ADDCUT_CLIPBOARD))
+    const FXbool additive = (FXSELID(sel) == ID_ADDCUT_CLIPBOARD) || (FXSELID(sel) == ID_ADDCOPY_CLIPBOARD);
+    const FXbool cut = (FXSELID(sel) == ID_CUT_CLIPBOARD) || (FXSELID(sel) == ID_ADDCUT_CLIPBOARD);
+    if (!additive || clipboard_type == NO_CLIPBOARD || clipboard_type == COPYNAME_CLIPBOARD)
     {
-        clipboard_type = CUT_CLIPBOARD;
+        clipboard_type = cut ? CUT_CLIPBOARD : COPY_CLIPBOARD;
     }
-    else
-    {
-        clipboard_type = COPY_CLIPBOARD;
-    }
+    // Otherwise keep the established operation: adding a cut selection must not
+    // silently turn an earlier Copy into a destructive Move (S17-014 / M-049).
 
     // Items number in the file list
     int num = l->getNumSelectedItems();
@@ -2068,7 +2043,7 @@ long FilePanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
         {
             if (l->isItemSelected(u))
             {
-                clipboard += FXURL::encode(::xf_filetouri(l->getItemPathname(u))) + "\n";
+                clipboard += ::xf_filetouri(l->getItemPathname(u)) + "\n";
             }
         }
     }
@@ -2159,6 +2134,10 @@ long FilePanel::onCmdPaste(FXObject*, FXSelector sel, void*)
 
         clipboard = (char*)data;
 
+        // Resolve the operation from this payload only. A missing or invalid
+        // header must not inherit the previous Cut/Copy state (H-11).
+        FXuint operation = COPY_CLIPBOARD;
+
         // Loop over clipboard items
         for (beg = 0; beg < clipboard.length(); beg = end + 1)
         {
@@ -2182,16 +2161,16 @@ long FilePanel::onCmdPaste(FXObject*, FXSelector sel, void*)
                 // First item should be "copy" or "cut"
                 if (url == "copy")
                 {
-                    clipboard_type = COPY_CLIPBOARD;
+                    operation = COPY_CLIPBOARD;
                     num++;
                 }
                 else if (url == "cut")
                 {
-                    clipboard_type = CUT_CLIPBOARD;
+                    operation = CUT_CLIPBOARD;
                     num++;
                 }
                 // If first item is not "copy" nor "cut", process it as a normal url
-                // and use default clipboard type
+                // and safely default to a copy operation
                 else
                 {
                     selection.sources.push_back(FXURL::decode(FXURL::fileFromURL(url)));
@@ -2208,8 +2187,9 @@ long FilePanel::onCmdPaste(FXObject*, FXSelector sel, void*)
             }
         }
 
-        // Copy or cut operation depending on the clipboard type
-        switch (clipboard_type)
+        // Copy or cut operation resolved from the parsed payload
+        clipboard_type = operation;
+        switch (operation)
         {
         case COPY_CLIPBOARD:
             sel = FXSEL(SEL_COMMAND, FilePanel::ID_FILE_COPY);
@@ -2221,7 +2201,7 @@ long FilePanel::onCmdPaste(FXObject*, FXSelector sel, void*)
         }
         fromPaste = true;
         long result = handle(this, sel, &selection);
-        if (result && clipboard_type == CUT_CLIPBOARD) clipboard.clear();
+        if (result && operation == CUT_CLIPBOARD) clipboard.clear();
 
         // Free data pointer
         FXFREE(&data);
