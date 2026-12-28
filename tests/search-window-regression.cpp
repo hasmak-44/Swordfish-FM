@@ -2193,17 +2193,23 @@ static void checkIndependentTransfers(FXApp& app, XFileExplorer* explorer, const
     assert(mkdir(gioTools.text(), 0700) == 0);
     assert(mkdir(gioTarget.text(), 0700) == 0);
     const FXString gioScript = gioTools + "/gio";
+    // MTP copies are always staged: "gio copy -T -i <src> <dst.part>" is followed by
+    // "gio move -T <part> <dst>". The stand-in accepts those options and stays silent,
+    // because any output makes the staged copy look unconfirmed.
     writeConflictFile(gioScript,
         "#!/bin/sh\n"
-        "[ \"$1\" = copy ] || exit 64\n"
+        "cmd=$1; shift\n"
+        "case \"$cmd\" in copy|move) ;; *) exit 64 ;; esac\n"
+        "while [ $# -gt 2 ] && [ \"${1#-}\" != \"$1\" ]; do shift; done\n"
         "case \"$SWORDFISH_TEST_GIO_MODE\" in\n"
-        "  success) /bin/cp \"$2\" \"$3\" || exit $?; echo 'Copy diagnostic'; exit 0 ;;\n"
+        "  success) if [ \"$cmd\" = move ]; then /bin/mv \"$1\" \"$2\"; "
+        "else /bin/cp \"$1\" \"$2\"; fi || exit $?; exit 0 ;;\n"
         "  failure) exit 42 ;;\n"
         "  slow) echo \"$$\" > \"$SWORDFISH_TEST_GIO_MARKER\"; trap '' TERM; /bin/sleep 15; "
-        "/bin/cp \"$2\" \"$3\" ;;\n"
+        "/bin/cp \"$1\" \"$2\" ;;\n"
         "  noisy) echo \"$$\" > \"$SWORDFISH_TEST_GIO_MARKER\"; trap '' TERM; exec /usr/bin/yes diagnostic ;;\n"
         "  orphan) /bin/sh -c 'trap \"\" TERM; echo \"$$\" > \"$SWORDFISH_TEST_GIO_MARKER\"; "
-        "/bin/sleep 15; /bin/cp \"$1\" \"$2\"' sh \"$2\" \"$3\" & wait ;;\n"
+        "/bin/sleep 15; /bin/cp \"$1\" \"$2\"' sh \"$1\" \"$2\" & wait ;;\n"
         "  *) exit 65 ;;\n"
         "esac\n");
     assert(chmod(gioScript.text(), 0700) == 0);

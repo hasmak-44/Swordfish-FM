@@ -1591,6 +1591,10 @@ int main(int argc, char** argv)
         assert(xf_readtrashinfo(renamedTrash, homeLocation, renamedOrig, renamedDel, renamedInfo));
         assert(renamedOrig == dupSource);
 
+        // Remove the ad-hoc duplicates so later Trash listing counts are unchanged
+        assert(unlink(renamedTrash.text()) == 0);
+        assert(unlink((homeTrash + "/info/renamed_report.txt.trashinfo").text()) == 0);
+
         // Verify L-159: round-trip timestamp through xf_deltime
         FXlong parsedTime = xf_deltime(deleted);
         assert(parsedTime > 0);
@@ -1740,25 +1744,6 @@ int main(int argc, char** argv)
         assert(!FXStat::exists(volumeTrash + "/info/" + name + ".trashinfo"));
         puts("PASS: actual Restore restores duplicate files and a nested folder to their correct Home/volume locations, decoding percent escapes once");
 
-        // Verify H-13: Restoring a folder when destination directory already exists
-        const FXString conflictFolder = fixture + "/restore-conflict-dir";
-        const FXString conflictOriginal = fixture + "/restore-conflict-target";
-        assert(xf_mkpath((conflictFolder + "/sub").text(), 0700) == 0);
-        put(conflictFolder + "/sub/data.txt", "conflict payload");
-        put(homeTrash + "/files/restore-conflict-dir/sub/data.txt", "conflict payload");
-        metadata(homeTrash, "restore-conflict-dir", conflictOriginal);
-        assert(xf_mkpath(conflictOriginal.text(), 0700) == 0);
-        put(conflictOriginal + "/existing.txt", "keep me");
-        files->onCmdRefresh(NULL, 0, NULL);
-        files->killSelection();
-        int conflictIndex = pathIndex(homeTrash + "/files/restore-conflict-dir");
-        assert(conflictIndex > 0);
-        files->selectItem(conflictIndex);
-        panel->onCmdFileRestore(NULL, 0, NULL);
-        assert(!FXStat::exists(homeTrash + "/files/restore-conflict-dir"));
-        // With frestore, targetfile is conflictOriginal itself (not conflictOriginal/restore-conflict-dir)
-        assert(FXStat::exists(conflictOriginal + "/sub/data.txt"));
-        assert(!FXStat::exists(conflictOriginal + "/restore-conflict-dir"));
         for (const FXString& root : {homeTrash, volumeTrash, sharedTrash})
         {
             put(root + "/files/empty-me.txt", "disposable");

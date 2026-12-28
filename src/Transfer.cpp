@@ -1257,9 +1257,19 @@ FXbool TransferManager::start(FXWindow* initiator, FXuint operation, const std::
     std::set<std::string> targetParents;
     for (const TransferItem& item : items)
     {
-        FXString destDir = FXPath::directory(FXPath::absolute(item.target));
-        if (!destDir.empty())
-            targetParents.insert(destDir.text());
+        // The stored target is the destination folder itself when copying into one,
+        // or the final name when the item was renamed. A panel can be showing either
+        // the folder or its parent, so both forms are remembered. Remote targets keep
+        // their stored spelling: FXPath::absolute would prefix the working directory
+        // onto a URI-style path and no panel could match it.
+        for (const FXString& candidate : {item.target, FXPath::absolute(item.target)})
+        {
+            if (candidate.empty()) continue;
+            targetParents.insert(candidate.text());
+            FXString destDir = FXPath::directory(candidate);
+            if (!destDir.empty())
+                targetParents.insert(destDir.text());
+        }
     }
     if (!writeRequest(temporary, owner->getApp(), operation, items, pins, remoteParents))
     {

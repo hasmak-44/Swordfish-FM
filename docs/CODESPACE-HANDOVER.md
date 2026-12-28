@@ -154,6 +154,15 @@ WP-06 Stage 1 (Trash & Restore transactions: H-14, H-13, H-10, M-024, M-028, M-2
 9. `src/xfeutils.cpp` (`xf_deltime`): Fixed timestamp timezone parsing by removing hardcoded hour adjustment and setting `tm_isdst = -1` (L-159).
 10. `src/DirList.cpp` (`listChildItems`): Switched tree tooltip deletion dates to read from `.trashinfo` metadata via `xf_readtrashinfo`.
 
+**CI regression fixes (28 December 2026):** both native regression jobs failed on
+`1c445c49`. Fixed in the next commit: (1) a product regression where a panel showing
+the copy destination never refreshed, because `targetParents` recorded only the
+parent of the stored target (`src/Transfer.cpp`); (2) the `folder-expansion`
+M-202/M-028 fixtures now use the registered `homeTrash` and clean up their duplicates;
+(3) the `search-window` `gio` stand-in accepts staged MTP commands. A GitHub-like
+container ran `tests/run-all.sh` with 18 suites passed and `command-link` unavailable
+only because its Docker client (API 1.52) cannot reach the host daemon (API 1.41).
+
 **Next session target:** WP-06 Stage 2 (Clipboard & Selection Encoding: H-11, H-30, H-44, M-046, M-021, M-025, M-049, M-054, M-059, M-074, M-075).
 
 **Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 is verified. Total audit progress: **94 of 470 addressed, 376 remain**.

@@ -5,6 +5,41 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## CI regression fixes after the WP-06 Stage 1 push (28 December 2026)
+
+**T, checkpoint support.** The `1c445c49` push failed both native regression jobs.
+Three defects were found and fixed; one was a product regression, two were test
+fixtures that did not match current behaviour.
+
+- **Product regression: a panel showing the copy destination never refreshed.**
+  `TransferManager::start` recorded only `FXPath::directory(target)` as the
+  destination parent. For the ordinary "copy into this folder" case the stored
+  target *is* the folder, so the recorded parent was one level too high and
+  `TransferManager::onRefresh` skipped the panel that displays it. The new file
+  therefore never appeared until an unrelated refresh. `targetParents` now keeps
+  both the stored target and its parent, and never absolutises a URI-style target
+  (which would prefix the working directory). Found by
+  `checkIndependentTransfers` in the search-window runner.
+- **Test fixture: `folder-expansion` M-202/M-028 cases used an unregistered trash.**
+  The new assertions created an ad-hoc `fresh-trash` folder. `xf_trashlocation()`
+  only reports registered trash locations, so `xf_renametrashinfo()` correctly
+  refused it and the runner aborted (exit 134). The fixtures now use `homeTrash`,
+  re-resolve the location for the metadata readback, and remove their duplicates
+  so later Trash listing counts stay unchanged.
+- **Test fixture: the search-window `gio` stand-in did not accept staged MTP commands.**
+  MTP copies are always staged, so the transfer runs `gio copy -T -i <src> <dst.part>`
+  followed by `gio move -T <part> <dst>`. The stand-in expected `$2`/`$3` and printed
+  a diagnostic, which the staged path treats as an unconfirmed copy. It now strips
+  leading options, handles `copy` and `move`, and stays silent.
+
+**Local verification.** A GitHub-like container (Ubuntu 24.04, the workflow's apt
+packages, unprivileged user, `SWORDFISH_TEST_IMAGE=gcc:13-bookworm`) ran
+`tests/run-all.sh`: **18 suites passed, 1 unavailable**. `command-link` reported
+`exit 77` only because that container's Docker client (API 1.52) cannot talk to the
+host daemon (API 1.41); the GitHub runner has matching client and daemon.
+`folder-expansion`, `search-window` and every other suite passed.
+
+
 ## WP-06 Stage 1: Trash & Restore Transactions Checkpoint (28 December 2026)
 
 **T, checkpoint; WP-06 in progress.** Addressed 8 issues in Stage 1 of WP-06: `H-14`, `H-13`, `H-10`, `M-024`, `M-028`, `M-202`, `L-023`, and `L-159`.

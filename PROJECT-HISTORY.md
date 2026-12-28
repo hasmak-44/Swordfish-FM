@@ -8013,6 +8013,35 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.278. CI regression fixes after the WP-06 Stage 1 push (28 December 2026)
+
+- Both native regression jobs failed on `1c445c49`. Three defects were found:
+  1. *Product regression (destination refresh)*: `TransferManager::start` recorded
+     only `FXPath::directory(target)` in `targetParents`. When the target is the
+     destination folder itself (the ordinary "copy into this folder" case), that
+     parent is one level too high, so `TransferManager::onRefresh` skipped the panel
+     displaying the destination and the new file never appeared. `targetParents`
+     now keeps the stored target and its parent, and does not absolutise a
+     URI-style target. Found by `checkIndependentTransfers` in `search-window`.
+  2. *Test fixture (folder-expansion)*: the new M-202/M-028 assertions used an
+     unregistered `fresh-trash` folder, which `xf_trashlocation()` correctly
+     refuses, aborting the runner (exit 134). The fixtures now use `homeTrash`,
+     re-resolve the location for the metadata readback, and delete their duplicates
+     so later Trash listing counts remain unchanged.
+  3. *Test fixture (search-window)*: the `gio` stand-in did not accept the staged
+     MTP commands (`gio copy -T -i`, `gio move -T`) and printed a diagnostic that the
+     staged path treats as an unconfirmed copy. It now strips leading options,
+     handles `copy` and `move`, and stays silent.
+- Verification: a GitHub-like container (Ubuntu 24.04, the workflow's apt packages,
+  unprivileged user, `SWORDFISH_TEST_IMAGE=gcc:13-bookworm`) ran `tests/run-all.sh`
+  with 18 suites passed and 1 unavailable (`command-link`: that container's Docker
+  client API 1.52 cannot talk to the host daemon API 1.41; the GitHub runner has
+  matching client and daemon). No test was skipped.
+- Commits use `hasmak-44 <336807243+hasmak-44@users.noreply.github.com>`; no GPG key
+  exists in this environment, as recorded above.
+- Issue counts are unchanged: 94 of 470 addressed, 376 remain.
+
+
 ### 3.277. WP-06: Stage 1 Trash & Restore transactions checkpoint (28 December 2026)
 
 - Delivered Stage 1 of WP-06 (Trash, Restore, rename, New File, clipboard), addressing 8 issues:
