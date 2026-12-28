@@ -778,7 +778,8 @@ out:
 FXString xf_create_trashpathname(FXString pathname, FXString trashfileslocation)
 {
     // Initial trash files path name
-    FXString trashpathname = trashfileslocation + PATHSEPSTRING + FXPath::name(pathname);
+    const FXString base = FXPath::name(pathname);
+    FXString trashpathname = trashfileslocation + PATHSEPSTRING + base;
 
     // Possibly modify the trash files path name by adding a suffix like '_1', '_2', etc.,
     // if the file already exists in the trash can files directory
@@ -788,12 +789,7 @@ FXString xf_create_trashpathname(FXString pathname, FXString trashfileslocation)
         {
             char suffix[32];
             snprintf(suffix, sizeof(suffix), "_%d", i);
-            FXString prefix = trashpathname.rbefore('_');
-            if (prefix == "")
-            {
-                prefix = trashpathname;
-            }
-            trashpathname = prefix + suffix;
+            trashpathname = trashfileslocation + PATHSEPSTRING + base + suffix;
         }
         else
         {
@@ -836,7 +832,12 @@ int xf_create_trashinfo(FXString pathname, FXString trashpathname,
     int ret;
     if ((fp = fopen(trashinfopathname.text(), "w")) != NULL)
     {
-        fprintf(fp, "[Trash Info]\n");
+        if (fprintf(fp, "[Trash Info]\n") < 0)
+        {
+            fclose(fp);
+            unlink(trashinfopathname.text());
+            return -1;
+        }
         // Drive trash cans store the path relative to the drive, so restore works wherever it gets mounted
         FXString path = pathname;
         FXString top = topdir == "/" ? topdir : topdir + "/";
@@ -844,9 +845,20 @@ int xf_create_trashinfo(FXString pathname, FXString trashpathname,
         {
             path = pathname.right(pathname.length() - top.length());
         }
-        fprintf(fp, "Path=%s\n", FXURL::encode(path).text());
-        fprintf(fp, "DeletionDate=%s\n", deldate.text());
-        fclose(fp);
+        if (fprintf(fp, "Path=%s\n", FXURL::encode(path).text()) < 0 ||
+            fprintf(fp, "DeletionDate=%s\n", deldate.text()) < 0 ||
+            fflush(fp) != 0 ||
+            fsync(fileno(fp)) != 0)
+        {
+            fclose(fp);
+            unlink(trashinfopathname.text());
+            return -1;
+        }
+        if (fclose(fp) != 0)
+        {
+            unlink(trashinfopathname.text());
+            return -1;
+        }
         ret = 0;
     }
     else
@@ -2090,6 +2102,11 @@ FXString xf_buildcopyname(const FXString& target, const FXbool isDir, FXString& 
 // The string representing the deletion date must be in the format YYYY-MM-DDThh:mm:ss
 FXlong xf_deltime(FXString delstr)
 {
+    if (delstr.length() < 19)
+    {
+        return 0;
+    }
+
     // Decompose the date into year, month, day, hour, minutes and seconds
     FXString year = delstr.mid(0, 4);
     FXString mon = delstr.mid(5, 2);
@@ -2100,14 +2117,15 @@ FXlong xf_deltime(FXString delstr)
 
     // Convert date using mktime()
     tm tmval;
+    memset(&tmval, 0, sizeof(tmval));
 
     tmval.tm_sec = atoi(sec.text());
     tmval.tm_min = atoi(min.text());
-    tmval.tm_hour = atoi(hour.text()) - 1;
+    tmval.tm_hour = atoi(hour.text());
     tmval.tm_mday = atoi(mday.text());
     tmval.tm_mon = atoi(mon.text()) - 1;
     tmval.tm_year = atoi(year.text()) - 1900;
-    tmval.tm_isdst = 0;
+    tmval.tm_isdst = -1;
     FXlong t = (FXlong)mktime(&tmval);
 
     // If conversion failed, return 0
@@ -3860,6 +3878,30 @@ void xf_cleanuptrashinfo(const FXString& pathname)
     }
     if (!S_ISREG(info.st_mode) || info.st_uid != getuid() || unlink(infofile.text()) != 0)
         appLog(APP_LOG_ERRORS, "trash-info-remove", "Cannot remove restore information: " + infofile);
+}
+
+FXbool xf_renametrashinfo(const FXString& source, const FXString& destination)
+{
+    TrashLocation srcLoc, dstLoc;
+    if (!xf_trashlocation(source, srcLoc) || !xf_trashlocation(destination, dstLoc)) return false;
+    if (srcLoc.directory != dstLoc.directory) return false;
+    if (FXPath::directory(source) != srcLoc.directory + "/files" ||
+        FXPath::directory(destination) != dstLoc.directory + "/files") return false;
+
+    FXString srcInfo = srcLoc.directory + "/info/" + FXPath::name(source) + ".trashinfo";
+    FXString dstInfo = dstLoc.directory + "/info/" + FXPath::name(destination) + ".trashinfo";
+
+    struct stat info;
+    if (lstat(srcInfo.text(), &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != getuid())
+    {
+        return false;
+    }
+    if (::rename(srcInfo.text(), dstInfo.text()) != 0)
+    {
+        appLog(APP_LOG_ERRORS, "trash-info-rename", "Cannot rename restore information: " + srcInfo + " -> " + dstInfo + ": " + strerror(errno));
+        return false;
+    }
+    return true;
 }
 
 

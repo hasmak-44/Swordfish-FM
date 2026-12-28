@@ -8324,9 +8324,23 @@ fnd:
                         if (!S_ISDIR(linfo.st_mode))
                         {
                             ext = "";
-                            if (dirname == trashfileslocation)
+                            TrashLocation tloc;
+                            if (xf_trashlocation(pathname, tloc) && FXPath::directory(pathname) == tloc.directory + "/files")
                             {
-                                ext = FXPath::extension(pathname.rbefore('_'));
+                                FXString base = FXPath::name(pathname);
+                                int underscore = base.rfind('_');
+                                if (underscore > 0)
+                                {
+                                    FXbool digitsOnly = true;
+                                    for (int ci = underscore + 1; ci < base.length(); ci++)
+                                    {
+                                        if (!isdigit(base[ci])) { digitsOnly = false; break; }
+                                    }
+                                    if (digitsOnly)
+                                    {
+                                        ext = FXPath::extension(base.left(underscore));
+                                    }
+                                }
                             }
                             if (ext == "")
                             {
@@ -8506,10 +8520,25 @@ fnd:
                         filetype = _("Document");
                         if (associations)
                         {
-                            // Possibly strip the '_' suffix when we are in trash root
-                            if (dirname == trashfileslocation)
+                            // Possibly strip the '_N' collision suffix when we are in trash root
+                            TrashLocation tloc;
+                            if (xf_trashlocation(pathname, tloc) && FXPath::directory(pathname) == tloc.directory + "/files")
                             {
-                                FXString stripname = pathname.rbefore('_');
+                                FXString base = FXPath::name(pathname);
+                                int underscore = base.rfind('_');
+                                FXString stripname = "";
+                                if (underscore > 0)
+                                {
+                                    FXbool digitsOnly = true;
+                                    for (int ci = underscore + 1; ci < base.length(); ci++)
+                                    {
+                                        if (!isdigit(base[ci])) { digitsOnly = false; break; }
+                                    }
+                                    if (digitsOnly)
+                                    {
+                                        stripname = FXPath::directory(pathname) + PATHSEPSTRING + base.left(underscore);
+                                    }
+                                }
                                 if (stripname == "")
                                 {
                                     fileassoc = associations->findFileBinding(pathname.text());

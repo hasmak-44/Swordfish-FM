@@ -5,6 +5,32 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 1: Trash & Restore Transactions Checkpoint (28 December 2026)
+
+**T, checkpoint; WP-06 in progress.** Addressed 8 issues in Stage 1 of WP-06: `H-14`, `H-13`, `H-10`, `M-024`, `M-028`, `M-202`, `L-023`, and `L-159`.
+
+- **H-14 (Atomic/Transactional Trash Metadata):**
+  - In `src/xfeutils.cpp` (`xf_create_trashinfo`), metadata write operations now check return values on all `fprintf` calls, explicitly execute `fflush(fp)` and `fsync(fileno(fp))`, and verify `fclose(fp)`. On any write or flush failure, the incomplete `.trashinfo` sidecar is unlinked immediately and `-1` is returned.
+  - In `src/FilePanel.cpp` (`onCmdFileTrash`) and `src/DirPanel.cpp` (`onCmdDirTrash`), moving to trash now strictly checks the return status of `xf_create_trashinfo`. If sidecar creation fails, progress halts before moving the payload and reports an explicit error. If payload move fails or is cancelled, `xf_cleanuptrashinfo(trashpathname)` cleans up the newly written sidecar to prevent orphan metadata.
+- **H-13 (Explicit Restore Entry Point):**
+  - Added dedicated `File::frestore(source, target, resolvedTarget)` entry point in `src/File.h` which explicitly routes to `fmove(..., restore = true)`.
+  - Replaced ambiguous positional boolean calls `fmove(pathname, origpathname, "", true)` in `src/FilePanel.cpp:onCmdFileRestore` and `src/DirPanel.cpp:onCmdDirRestore` with `f->frestore(...)`. Restoring a folder when the original destination directory already exists now properly treats the original path itself as the conflict/target instead of nesting the folder inside.
+- **H-10 (Drive Trash Inline Rename Source Binding):**
+  - In `src/FilePanel.cpp` (`onCmdInlineRename`), when renaming in trash (`l->isInTrash()`), `source` is now resolved via `l->getItemPathname(index)` rather than joining the displayed name to the active directory. This preserves drive-relative trash paths and prevents collision or failed rename on non-home trash rows.
+- **M-024 (Restore Cancellation Refresh Retention):**
+  - In `src/FilePanel.cpp` (`onCmdFileRestore`), if the user cancels the initial restore confirmation dialog, `list->setAllowRefresh(true)` is explicitly re-enabled before returning, preventing the pane from remaining stuck with periodic updates disabled.
+- **M-028 (Trash Item Rename Metadata Preservation):**
+  - Implemented `xf_renametrashinfo(source, destination)` in `src/xfeutils.cpp` and `src/xfeutils.h`. When renaming an item residing in Trash, the corresponding `.trashinfo` sidecar is safely renamed in the info directory to match the new basename instead of being deleted as an orphan. Updated `File::rename`, `FilePanel::onCmdInlineRename`, and `DirPanel::onCmdDirMan`.
+- **M-202 & L-023 (Trash Suffix Stripping & Unique Path Generation):**
+  - In `src/xfeutils.cpp` (`xf_create_trashpathname`), duplicate name generation now separates the base name from the directory before appending `_N`, preventing directory path truncation if the parent path contains underscores.
+  - In `src/FileList.cpp` (`listItems`), replaced unreachable `dirname == trashfileslocation` string comparisons with `xf_trashlocation(pathname, tloc)` volume checks, and safely stripped trailing numeric `_N` collision suffixes on basenames to preserve original extensions and file associations.
+- **L-159 (Trash Deletion Timestamp Timezone Round-trip):**
+  - In `src/xfeutils.cpp` (`xf_deltime`), removed the hard-coded `- 1` hour offset and set `tm_isdst = -1` to allow `mktime` to correctly determine local daylight saving time and accurately round-trip ISO 8601 deletion timestamps.
+  - In `src/DirList.cpp` (`listChildItems`), updated tree item tooltip deletion dates to read from `.trashinfo` metadata via `xf_readtrashinfo` instead of guessing from obsolete filename suffixes.
+
+**Audit inventory status:** 94 of 470 audit issues addressed (86 prior + 8 in WP-06 Stage 1); 376 remain.
+
+
 ## WP-05 closure (27 December 2026)
 
 **T, package closed with user-accepted limitations.** All 15 assigned issues across `File.cpp`, `Transfer.cpp`, and related transfer engine files have verified checkpoints with focused controls and passing regressions:

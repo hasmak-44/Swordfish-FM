@@ -1568,6 +1568,32 @@ int main(int argc, char** argv)
         TrashLocation freshLocation = {freshTrash, FXString::null};
         assert(xf_readtrashinfo(freshPath, freshLocation, original, deleted, infofile));
         assert(original == homeOriginal && !deleted.empty());
+
+        // Verify M-202: duplicate name collision preserves extension and does not corrupt directory
+        const FXString dupSource = fixture + "/data_store/report_2026.final.txt";
+        const FXString dupTrash1 = xf_create_trashpathname(dupSource, freshTrash + "/files");
+        assert(dupTrash1 == freshTrash + "/files/report_2026.final.txt");
+        put(dupTrash1, "first report");
+        const FXString dupTrash2 = xf_create_trashpathname(dupSource, freshTrash + "/files");
+        assert(dupTrash2 == freshTrash + "/files/report_2026.final.txt_1");
+        assert(FXPath::directory(dupTrash2) == freshTrash + "/files");
+
+        // Verify M-028: xf_renametrashinfo moves the sidecar and updates restore target
+        assert(xf_create_trashinfo(dupSource, dupTrash1, freshTrash + "/files", freshTrash + "/info") == 0);
+        const FXString renamedTrash = freshTrash + "/files/renamed_report.txt";
+        assert(::rename(dupTrash1.text(), renamedTrash.text()) == 0);
+        assert(xf_renametrashinfo(dupTrash1, renamedTrash));
+        assert(!FXStat::exists(freshTrash + "/info/report_2026.final.txt.trashinfo"));
+        assert(FXStat::exists(freshTrash + "/info/renamed_report.txt.trashinfo"));
+        FXString renamedOrig, renamedDel, renamedInfo;
+        assert(xf_readtrashinfo(renamedTrash, freshLocation, renamedOrig, renamedDel, renamedInfo));
+        assert(renamedOrig == dupSource);
+
+        // Verify L-159: round-trip timestamp through xf_deltime
+        FXlong parsedTime = xf_deltime(deleted);
+        assert(parsedTime > 0);
+        FXString formatted = FXSystem::time("%FT%T", parsedTime);
+        assert(formatted == deleted);
         FilePanel* panel = window->getCurrentPanel();
         TabButtons* trashTabs = panel->getTabButtons();
         const TabButtons::State originalTabs = trashTabs->saveState();
@@ -1711,6 +1737,26 @@ int main(int argc, char** argv)
         assert(!FXStat::exists(homeTrash + "/info/" + name + ".trashinfo"));
         assert(!FXStat::exists(volumeTrash + "/info/" + name + ".trashinfo"));
         puts("PASS: actual Restore restores duplicate files and a nested folder to their correct Home/volume locations, decoding percent escapes once");
+
+        // Verify H-13: Restoring a folder when destination directory already exists
+        const FXString conflictFolder = fixture + "/restore-conflict-dir";
+        const FXString conflictOriginal = fixture + "/restore-conflict-target";
+        assert(xf_mkpath((conflictFolder + "/sub").text(), 0700) == 0);
+        put(conflictFolder + "/sub/data.txt", "conflict payload");
+        put(homeTrash + "/files/restore-conflict-dir/sub/data.txt", "conflict payload");
+        metadata(homeTrash, "restore-conflict-dir", conflictOriginal);
+        assert(xf_mkpath(conflictOriginal.text(), 0700) == 0);
+        put(conflictOriginal + "/existing.txt", "keep me");
+        files->onCmdRefresh(NULL, 0, NULL);
+        files->killSelection();
+        int conflictIndex = pathIndex(homeTrash + "/files/restore-conflict-dir");
+        assert(conflictIndex > 0);
+        files->selectItem(conflictIndex);
+        panel->onCmdFileRestore(NULL, 0, NULL);
+        assert(!FXStat::exists(homeTrash + "/files/restore-conflict-dir"));
+        // With frestore, targetfile is conflictOriginal itself (not conflictOriginal/restore-conflict-dir)
+        assert(FXStat::exists(conflictOriginal + "/sub/data.txt"));
+        assert(!FXStat::exists(conflictOriginal + "/restore-conflict-dir"));
         for (const FXString& root : {homeTrash, volumeTrash, sharedTrash})
         {
             put(root + "/files/empty-me.txt", "disposable");

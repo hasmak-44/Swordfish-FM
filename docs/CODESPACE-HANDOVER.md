@@ -141,12 +141,22 @@ The render engine overhaul and layout bug fixes are committed:
   - Addressed M-186: `File::chmod` and `File::chown` no longer evaluate `!fileonly` when `rec == false`, and `Properties.cpp` disables recursive filter options when non-recursive.
   - Addressed L-008: Transfer lock directories now use `xf_transferLockRoot()` under `XDG_RUNTIME_DIR` / `/run/user/<uid>` rather than world-accessible fixed `/tmp`.
 
-**Next session start:** Begin WP-06 (Trash, Restore, rename, New File, and clipboard) on `portable-layout` branch.
+**Session checkpoint (28 December 2026):**
+WP-06 Stage 1 (Trash & Restore transactions: H-14, H-13, H-10, M-024, M-028, M-202, L-023, L-159) is completed and verified:
+1. `src/xfeutils.cpp` (`xf_create_trashinfo`): Made `.trashinfo` metadata writes atomic and transactional with verified writes, `fflush`, `fsync`, and cleanup on error.
+2. `src/FilePanel.cpp` & `src/DirPanel.cpp`: Gated move-to-trash on successful sidecar creation, and unlinked `.trashinfo` if payload move fails or is cancelled (H-14).
+3. `src/File.h` (`File::frestore`): Added named restore entry point passing `restore = true` to `fmove`, preventing directory nesting when destination directory exists (H-13).
+4. `src/FilePanel.cpp` (`onCmdInlineRename`): Bound source path to physical path via `l->getItemPathname(index)` when in trash, resolving drive trash inline rename path reconstruction (H-10).
+5. `src/FilePanel.cpp` (`onCmdFileRestore`): Re-enabled list periodic refresh on restore dialog cancel (M-024).
+6. `src/xfeutils.cpp` & `src/xfeutils.h` (`xf_renametrashinfo`): Renamed `.trashinfo` sidecars when renaming items within Trash, avoiding loss of restore metadata (M-028).
+7. `src/xfeutils.cpp` (`xf_create_trashpathname`): Separated basename from directory before appending `_N`, preventing directory path corruption for names with underscores (M-202).
+8. `src/FileList.cpp` (`listItems`): Handled duplicate trash name extension and file binding recovery across drive and home trashes (L-023).
+9. `src/xfeutils.cpp` (`xf_deltime`): Fixed timestamp timezone parsing by removing hardcoded hour adjustment and setting `tm_isdst = -1` (L-159).
+10. `src/DirList.cpp` (`listChildItems`): Switched tree tooltip deletion dates to read from `.trashinfo` metadata via `xf_readtrashinfo`.
 
+**Next session target:** WP-06 Stage 2 (Clipboard & Selection Encoding: H-11, H-30, H-44, M-046, M-021, M-025, M-049, M-054, M-059, M-074, M-075).
 
-**Current checkpoint:** WP-03 and WP-05 are closed. All 15 WP-05 issues (H-01, H-02,
-H-03, H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, M-014, M-186, L-004, and L-008)
-have checkpoints. Total audit progress: **86 of 470 addressed, 384 remain**.
+**Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 is verified. Total audit progress: **94 of 470 addressed, 376 remain**.
 WP-06 is next in priority. Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

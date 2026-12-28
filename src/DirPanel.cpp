@@ -4445,12 +4445,15 @@ long DirPanel::onCmdDirMan(FXObject* sender, FXSelector sel, void* ptr)
             f->create();
             ret = f->rename(source, target);
 
-            // If file is located at trash location, try to also remove the corresponding trashinfo if it exists
+            // If file is located at trash location, try to also remove or rename the corresponding trashinfo if it exists
             // Do it silently and don't report any error if it fails
             FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
             if (use_trash_can && ret && (source.left(trashfileslocation.length()) == trashfileslocation))
             {
-                xf_cleanuptrashinfo(source);
+                if (!xf_renametrashinfo(source, target))
+                {
+                    xf_cleanuptrashinfo(source);
+                }
             }
         }
         else if (command == "move")
@@ -4954,17 +4957,28 @@ long DirPanel::onCmdDirTrash(FXObject*, FXSelector, void*)
             FXString trashpathname = xf_create_trashpathname(pathname, itemtrashfiles);
 
             // Create trashinfo file
-            xf_create_trashinfo(pathname, trashpathname, itemtrashfiles, itemtrashinfo, itemtopdir);
-
-            // Move file to trash files location
-            int ret = f->fmove(pathname, trashpathname);
-
-            // An error has occurred
-            if ((ret == 0) && !f->isCancelled())
+            if (xf_create_trashinfo(pathname, trashpathname, itemtrashfiles, itemtrashinfo, itemtopdir) != 0)
             {
                 f->hideProgressDialog();
                 MessageBox::error(this, BOX_OK, _("Error"),
-                                  _("An error has occurred during the move to trash operation!"));
+                                  _("Cannot save restore information for %s"), pathname.text());
+            }
+            else
+            {
+                // Move file to trash files location
+                int ret = f->fmove(pathname, trashpathname);
+
+                // An error has occurred
+                if (ret <= 0 || f->isCancelled())
+                {
+                    xf_cleanuptrashinfo(trashpathname);
+                    if ((ret == 0) && !f->isCancelled())
+                    {
+                        f->hideProgressDialog();
+                        MessageBox::error(this, BOX_OK, _("Error"),
+                                          _("An error has occurred during the move to trash operation!"));
+                    }
+                }
             }
 
             // If action is cancelled in progress dialog
@@ -4989,16 +5003,26 @@ long DirPanel::onCmdDirTrash(FXObject*, FXSelector, void*)
         FXString trashpathname = xf_create_trashpathname(pathname, itemtrashfiles);
 
         // Create trashinfo file
-        xf_create_trashinfo(pathname, trashpathname, itemtrashfiles, itemtrashinfo, itemtopdir);
-
-        // Move file to trash files location
-        int ret = f->fmove(pathname, trashpathname);
-
-        // An error has occurred
-        if ((ret == 0) && !f->isCancelled())
+        if (xf_create_trashinfo(pathname, trashpathname, itemtrashfiles, itemtrashinfo, itemtopdir) != 0)
         {
             f->hideProgressDialog();
-            MessageBox::error(this, BOX_OK, _("Error"), _("An error has occurred during the move to trash operation!"));
+            MessageBox::error(this, BOX_OK, _("Error"), _("Cannot save restore information for %s"), pathname.text());
+        }
+        else
+        {
+            // Move file to trash files location
+            int ret = f->fmove(pathname, trashpathname);
+
+            // An error has occurred
+            if (ret <= 0 || f->isCancelled())
+            {
+                xf_cleanuptrashinfo(trashpathname);
+                if ((ret == 0) && !f->isCancelled())
+                {
+                    f->hideProgressDialog();
+                    MessageBox::error(this, BOX_OK, _("Error"), _("An error has occurred during the move to trash operation!"));
+                }
+            }
         }
 
         // If action is cancelled in progress dialog
@@ -5105,7 +5129,7 @@ long DirPanel::onCmdDirRestore(FXObject*, FXSelector, void*)
         }
 
         // Move file to original location (with restore option)
-        int ret = f->fmove(pathname, origpathname, "", true);
+        int ret = f->frestore(pathname, origpathname);
 
         // An error has occurred
         if ((ret == 0) && !f->isCancelled())

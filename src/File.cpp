@@ -2612,7 +2612,10 @@ int File::rename(const FXString& source, const FXString& target)
         // This should only work for files that are on the same file system
         if (::rename(source.text(), destination.text()) == 0)
         {
-            xf_cleanuptrashinfo(source);
+            if (!xf_renametrashinfo(source, destination))
+            {
+                xf_cleanuptrashinfo(source);
+            }
             xf_recordRename(source, destination, overwritten);
             return true;
         }

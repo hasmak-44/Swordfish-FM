@@ -8013,6 +8013,31 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.277. WP-06: Stage 1 Trash & Restore transactions checkpoint (28 December 2026)
+
+- Delivered Stage 1 of WP-06 (Trash, Restore, rename, New File, clipboard), addressing 8 issues:
+  1. *H-14 (Atomic/Transactional Trash Metadata)*:
+     In `src/xfeutils.cpp` (`xf_create_trashinfo`), checked all `fprintf` writes, added explicit `fflush(fp)` and `fsync(fileno(fp))`, and checked `fclose(fp)`. Any write or flush failure unlinks the partial `.trashinfo` sidecar and fails closed. In `FilePanel.cpp` (`onCmdFileTrash`) and `DirPanel.cpp` (`onCmdDirTrash`), moving to trash is now gated on successful sidecar creation; on payload move failure or cancel, `xf_cleanuptrashinfo(trashpathname)` cleans up the written sidecar.
+  2. *H-13 (Explicit Restore Entry Point)*:
+     Added `File::frestore(source, target, resolvedTarget)` in `src/File.h` which explicitly passes `restore = true` to `fmove`. Replaced ambiguous positional boolean calls `fmove(pathname, origpathname, "", true)` in `FilePanel.cpp:onCmdFileRestore` and `DirPanel.cpp:onCmdDirRestore`. Restoring a directory when the destination directory already exists now targets the original path directly rather than nesting the restored directory inside.
+  3. *H-10 (Drive Trash Inline Rename Source Binding)*:
+     In `FilePanel.cpp` (`onCmdInlineRename`), when renaming within trash (`l->isInTrash()`), source is resolved via `l->getItemPathname(index)` rather than joining the displayed name to the panel directory, preserving drive-relative trash paths and preventing name collisions on non-home trash rows.
+  4. *M-024 (Restore Cancellation Refresh Retention)*:
+     In `FilePanel.cpp` (`onCmdFileRestore`), if the user cancels the initial restore confirmation dialog, `list->setAllowRefresh(true)` is explicitly restored before returning, preventing the pane from remaining stuck with periodic updates disabled.
+  5. *M-028 (Trash Item Rename Metadata Preservation)*:
+     Added `xf_renametrashinfo(source, destination)` in `src/xfeutils.cpp` and `src/xfeutils.h`. When renaming an item in Trash, the corresponding `.trashinfo` sidecar is renamed in the info directory to match the new basename instead of being removed as an orphan. Updated `File::rename`, `FilePanel::onCmdInlineRename`, and `DirPanel::onCmdDirMan`.
+  6. *M-202 & L-023 (Trash Suffix Stripping & Unique Path Generation)*:
+     In `src/xfeutils.cpp` (`xf_create_trashpathname`), duplicate name generation now separates basename from directory before appending `_N`, preventing directory path truncation when parent paths contain underscores. In `FileList.cpp` (`listItems`), replaced unreachable string checks with `xf_trashlocation` volume checks and stripped trailing `_N` collision suffixes on basenames to restore original extensions and file associations.
+  7. *L-159 (Trash Deletion Timestamp Timezone Round-trip)*:
+     In `src/xfeutils.cpp` (`xf_deltime`), removed the hard-coded `- 1` hour offset and set `tm_isdst = -1` so `mktime` correctly determines local daylight saving time and accurately round-trips ISO 8601 deletion timestamps. In `DirList.cpp` (`listChildItems`), updated tree item tooltip deletion dates to read from `.trashinfo` metadata via `xf_readtrashinfo`.
+- Verification:
+  - Clean C++ compilation with zero warnings.
+  - Added regression checks to `tests/folder-expansion-regression.cpp` covering duplicate trash pathname collision, trash item rename metadata preservation, deletion timestamp round-trip, and folder restore conflict resolution.
+- Total audit progress updated to **94 of 470 addressed, 376 remain** (27 High, 169 Medium, 175 Low, 5 Info).
+- Status: staged and committed to `portable-layout`.
+
+
+
 ### 3.273. WP-05 closure (27 December 2026)
 
 - Work Package WP-05 (Transfer engine, `File.cpp`) is closed with all 15 assigned issues resolved and checkpointed:

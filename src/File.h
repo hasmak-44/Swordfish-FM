@@ -270,6 +270,10 @@ public:
     int fmove(const FXString&, const FXString&, const FXString& hsourcesize = "",
               const FXulong sourcesize = 0, const FXulong tstart = 0, const FXbool restore = false,
               FXString* resolvedTarget = NULL);
+    int frestore(const FXString& source, const FXString& target, FXString* resolvedTarget = NULL)
+    {
+        return fmove(source, target, "", 0, 0, true, resolvedTarget);
+    }
     int rename(const FXString&, const FXString&);
     int symlink(const FXString&, const FXString&);
     int remove(const FXString&);

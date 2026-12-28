@@ -4,6 +4,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 Stage 1 checkpoint** (28 December 2026): H-14, H-13, H-10, M-024, M-028,
+  M-202, L-023, and L-159 addressed and verified; **94 of 470 addressed, 376 remain**,
+  including incremental M-205. The total reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03 + 15 WP-05 + 8 WP-06 checkpoints.
+  The 376 remaining are 375 issues across WP-06–WP-23 and incremental M-205 (27 High, 169 Medium,
+  175 Low, 5 Info). Stage 2 (Clipboard & Selection Encoding: H-11, H-30, H-44, M-046, etc.) is next.
+
 - **WP-05 closed** (27 December 2026, with user-accepted limitations): H-01, H-02, H-03,
   H-04, H-05, H-06, M-006, M-007, M-008, M-009, M-010, M-014, M-186, L-004, and L-008
   have tested fixes; **86 of 470 addressed, 384 remain**, including incremental M-205.

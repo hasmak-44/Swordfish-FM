@@ -2212,16 +2212,17 @@ fnd:
             // If we are in trash can, obtain the deletion time
             deldate = 0;
             del = "";
-            if (FXPath::directory(pathname) == trashfileslocation)
+            TrashLocation tloc;
+            if (xf_trashlocation(pathname, tloc) && FXPath::directory(pathname) == tloc.directory + "/files")
             {
-                char* endptr;
-                FXString str;
-                str = pathname.rafter('_');
-                str = str.rbefore('-');
-                deldate = strtol(str.text(), &endptr, 10);
-                if (deldate != 0)
+                FXString origpath, delstr, infofile;
+                if (xf_readtrashinfo(pathname, tloc, origpath, delstr, infofile))
                 {
-                    del = FXSystem::time(timeformat.text(), deldate);
+                    deldate = xf_deltime(delstr);
+                    if (deldate != 0)
+                    {
+                        del = FXSystem::time(timeformat.text(), deldate);
+                    }
                 }
             }
 

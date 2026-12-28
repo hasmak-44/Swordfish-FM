@@ -784,6 +784,7 @@ FXbool xf_trashlocation(const FXString& pathname, TrashLocation& location);
 FXbool xf_readtrashinfo(const FXString& pathname, const TrashLocation& location,
                        FXString& original, FXString& deleted, FXString& infofile);
 void xf_cleanuptrashinfo(const FXString& pathname);
+FXbool xf_renametrashinfo(const FXString& source, const FXString& destination);
 
 // Choose the trash can for an item: the Home Trash, or the item drive's own trash
 // (topdir is set to that drive's mount folder) so the move is a fast rename
