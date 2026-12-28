@@ -1571,22 +1571,24 @@ int main(int argc, char** argv)
 
         // Verify M-202: duplicate name collision preserves extension and does not corrupt directory
         const FXString dupSource = fixture + "/data_store/report_2026.final.txt";
-        const FXString dupTrash1 = xf_create_trashpathname(dupSource, freshTrash + "/files");
-        assert(dupTrash1 == freshTrash + "/files/report_2026.final.txt");
+        const FXString dupTrash1 = xf_create_trashpathname(dupSource, homeTrash + "/files");
+        assert(dupTrash1 == homeTrash + "/files/report_2026.final.txt");
         put(dupTrash1, "first report");
-        const FXString dupTrash2 = xf_create_trashpathname(dupSource, freshTrash + "/files");
-        assert(dupTrash2 == freshTrash + "/files/report_2026.final.txt_1");
-        assert(FXPath::directory(dupTrash2) == freshTrash + "/files");
+        const FXString dupTrash2 = xf_create_trashpathname(dupSource, homeTrash + "/files");
+        assert(dupTrash2 == homeTrash + "/files/report_2026.final.txt_1");
+        assert(FXPath::directory(dupTrash2) == homeTrash + "/files");
 
         // Verify M-028: xf_renametrashinfo moves the sidecar and updates restore target
-        assert(xf_create_trashinfo(dupSource, dupTrash1, freshTrash + "/files", freshTrash + "/info") == 0);
-        const FXString renamedTrash = freshTrash + "/files/renamed_report.txt";
+        assert(xf_create_trashinfo(dupSource, dupTrash1, homeTrash + "/files", homeTrash + "/info") == 0);
+        const FXString renamedTrash = homeTrash + "/files/renamed_report.txt";
         assert(::rename(dupTrash1.text(), renamedTrash.text()) == 0);
         assert(xf_renametrashinfo(dupTrash1, renamedTrash));
-        assert(!FXStat::exists(freshTrash + "/info/report_2026.final.txt.trashinfo"));
-        assert(FXStat::exists(freshTrash + "/info/renamed_report.txt.trashinfo"));
+        assert(!FXStat::exists(homeTrash + "/info/report_2026.final.txt.trashinfo"));
+        assert(FXStat::exists(homeTrash + "/info/renamed_report.txt.trashinfo"));
+        TrashLocation homeLocation;
+        assert(xf_trashlocation(renamedTrash, homeLocation));
         FXString renamedOrig, renamedDel, renamedInfo;
-        assert(xf_readtrashinfo(renamedTrash, freshLocation, renamedOrig, renamedDel, renamedInfo));
+        assert(xf_readtrashinfo(renamedTrash, homeLocation, renamedOrig, renamedDel, renamedInfo));
         assert(renamedOrig == dupSource);
 
         // Verify L-159: round-trip timestamp through xf_deltime
