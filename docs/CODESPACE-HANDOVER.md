@@ -193,7 +193,7 @@ M-046, M-049, M-054, M-059, M-074, M-075) is completed and verified:
 
 **Next session target:** WP-06 Stage 3 (Item Label & Filename Delimiters: H-09, H-15, H-16, H-18).
 
-**Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 and Stage 2 are verified. Total audit progress: **105 of 470 addressed, 365 remain**.
+**Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 and Stage 2 are verified. Total audit progress: **105 of 470 addressed, 365 remain**. The Stage 2 commit `add07b8f` passed the *Native regressions* debug and release jobs in CI (run `52380204862`).
 WP-06 is next in priority. Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

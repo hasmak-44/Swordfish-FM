@@ -92,6 +92,12 @@ independently of this change (baseline re-check where not obviously tool-gated):
   stashed baseline (libarchive truncated-tar behaviour; bundled-icon selection
   without `rsvg-convert`).
 
+**CI.** The push `add07b8f` triggered the *Native regressions* workflow
+(run `52380204862`). Both `regressions (debug)` and `regressions (release)`
+completed with conclusion `success` on the GitHub runners, where every suite
+(including the new `clipboard` suite) is available, so all suites pass in that
+environment.
+
 
 ## CI regression fixes after the WP-06 Stage 1 push (28 December 2026)
 

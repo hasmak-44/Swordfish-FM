@@ -8054,6 +8054,9 @@ window layouts. All passed.
   `theme-workflow` were reproduced on the stashed baseline and are not caused by this change.
 - Issue counts: 105 of 470 addressed, 365 remain.
 - Next: WP-06 Stage 3 (Item Label & Filename Delimiters: H-09, H-15, H-16, H-18).
+- Committed as `add07b8f` and pushed to `origin/portable-layout`; the *Native
+  regressions* workflow (run `52380204862`) passed both the debug and release
+  jobs.
 
 
 ### 3.278. CI regression fixes after the WP-06 Stage 1 push (28 December 2026)
