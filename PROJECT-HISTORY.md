@@ -8013,6 +8013,26 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.284. WP-06 Stage 3: CI correction for the new suite (29 December 2026)
+
+- GitHub *Native regressions* run `52508847967` failed both jobs on the H-16
+  commit `44df3bab`; the build step passed and `tests/run-all.sh` failed.
+- Cause: a test-only assertion. The new suite required the error box text to
+  contain `"already exists"`, but under `run-all.sh` the fixture path is longer
+  (the suite's temporary directory is nested inside the run-all one), the
+  MessageBox wraps the message, and the collected label text reads
+  `"… already \nexists"`. The product refused the name and kept the file.
+- Reproduction: `swf-ci-deps` (Ubuntu 24.04 with the workflow's packages) ran
+  `tests/run-all.sh` on `44df3bab`: 19 suites passed, `filename-identity` failed
+  on the wrapped text, `command-link` unavailable inside the container (no
+  Docker daemon).
+- Fix: `collapseSpaces()` normalises runs of whitespace before the comparison in
+  the existing-name and race cases; no product change. Verified in the same
+  container against the current code with a long `SWORDFISH_TEST_TMPDIR`:
+  the whole `filename-identity` suite passes.
+- Committed as `ce4a75e3` and pushed to `origin/portable-layout`.
+
+
 ### 3.283. WP-06: Stage 3 H-15 rename outcome and search row retarget (29 December 2026)
 
 - Delivered H-15 (S4-009, S17-013): `File::rename` returned `true` for Skip and

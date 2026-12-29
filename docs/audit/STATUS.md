@@ -4,6 +4,14 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 Stage 3 CI correction** (29 December 2026): GitHub run `52508847967`
+  failed both jobs on `44df3bab` because the new suite required the exact
+  phrase `"already exists"` in a MessageBox that wraps under `run-all.sh`.
+  Reproduced in a GitHub-like container (19 suites passed, only
+  `filename-identity` failed; `command-link` unavailable there for lack of a
+  Docker daemon), fixed in the test with whitespace normalisation, verified in
+  the same container, and pushed as `ce4a75e3`. No product change.
+
 - **WP-06 Stage 3 H-15 checkpoint** (29 December 2026): H-15 addressed and
   verified; **108 of 470 addressed, 362 remain**. `File::rename` reports the
   destination it actually used through an optional out-parameter, and the search
