@@ -8013,6 +8013,28 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.280. Standard operating procedure: short focused sprints (29 December 2026)
+
+- The user set a standing standard operating procedure (SOP) for all tasks,
+  unless directed otherwise for a specific task:
+  1. Work in short, focused sprints (one issue or a tightly-coupled group).
+  2. At every verified and passed fix, immediately commit it locally, push the
+     verified checkpoint to `origin/portable-layout`, and update the
+     documentation (`docs/audit/FIX-LOG.md`, `PROJECT-HISTORY.md`,
+     `docs/CODESPACE-HANDOVER.md`, `docs/audit/STATUS.md`); never batch these to
+     the end of a sprint.
+  3. At the end of a sprint, push all verified fixes to GitHub, verify the push
+     against the remote, and examine any CI runs; a failed run must be examined,
+     corrected, re-verified and pushed until clean.
+  4. Every new task starts with the keyword `resume` to review the previous task
+     and pick up where it stopped.
+- Documented in `.clinerules`, `AGENTS.md`, `docs/CODESPACE-HANDOVER.md` and
+  `.github/copilot-instructions.md`.
+- Committed as `0fbbd970` and pushed to `origin/portable-layout`; the push was
+  verified against the remote (`origin/portable-layout` == `0fbbd970`).
+
+
+
 ### 3.279. WP-06: Stage 2 Clipboard & Selection Encoding checkpoint (28 December 2026)
 
 - Delivered Stage 2 of WP-06 (Trash, Restore, rename, New File, clipboard), addressing 11 issues:
