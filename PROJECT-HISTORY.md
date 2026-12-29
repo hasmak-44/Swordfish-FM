@@ -8013,6 +8013,36 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.282. WP-06: Stage 3 H-16 exclusive New File (29 December 2026)
+
+- Delivered H-16 (S4-013, S11-022): both New File commands checked existence and
+  then used a truncating `fopen("w+")`, with a later `chmod` by pathname, so a
+  concurrent creator could be truncated and the mode change was not tied to the
+  created file.
+  1. `src/xfeutils.{h,cpp}`: new `xf_createnewfile(path, errcode)` creates the
+     file with `open(O_RDWR | O_CREAT | O_EXCL, 0666)`; the kernel applies the
+     process umask, so no `chmod` is needed; an occupied name yields `EEXIST`
+     and no existing file is opened or truncated.
+  2. `src/FilePanel.cpp` (`onCmdNewFile`) and `src/FileDialog.cpp`
+     (`FileSelector::onCmdNewFile`) use the helper; the duplicate existence
+     pre-check and the `chmod` block are gone. `FileDialog.cpp` gained the
+     missing `<errno.h>`.
+- Tests: `tests/filename-identity-regression.cpp` adds four New File cases
+  (umask create, existing name, simulated concurrent creator through
+  `-Wl,--wrap=open`/`--wrap=fopen`, and the same in a real `FileSelector`), and
+  `tests/lib/regression.mk` adds those wrap flags for the suite. The H-16 block
+  runs before the H-09 block so a frozen baseline run reaches it.
+- R1: the frozen baseline `69b03c20` export aborts (exit 134) at
+  `readFile(raceTarget) == "concurrent\n"` because its `fopen("w+")` truncated
+  the concurrent file. The fixed build passes all cases and reports
+  `already exists`.
+- Verification: clean debug rebuild, no warnings; `filename-identity`,
+  `clipboard` and `search-window` pass. CI *Native regressions* run
+  `52506548130` for the H-09 commit `e3148168` passed both debug and release.
+- Issue counts: 107 of 470 addressed, 363 remain. H-15 and H-18 remain in Stage 3.
+- Committed as `44df3bab` and pushed to `origin/portable-layout` (verified).
+
+
 ### 3.281. WP-06: Stage 3 H-09 exact row identity (29 December 2026)
 
 - Delivered H-09 (S3-006, S17-012): a file name containing a tab shifted the

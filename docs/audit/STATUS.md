@@ -4,6 +4,14 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 Stage 3 H-16 checkpoint** (29 December 2026): H-16 addressed and
+  verified; **107 of 470 addressed, 363 remain**. `xf_createnewfile` creates a
+  new file exclusively through both New File entry points; the new suite case
+  fails on frozen baseline `69b03c20` (the baseline truncates a concurrently
+  created file) and passes on the fix. H-15 and H-18 remain in Stage 3. CI
+  *Native regressions* run `52506548130` for the H-09 commit `e3148168` passed
+  debug and release.
+
 - **WP-06 Stage 3 checkpoint** (29 December 2026): H-09 addressed and verified;
   **106 of 470 addressed, 364 remain**, including incremental M-205. The total
   reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03 + 15 WP-05 + 19 WP-06 + 1

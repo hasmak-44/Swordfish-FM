@@ -209,6 +209,17 @@ M-046, M-049, M-054, M-059, M-074, M-075) is completed and verified:
    into `tests/run-all.sh`; `search-window` and `folder-expansion` fixtures updated
    for the single-encoding contract.
 
+**Session checkpoint (29 December 2026 — WP-06 Stage 3, H-16):**
+`src/xfeutils.{h,cpp}` adds `xf_createnewfile(path, errcode)`
+(`open(O_RDWR|O_CREAT|O_EXCL, 0666)`, umask applied by the kernel, `EEXIST` for
+an occupied name); `FilePanel::onCmdNewFile` and `FileSelector::onCmdNewFile`
+(`src/FileDialog.cpp`) use it instead of the existence check plus `fopen("w+")`
+plus `chmod` by pathname. `tests/filename-identity-regression.cpp` adds four New
+File cases (the race is injected with `-Wl,--wrap=open`/`--wrap=fopen`, added to
+`tests/lib/regression.mk` for this suite) and runs them before the H-09 block.
+Commit `44df3bab`; CI run `52506548130` for the H-09 commit `e3148168` passed
+debug and release.
+
 **Session checkpoint (29 December 2026 — WP-06 Stage 3, H-09):**
 1. `src/FileList.h` (`FileItem`): exact `itemName` and `itemPath` are kept next to the
    displayed label; the search-only `searchPath` was renamed `itemPath`.
