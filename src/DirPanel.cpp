@@ -4421,14 +4421,15 @@ long DirPanel::onCmdDirMan(FXObject* sender, FXSelector sel, void* ptr)
         {
             f = new File(this, _("Rename Files"), RENAME);
             f->create();
-            ret = f->rename(source, target);
+            FXString renamed;
+            ret = f->rename(source, target, &renamed);
 
             // If file is located at trash location, try to also remove or rename the corresponding trashinfo if it exists
             // Do it silently and don't report any error if it fails
             FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
-            if (use_trash_can && ret && (source.left(trashfileslocation.length()) == trashfileslocation))
+            if (use_trash_can && !renamed.empty() && (source.left(trashfileslocation.length()) == trashfileslocation))
             {
-                if (!xf_renametrashinfo(source, target))
+                if (!xf_renametrashinfo(source, renamed))
                 {
                     xf_cleanuptrashinfo(source);
                 }

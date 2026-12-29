@@ -4070,12 +4070,13 @@ long FilePanel::bulkRename(FXObject* sender, const FXString& title, const std::v
 
             if (target != "" && target != source)
             {
-                ret = f->rename(source, target);
+                FXString renamed;
+                ret = f->rename(source, target, &renamed);
 
                 // If source file is located at trash location, try to also remove the corresponding trashinfo file if it exists
                 // Do it silently and don't report any error if it fails
                 FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
-                if (use_trash_can && ret && (source.left(trashfileslocation.length()) == trashfileslocation))
+                if (use_trash_can && !renamed.empty() && (source.left(trashfileslocation.length()) == trashfileslocation))
                 {
                     xf_cleanuptrashinfo(source);
                 }
@@ -4698,12 +4699,13 @@ long FilePanel::onCmdFileMan(FXObject* sender, FXSelector sel, void* ptr)
         {
             f = new File(this, _("Rename Files"), RENAME, num);
             f->create();
-            ret = f->rename(source, target);
+            FXString renamed;
+            ret = f->rename(source, target, &renamed);
 
             // If source file is located at trash location, try to also remove the corresponding trashinfo file if it exists
             // Do it silently and don't report any error if it fails
             FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
-            if (use_trash_can && ret && (source.left(trashfileslocation.length()) == trashfileslocation))
+            if (use_trash_can && !renamed.empty() && (source.left(trashfileslocation.length()) == trashfileslocation))
             {
                 xf_cleanuptrashinfo(source);
             }
@@ -5120,13 +5122,16 @@ long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
 
     File* f = new File(dialogOwner(), _("Rename Files"), RENAME, 1);
     f->create();
-    FXbool ret = f->rename(source, target);
+    FXString renamed;
+    const int ret = f->rename(source, target, &renamed);
+    // Skip, cancel and error leave the row pointing at the original file (H-15)
+    const FXbool renamedDone = (ret == true) && !renamed.empty();
 
     // Also remove the corresponding trashinfo file, silently
     FXbool use_trash_can = getApp()->reg().readUnsignedEntry("OPTIONS", "use_trash_can", true);
-    if (use_trash_can && ret && (source.left(trashfileslocation.length()) == trashfileslocation))
+    if (use_trash_can && renamedDone && (source.left(trashfileslocation.length()) == trashfileslocation))
     {
-        if (!xf_renametrashinfo(source, target))
+        if (!xf_renametrashinfo(source, renamed))
         {
             xf_cleanuptrashinfo(source);
         }
@@ -5135,9 +5140,9 @@ long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
 
     if (search)
     {
-        if (ret)
+        if (renamedDone)
         {
-            l->setSearchResultPath(index, target);
+            l->setSearchResultPath(index, renamed);
         }
     }
     else
@@ -5147,7 +5152,7 @@ long FilePanel::onCmdInlineRename(FXObject*, FXSelector, void* ptr)
     }
 
     // Keep the renamed item selected
-    FXString selected = ret ? target : source;
+    FXString selected = renamedDone ? renamed : source;
     for (int u = 0; u < l->getNumItems(); u++)
     {
         if (l->getItemPathname(u) == selected)

@@ -274,7 +274,9 @@ public:
     {
         return fmove(source, target, "", 0, 0, true, resolvedTarget);
     }
-    int rename(const FXString&, const FXString&);
+    // On a true result, resolvedTarget is empty for Skip and holds the chosen
+    // destination otherwise (a numbered name when the conflict dialog renamed it).
+    int rename(const FXString&, const FXString&, FXString* resolvedTarget = NULL);
     int symlink(const FXString&, const FXString&);
     int remove(const FXString&);
 

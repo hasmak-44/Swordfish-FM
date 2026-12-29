@@ -22,6 +22,7 @@
 #include "FileDialog.h"
 #include "InputDialog.h"
 #include "MessageBox.h"
+#include "OverwriteBox.h"
 #include "XFileExplorer.h"
 
 extern FXString execpath, homedir, xdgdatahome, xdgconfighome;
@@ -93,8 +94,8 @@ extern "C" FILE* __wrap_fopen(const char* path, const char* mode)
     return __real_fopen(path, mode);
 }
 
-// Drive the modal input dialog and the error box of a New File command
-class NewFileDriver : public FXObject
+// Drive the modal dialogs of the New File and rename commands
+class ModalDriver : public FXObject
 {
 public:
     FXApp* app = NULL;
@@ -102,7 +103,9 @@ public:
     FXbool stop = false;
     int inputs = 0;
     int errors = 0;
+    int conflicts = 0;
     FXString errorText;
+    FXint conflictAnswer = OverwriteBox::ID_CLICKED_SKIP;
 
     static void collectLabels(FXWindow* window, FXString& text)
     {
@@ -126,6 +129,11 @@ public:
             input->setText(typed);
             input->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
         }
+        else if (OverwriteBox* box = dynamic_cast<OverwriteBox*>(modal))
+        {
+            ++conflicts;
+            box->handle(this, FXSEL(SEL_COMMAND, conflictAnswer), NULL);
+        }
         else if (MessageBox* box = dynamic_cast<MessageBox*>(modal))
         {
             ++errors;
@@ -140,6 +148,40 @@ public:
         return 1;
     }
 };
+
+// The search window forwards the inline rename to the panel with its own list
+class SearchRenameTarget : public FXObject
+{
+public:
+    FilePanel* panel = NULL;
+    FileList* results = NULL;
+
+    long handle(FXObject*, FXSelector sel, void* ptr) override
+    {
+        if (panel && results && (FXSELID(sel) == FilePanel::ID_INLINE_RENAME))
+        {
+            return panel->handleOnList(results, this, FXSEL(SEL_COMMAND, FilePanel::ID_INLINE_RENAME), ptr);
+        }
+        return 0;
+    }
+};
+
+static FXTextField* findField(FXWindow* window, FXuint selector)
+{
+    FXTextField* field = dynamic_cast<FXTextField*>(window);
+    if (field && field->getSelector() == selector)
+    {
+        return field;
+    }
+    for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+    {
+        if (FXTextField* result = findField(child, selector))
+        {
+            return result;
+        }
+    }
+    return NULL;
+}
 
 // Number of column delimiters in a displayed label
 static size_t tabCount(const FXString& label)
@@ -208,7 +250,7 @@ int main(int argc, char** argv)
     panel->setDirectory(newdir);
     list->scan(true);
 
-    NewFileDriver driver;
+    ModalDriver driver;
     driver.app = &app;
     app.addTimeout(&driver, 1, 20);
 
@@ -330,6 +372,82 @@ int main(int argc, char** argv)
     puts("PASS: deleting the tab-named row leaves its same-prefix sibling intact (H-09)");
 
     app.reg().writeUnsignedEntry("OPTIONS", "confirm_delete", true);
+
+    // H-15: a search result may only be retargeted when the rename happened
+    const FXString searchdir = fixture + "/search";
+    assert(mkdir(searchdir.text(), 0700) == 0);
+    const FXString originalPath = searchdir + "/original.txt";
+    const FXString takenPath = searchdir + "/taken.txt";
+    writeFile(originalPath, "original\n");
+    writeFile(takenPath, "taken\n");
+
+    FXDialogBox* searchHost = new FXDialogBox(explorer, "Search Host", DECOR_TITLE | DECOR_BORDER, 0, 0, 480, 320);
+    FXuint searchCols[] = { FileList::ID_COL_NAME, FileList::ID_COL_DIRNAME };
+    FileList* results = new FileList(panel, searchHost, searchCols, ARRAYNUMBER(searchCols), NULL, 0, false, 0, 0,
+                                     LAYOUT_FILL_X | LAYOUT_FILL_Y | ICONLIST_DETAILED | ICONLIST_EXTENDEDSELECT |
+                                     FILELIST_SEARCH);
+    searchHost->create();
+    searchHost->show();
+    results->setAllowRefresh(false);
+    SearchRenameTarget renameTarget;
+    renameTarget.panel = panel;
+    renameTarget.results = results;
+    results->setInlineEditTarget(&renameTarget, FXSEL(SEL_COMMAND, FilePanel::ID_INLINE_RENAME));
+    const FXString entries[] = { originalPath };
+    results->appendSearchResults(entries, 1);
+    assert(results->getNumItems() == 1);
+    assert(results->getItemPathname(0) == originalPath);
+
+    driver.stop = false;
+    app.addTimeout(&driver, 1, 20);
+
+    // Skip: the row keeps the original path
+    driver.conflictAnswer = OverwriteBox::ID_CLICKED_SKIP;
+    driver.conflicts = 0;
+    assert(results->beginInlineRename(0));
+    FXTextField* editor = findField(results, IconList::ID_INLINE_EDITOR);
+    assert(editor);
+    editor->setText("taken.txt");
+    results->endInlineEdit(true);
+    assert(driver.conflicts == 1);
+    assert(access(originalPath.text(), F_OK) == 0);
+    assert(results->getNumItems() == 1);
+    printf("skip: row path=[%s]\n", results->getItemPathname(0).text());
+    assert(results->getItemPathname(0) == originalPath);
+    puts("PASS: skipping a conflicting search rename keeps the row on the original file (H-15)");
+
+    // Cancel: unchanged as well
+    driver.conflictAnswer = OverwriteBox::ID_CLICKED_CANCEL;
+    driver.conflicts = 0;
+    assert(results->beginInlineRename(0));
+    editor = findField(results, IconList::ID_INLINE_EDITOR);
+    assert(editor);
+    editor->setText("taken.txt");
+    results->endInlineEdit(true);
+    assert(driver.conflicts == 1);
+    assert(access(originalPath.text(), F_OK) == 0);
+    assert(results->getItemPathname(0) == originalPath);
+    puts("PASS: cancelling a conflicting search rename keeps the row on the original file (H-15)");
+
+    // Rename: the row follows the numbered destination that was actually created
+    driver.conflictAnswer = OverwriteBox::ID_CLICKED_RENAME;
+    driver.conflicts = 0;
+    assert(results->beginInlineRename(0));
+    editor = findField(results, IconList::ID_INLINE_EDITOR);
+    assert(editor);
+    editor->setText("taken.txt");
+    results->endInlineEdit(true);
+    assert(driver.conflicts == 1);
+    const FXString numberedPath = searchdir + "/taken (1).txt";
+    assert(access(originalPath.text(), F_OK) != 0);
+    assert(access(takenPath.text(), F_OK) == 0);
+    assert(access(numberedPath.text(), F_OK) == 0);
+    printf("numbered: row path=[%s]\n", results->getItemFullPathname(0).text());
+    assert(results->getItemFullPathname(0) == numberedPath);
+    puts("PASS: a numbered search rename points the row at the created file (H-15)");
+
+    driver.stop = true;
+    app.removeTimeout(&driver, 1);
 
     puts("OK");
     std::fflush(stdout);

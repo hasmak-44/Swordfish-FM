@@ -2543,8 +2543,11 @@ int File::remove(const FXString& file)
 // Rename a file or a directory (no progress dialog)
 // Return  0 to allow displaying an error message in the calling function
 // Return -1 to prevent displaying an error message in the calling function
-int File::rename(const FXString& source, const FXString& target)
+// On a true result, resolvedTarget is empty for Skip and holds the chosen
+// destination otherwise (H-15)
+int File::rename(const FXString& source, const FXString& target, FXString* resolvedTarget)
 {
+    if (resolvedTarget) resolvedTarget->clear();
     FXString destination = target;
     FXbool overwritten = false;
     // Source doesn't exist
@@ -2601,6 +2604,7 @@ int File::rename(const FXString& source, const FXString& target)
         else
         {
             xf_recordRename(source, destination, overwritten);
+            if (resolvedTarget) *resolvedTarget = destination;
             return true;
         }
     }    
@@ -2617,6 +2621,7 @@ int File::rename(const FXString& source, const FXString& target)
                 xf_cleanuptrashinfo(source);
             }
             xf_recordRename(source, destination, overwritten);
+            if (resolvedTarget) *resolvedTarget = destination;
             return true;
         }
 

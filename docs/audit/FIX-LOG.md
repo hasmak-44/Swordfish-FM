@@ -5,6 +5,38 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 3 (in progress): H-15 rename outcome and search row retarget (29 December 2026)
+
+**T, checkpoint; WP-06 in progress.** Addressed `H-15` (S4-009, S17-013).
+
+- **Root fix:** `File::rename` returned `true` for Skip and for a numbered
+  rename, so `FilePanel::onCmdInlineRename` treated any nonzero result as a
+  completed rename and published the *requested* target to the search row. The
+  row then resolved to an existing, unrelated file.
+- **`File::rename` outcome:** the signature gained an optional
+  `FXString* resolvedTarget`, following the `fmove`/`frestore` convention: on a
+  true result it is empty for Skip and holds the chosen destination otherwise
+  (a numbered name when the conflict dialog renamed it). `src/File.h` documents
+  it; the MTP and local success paths fill it.
+- **Callers (R2):** `FilePanel::onCmdInlineRename` retargets the search row only
+  when the outcome carries a destination, keeps the renamed item selected at
+  that destination, and renames or removes the trash sidecar for the actual
+  destination. `FilePanel::bulkRename`, the context-menu rename and
+  `DirPanel::onCmdDirMan` also pass the out-parameter and only touch the trash
+  sidecar when a destination was produced (a Skip used to look like success).
+- **Test:** three new cases in `tests/filename-identity-regression.cpp` drive a
+  real search `FileList` through `FilePanel::onCmdInlineRename` (Skip, Cancel,
+  Rename) and assert the row path and the files on disk.
+- **R1 (frozen baseline `69b03c20`):** with the earlier H-16 race assertions
+  replaced by prints and the H-09 assertion block removed *in the
+  baseline-only copy of the test* (so the later cases can run), the baseline
+  aborts (exit 134) at `results->getItemPathname(0) == originalPath` and prints
+  `skip: row path=[.../search/taken.txt]`, the unrelated existing file. The
+  fixed build prints `.../search/original.txt` and
+  `.../search/taken (1).txt` for the numbered case.
+- **Fixed build:** clean debug rebuild after `make -C src clean`, no warnings;
+  the suite passes. Not the whole stage: H-18 remains.
+
 ## WP-06 Stage 3 (in progress): H-16 exclusive New File (29 December 2026)
 
 **T, checkpoint; WP-06 in progress.** Addressed `H-16` (S4-013, S11-022).
