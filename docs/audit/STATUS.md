@@ -4,19 +4,21 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **WP-07 in progress** (29 December 2026): H-07 and H-08 addressed and
-  verified; **111 of 470 addressed, 359 remain**. `File::chmod`/`rchmod` now
-  carry a `ChmodOp` so a recursive Add/Clear computes against each item's own
-  mode (only Set assigns an identical mode); the multi-file Accept now runs
-  chown only when the owner/group changed or recursively, and chmod only when
+- **WP-07 closed** (29 December 2026): H-07 and H-08 addressed and verified;
+  **111 of 470 addressed, 359 remain**. `File::chmod`/`rchmod` now carry a
+  `ChmodOp` so a recursive Add/Clear computes against each item's own mode (only
+  Set assigns an identical mode); the multi-file Accept now runs chown only when
+  the owner/group changed or recursively, and chmod only when
   `(mode != orig_mode) || recursive`, so an unchanged Accept writes nothing.
   New `tests/properties-regression.cpp` (+ `run-properties-regression.sh`, wired
   into `run-all.sh`) fails on frozen baseline `69b03c20`
   (`clearChild=0755` want `0600`, `addChild=0775` want `0620`, `twoPath` mode
-  overwritten) and passes on the fix on clean debug and release builds.
-  Independent review found no defects; full container suites and closure
-  remain. See the
-  [checkpoint](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026).
+  overwritten) and passes on the fix. Clean debug and release builds (0
+  warnings); the full suite in the CI-equivalent `swf-ci-deps` container passed
+  **20/20 on both configurations** (2 container-only unavailabilities). GitHub
+  *Native regressions* run `52563151549` (`4803e899`) passed debug and release.
+  Independent review found no defects. See the
+  [closure](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026).
 
 
 - **WP-06 closed** (29 December 2026): all 23 package issues (H-09 H-10 H-11

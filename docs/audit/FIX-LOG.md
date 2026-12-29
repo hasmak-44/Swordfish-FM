@@ -6,8 +6,8 @@ preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 ## WP-07: Properties recursive permission bits and unchanged multi Accept (29 December 2026)
 
-**T, checkpoint.** Addressed `H-07` (S17-007) and `H-08` (S11-003). WP-07 has no
-other issues.
+**T, package closed (29 December 2026).** Addressed `H-07` (S17-007) and
+`H-08` (S11-003). WP-07 has no other issues.
 
 - **H-07 root fix.** `File::chmod`/`File::rchmod` applied one absolute mode to
   every recursive child, and the callers precomputed it from the top item's own
@@ -44,8 +44,21 @@ other issues.
   `rchmod` carries the operation through every level.
 - **R6 review.** The diff was reviewed; no defect. Cosmetic only: the multi chown
   body keeps its original indentation inside the new `if`.
-- Full debug/release suites in the CI-equivalent container and package closure
-  follow.
+- **R4/R8 full suite, both builds (package closure).** The workflow's *Native
+  regressions* job was reproduced in the `swf-ci-deps` container (all dev libs
+  and tools present, unprivileged uid 1000, `--shm-size=2g`). Debug and release
+  each: configure/build **0**, `tests/run-all.sh` **20 suites passed, 2
+  unavailable** at timeout scale 1. The two unavailabilities are container-only
+  and exit 77 (`system-integration` private-directory-chain, `command-link` no
+  Docker daemon); both pass in GitHub CI. The new `properties` suite passed on
+  both configurations. **GitHub *Native regressions* run `52563151549` (commit
+  `4803e899`) completed with `regressions (debug)` and `regressions (release)`
+  both `success`.**
+- **R7.** No visual change (permission arithmetic and Accept gating only); no
+  screenshot set produced.
+- **Counts / next.** **111 of 470 addressed, 359 remain.** WP-07 is closed. The
+  next package is WP-08 (Buffers and strings, H-31–H-34/M-080/M-187), to start
+  after the user's R10 check-in.
 
 
 

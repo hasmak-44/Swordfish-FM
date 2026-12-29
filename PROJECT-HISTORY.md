@@ -8032,8 +8032,14 @@ window layouts. All passed.
   `69b03c20` at `clearChild == 0600`; a variant prints `clearChild=0755` (want
   `0600`), `addChild=0775` (want `0620`) and aborts at `twoPath == 0666`. The fix
   passes on clean debug and release builds (4 PASS + OK, exit 0 each).
-- R6 independent review found no defect. Issue counts: 111 of 470 addressed,
-  359 remain. Package closure (full container suites, check-in) remains; preserve
+- R6 independent review found no defect.
+- Package closure (29 December 2026): fresh exports at `4803e899`; the full suite
+  reproduced in the `swf-ci-deps` container passed **20/20 on both debug and
+  release** (2 container-only unavailabilities: `system-integration`,
+  `command-link`), and GitHub *Native regressions* run `52563151549` on
+  `4803e899` completed with `regressions (debug)` and `regressions (release)`
+  both `success`. WP-07 is closed. Issue counts: 111 of 470 addressed, 359
+  remain. Next: WP-08 (Buffers and strings), after the user's check-in. Preserve
   generated `.gmo` and policy artifacts unstaged.
 
 

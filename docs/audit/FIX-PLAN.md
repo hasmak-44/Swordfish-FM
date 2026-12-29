@@ -252,6 +252,14 @@ Approach: apply only the fields and bits the user changed; recursive Add and
 Clear change only the named bits. Tests: multi-file selections with different
 modes and owners; no change means no write.
 
+**Closed (29 December 2026).** Both issues fixed and verified (see the
+[closure record](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026)):
+`File::chmod`/`rchmod` carry a `ChmodOp` so a recursive Add/Clear computes
+against each item's own mode, and a multi Accept with nothing changed writes
+nothing. Clean debug and release builds, the full suite 20/20 in the
+CI-equivalent container on both configurations, and CI run `52563151549`
+(debug and release) passed.
+
 ### WP-08 Buffers and strings (6 issues; H 4, M 2; S 3, M 3)
 
 H-31 H-32 H-33 H-34 M-080 M-187
@@ -463,7 +471,8 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-03 | Closed: all 24 issues checkpointed; real-profile delay and portable notice tracked separately with user approval. [Closure](FIX-LOG.md#wp-03-closure-22-december-2026) |
 | WP-05 | Closed: [all 15 issues checkpointed](FIX-LOG.md#wp-05-closure-27-december-2026); physical MTP hardware limitations recorded |
 | WP-06 | Closed: [all 23 issues checkpointed](FIX-LOG.md#wp-06-closure-29-december-2026); clean debug and release builds, full suite 19/21 with 2 container-only unavailabilities, independent review passed |
-| WP-07 to WP-11 | WP-07 in progress (H-07, H-08 checkpointed); WP-08 to WP-11 not started |
+| WP-07 | Closed: [H-07, H-08 fixed](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026); clean builds, full suite 20/20 in the container, CI run `52563151549` passed |
+| WP-08 to WP-11 | Not started; remaining High-priority package group (WP-08 next) |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 
 ## 11. Decisions

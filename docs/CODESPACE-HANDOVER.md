@@ -302,23 +302,24 @@ tools, baseline-reproduced archive/theme assertions, a 154–167 ms folder-event
 overrun on the loaded desktop) are recorded in the
 [closure record](audit/FIX-LOG.md#wp-06-closure-29-december-2026).
 
-**Session checkpoint (29 December 2026 — WP-07 in progress):**
-WP-07 (Properties, H-07/H-08) fixes are implemented and verified. `File.h` adds
-`ChmodOp`; `File::chmod`/`rchmod` now apply the marked mask against each item's
-own mode, so a recursive Add/Clear keeps unrelated bits (only Set assigns an
-identical mode). `onCmdAcceptMult` now runs chown only when the owner/group
-changed or recursively, and chmod only when `(mode != orig_mode) || recursive`,
-so an unchanged multi Accept writes nothing. New
-`tests/properties-regression.cpp` (+ `run-properties-regression.sh`, wired into
-`run-all.sh`) fails on frozen baseline `69b03c20` and passes on the fix on clean
-debug and release builds. Independent review found no defects. **111 of 470
+**Session checkpoint (29 December 2026 — WP-07 closed):**
+WP-07 (Properties, H-07/H-08) is **closed**. `File.h` adds `ChmodOp`;
+`File::chmod`/`rchmod` now apply the marked mask against each item's own mode, so
+a recursive Add/Clear keeps unrelated bits (only Set assigns an identical mode).
+`onCmdAcceptMult` now runs chown only when the owner/group changed or
+recursively, and chmod only when `(mode != orig_mode) || recursive`, so an
+unchanged multi Accept writes nothing. New `tests/properties-regression.cpp`
+(+ `run-properties-regression.sh`, wired into `run-all.sh`) fails on frozen
+baseline `69b03c20` and passes on the fix. Clean debug and release builds (0
+warnings); the full suite in the `swf-ci-deps` container passed **20/20 on both
+configurations**; GitHub *Native regressions* run `52563151549` (`4803e899`)
+passed debug and release. Independent review found no defects. **111 of 470
 addressed, 359 remain.** See the
-[checkpoint](audit/FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026).
+[closure](audit/FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026).
 
-**Next session target:** WP-07 package closure: full debug and release suites in
-the `swf-ci-deps` container, then the user's R10 check-in before WP-08 (Buffers
-and strings). Short focused sprints with commit/push/document at every verified
-fix continue.
+**Next session target:** WP-08 (Buffers and strings, H-31–H-34/M-080/M-187)
+after the user's R10 check-in. Short focused sprints with commit/push/document
+at every verified fix continue.
 
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
