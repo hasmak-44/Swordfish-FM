@@ -1,8 +1,27 @@
 # AGENTS.md
 
+## Standard Operating Procedure (short focused sprints)
+
+Work in **short, focused sprints**. Each sprint covers one issue or a
+tightly-coupled group of issues, never a broad batch.
+
+- **Per-fix rule**: at every verified and passed fix, immediately commit it
+  locally, push the verified checkpoint to `origin/portable-layout`, and update
+  the documentation — [docs/audit/FIX-LOG.md](docs/audit/FIX-LOG.md),
+  [PROJECT-HISTORY.md](PROJECT-HISTORY.md),
+  [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and
+  [docs/audit/STATUS.md](docs/audit/STATUS.md). Never batch documentation or
+  commits to the end of a sprint.
+- **End-of-sprint rule**: at the end of a sprint, all verified fixes are pushed
+  to GitHub (`origin/portable-layout`). The push must be verified against the
+  remote and that verification documented. Any failed CI run must be examined,
+  corrected, re-verified, and pushed until the run is clean.
+- This SOP applies unless the user directs otherwise for a specific task.
+
 ## Session-start handover & Task Continuity
 
-At the start of each task or continuation session, or when the user prompt says `resume`:
+Every new task starts with the keyword **`resume`**. At the start of each task or
+continuation session, or when the user prompt says `resume`:
 1. Check `git status --short --branch` and `git log -1 --oneline` (treat live repository state as authoritative).
 2. Read [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md).
 3. Read [docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md) and [docs/audit/STATUS.md](docs/audit/STATUS.md) for the active Work Package specifications.

@@ -1,8 +1,25 @@
 # Copilot instructions for Swordfish FM
 
+## Standard operating procedure (short focused sprints)
+
+Work in **short, focused sprints**. Each sprint covers one issue or a
+tightly-coupled group of issues, never a broad batch.
+
+- **Per-fix rule**: at every verified and passed fix, immediately commit it
+  locally, push the verified checkpoint to `origin/portable-layout`, and update
+  the documentation (`docs/audit/FIX-LOG.md`, `PROJECT-HISTORY.md`,
+  `docs/CODESPACE-HANDOVER.md` and `docs/audit/STATUS.md`). Never batch
+  documentation or commits to the end of a sprint.
+- **End-of-sprint rule**: at the end of a sprint, all verified fixes are pushed
+  to GitHub (`origin/portable-layout`). The push must be verified against the
+  remote and that verification documented. Any failed CI run must be examined,
+  corrected, re-verified, and pushed until the run is clean.
+- This SOP applies unless the user directs otherwise for a specific task.
+
 ## Session-start handover
 
-At the start of each Codespace session, read [docs/CODESPACE-HANDOVER.md](../docs/CODESPACE-HANDOVER.md)
+Every new task starts with the keyword `resume`. At the start of each Codespace
+session, read [docs/CODESPACE-HANDOVER.md](../docs/CODESPACE-HANDOVER.md)
 and the latest dated section of [PROJECT-HISTORY.md](../PROJECT-HISTORY.md). Follow
 its branch, worktree-preservation, build, test and handoff guidance.
 

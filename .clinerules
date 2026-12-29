@@ -1,7 +1,13 @@
 # Swordfish FM - Cline Rules
 
-## 0. Session start & "Resume" Protocol
-- When starting a task or when the user prompt says "resume", immediately:
+## 0. Standard Operating Procedure (short focused sprints)
+- Work in **short, focused sprints**. Each sprint covers one issue or a tightly-coupled group of issues, never a broad batch.
+- **Per-fix rule**: at every verified and passed fix, immediately commit locally, push the verified checkpoint, and update the documentation (`docs/audit/FIX-LOG.md`, `PROJECT-HISTORY.md`, `docs/CODESPACE-HANDOVER.md`, `docs/audit/STATUS.md`). Never batch documentation or commits to the end of a sprint.
+- **End-of-sprint rule**: at the end of a sprint, all verified fixes are pushed to GitHub (`origin/portable-layout`). The push must be verified against the remote, and the verification documented. Any failed CI run must be examined, corrected, re-verified, and pushed until the run is clean.
+- This SOP applies unless the user directs otherwise for a specific task.
+
+## 0.1 Session start & "Resume" Protocol
+- Every new task starts with the keyword **`resume`**. On `resume`, and when starting any task, immediately:
   1. Check `git status --short --branch` and `git log -1 --oneline`. Treat the live repository state as authoritative.
   2. Read `AGENTS.md`, `docs/CODESPACE-HANDOVER.md` and the latest dated section of `PROJECT-HISTORY.md` before changing code.
   3. Consult `docs/audit/FIX-PLAN.md` for the active Work Package specifications, and `docs/audit/FIX-LOG.md` for recent checkpoint evidence.

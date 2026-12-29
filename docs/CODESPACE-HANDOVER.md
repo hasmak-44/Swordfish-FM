@@ -4,7 +4,25 @@ This is the required session-start guide for continuing Swordfish FM work in a
 new or resumed Codespace. Read it with the repository instructions and the
 latest dated entry in `PROJECT-HISTORY.md`.
 
+## Standard operating procedure (short focused sprints)
+
+Work in **short, focused sprints**. Each sprint covers one issue or a
+tightly-coupled group of issues, never a broad batch.
+
+- **Per-fix rule**: at every verified and passed fix, immediately commit it
+  locally, push the verified checkpoint to `origin/portable-layout`, and update
+  the documentation (`docs/audit/FIX-LOG.md`, `PROJECT-HISTORY.md`, this file
+  and `docs/audit/STATUS.md`). Never batch documentation or commits to the end
+  of a sprint.
+- **End-of-sprint rule**: at the end of a sprint, all verified fixes are pushed
+  to GitHub (`origin/portable-layout`). The push must be verified against the
+  remote and that verification documented. Any failed CI run must be examined,
+  corrected, re-verified, and pushed until the run is clean.
+- This SOP applies unless the user directs otherwise for a specific task.
+
 ## Start of each session
+
+Every new task starts with the keyword `resume`.
 
 1. Read `AGENTS.md`, `.github/copilot-instructions.md`, this file, and the latest
    dated `PROJECT-HISTORY.md` section.
