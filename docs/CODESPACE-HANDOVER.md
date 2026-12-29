@@ -209,6 +209,16 @@ M-046, M-049, M-054, M-059, M-074, M-075) is completed and verified:
    into `tests/run-all.sh`; `search-window` and `folder-expansion` fixtures updated
    for the single-encoding contract.
 
+**Session checkpoint (29 December 2026 — WP-06 Stage 3, H-15):**
+`File::rename(source, target, FXString* resolvedTarget = NULL)` now reports the
+destination it actually used (empty on Skip, the numbered name after a Rename),
+following the `fmove`/`frestore` convention. `FilePanel::onCmdInlineRename`
+retargets a search row only when a destination came back, selects that path and
+updates the trash sidecar for it; `FilePanel::bulkRename`, the context-menu
+rename and `DirPanel::onCmdDirMan` use the same out-parameter. Three cases in
+`tests/filename-identity-regression.cpp` drive a real search `FileList` through
+Skip, Cancel and Rename.
+
 **Session checkpoint (29 December 2026 — WP-06 Stage 3, H-16):**
 `src/xfeutils.{h,cpp}` adds `xf_createnewfile(path, errcode)`
 (`open(O_RDWR|O_CREAT|O_EXCL, 0666)`, umask applied by the kernel, `EEXIST` for
@@ -240,7 +250,8 @@ not. Configuring a tree needs
 `ffmpegthumbnailer` stub on `PATH`. Source `/tmp/swf-env.sh` for the libarchive
 development files before building or running tests.
 
-**Next session target:** WP-06 Stage 3 remainder (H-15, H-16, H-18).
+**Next session target:** WP-06 Stage 3 remainder (H-18, then package closure: full
+debug and release suites, independent review, check-in).
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 

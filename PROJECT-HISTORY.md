@@ -8013,6 +8013,36 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.283. WP-06: Stage 3 H-15 rename outcome and search row retarget (29 December 2026)
+
+- Delivered H-15 (S4-009, S17-013): `File::rename` returned `true` for Skip and
+  for a numbered conflict rename, so `FilePanel::onCmdInlineRename` published the
+  requested target to the search row after a failed, skipped or numbered rename;
+  the row then pointed at an existing unrelated file.
+  1. `src/File.h`/`.cpp`: `rename()` gained an optional `FXString* resolvedTarget`
+     (same convention as `fmove`/`frestore`): on a true result it is empty for
+     Skip and holds the destination actually used otherwise.
+  2. `src/FilePanel.cpp`: `onCmdInlineRename` retargets the search row only when
+     a destination came back, selects that destination, and updates the trash
+     sidecar for the actual destination. `bulkRename` and the context-menu
+     rename pass the out-parameter and only clean the trash sidecar when a
+     destination was produced.
+  3. `src/DirPanel.cpp`: `onCmdDirMan` rename does the same for the tree.
+- Tests: three cases in `tests/filename-identity-regression.cpp` drive a real
+  search `FileList` through `FilePanel::onCmdInlineRename` (Skip, Cancel,
+  Rename) and assert the row path and the files on disk.
+- R1: on frozen baseline `69b03c20` the Skip case leaves the row at
+  `.../search/taken.txt` (exit 134 at the assertion); the fixed build keeps
+  `.../search/original.txt` and points the numbered case at
+  `.../search/taken (1).txt`. The baseline-only copy of the test had the earlier
+  H-16 race assertions replaced by prints and the H-09 block removed so the
+  later cases could run.
+- Verification: clean debug rebuild after `make -C src clean`, no warnings;
+  `filename-identity`, `clipboard` and `search-window` pass.
+- Issue counts: 108 of 470 addressed, 362 remain. H-18 remains in Stage 3.
+- Committed as `553e97a4` and pushed to `origin/portable-layout` (verified).
+
+
 ### 3.282. WP-06: Stage 3 H-16 exclusive New File (29 December 2026)
 
 - Delivered H-16 (S4-013, S11-022): both New File commands checked existence and

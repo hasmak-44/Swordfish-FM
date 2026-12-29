@@ -4,6 +4,13 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 Stage 3 H-15 checkpoint** (29 December 2026): H-15 addressed and
+  verified; **108 of 470 addressed, 362 remain**. `File::rename` reports the
+  destination it actually used through an optional out-parameter, and the search
+  row is retargeted only after a completed rename. On the frozen baseline the
+  Skip case leaves the row on the unrelated existing file. H-18 remains in
+  Stage 3.
+
 - **WP-06 Stage 3 H-16 checkpoint** (29 December 2026): H-16 addressed and
   verified; **107 of 470 addressed, 363 remain**. `xf_createnewfile` creates a
   new file exclusively through both New File entry points; the new suite case
