@@ -183,26 +183,17 @@ static FXTextField* findField(FXWindow* window, FXuint selector)
     return NULL;
 }
 
-// Collapse whitespace so a wrapped dialog message still matches
-static FXString collapseSpaces(const FXString& text)
+// Remove all whitespace so a dialog message that a long path wraps, or even
+// breaks inside a word, still matches its wording
+static FXString squashSpaces(const FXString& text)
 {
     FXString result;
-    FXbool space = false;
     for (FXint i = 0; i < text.length(); ++i)
     {
         const FXchar c = text[i];
-        if ((c == ' ') || (c == '\n') || (c == '\r') || (c == '\t'))
-        {
-            if (!space)
-            {
-                result += ' ';
-            }
-            space = true;
-        }
-        else
+        if ((c != ' ') && (c != '\n') && (c != '\r') && (c != '\t'))
         {
             result += c;
-            space = false;
         }
     }
     return result;
@@ -302,7 +293,7 @@ int main(int argc, char** argv)
     panel->handle(panel, FXSEL(SEL_COMMAND, FilePanel::ID_NEW_FILE), NULL);
     assert(driver.inputs == 1);
     assert(driver.errors == 1);
-    assert(collapseSpaces(driver.errorText).find("already exists") >= 0);
+    assert(squashSpaces(driver.errorText).find("alreadyexists") >= 0);
     assert(readFile(newdir + "/taken.txt") == "keep\n");
     puts("PASS: New File refuses an existing name and keeps its contents (H-16)");
 
@@ -317,7 +308,7 @@ int main(int argc, char** argv)
     assert(driver.inputs == 1);
     assert(readFile(raceTarget) == "concurrent\n");
     assert(driver.errors == 1);
-    assert(collapseSpaces(driver.errorText).find("already exists") >= 0);
+    assert(squashSpaces(driver.errorText).find("alreadyexists") >= 0);
     puts("PASS: New File never truncates a concurrently created file (H-16)");
 
     // The file-selection dialog's New File uses the same exclusive create

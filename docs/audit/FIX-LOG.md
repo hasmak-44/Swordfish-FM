@@ -5,6 +5,29 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 3: second CI correction — release message wraps inside a word (29 December 2026)
+
+**T, checkpoint support.** GitHub *Native regressions* run `52520942959` failed
+its **release** job on `ce4a75e3` (the debug job was still installing
+dependencies when this was written). Job logs need authentication, so the run
+was reproduced in the `swf-ci-deps` container (Ubuntu 24.04, workflow packages,
+unprivileged `runner`, `--enable-release`, `tests/run-all.sh`): 19 suites
+passed, `filename-identity` failed, `command-link` unavailable for lack of a
+Docker daemon.
+
+- **Cause (test only):** with the release build and the longer nested fixture
+  path used by `run-all.sh`, FOX breaks the MessageBox label *inside* the word:
+  `"… race.txt already e\nxists"`. Collapsing whitespace to a single space left
+  `"already e xists"`, so the phrase check still missed. The product refused the
+  name and kept the concurrent file in every run.
+- **Fix:** `squashSpaces()` removes all whitespace before comparing
+  (`"alreadyexists"`), so a message broken at any position matches. Applied to
+  the existing-name and race cases. No product change.
+- **Verification:** the suite passes in the release container with
+  `SWORDFISH_TEST_TMPDIR=/tmp/swordfish-g7STjAon`, the exact path depth of the
+  failing run (release, exit 0, all 13 cases), and in the local debug build
+  (exit 0). CI for this commit is recorded below when the run completes.
+
 ## WP-06 Stage 3: CI correction for the new filename-identity suite (29 December 2026)
 
 **T, checkpoint support.** GitHub *Native regressions* run `52508847967` failed
