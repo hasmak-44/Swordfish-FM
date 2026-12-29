@@ -7303,7 +7303,7 @@ long FilePanel::onCmdOpenWith(FXObject*, FXSelector sel, void*)
         if (newstr)
         {
             // FIFO
-            xf_strlcpy(OpenHistory[0], cmd.text(), cmd.length() + 1);
+            xf_strlcpy(OpenHistory[0], cmd.text(), MAX_COMMAND_SIZE);
             for (int i = 1; i < OpenNum; i++)
             {
                 xf_strlcpy(OpenHistory[i], dlg->getHistoryItem(i - 1).text(),
@@ -7380,7 +7380,7 @@ long FilePanel::onCmdItemFilter(FXObject* sender, FXSelector sel, void*)
         // Append new string to the list bottom
         if (newstr && (FilterNum < FILTER_HIST_SIZE))
         {
-            xf_strlcpy(FilterHistory[FilterNum], pat.text(), pat.length() + 1);
+            xf_strlcpy(FilterHistory[FilterNum], pat.text(), MAX_PATTERN_SIZE);
             FilterNum++;
         }
     }

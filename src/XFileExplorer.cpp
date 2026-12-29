@@ -3685,7 +3685,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(RunHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(RunHistory[i], histent.text(), MAX_COMMAND_SIZE);
             }
             else
             {
@@ -3710,7 +3710,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(OpenHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(OpenHistory[i], histent.text(), MAX_COMMAND_SIZE);
             }
             else
             {
@@ -3735,7 +3735,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(FilterHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(FilterHistory[i], histent.text(), MAX_PATTERN_SIZE);
             }
             else
             {
@@ -3760,7 +3760,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(FindHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(FindHistory[i], histent.text(), MAX_FIND_SIZE);
             }
             else
             {
@@ -3785,7 +3785,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(ServerHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(ServerHistory[i], histent.text(), MAX_SERVER_SIZE);
             }
             else
             {
@@ -3810,7 +3810,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(ShareHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(ShareHistory[i], histent.text(), MAX_SHARE_SIZE);
             }
             else
             {
@@ -3835,7 +3835,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(DomainHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(DomainHistory[i], histent.text(), MAX_DOMAIN_SIZE);
             }
             else
             {
@@ -3860,7 +3860,7 @@ void XFileExplorer::create()
                 {
                     break;
                 }
-                xf_strlcpy(UserHistory[i], histent.text(), histent.length() + 1);
+                xf_strlcpy(UserHistory[i], histent.text(), MAX_USER_SIZE);
             }
             else
             {
@@ -6456,11 +6456,11 @@ long XFileExplorer::onCmdRun(FXObject*, FXSelector, void*)
         if (newstr)
         {
             // FIFO
-            xf_strlcpy(RunHistory[0], command.text(), command.length() + 1);
+            xf_strlcpy(RunHistory[0], command.text(), MAX_COMMAND_SIZE);
             for (int i = 1; i < RunNum; i++)
             {
                 xf_strlcpy(RunHistory[i], rundialog->getHistoryItem(i - 1).text(),
-                         rundialog->getHistoryItem(i - 1).length() + 1);
+                         MAX_COMMAND_SIZE);
             }
         }
     }

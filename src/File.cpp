@@ -2768,7 +2768,7 @@ int File::fmove(const FXString& source, const FXString& target, const FXString& 
                 {
                     FXuint nbfiles = 0, nbsubfolders = 0;
                     FXulong totalsize = 0;
-                    xf_strlcpy(buf, source.text(), source.length() + 1);
+                    xf_strlcpy(buf, source.text(), sizeof(buf));
                     srcsize = xf_pathsize(buf, &nbfiles, &nbsubfolders, &totalsize);
                 }
                 totaldataread += srcsize;

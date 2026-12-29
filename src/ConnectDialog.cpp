@@ -260,7 +260,7 @@ long ConnectDialog::onUpdAccept(FXObject*, FXSelector, void*)
     for (int i = 0; i < server->getNumItems() && ServerNum < SERVER_HIST_SIZE; i++)
     {
         FXString str = server->getItemText(i);
-        xf_strlcpy(ServerHistory[i], str.text(), str.length() + 1);
+        xf_strlcpy(ServerHistory[i], str.text(), MAX_SERVER_SIZE);
         ServerNum++;
     }
 
@@ -273,7 +273,7 @@ long ConnectDialog::onUpdAccept(FXObject*, FXSelector, void*)
     for (int i = 0; i < share->getNumItems() && ShareNum < SHARE_HIST_SIZE; i++)
     {
         FXString str = share->getItemText(i);
-        xf_strlcpy(ShareHistory[i], str.text(), str.length() + 1);
+        xf_strlcpy(ShareHistory[i], str.text(), MAX_SHARE_SIZE);
         ShareNum++;
     }
 

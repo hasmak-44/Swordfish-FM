@@ -8013,6 +8013,31 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.290. WP-08: fixed buffers and in-place C string edits (29 December 2026)
+
+- Delivered H-31: `xf_pathsize` appended into the caller's fixed path buffer; it
+  now takes `const char*` and builds each child path in an `FXString`.
+- Delivered H-32: `xf_substitutecase` now builds the result in a growable
+  `FXString`; the unsafe in-place `xf_replacestring` is removed (no other caller).
+- Delivered H-33: every history-row `xf_strlcpy` passes the row size
+  (`MAX_COMMAND_SIZE`, `MAX_PATTERN_SIZE`, `MAX_FIND_SIZE`, `MAX_SERVER_SIZE`,
+  `MAX_SHARE_SIZE`, `MAX_DOMAIN_SIZE`, `MAX_USER_SIZE`) instead of the source
+  length, across `XFileExplorer.cpp`, `FilePanel.cpp`, `FileDialog.cpp` and
+  `ConnectDialog.cpp`; two same-shape `buf` copies use `sizeof(buf)`.
+- Delivered H-34: `ColorWell::onMiddleBtnRelease` frees `pointer`, not `color`.
+- Delivered M-080: `FXString::vformat` sizes exactly with `vsnprintf`/`va_copy`.
+- Delivered M-187: the chunked media download parses an unsigned bounded chunk
+  size and streams each chunk instead of buffering it.
+- Tests: new `tests/buffer-safety-regression.cpp` and
+  `run-buffer-safety-regression.sh`, wired into `tests/run-all.sh`. R1: the test
+  aborts on frozen baseline `69b03c20` (H-31 canary; H-32 inside
+  `xf_substitutecase`; M-080 inside `format`) and passes on the fix on clean debug
+  and release builds (0 warnings). Issue counts: 114 of 470 addressed, 356 remain.
+  WP-08 closure (full container suites, H-33/H-34/M-187 focused tests,
+  independent review, check-in) remains; preserve generated `.gmo` and policy
+  artifacts unstaged.
+
+
 ### 3.289. WP-07: Properties recursive permission bits and unchanged multi Accept (29 December 2026)
 
 - Delivered H-07 (S17-007): a recursive Add or Clear replaced unrelated

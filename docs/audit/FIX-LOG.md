@@ -4,6 +4,70 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 [fix plan](FIX-PLAN.md) defines scope, order and verification. A checkpoint
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
+## WP-08: Fixed buffers and in-place C string edits (29 December 2026)
+
+**T, checkpoint; WP-08 in progress.** H-31, H-32 and M-080 are addressed and
+R1-verified; H-33, H-34 and M-187 fixes are applied and their focused tests are
+pending. WP-08 has six issues.
+
+- **H-31 (`xf_pathsize`, `src/xfeutils.cpp`).** The recursive size walk appended
+  child names into the caller's fixed `path` buffer, so a deeply nested tree
+  could write past a `char buf[MAXPATHLEN+1]` on the stack. The walk now takes
+  `const char*` and builds each child path in a growable `FXString`, leaving the
+  caller's buffer untouched; the header declaration follows. Callers (File,
+  Properties, XFileExplorer) do not read that buffer afterwards.
+- **H-32 (`xf_substitutecase`/`xf_replacestring`, `src/xfeutils.cpp`).** The
+  case-insensitive bulk-rename substitution edited the source `FXString` in
+  place through `xf_replacestring`, which grew the logical length and wrote a
+  longer replacement past the allocation. `xf_substitutecase` now builds the
+  result in a growable `FXString` and the unsafe `xf_replacestring` helper is
+  removed (declaration and definition); it had no other caller.
+- **H-33 (history rows).** Every `xf_strlcpy(HISTORY[i], text, text.length()+1)`
+  passed the source length as the destination capacity, so an overlong value
+  overflowed the fixed row into the next one (confirmed by the S13 probe). Each
+  copy now passes the row size: `RunHistory`/`OpenHistory` `MAX_COMMAND_SIZE`,
+  `FilterHistory` `MAX_PATTERN_SIZE`, `FindHistory` `MAX_FIND_SIZE`,
+  `ServerHistory` `MAX_SERVER_SIZE`, `ShareHistory` `MAX_SHARE_SIZE`,
+  `DomainHistory` `MAX_DOMAIN_SIZE`, `UserHistory` `MAX_USER_SIZE` — in
+  `XFileExplorer.cpp` (eight restored histories plus `onCmdRun`) and in
+  `FilePanel.cpp`, `FileDialog.cpp` and `ConnectDialog.cpp`. Two `buf` copies in
+  `File.cpp`, `Properties.cpp` used the same shape and now use `sizeof(buf)`.
+  `xf_strlcpy` itself is a bounded, NUL-terminating strlcpy.
+- **H-34 (`ColorWell::onMiddleBtnRelease`, `src/ColorSelector.cpp`).** A native
+  colour paste freed `FXFREE(&color)` (the stack value) instead of the buffer
+  returned by `getDNDData`; it now frees `FXFREE(&pointer)`.
+- **M-080 (`FXString::vformat`, `src/foxhacks.cpp`).** Formatting set the string
+  length to the template length plus a fixed 8192-byte margin and then called
+  `vsprintf` with no capacity, checking the result only afterwards. `vformat`
+  now probes the exact size with `vsnprintf(NULL, 0, …)` and `va_copy`, resizes,
+  formats with the real capacity and rejects a negative result.
+- **M-187 (media download, `src/NetworkDiscovery.cpp`).** The chunked HTTP decoder
+  cast an unchecked hexadecimal chunk size to signed `gint64`, so an overflowing
+  size passed the length test and `store()` converted it to `size_t` (heap
+  over-read on 32-bit, huge `write` on 64-bit), and buffered a whole chunk in
+  memory. Decoding now parses the size as unsigned with an explicit upper bound
+  (and rejects a non-hex or overlong size line), tracks the remaining chunk
+  length apart from the buffer, streams each chunk to disk as it arrives, and
+  bounds the pending size line.
+
+- **Test (`tests/buffer-safety-regression.cpp` + `run-buffer-safety-regression.sh`,
+  wired into `tests/run-all.sh`).** Cases: (H-31) `xf_pathsize` over a directory
+  whose caller buffer is sized exactly, with a canary after it; (H-32) a
+  case-insensitive replacement much longer than the match, all and single; (M-080)
+  a 10000-character `format` far beyond the old 8 KiB margin.
+- **R1 (frozen baseline `69b03c20`, `/tmp/swf-baseline`).** The test aborts on the
+  H-31 canary assert; a variant that prints the canary reports it clobbered and
+  then aborts inside `xf_substitutecase` (H-32); a variant that also skips the
+  substitute case aborts inside the `format` case (M-080). On the fix all four
+  assertions pass on clean debug and release builds (0 warnings, `EXIT 0`).
+- **R2.** `xf_pathsize` callers, every `strlcpy`-into-fixed-buffer site and the
+  `xf_substitutecase` callers (RenameDialog) were searched; the remaining
+  `length()+1` copies (`Properties.cpp` `str[0]`/`str[1]`, `xfeutils.cpp` `args`)
+  target buffers allocated to exactly that size and are correct.
+- Package closure (full container suites on both configurations, H-33/H-34/M-187
+  focused tests, independent review, check-in) remains.
+
+
 ## WP-07: Properties recursive permission bits and unchanged multi Accept (29 December 2026)
 
 **T, package closed (29 December 2026).** Addressed `H-07` (S17-007) and

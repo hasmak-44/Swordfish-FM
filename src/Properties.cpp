@@ -2281,7 +2281,7 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
                 FXulong dirsize = 0;
 
                 FXString dirpath = FXPath::absolute(parentdir, filename);
-                xf_strlcpy(buf, dirpath.text(), dirpath.length() + 1);
+                xf_strlcpy(buf, dirpath.text(), sizeof(buf));
 
                 // Open pipes to communicate with child process
                 if (pipe(pipes) == -1)
@@ -2367,7 +2367,7 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
                     isDirectory = S_ISDIR(info.st_mode);
                     if (isDirectory)
                     {
-                        xf_strlcpy(buf, pathname.text(), pathname.length() + 1);
+                        xf_strlcpy(buf, pathname.text(), sizeof(buf));
 
                         if (totalnbsubdirs > 0)
                         {
@@ -2378,7 +2378,7 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
                     }
                     else // Regular file
                     {
-                        xf_strlcpy(buf, pathname.text(), pathname.length() + 1);
+                        xf_strlcpy(buf, pathname.text(), sizeof(buf));
                         xf_pathsize(buf, &totalnbfiles, &totalnbsubdirs, &totaldirsize, pipes);
                     }
                 }

@@ -317,9 +317,23 @@ passed debug and release. Independent review found no defects. **111 of 470
 addressed, 359 remain.** See the
 [closure](audit/FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026).
 
-**Next session target:** WP-08 (Buffers and strings, H-31–H-34/M-080/M-187)
-after the user's R10 check-in. Short focused sprints with commit/push/document
-at every verified fix continue.
+**Session checkpoint (29 December 2026 — WP-08 in progress):**
+WP-08 (fixed buffers and in-place C string edits) fixes are applied. H-31, H-32
+and M-080 are R1-verified: `xf_pathsize` takes `const char*` and builds child
+paths in an `FXString`; `xf_substitutecase` builds the result in a growable
+string and the unsafe `xf_replacestring` is removed; `FXString::vformat` sizes
+exactly with `vsnprintf`/`va_copy`. H-33 (history rows pass their row size),
+H-34 (`ColorWell` frees the returned buffer) and M-187 (bounded, streamed chunked
+download) fixes are applied with focused tests pending. New
+`tests/buffer-safety-regression.cpp` (+ runner, wired into `run-all.sh`) fails on
+frozen baseline `69b03c20` and passes on the fix on clean debug and release
+builds. **114 of 470 addressed, 356 remain.** See the
+[checkpoint](audit/FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
+
+**Next session target:** finish WP-08: focused tests for H-33, H-34 and M-187,
+full debug/release suites in the `swf-ci-deps` container, independent review,
+then the user's R10 check-in before WP-09. Short focused sprints with
+commit/push/document at every verified fix continue.
 
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).

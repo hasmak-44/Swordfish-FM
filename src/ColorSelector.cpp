@@ -609,7 +609,7 @@ long ColorWell::onMiddleBtnRelease(FXObject*, FXSelector, void* ptr)
         {
             color = FXRGBA((((FXushort*)pointer)[0] + 128) / 257, (((FXushort*)pointer)[1] + 128) / 257,
                            (((FXushort*)pointer)[2] + 128) / 257, (((FXushort*)pointer)[3] + 128) / 257);
-            FXFREE(&color);
+            FXFREE(&pointer);
             setRGBA(color, TRUE);
             return 1;
         }

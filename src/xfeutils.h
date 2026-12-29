@@ -666,7 +666,7 @@ size_t xf_strlcpy(char*, const char*, size_t);
 size_t xf_strlcat(char*, const char*, size_t);
 
 FXulong xf_dirsize(const char*);
-FXulong xf_pathsize(char*, FXuint*, FXuint*, FXulong*, int* = NULL);
+FXulong xf_pathsize(const char*, FXuint*, FXuint*, FXulong*, int* = NULL);
 
 FXString xf_humansize(const char*);
 FXString xf_cleanpath(const FXString);
@@ -774,7 +774,6 @@ FXbool xf_keepmount(FXString, FXString);
 FXulong xf_getcurrenttime(void);
 FXString xf_secondstotimestring(FXuint);
 
-void xf_replacestring(FXchar*, FXint*, FXint, FXint, const FXchar*, FXint);
 FXString xf_substitutecase(const FXString&, const FXString&, const FXString&, bool all = true);
 
 FXulong xf_hashfile(const FXchar*);

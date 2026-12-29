@@ -1156,11 +1156,10 @@ FXulong xf_dirsize(const char* path)
 // After that, nbfiles contains the total number of files (including the count of sub directories),
 // nbsubdirs contains the number of sub directories and totalsize the total directory size
 // The pipes are used to write partial results, for inter process communication
-FXulong xf_pathsize(char* path, FXuint* nbfiles, FXuint* nbsubdirs, FXulong* totalsize, int pipes[2])
+FXulong xf_pathsize(const char* path, FXuint* nbfiles, FXuint* nbsubdirs, FXulong* totalsize, int pipes[2])
 {
     struct stat statbuf;
     struct dirent* dirp;
-    char* ptr;
     DIR* dp;
     FXulong dsize;
     int ret;
@@ -1202,13 +1201,6 @@ FXulong xf_pathsize(char* path, FXuint* nbfiles, FXuint* nbsubdirs, FXulong* tot
     // Directory
     (*nbsubdirs)++;
 
-    ptr = (char*)path + strlen(path);
-    if (ptr[-1] != '/')
-    {
-        *ptr++ = '/';
-        *ptr = '\0';
-    }
-
     if ((dp = opendir(path)) == NULL)
     {
         return 0;
@@ -1220,13 +1212,19 @@ FXulong xf_pathsize(char* path, FXuint* nbfiles, FXuint* nbsubdirs, FXulong* tot
         {
             continue;
         }
-        xf_strlcpy(ptr, dirp->d_name, strlen(dirp->d_name) + 1);
+
+        // Build each child path in a dynamically sized string so a deeply
+        // nested directory can never run past a caller's fixed buffer (H-31)
+        FXString child(path);
+        if (child.empty() || (child.right(1) != PATHSEPSTRING))
+        {
+            child += PATHSEPSTRING;
+        }
+        child += dirp->d_name;
 
         // Recursive call
-        dsize += xf_pathsize(path, nbfiles, nbsubdirs, totalsize, pipes);
+        dsize += xf_pathsize(child.text(), nbfiles, nbsubdirs, totalsize, pipes);
     }
-
-    ptr[-1] = '\0'; // ??
 
     if (closedir(dp) < 0)
     {
@@ -3429,83 +3427,43 @@ FXString xf_secondstotimestring(FXuint seconds)
 }
 
 
-// Functions adapted from FXString class and used to substitute one string by another, case insensitive
-
-// Replace part of string
-void xf_replacestring(FXchar* str, FXint* slen, FXint pos, FXint m, const FXchar* s, FXint n)
-{
-    FXint len = *slen;
-
-    if (pos < 0)
-    {
-        m += pos;
-
-        if (m < 0)
-        {
-            m = 0;
-        }
-
-        pos = 0;
-    }
-
-    if (pos + m > len)
-    {
-        if (pos > len)
-        {
-            pos = len;
-        }
-
-        m = len - pos;
-    }
-
-    if (m < n)
-    {
-        *slen = len + n - m;
-        memmove(str + pos + n, str + pos + m, len - pos - m);
-    }
-    else if (m > n)
-    {
-        memmove(str + pos + n, str + pos + m, len - pos - m);
-        *slen = len + n - m;
-    }
-
-    memcpy(str + pos, s, n);
-}
-
-
 // Substitute one string by another, case insensitive
 FXString xf_substitutecase(const FXString& str, const FXString& org, const FXString& rep, bool all)
 {
-    FXchar* s = (FXchar*)str.text();
-    FXint slen = str.length();
-    FXchar* o = (FXchar*)org.text();
-    FXint olen = org.length();
-    FXchar* r = (FXchar*)rep.text();
-    FXint rlen = rep.length();
+    const FXint olen = org.length();
 
-    if (0 < olen)
+    if (olen <= 0)
     {
-        FXint pos = 0;
+        return str;
+    }
 
-        while (pos <= slen - olen)
+    // Build the result in a growable string: a replacement longer than the
+    // match must never write past the source string's storage (H-32)
+    const FXint slen = str.length();
+    FXString result;
+    FXint pos = 0;
+
+    while (pos <= slen - olen)
+    {
+        if (::comparecase(str.text() + pos, org.text(), olen) == 0) // Function from FXString
         {
-            if (::comparecase(s + pos, o, olen) == 0) // Function from FXString
+            result += rep;
+            pos += olen;
+
+            if (!all)
             {
-                xf_replacestring(s, &slen, pos, olen, r, rlen);
-
-                if (!all)
-                {
-                    break;
-                }
-
-                pos += rlen;
-                continue;
+                break;
             }
+        }
+        else
+        {
+            result += str[pos];
             pos++;
         }
     }
 
-    return FXString(s, slen);
+    result += str.mid(pos, slen - pos);
+    return result;
 }
 
 

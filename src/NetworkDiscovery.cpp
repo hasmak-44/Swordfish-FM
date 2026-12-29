@@ -2406,7 +2406,12 @@ int download(const std::string& address, const std::string& destination)
     const std::string partial = destination + ".part";
     int fd = open(partial.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
     if (fd < 0) return fail(partial + ": " + strerror(errno));
-    gint64 expected = -1, written = 0, chunk = -1;
+    gint64 expected = -1, written = 0;
+    // Chunked decoding keeps the remaining chunk length apart from the buffer
+    // so a hostile size can neither overflow a signed value nor buffer forever
+    // (M-187)
+    guint64 chunkRemaining = 0;
+    enum { CHUNK_SIZE, CHUNK_DATA, CHUNK_CRLF } phase = CHUNK_SIZE;
     if (partial.size() < sizeof(cancelPart))
     {
         memcpy(cancelPart, partial.c_str(), partial.size() + 1);
@@ -2491,22 +2496,75 @@ int download(const std::string& address, const std::string& destination)
             }
             for (;;)
             {
-                if (chunk < 0)
+                if (phase == CHUNK_SIZE)
                 {
                     const size_t line = buffer.find("\r\n");
-                    if (line == std::string::npos) break;
-                    chunk = static_cast<gint64>(strtoull(buffer.substr(0, line).c_str(), NULL, 16));
+                    if (line == std::string::npos)
+                    {
+                        if (buffer.size() > 65536) error = "invalid chunked reply";
+                        break;
+                    }
+
+                    // Parse the size as unsigned and reject a value no real chunk
+                    // can have or a size line that is not plain hexadecimal
+                    std::string sizeToken = buffer.substr(0, line);
+                    const size_t semi = sizeToken.find(';');
+                    if (semi != std::string::npos) sizeToken.erase(semi);
+
+                    errno = 0;
+                    char* end = NULL;
+                    const unsigned long long value = sizeToken.empty() ? 0 :
+                                                     strtoull(sizeToken.c_str(), &end, 16);
+                    const bool valid = !sizeToken.empty() && (errno == 0) &&
+                                       (end == sizeToken.c_str() + sizeToken.size());
+
                     buffer.erase(0, line + 2);
-                    if (chunk == 0)
+
+                    if (!valid || (value > (1ULL << 62)))
+                    {
+                        error = "invalid chunked reply";
+                        break;
+                    }
+
+                    if (value == 0)
                     {
                         finished = true;
                         break;
                     }
+
+                    chunkRemaining = value;
+                    phase = CHUNK_DATA;
                 }
-                if (static_cast<gint64>(buffer.size()) < chunk + 2) break;
-                if (!store(buffer.data(), chunk)) break;
-                buffer.erase(0, chunk + 2);
-                chunk = -1;
+                else if (phase == CHUNK_DATA)
+                {
+                    if (buffer.empty()) break;
+
+                    guint64 take = chunkRemaining;
+                    if (take > buffer.size()) take = buffer.size();
+
+                    if (!store(buffer.data(), static_cast<size_t>(take))) break;
+
+                    buffer.erase(0, static_cast<size_t>(take));
+                    chunkRemaining -= take;
+
+                    if (chunkRemaining == 0) phase = CHUNK_CRLF;
+                }
+                else // CHUNK_CRLF
+                {
+                    if (buffer.size() < 2) break;
+
+                    if ((buffer[0] == '\r') && (buffer[1] == '\n'))
+                    {
+                        buffer.erase(0, 2);
+                    }
+                    else
+                    {
+                        error = "invalid chunked reply";
+                        break;
+                    }
+
+                    phase = CHUNK_SIZE;
+                }
             }
         }
         if (headers && error.empty() && !failure) error = "incomplete HTTP reply";

@@ -1296,7 +1296,7 @@ long FileSelector::onCmdItemFilter(FXObject* sender, FXSelector sel, void*)
         // Append new string to the list bottom
         if (newstr && (FilterNum < FILTER_HIST_SIZE))
         {
-            xf_strlcpy(FilterHistory[FilterNum], pat.text(), pat.length() + 1);
+            xf_strlcpy(FilterHistory[FilterNum], pat.text(), MAX_PATTERN_SIZE);
             FilterNum++;
         }
     }

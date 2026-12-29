@@ -4151,23 +4151,40 @@ FXMenuSeparator::FXMenuSeparator(FXComposite* p, FXuint opts) :
 // Print formatted string a-la vprintf
 FXString& FXString::vformat(const FXchar* fmt, va_list args)
 {
-    FXint len = 0;
-
     if (fmt && *fmt)
     {
-        FXint n = strlen(fmt); // Result is longer than format string
+        // Size the buffer to the formatted output and check the result, instead
+        // of adding a fixed 8 KiB margin and formatting with no capacity (M-080).
+        // va_copy is used for the length probe, then again for the real format.
+        va_list copy;
 
-        // !!! Hack here !!!
-        //n+=1024;
-        n += 8192;                    // Add a lot of slop
-        // !!! End of hack
+        va_copy(copy, args);
+        FXint n = vsnprintf(NULL, 0, fmt, copy);
+        va_end(copy);
+
+        if (n < 0)
+        {
+            length(0);
+            return *this;
+        }
 
         length(n);
-        len = vsprintf(str, fmt, args);
 
-        FXASSERT(0 <= len && len <= n);
+        va_copy(copy, args);
+        FXint len = vsnprintf(str, n + 1, fmt, copy);
+        va_end(copy);
+
+        if (len < 0)
+        {
+            length(0);
+            return *this;
+        }
+
+        length(len);
+        return *this;
     }
-    length(len);
+
+    length(0);
     return *this;
 }
 
