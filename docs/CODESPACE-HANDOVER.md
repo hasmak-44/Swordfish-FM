@@ -302,8 +302,22 @@ tools, baseline-reproduced archive/theme assertions, a 154–167 ms folder-event
 overrun on the loaded desktop) are recorded in the
 [closure record](audit/FIX-LOG.md#wp-06-closure-29-december-2026).
 
-**Next session target:** start WP-07 (Properties, H-07/H-08) after the user's
-R10 check-in. Short focused sprints with commit/push/document at every verified
+**Session checkpoint (29 December 2026 — WP-07 in progress):**
+WP-07 (Properties, H-07/H-08) fixes are implemented and verified. `File.h` adds
+`ChmodOp`; `File::chmod`/`rchmod` now apply the marked mask against each item's
+own mode, so a recursive Add/Clear keeps unrelated bits (only Set assigns an
+identical mode). `onCmdAcceptMult` now runs chown only when the owner/group
+changed or recursively, and chmod only when `(mode != orig_mode) || recursive`,
+so an unchanged multi Accept writes nothing. New
+`tests/properties-regression.cpp` (+ `run-properties-regression.sh`, wired into
+`run-all.sh`) fails on frozen baseline `69b03c20` and passes on the fix on clean
+debug and release builds. Independent review found no defects. **111 of 470
+addressed, 359 remain.** See the
+[checkpoint](audit/FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026).
+
+**Next session target:** WP-07 package closure: full debug and release suites in
+the `swf-ci-deps` container, then the user's R10 check-in before WP-08 (Buffers
+and strings). Short focused sprints with commit/push/document at every verified
 fix continue.
 
 

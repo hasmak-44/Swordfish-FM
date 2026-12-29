@@ -4,6 +4,50 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 [fix plan](FIX-PLAN.md) defines scope, order and verification. A checkpoint
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
+## WP-07: Properties recursive permission bits and unchanged multi Accept (29 December 2026)
+
+**T, checkpoint.** Addressed `H-07` (S17-007) and `H-08` (S11-003). WP-07 has no
+other issues.
+
+- **H-07 root fix.** `File::chmod`/`File::rchmod` applied one absolute mode to
+  every recursive child, and the callers precomputed it from the top item's own
+  mode (`m = linfo.st_mode | mode` / `& ~mode`). Clearing group write on a `0775`
+  folder therefore turned a `0600` child into `0755`. `File::chmod`/`rchmod` now
+  take a `ChmodOp` (`CHMOD_OP_SET`/`ADD`/`CLEAR` in `src/File.h`) and the marked
+  mask and compute the result against each item's own mode (`chmodApply`); only
+  `SET` assigns an identical mode to all. Both `PropertiesBox::onCmdAcceptSingle`
+  and `onCmdAcceptMult` pass the operation instead of a precomputed mode.
+- **H-08 root fix.** `onCmdAcceptMult` ran the chown loop unconditionally and the
+  chmod loop whenever "Owner only" was unchecked, so Accept on an unchanged mixed
+  selection overwrote every file with the first file's mode and re-owned them to
+  its owner. The multi constructor now records the first item's owner
+  (`oldusr`/`oldgrp`); Accept runs chown only when the owner/group changed or the
+  recursive flag is set, and chmod only when `(mode != orig_mode) || recursive`,
+  matching the single-file path. An unchanged Accept writes nothing; a changed
+  control is still applied.
+- **Test.** New `tests/properties-regression.cpp` + `run-properties-regression.sh`,
+  wired into `tests/run-all.sh`. Cases: recursive Clear marks only group write
+  (dir `0775`→`0755`, child `0600` stays `0600`); recursive Add (dir `0755`→`0775`,
+  child `0600`→`0620`); unchanged multi Accept leaves `0600`/`0666` unchanged; a
+  changed box applies `0620` to both.
+- **R1 (frozen baseline `69b03c20`, `/tmp/swf-baseline`; the baseline headers were
+  given the test-only friend declarations, no product change).** The exact test
+  aborts at `modeOf(clearChild) == 0600`; a baseline-value variant also prints
+  `clearChild=0755` (want `0600`) and `addChild=0775` (want `0620`) and then aborts
+  at `modeOf(twoPath) == 0666` (the second file was overwritten with the first's
+  mode). Both issues fail on the baseline.
+- **Fixed build.** Clean debug (`make -C src clean`, `EXIT 0`, 0 warnings) and
+  release (`EXIT 0`, 0 warnings); the suite passes on both (4 `PASS` + `OK`,
+  `EXIT 0`).
+- **R2 (entry points).** `File::chmod` is called only from the two Properties
+  accept paths (no other caller in `src/`); both were updated and the recursive
+  `rchmod` carries the operation through every level.
+- **R6 review.** The diff was reviewed; no defect. Cosmetic only: the multi chown
+  body keeps its original indentation inside the new `if`.
+- Full debug/release suites in the CI-equivalent container and package closure
+  follow.
+
+
 
 ## WP-06 closure (29 December 2026)
 

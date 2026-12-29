@@ -8013,6 +8013,30 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.289. WP-07: Properties recursive permission bits and unchanged multi Accept (29 December 2026)
+
+- Delivered H-07 (S17-007): a recursive Add or Clear replaced unrelated
+  permission bits because `File::chmod`/`rchmod` applied one absolute mode to
+  every child, precomputed by the caller from the top item's mode. `File.h` now
+  defines `ChmodOp` (`SET`/`ADD`/`CLEAR`); `File::chmod`/`rchmod` take the
+  operation plus the marked mask and compute the result against each item's own
+  mode (`chmodApply`). Only Set assigns an identical mode to all. Both Properties
+  accept paths pass the operation.
+- Delivered H-08 (S11-003): `onCmdAcceptMult` re-owned and re-applied the first
+  file's mode to every selected file even when nothing was changed. The multi
+  constructor records `oldusr`/`oldgrp`; Accept now runs chown only when the
+  owner/group changed or recursively, and chmod only when
+  `(mode != orig_mode) || recursive`.
+- Tests: new `tests/properties-regression.cpp` and `run-properties-regression.sh`,
+  wired into `tests/run-all.sh`. R1: the exact test aborts on frozen baseline
+  `69b03c20` at `clearChild == 0600`; a variant prints `clearChild=0755` (want
+  `0600`), `addChild=0775` (want `0620`) and aborts at `twoPath == 0666`. The fix
+  passes on clean debug and release builds (4 PASS + OK, exit 0 each).
+- R6 independent review found no defect. Issue counts: 111 of 470 addressed,
+  359 remain. Package closure (full container suites, check-in) remains; preserve
+  generated `.gmo` and policy artifacts unstaged.
+
+
 ### 3.288. WP-06 closure (29 December 2026)
 
 - **Package closed.** All 23 WP-06 issues (Trash, Restore, rename, New File,

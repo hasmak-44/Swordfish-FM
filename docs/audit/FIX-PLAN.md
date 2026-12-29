@@ -463,7 +463,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-03 | Closed: all 24 issues checkpointed; real-profile delay and portable notice tracked separately with user approval. [Closure](FIX-LOG.md#wp-03-closure-22-december-2026) |
 | WP-05 | Closed: [all 15 issues checkpointed](FIX-LOG.md#wp-05-closure-27-december-2026); physical MTP hardware limitations recorded |
 | WP-06 | Closed: [all 23 issues checkpointed](FIX-LOG.md#wp-06-closure-29-december-2026); clean debug and release builds, full suite 19/21 with 2 container-only unavailabilities, independent review passed |
-| WP-07 to WP-11 | Not started; remaining High-priority package group (WP-07 next) |
+| WP-07 to WP-11 | WP-07 in progress (H-07, H-08 checkpointed); WP-08 to WP-11 not started |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 
 ## 11. Decisions

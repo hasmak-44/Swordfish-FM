@@ -31,6 +31,16 @@ enum
 #endif
 };
 
+// How a permission change is applied (H-07). The same mask must be applied
+// against each item's own mode so a recursive Add or Clear keeps the bits it
+// was not asked to touch, and only Set assigns an identical mode to all.
+enum ChmodOp
+{
+    CHMOD_OP_SET,   // assign the given mode to every item
+    CHMOD_OP_ADD,   // set the masked bits, keep the rest of each item's mode
+    CHMOD_OP_CLEAR  // clear the masked bits, keep the rest of each item's mode
+};
+
 // Destination directory identities used to prevent recursive self-copy
 struct inodelist
 {
@@ -171,7 +181,7 @@ protected:
                 const FXbool, const FXbool confirm = true, const FXbool syncBeforeRemoval = false);
     int copydir(const FXString&, const FXString&, const FXString&, const FXulong, const FXulong, struct stat&,
                 inodelist*, const FXbool, const FXbool moving = false);
-    int rchmod(char*, char*, mode_t, const FXbool, const FXbool);
+    int rchmod(char*, char*, mode_t, const FXbool, const FXbool, const ChmodOp);
     int rchown(char*, char*, uid_t, gid_t, const FXbool, const FXbool);
 
     FXLabel* uplabel = NULL;
@@ -283,7 +293,8 @@ public:
     FXString sourcesize(const FXString, FXulong*, const FXbool url = false);
     FXString sourcesize(const std::vector<FXString>&, FXulong*);
 
-    int chmod(char*, char*, mode_t, const FXbool, const FXbool dironly = false, const FXbool fileonly = false);
+    int chmod(char*, char*, mode_t, const FXbool, const FXbool dironly = false, const FXbool fileonly = false,
+              const ChmodOp op = CHMOD_OP_SET);
     int chown(char*, char*, uid_t, gid_t, const FXbool, const FXbool dironly = false, const FXbool fileonly = false);
     int extract(const FXString, const FXString, const FXString);
     int archive(const FXString, const FXString, const std::vector<FXString>& items = std::vector<FXString>());

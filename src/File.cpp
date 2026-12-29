@@ -3008,7 +3008,28 @@ int File::symlink(const FXString& source, const FXString& target)
 // Note : the variable file returns the last processed file
 // It can be different from the initial path, if recursive chmod is used
 // (Used to fill an error message, if needed)
-int File::chmod(char* path, char* file, mode_t mode, FXbool rec, const FXbool dironly, const FXbool fileonly)
+// Compute the mode to apply to one item for the given operation (H-07): the
+// mask is applied against that item's own mode, so Add and Clear keep every bit
+// they were not asked to change (only Set assigns an identical mode to all).
+static mode_t chmodApply(mode_t current, mode_t mask, ChmodOp op)
+{
+    switch (op)
+    {
+    case CHMOD_OP_ADD:
+        return current | mask;
+
+    case CHMOD_OP_CLEAR:
+        return current & ~mask;
+
+    case CHMOD_OP_SET:
+    default:
+        return mask;
+    }
+}
+
+
+int File::chmod(char* path, char* file, mode_t mode, FXbool rec, const FXbool dironly, const FXbool fileonly,
+                const ChmodOp op)
 {
     struct stat linfo;
 
@@ -3056,7 +3077,7 @@ int File::chmod(char* path, char* file, mode_t mode, FXbool rec, const FXbool di
             return -1;
         }
 
-        return ::chmod(path, mode);
+        return ::chmod(path, chmodApply(linfo.st_mode, mode, op));
     }
     else // Directory
     {
@@ -3084,14 +3105,14 @@ int File::chmod(char* path, char* file, mode_t mode, FXbool rec, const FXbool di
                 return -1;
             }
 
-            if (::chmod(path, mode)) // Do not change recursively
+            if (::chmod(path, chmodApply(linfo.st_mode, mode, op))) // Do not change recursively
             {
                 return -1;
             }
         }
         else
         {
-            return rchmod(path, file, mode, dironly, fileonly); // Recursive change
+            return rchmod(path, file, mode, dironly, fileonly, op); // Recursive change
         }
     }
     return 0;
@@ -3100,7 +3121,7 @@ int File::chmod(char* path, char* file, mode_t mode, FXbool rec, const FXbool di
 
 // Recursive chmod for a directory
 // We don't process symbolic links (since their permissions cannot be changed)
-int File::rchmod(char* path, char* file, mode_t mode, const FXbool dironly, const FXbool fileonly)
+int File::rchmod(char* path, char* file, mode_t mode, const FXbool dironly, const FXbool fileonly, const ChmodOp op)
 {
     struct stat linfo;
 
@@ -3148,7 +3169,7 @@ int File::rchmod(char* path, char* file, mode_t mode, const FXbool dironly, cons
             return -1;
         }
 
-        return ::chmod(path, mode);
+        return ::chmod(path, chmodApply(linfo.st_mode, mode, op));
     }
 
     DIR* dir;
@@ -3186,7 +3207,7 @@ int File::rchmod(char* path, char* file, mode_t mode, const FXbool dironly, cons
 
             // Modify the file variable with the new path
             xf_strlcpy(file, path1, strlen(path1) + 1);
-            if (rchmod(path1, file, mode, dironly, fileonly))
+            if (rchmod(path1, file, mode, dironly, fileonly, op))
             {
                 closedir(dir);
                 return -1;
@@ -3209,7 +3230,7 @@ int File::rchmod(char* path, char* file, mode_t mode, const FXbool dironly, cons
     }
     else
     {
-        return ::chmod(path, mode);
+        return ::chmod(path, chmodApply(linfo.st_mode, mode, op));
     }
 }
 

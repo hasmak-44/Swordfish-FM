@@ -1040,6 +1040,11 @@ PropertiesBox::PropertiesBox(FXWindow* win, FXString* file, int n, FXString* pat
     perms->user->setText(usrid);
     perms->grp->setText(grpid);
 
+    // Remember the first item's owner so Accept can skip chown when the owner
+    // and group controls were left unchanged (H-08)
+    oldusr = usrid;
+    oldgrp = grpid;
+
     mode = orig_mode;
     perms->cmd = PropertiesBox::ID_SET;
     perms->flt = PropertiesBox::ID_ALL;
@@ -1555,7 +1560,6 @@ long PropertiesBox::onCmdAcceptSingle(FXObject* sender, FXSelector sel, void* pt
         }
 
         struct stat linfo;
-        mode_t m;
 
         // Cannot stat target
         if (xf_lstat(targetpath.text(), &linfo) != 0)
@@ -1567,18 +1571,21 @@ long PropertiesBox::onCmdAcceptSingle(FXObject* sender, FXSelector sel, void* pt
         f = new File(this, _("File permissions"), CHMOD);
         f->create();
 
+        // The marked mask is applied to each item's own mode inside File::chmod,
+        // so a recursive Add or Clear no longer replaces unrelated bits (H-07)
+        ChmodOp op;
         switch (perms->cmd)
         {
         case PropertiesBox::ID_ADD:
-            m = linfo.st_mode | mode;
+            op = CHMOD_OP_ADD;
             break;
 
         case PropertiesBox::ID_CLEAR:
-            m = linfo.st_mode & ~mode;
+            op = CHMOD_OP_CLEAR;
             break;
 
         case PropertiesBox::ID_SET:
-            m = mode;
+            op = CHMOD_OP_SET;
             break;
 
         default:
@@ -1592,9 +1599,9 @@ long PropertiesBox::onCmdAcceptSingle(FXObject* sender, FXSelector sel, void* pt
         // Perform chmod on the selected file or directory
         errno = 0;
         FXbool isRecursive = perms->rec->getCheck();
-        rc = f->chmod((char*)targetpath.text(), file, m, isRecursive,
+        rc = f->chmod((char*)targetpath.text(), file, mode, isRecursive,
                       isRecursive && perms->dironly->getCheck(),
-                      isRecursive && perms->fileonly->getCheck());
+                      isRecursive && perms->fileonly->getCheck(), op);
         int errcode = errno;
 
         // If action is cancelled in progress dialog
@@ -1662,8 +1669,12 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
 
     // Caution : chown must be done *before* chmod because chown can clear suid and sgid bits
 
-    // Chown
+    // Chown only when the owner or group was changed, or the recursive flag is
+    // set: Accept on an unchanged mixed selection must not re-own every item to
+    // the first file's owner (H-08)
     rc = 0;
+    if ((oldgrp != perms->grp->getText()) || (oldusr != perms->user->getText()) || perms->rec->getCheck())
+    {
     f = new File(this, _("File owner"), CHOWN);
     f->create();
 
@@ -1740,9 +1751,12 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
     }
     delete f;
     getApp()->endWaitCursor();
+    }
 
-    // Chmod if owner only is not set
-    if (!perms->own->getCheck())
+    // Chmod if owner only is not set and something was actually changed: Accept
+    // on an unchanged selection must not overwrite every item with the first
+    // file's mode (H-08)
+    if (!perms->own->getCheck() && ((mode != orig_mode) || perms->rec->getCheck()))
     {
         if (perms->suid->getCheck() || perms->sgid->getCheck() || perms->svtx->getCheck())
         {
@@ -1762,7 +1776,6 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
         for (i = 0; i < num; i++)
         {
             struct stat linfo;
-            mode_t m;
 
             FXString pathname = FXPath::absolute(paths[i], files[i]);
             if (xf_lstat(pathname.text(), &linfo) != 0)
@@ -1770,18 +1783,21 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
                 continue;
             }
 
+            // The marked mask is applied against each item's own mode in
+            // File::chmod, so a recursive Add or Clear keeps unrelated bits (H-07)
+            ChmodOp op;
             switch (perms->cmd)
             {
             case PropertiesBox::ID_ADD:
-                m = linfo.st_mode | mode;
+                op = CHMOD_OP_ADD;
                 break;
 
             case PropertiesBox::ID_CLEAR:
-                m = linfo.st_mode & ~mode;
+                op = CHMOD_OP_CLEAR;
                 break;
 
             case PropertiesBox::ID_SET:
-                m = mode;
+                op = CHMOD_OP_SET;
                 break;
 
             default:
@@ -1794,9 +1810,9 @@ long PropertiesBox::onCmdAcceptMult(FXObject* sender, FXSelector sel, void* ptr)
             {
                 errno = 0;
                 FXbool isRecursive = perms->rec->getCheck();
-                rc = f->chmod((char*)pathname.text(), file, m, isRecursive,
+                rc = f->chmod((char*)pathname.text(), file, mode, isRecursive,
                               isRecursive && perms->dironly->getCheck(),
-                              isRecursive && perms->fileonly->getCheck());
+                              isRecursive && perms->fileonly->getCheck(), op);
                 int errcode = errno;
 
                 // If action is cancelled in progress dialog

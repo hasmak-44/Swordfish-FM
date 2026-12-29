@@ -12,6 +12,7 @@ class PermsFrame : public FXVerticalFrame
 {
     FXDECLARE(PermsFrame)
     friend class PropertiesBox;
+    friend class PropertiesPermissionRegression;
 private:
     FXCheckButton* ur = NULL;
     FXCheckButton* uw = NULL;
@@ -52,6 +53,7 @@ class PropertiesBox : public DialogBox
 {
     FXDECLARE(PropertiesBox)
     friend class PropertiesLifecycleRegression;
+    friend class PropertiesPermissionRegression;
 
 private:
     int pid = -1;                            // Proccess ID of child (valid if busy).
