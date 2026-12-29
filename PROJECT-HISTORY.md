@@ -8013,6 +8013,32 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.285. Safeguard: bounded waits, poll cap, no open-ended polling (29 December 2026)
+
+- The user asked for a hard safeguard after a session spent roughly an hour
+  polling a Docker container that was running a full release suite: each
+  `sleep` in the agent terminal was cut short when the next command started, so
+  the poll cycle advanced only seconds per round trip and looked like an endless
+  loop. A loop counter or timer requested earlier had not been implemented.
+- Added a standing **bounded waits** rule to `.clinerules` (new section 6),
+  `AGENTS.md` and `.github/copilot-instructions.md`:
+  1. Long builds, suites, container runs and CI checks are started detached
+     (`setsid nohup <cmd> > /tmp/run.log 2>&1 </dev/null &`).
+  2. Waiting is done with one command that carries its own deadline, e.g.
+     `timeout 240 bash -c 'until grep -q "^EXIT:" /tmp/run.log; do sleep 10; done'`.
+  3. **Poll cap:** at most 10 checks per target, counted in a file such as
+     `/tmp/poll-<target>.count`; on reaching the cap the agent stops and reports
+     the state and log path instead of continuing.
+  4. A GitHub run counts as verified only when the API reports
+     `status: completed` plus each job's `conclusion`; job logs need
+     authentication, so a failure is reproduced in the `swf-ci-deps` container
+     (Ubuntu 24.04 with the workflow's packages, unprivileged `runner` user) and
+     that is stated in the fix log.
+- Applied in this same session: `/tmp/poll-ci-rel.count` capped the release
+  container wait, which finished on the first bounded check and reproduced the
+  release failure of the new suite.
+
+
 ### 3.284. WP-06 Stage 3: CI correction for the new suite (29 December 2026)
 
 - GitHub *Native regressions* run `52508847967` failed both jobs on the H-16

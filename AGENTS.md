@@ -17,6 +17,15 @@ tightly-coupled group of issues, never a broad batch.
   remote and that verification documented. Any failed CI run must be examined,
   corrected, re-verified, and pushed until the run is clean.
 - This SOP applies unless the user directs otherwise for a specific task.
+- **Bounded waits rule (never poll in a loop)**: long builds, suites, container
+  runs and CI checks are waited for with bounded commands only. Start the work
+  detached (`setsid nohup <cmd> > /tmp/run.log 2>&1 </dev/null &`), then wait
+  with one command that carries its own deadline
+  (`timeout 240 bash -c 'until grep -q "^EXIT:" /tmp/run.log; do sleep 10; done'`).
+  Cap the number of checks per target at 10 (count them in a file such as
+  `/tmp/poll-<target>.count`); on reaching the cap, stop and report the state
+  and the log path instead of continuing. A CI run counts as verified only when
+  the API reports `status: completed` plus each job's `conclusion`.
 
 ## Session-start handover & Task Continuity
 

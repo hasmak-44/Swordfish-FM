@@ -48,3 +48,22 @@
 
 ## 5. Style
 - Keep changes small and consistent with existing XFE/Swordfish C++ style (FOX 1.6). No new dependencies or frameworks.
+
+## 6. Bounded waits, polling and CI checks (never loop)
+- A long build, test suite, container run or CI check is waited for with **bounded**
+  commands only. Never repeat an open-ended `sleep`/check cycle: a terminal reset
+  cuts the sleep short, so the cycle can spin for an hour without making progress.
+- Start long work detached so a terminal reset cannot kill it:
+  `setsid nohup <cmd> > /tmp/run.log 2>&1 < /dev/null &`
+- Wait with one command that carries its own deadline and writes its result to a
+  file, for example:
+  `timeout 240 bash -c 'until grep -q "^EXIT:" /tmp/run.log 2>/dev/null; do sleep 10; done'; tail -5 /tmp/run.log`
+- **Poll cap:** at most 10 checks per target (build, suite, CI run), counted in a
+  file such as `/tmp/poll-<target>.count`. On reaching the cap, stop and report
+  the current state with the log path instead of continuing to poll.
+- A GitHub run is verified only when the API reports `status: completed` and the
+  `conclusion` of each job. Record the run id, the job conclusions and the
+  evidence in `docs/audit/FIX-LOG.md`.
+- Job logs need authentication; when they are unavailable, reproduce in the
+  `swf-ci-deps` container (Ubuntu 24.04 with the workflow's packages,
+  unprivileged `runner` user) and say so in the log.
