@@ -13,6 +13,7 @@
 #include <time.h>
 #include <libgen.h>
 #include <stdlib.h>
+#include <fcntl.h>
 #if defined(linux)
 #include <sys/statfs.h>
 #include <linux/magic.h>
@@ -2270,6 +2271,32 @@ FXbool xf_existfile(const FXString& file)
     struct stat linfo;
 
     return !file.empty() && (xf_lstat(file.text(), &linfo) == 0);
+}
+
+
+// Create a new empty file exclusively with 0666 filtered by the process umask.
+// A name that already exists is never opened or truncated: errcode is EEXIST.
+// The mode set by the kernel belongs to the created file itself, so no later
+// permission change by pathname is needed (H-16).
+FXbool xf_createnewfile(const FXString& path, int& errcode)
+{
+    errcode = 0;
+    if (path.empty())
+    {
+        return false;
+    }
+    int fd = ::open(path.text(), O_RDWR | O_CREAT | O_EXCL, 0666);
+    if (fd < 0)
+    {
+        errcode = errno ? errno : EIO;
+        return false;
+    }
+    if (::close(fd) != 0)
+    {
+        errcode = errno ? errno : EIO;
+        return false;
+    }
+    return true;
 }
 
 

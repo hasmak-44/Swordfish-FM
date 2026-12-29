@@ -8,6 +8,7 @@
 #include <FXPNGIcon.h>
 
 #include <dirent.h>
+#include <errno.h>
 #include <mntent.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -1160,47 +1161,24 @@ long FileSelector::onCmdNewFile(FXObject*, FXSelector, void*)
         }
 
         filename = pathname + dialog->getText();
-        FILE* file;
         if (filename != pathname)
         {
-            // Test some error conditions
-            if (xf_existfile(filename))
+            // Create the new file exclusively, so a concurrent creator is never truncated (H-16)
+            int errcode = 0;
+            if (!xf_createnewfile(filename, errcode))
             {
-                MessageBox::error(this, BOX_OK, _("Error"), _("File or folder %s already exists"), filename.text());
-                delete dialog;
-                return 0;
-            }
-            // Create the new file
-            errno = 0;
-            if (!(file = fopen(filename.text(), "w+")) || fclose(file))
-            {
-                if (errno)
+                if (errcode == EEXIST)
+                {
+                    MessageBox::error(this, BOX_OK, _("Error"), _("File or folder %s already exists"), filename.text());
+                }
+                else if (errcode)
                 {
                     MessageBox::error(getApp(), BOX_OK_SU, _("Error"), "Can't create file %s: %s", filename.text(),
-                                      strerror(errno));
+                                      strerror(errcode));
                 }
                 else
                 {
                     MessageBox::error(getApp(), BOX_OK_SU, _("Error"), "Can't create file %s", filename.text());
-                }
-                delete dialog;
-                return 0;
-            }
-            // Change the file permissions according to the current umask
-            int mask;
-            mask = umask(0);
-            umask(mask);
-            errno = 0;
-            if (chmod(filename.text(), 438 & ~mask) != 0)
-            {
-                if (errno)
-                {
-                    MessageBox::error(getApp(), BOX_OK_SU, _("Error"), "Can't set permissions in %s: %s",
-                                      filename.text(), strerror(errno));
-                }
-                else
-                {
-                    MessageBox::error(getApp(), BOX_OK_SU, _("Error"), "Can't set permissions in %s", filename.text());
                 }
                 delete dialog;
                 return 0;

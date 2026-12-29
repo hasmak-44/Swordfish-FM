@@ -6720,51 +6720,26 @@ long FilePanel::onCmdNewFile(FXObject*, FXSelector, void*)
         }
 
         filename = pathname + newfiledialog->getText();
-        FILE* file;
         if (filename != pathname)
         {
-            // Check if file or folder already exists
-            if (xf_existfile(filename))
+            // Create the new file exclusively, so a concurrent creator is never truncated (H-16)
+            int errcode = 0;
+            if (!xf_createnewfile(filename, errcode))
             {
-                MessageBox::error(this, BOX_OK, _("Error"), _("File or folder %s already exists"), filename.text());
-                return 0;
-            }
-
-            // Create the new file
-            errno = 0;
-            if (!(file = fopen(filename.text(), "w+")) || fclose(file))
-            {
-                if (errno)
+                if (errcode == EEXIST)
+                {
+                    MessageBox::error(this, BOX_OK, _("Error"), _("File or folder %s already exists"), filename.text());
+                }
+                else if (errcode)
                 {
                     MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't create file %s: %s"), filename.text(),
-                                      strerror(errno));
+                                      strerror(errcode));
                 }
                 else
                 {
                     MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't create file %s"), filename.text());
                 }
                 return 0;
-            }
-
-            // Change the file permissions according to the current umask
-            int mask;
-            mask = umask(0);
-            umask(mask);
-            errno = 0;
-            int rc = chmod(filename.text(), 438 & ~mask);
-            int errcode = errno;
-            if (rc)
-            {
-                if (errcode)
-                {
-                    MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't set permissions in %s: %s"),
-                                      filename.text(), strerror(errcode));
-                }
-                else
-                {
-                    MessageBox::error(getApp(), BOX_OK_SU, _("Error"), _("Can't set permissions in %s"),
-                                      filename.text());
-                }
             }
         }
     }

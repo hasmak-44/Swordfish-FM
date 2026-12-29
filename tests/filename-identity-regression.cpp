@@ -6,7 +6,10 @@
 #include <X11/Xlib.h>
 #include <algorithm>
 #include <cassert>
+#include <cerrno>
+#include <cstdarg>
 #include <cstdio>
+#include <iterator>
 #include <cstdlib>
 #include <string>
 #include <sys/stat.h>
@@ -16,6 +19,9 @@
 #include "xfeutils.h"
 #include "FileList.h"
 #include "FilePanel.h"
+#include "FileDialog.h"
+#include "InputDialog.h"
+#include "MessageBox.h"
 #include "XFileExplorer.h"
 
 extern FXString execpath, homedir, xdgdatahome, xdgconfighome;
@@ -29,6 +35,111 @@ static void writeFile(const FXString& path, const char* data)
     out.close();
     assert(out);
 }
+
+static std::string readFile(const FXString& path)
+{
+    std::ifstream in(path.text());
+    assert(in);
+    std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return data;
+}
+
+// The name another process creates just before the create (H-16)
+static FXString raceTarget;
+static FXbool raceArmed = false;
+static int raceFired = 0;
+
+extern "C" int __real_open(const char*, int, ...);
+extern "C" FILE* __real_fopen(const char*, const char*);
+
+// Another process wins the name: the caller must not truncate this content
+static void winRace()
+{
+    raceArmed = false;
+    ++raceFired;
+    int fd = __real_open(raceTarget.text(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    assert(fd >= 0);
+    assert(write(fd, "concurrent\n", 11) == 11);
+    assert(close(fd) == 0);
+}
+
+extern "C" int __wrap_open(const char* path, int flags, ...)
+{
+    if (raceArmed && raceTarget == path)
+    {
+        winRace();
+    }
+    bool hasMode = (flags & O_CREAT) != 0;
+#ifdef O_TMPFILE
+    hasMode = hasMode || (flags & O_TMPFILE) == O_TMPFILE;
+#endif
+    if (hasMode)
+    {
+        va_list args;
+        va_start(args, flags);
+        mode_t mode = va_arg(args, int);
+        va_end(args);
+        return __real_open(path, flags, mode);
+    }
+    return __real_open(path, flags);
+}
+
+extern "C" FILE* __wrap_fopen(const char* path, const char* mode)
+{
+    if (raceArmed && raceTarget == path)
+    {
+        winRace();
+    }
+    return __real_fopen(path, mode);
+}
+
+// Drive the modal input dialog and the error box of a New File command
+class NewFileDriver : public FXObject
+{
+public:
+    FXApp* app = NULL;
+    FXString typed;
+    FXbool stop = false;
+    int inputs = 0;
+    int errors = 0;
+    FXString errorText;
+
+    static void collectLabels(FXWindow* window, FXString& text)
+    {
+        for (FXWindow* child = window->getFirst(); child; child = child->getNext())
+        {
+            if (FXLabel* label = dynamic_cast<FXLabel*>(child))
+            {
+                text += label->getText();
+                text += "\n";
+            }
+            collectLabels(child, text);
+        }
+    }
+
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXWindow* modal = app->getModalWindow();
+        if (InputDialog* input = dynamic_cast<InputDialog*>(modal))
+        {
+            ++inputs;
+            input->setText(typed);
+            input->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        }
+        else if (MessageBox* box = dynamic_cast<MessageBox*>(modal))
+        {
+            ++errors;
+            errorText = "";
+            collectLabels(box, errorText);
+            box->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        }
+        if (!stop)
+        {
+            app->addTimeout(this, 1, 20);
+        }
+        return 1;
+    }
+};
 
 // Number of column delimiters in a displayed label
 static size_t tabCount(const FXString& label)
@@ -89,6 +200,83 @@ int main(int argc, char** argv)
     panel->setDirectory(dir);
     FileList* list = panel->getList();
     list->setAllowRefresh(false);
+    list->scan(true);
+
+    // H-16: New File must create exclusively and keep the umask permissions
+    const FXString newdir = fixture + "/new";
+    assert(mkdir(newdir.text(), 0700) == 0);
+    panel->setDirectory(newdir);
+    list->scan(true);
+
+    NewFileDriver driver;
+    driver.app = &app;
+    app.addTimeout(&driver, 1, 20);
+
+    // A plain New File creates the file with 0666 filtered by the umask
+    const mode_t previousMask = umask(0077);
+    driver.typed = "created.txt";
+    driver.inputs = driver.errors = 0;
+    panel->handle(panel, FXSEL(SEL_COMMAND, FilePanel::ID_NEW_FILE), NULL);
+    umask(previousMask);
+    const FXString createdPath = newdir + "/created.txt";
+    struct stat createdInfo;
+    assert(driver.inputs == 1);
+    assert(driver.errors == 0);
+    assert(stat(createdPath.text(), &createdInfo) == 0);
+    assert(S_ISREG(createdInfo.st_mode));
+    assert(createdInfo.st_size == 0);
+    assert((createdInfo.st_mode & 07777) == 0600);
+    puts("PASS: New File creates a file with the umask permissions (H-16)");
+
+    // An existing name is reported and its contents are kept
+    writeFile(newdir + "/taken.txt", "keep\n");
+    driver.typed = "taken.txt";
+    driver.inputs = driver.errors = 0;
+    panel->handle(panel, FXSEL(SEL_COMMAND, FilePanel::ID_NEW_FILE), NULL);
+    assert(driver.inputs == 1);
+    assert(driver.errors == 1);
+    assert(driver.errorText.find("already exists") >= 0);
+    assert(readFile(newdir + "/taken.txt") == "keep\n");
+    puts("PASS: New File refuses an existing name and keeps its contents (H-16)");
+
+    // A creator that wins the name just before the create must not be truncated
+    raceTarget = newdir + "/race.txt";
+    raceArmed = true;
+    driver.typed = "race.txt";
+    driver.inputs = driver.errors = 0;
+    panel->handle(panel, FXSEL(SEL_COMMAND, FilePanel::ID_NEW_FILE), NULL);
+    raceArmed = false;
+    assert(raceFired == 1);
+    assert(driver.inputs == 1);
+    assert(readFile(raceTarget) == "concurrent\n");
+    assert(driver.errors == 1);
+    assert(driver.errorText.find("already exists") >= 0);
+    puts("PASS: New File never truncates a concurrently created file (H-16)");
+
+    // The file-selection dialog's New File uses the same exclusive create
+    const FXString selectdir = fixture + "/select";
+    assert(mkdir(selectdir.text(), 0700) == 0);
+    FXDialogBox* host = new FXDialogBox(explorer, "New File Host", DECOR_TITLE | DECOR_BORDER, 0, 0, 480, 320);
+    FileSelector* selector = new FileSelector(host, NULL, 0, LAYOUT_FILL_X | LAYOUT_FILL_Y, 0, 0, 0, 0);
+    host->create();
+    host->show();
+    selector->setDirectory(selectdir);
+    raceTarget = selectdir + "/dialog-race.txt";
+    raceArmed = true;
+    driver.typed = "dialog-race.txt";
+    driver.inputs = driver.errors = 0;
+    selector->handle(selector, FXSEL(SEL_COMMAND, FileSelector::ID_NEWFILE), NULL);
+    raceArmed = false;
+    assert(raceFired == 2);
+    assert(driver.inputs == 1);
+    assert(readFile(raceTarget) == "concurrent\n");
+    assert(driver.errors == 1);
+    puts("PASS: the file dialog's New File never truncates a concurrently created file (H-16)");
+    driver.stop = true;
+    app.removeTimeout(&driver, 1);
+
+    // Back to the H-09 fixture directory
+    panel->setDirectory(dir);
     list->scan(true);
 
     int plainIndex = rowForPath(list, plainPath);

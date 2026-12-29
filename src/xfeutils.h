@@ -727,6 +727,7 @@ FXlong xf_deltime(FXString);
 int xf_isemptydir(const FXString);
 int xf_hassubdirs(const FXString);
 FXbool xf_existfile(const FXString&);
+FXbool xf_createnewfile(const FXString&, int&);
 FXbool xf_isdirectory(const FXString&);
 FXbool xf_isfile(const FXString&);
 typedef void (*FileRenameRecorder)(const FXString&, const FXString&, FXbool);

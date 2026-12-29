@@ -52,6 +52,8 @@ else
                    -Wl,--wrap=readdir -Wl,--wrap=closedir -Wl,--wrap=setmntent
   else ifeq ($(TEST),file-containment)
     test_ldflags = -Wl,--wrap=openat -Wl,--wrap=statx -Wl,--wrap=readlink -Wl,--wrap=symlink
+  else ifeq ($(TEST),filename-identity)
+    test_ldflags = -Wl,--wrap=open -Wl,--wrap=fopen
   else ifeq ($(TEST),file-copy)
     test_ldflags = -Wl,--wrap=open -Wl,--wrap=fstat -Wl,--wrap=ftruncate \
                    -Wl,--wrap=fdatasync -Wl,--wrap=close -Wl,--wrap=lstat -Wl,--wrap=openat \

@@ -5,6 +5,38 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 3 (in progress): H-16 exclusive New File (29 December 2026)
+
+**T, checkpoint; WP-06 in progress.** Addressed `H-16` (S4-013, S11-022).
+
+- **Root fix:** both New File commands checked `xf_existfile` and then used a
+  truncating `fopen(..., "w+")`, and afterwards ran `chmod` by pathname. A
+  creator that won the name in that interval had its file truncated, and the
+  mode change was not tied to the file that was created.
+- **Shared helper:** new `xf_createnewfile(path, errcode)` in
+  `src/xfeutils.{h,cpp}` creates the file with
+  `open(O_RDWR | O_CREAT | O_EXCL, 0666)`; the kernel applies the process umask
+  to the new file itself, so no later `chmod` is needed. It reports `EEXIST`
+  for an occupied name and never opens or truncates an existing file.
+- **Entry points (R2):** `FilePanel::onCmdNewFile` and
+  `FileSelector::onCmdNewFile` (`src/FileDialog.cpp`) both use the helper; the
+  separate existence pre-check and the `chmod` block are removed. The
+  `FileDialog.cpp` translation unit also gained the missing `<errno.h>`.
+- **Test:** `tests/filename-identity-regression.cpp` gained four New File
+  cases: a plain create with umask 0077 (mode 0600), an existing name
+  (message and contents kept), a simulated concurrent creator driven by
+  `-Wl,--wrap=open`/`--wrap=fopen` in the panel, and the same case in a real
+  `FileSelector` dialog. The H-16 block runs before the H-09 block so a frozen
+  baseline run reaches it; the earlier H-09 baseline evidence in the checkpoint
+  above was recorded before that reordering.
+- **R1 (frozen baseline `69b03c20`, `/tmp/swf-baseline`):** the suite aborts
+  (exit 134) at `readFile(raceTarget) == "concurrent\n"`, because the baseline
+  `fopen("w+")` truncated the concurrent file. The fixed build passes all four
+  cases and reports `already exists`.
+- **Fixed build:** clean debug rebuild (no warnings); `filename-identity`,
+  `clipboard` and `search-window` pass. Not the whole stage: H-15 and H-18
+  remain.
+
 ## WP-06 Stage 3 (in progress): H-09 tab in a file name (29 December 2026)
 
 **T, checkpoint; WP-06 in progress.** Addressed `H-09` (S3-006, S17-012).
