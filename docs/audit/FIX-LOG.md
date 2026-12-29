@@ -26,7 +26,13 @@ Docker daemon.
 - **Verification:** the suite passes in the release container with
   `SWORDFISH_TEST_TMPDIR=/tmp/swordfish-g7STjAon`, the exact path depth of the
   failing run (release, exit 0, all 13 cases), and in the local debug build
-  (exit 0). CI for this commit is recorded below when the run completes.
+  (exit 0). **GitHub run `52530026022` (commit `64a221d6`) completed with
+  `regressions (debug)` and `regressions (release)` both `success`** — this is
+  the clean CI run that closes the Stage 3 checkpoints (H-09 `e3148168`, H-16
+  `44df3bab`, H-15 `553e97a4`, and the two test-only corrections `ce4a75e3` and
+  `64a221d6`, which are all contained in that commit). The two earlier failed
+  runs (`52508847967`, `52512905720` at the phrase check; `52520942959` release
+  at the word break) were test-only and are superseded.
 
 ## WP-06 Stage 3: CI correction for the new filename-identity suite (29 December 2026)
 

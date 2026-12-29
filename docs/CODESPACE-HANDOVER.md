@@ -260,8 +260,18 @@ not. Configuring a tree needs
 `ffmpegthumbnailer` stub on `PATH`. Source `/tmp/swf-env.sh` for the libarchive
 development files before building or running tests.
 
-**Next session target:** WP-06 Stage 3 remainder (H-18, then package closure: full
-debug and release suites, independent review, check-in).
+**Session checkpoint (29 December 2026 — WP-06 Stage 3 CI clean):**
+GitHub run `52530026022` on `64a221d6` passed `regressions (debug)` and
+`regressions (release)`. `64a221d6` contains H-09 (`e3148168`), H-16 (`44df3bab`),
+H-15 (`553e97a4`) and two test-only corrections: `ce4a75e3` (MessageBox wraps the
+message) and `64a221d6` (`squashSpaces`, because in release the label breaks inside
+the word `already e\nxists`). Both were reproduced in the `swf-ci-deps` container
+with `tests/run-all.sh`; job logs are not readable anonymously (403), so the
+container is the way to diagnose a CI failure. `8c7b793f` added the bounded-wait and
+poll-cap rule (`.clinerules` section 6).
+
+**Next session target:** WP-06 Stage 3 remainder (H-18), then package closure: full
+debug and release suites, independent review, check-in.
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 

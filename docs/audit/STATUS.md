@@ -4,13 +4,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **WP-06 Stage 3 CI correction** (29 December 2026): GitHub run `52508847967`
-  failed both jobs on `44df3bab` because the new suite required the exact
-  phrase `"already exists"` in a MessageBox that wraps under `run-all.sh`.
-  Reproduced in a GitHub-like container (19 suites passed, only
-  `filename-identity` failed; `command-link` unavailable there for lack of a
-  Docker daemon), fixed in the test with whitespace normalisation, verified in
-  the same container, and pushed as `ce4a75e3`. No product change.
+- **WP-06 Stage 3 is CI-clean** (29 December 2026): GitHub run `52530026022`
+  on `64a221d6` passed `regressions (debug)` and `regressions (release)`. That
+  commit contains H-09 (`e3148168`), H-16 (`44df3bab`), H-15 (`553e97a4`) and
+  two **test-only** corrections (`ce4a75e3`, `64a221d6`) for the new
+  `filename-identity` suite's wording check: under `run-all.sh` the longer
+  fixture path makes the MessageBox wrap — and in release break inside the word
+  (`"already e\nxists"`) — so the test now compares with all whitespace removed
+  (`squashSpaces`). No product change in either correction. **108 of 470
+  addressed, 362 remain**; H-18 is the last open Stage 3 issue.
+  A bounded-wait/poll-cap rule was added to `.clinerules` section 6,
+  `AGENTS.md` and `.github/copilot-instructions.md` (`8c7b793f`) after a session
+  polled a container run in an open-ended loop.
 
 - **WP-06 Stage 3 H-15 checkpoint** (29 December 2026): H-15 addressed and
   verified; **108 of 470 addressed, 362 remain**. `File::rename` reports the

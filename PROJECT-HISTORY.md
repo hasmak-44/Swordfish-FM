@@ -8013,6 +8013,29 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.286. WP-06 Stage 3: CI clean on 64a221d6 (29 December 2026)
+
+- The release failure on `ce4a75e3` was the same test-only wording check: with
+  the release build and the longer nested fixture path, FOX breaks the
+  MessageBox label *inside* the word (`"… race.txt already e\nxists"`), so
+  collapsing whitespace to one space still missed. Reproduced in the
+  `swf-ci-deps` release container with `tests/run-all.sh` (19 suites passed,
+  only `filename-identity` failed; `command-link` unavailable for lack of a
+  Docker daemon).
+- Fix: `squashSpaces()` removes all whitespace before comparing
+  (`"alreadyexists"`), for the existing-name and race cases. No product change.
+  Verified in the release container at the failing path depth and in the local
+  debug build.
+- **GitHub run `52530026022` (commit `64a221d6`)**: `regressions (debug)` and
+  `regressions (release)` both `success`. This run contains H-09 (`e3148168`),
+  H-16 (`44df3bab`), H-15 (`553e97a4`) and both test-only corrections
+  (`ce4a75e3`, `64a221d6`), so Stage 3 is CI-clean.
+- Issue counts: 108 of 470 addressed, 362 remain. WP-06 Stage 3 still has H-18
+  open; package closure (full debug and release suites, independent review,
+  check-in) also remains.
+- Committed as `64a221d6` and pushed to `origin/portable-layout` (verified).
+
+
 ### 3.285. Safeguard: bounded waits, poll cap, no open-ended polling (29 December 2026)
 
 - The user asked for a hard safeguard after a session spent roughly an hour
