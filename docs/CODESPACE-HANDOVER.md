@@ -211,6 +211,8 @@ M-046, M-049, M-054, M-059, M-074, M-075) is completed and verified:
 
 **Next session target:** WP-06 Stage 3 (Item Label & Filename Delimiters: H-09, H-15, H-16, H-18).
 
+**Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
+
 **Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 and Stage 2 are verified. Total audit progress: **105 of 470 addressed, 365 remain**. The Stage 2 commit `add07b8f` passed the *Native regressions* debug and release jobs in CI (run `52380204862`).
 WP-06 is next in priority. Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),

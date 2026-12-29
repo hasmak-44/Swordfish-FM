@@ -8031,7 +8031,12 @@ window layouts. All passed.
 - Documented in `.clinerules`, `AGENTS.md`, `docs/CODESPACE-HANDOVER.md` and
   `.github/copilot-instructions.md`.
 - Committed as `0fbbd970` and pushed to `origin/portable-layout`; the push was
-  verified against the remote (`origin/portable-layout` == `0fbbd970`).
+  verified against the remote (`origin/portable-layout` == `0fbbd970`). The
+  *Native regressions* workflow triggered by `0fbbd970` (run `52496136009`)
+  passed both the `debug` and `release` jobs with conclusion `success`; no run
+  needed correction. The `PROJECT-HISTORY.md` record was then committed as
+  `9122d94d` and pushed (that path is in the workflow's `paths-ignore`, so it
+  does not re-trigger CI).
 
 
 
