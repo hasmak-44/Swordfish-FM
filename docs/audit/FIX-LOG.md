@@ -5,6 +5,31 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 3: CI correction for the new filename-identity suite (29 December 2026)
+
+**T, checkpoint support.** GitHub *Native regressions* run `52508847967` failed
+both jobs on `44df3bab` (the H-16 commit). The *Build* step succeeded; the
+failure was inside `tests/run-all.sh`.
+
+- **Cause (test only, not the product):** `tests/run-filename-identity-regression.cpp`
+  asserted that the error box text contains `"already exists"`. Under
+  `run-all.sh` the fixture path is longer (the suite's temporary directory is
+  nested inside the run-all one), so the MessageBox wraps the message and the
+  collected label text reads `"… already \nexists"`. The create itself refused
+  the name and kept the file, as intended.
+- **Reproduction:** a GitHub-like container (image `swf-ci-deps`, Ubuntu 24.04
+  with the workflow's packages, unprivileged `runner` user,
+  `SWORDFISH_TEST_IMAGE=gcc:13-bookworm`) ran `tests/run-all.sh` on
+  `44df3bab`: 19 suites passed, `filename-identity` failed with the wrapped
+  text, and `command-link` was unavailable inside the container (no Docker
+  daemon), as recorded for the earlier container run.
+- **Fix:** the test collapses runs of whitespace before comparing
+  (`collapseSpaces`), so a wrapped dialog message still matches; applied to the
+  existing-name and race cases. No product change.
+- **Verification:** clean debug build and the suite pass locally; in the
+  CI-like container the suite passes with a long `SWORDFISH_TEST_TMPDIR` that
+  reproduces the wrapping.
+
 ## WP-06 Stage 3 (in progress): H-15 rename outcome and search row retarget (29 December 2026)
 
 **T, checkpoint; WP-06 in progress.** Addressed `H-15` (S4-009, S17-013).
