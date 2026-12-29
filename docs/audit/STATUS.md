@@ -16,9 +16,10 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   `69b03c20` (overlong history row; canary clobber; `xf_substitutecase` abort;
   `format` abort; hostile chunk size) and pass on the fix on clean debug and
   release builds. Full suite in the CI-equivalent container passed **21/21 on
-  both configurations** (2 container-only unavailabilities). H-34 is verified by
-  review (a runtime reproduction needs a native colour selection). See the
-  [closure](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
+  both configurations** (2 container-only unavailabilities). GitHub *Native
+  regressions* run `52590494898` (`a3fad9c7`) passed debug and release. H-34 is
+  verified by review (a runtime reproduction needs a native colour selection). See
+  the [closure](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
 
 
 - **WP-07 closed** (29 December 2026): H-07 and H-08 addressed and verified;

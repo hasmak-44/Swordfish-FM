@@ -8061,7 +8061,9 @@ window layouts. All passed.
 - Package closure (29 December 2026): fresh exports at `980be8ff` plus the updated
   tests; the full suite reproduced in the `swf-ci-deps` container passed **21/21
   on both debug and release** (2 container-only unavailabilities:
-  `system-integration`, `command-link`). H-33 and M-187 are R1-verified; H-34 is
+  `system-integration`, `command-link`), and GitHub *Native regressions* run
+  `52590494898` on `a3fad9c7` completed with `regressions (debug)` and
+  `regressions (release)` both `success`. H-33 and M-187 are R1-verified; H-34 is
   verified by review (a runtime reproduction needs a native colour selection).
   WP-08 is closed. Issue counts: 117 of 470 addressed, 353 remain. Next: WP-09
   (Shell, credential and process boundaries), after the user's check-in. Preserve

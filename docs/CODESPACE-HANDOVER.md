@@ -328,9 +328,10 @@ size and streams each chunk. New `tests/buffer-safety-regression.cpp` (+ runner,
 wired into `run-all.sh`) and an extended `tests/network-discovery-regression.cpp`
 fail on frozen baseline `69b03c20` (H-31/H-32/H-33/M-080/M-187) and pass on the
 fix. The full suite in the `swf-ci-deps` container passed **21/21 on both
-configurations** (2 container-only unavailabilities). H-34 is verified by review
-(a runtime reproduction needs a native colour selection). **117 of 470
-addressed, 353 remain.** See the
+configurations** (2 container-only unavailabilities), and GitHub *Native
+regressions* run `52590494898` (`a3fad9c7`) passed debug and release. H-34 is
+verified by review (a runtime reproduction needs a native colour selection).
+**117 of 470 addressed, 353 remain.** See the
 [closure](audit/FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
 
 **Next session target:** WP-09 (Shell, credential and process boundaries;

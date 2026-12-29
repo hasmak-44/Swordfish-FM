@@ -87,7 +87,9 @@ H-33, M-080 and M-187 R1-verified, and H-34 verified by review (see below).
   (the two container-only unavailabilities exit 77: `system-integration`
   private-directory-chain and `command-link` no Docker daemon; both pass in
   GitHub CI). The new `buffer-safety` suite and the extended `network-discovery`
-  suite passed on both configurations.
+  suite passed on both configurations. **GitHub *Native regressions* run
+  `52590494898` (commit `a3fad9c7`) completed with `regressions (debug)` and
+  `regressions (release)` both `success`.**
 - **R6 review.** The whole WP-08 diff was reviewed; no defect beyond the `H-34`
   verification limitation above. **R7:** no visual change, so no screenshots.
 - **Counts / next.** **117 of 470 addressed, 353 remain.** WP-08 is closed. The
