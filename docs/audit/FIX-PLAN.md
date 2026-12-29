@@ -237,6 +237,13 @@ Tests:
 - Clipboard paste with and without `xfe-action:` headers.
 - Restore with failure injection on `.trashinfo` parsing and target conflicts.
 
+**Closed (29 December 2026).** All 23 issues addressed and verified (see the
+[closure record](FIX-LOG.md#wp-06-closure-29-december-2026)): clean debug and
+release builds with no warnings, the full suite passed 19/21 in the
+CI-equivalent container on both configurations (2 container-only
+unavailabilities), and the independent review found no defects. Local-host
+environment failures are recorded in the closure record.
+
 ### WP-07 Properties (2 issues; H 2)
 
 H-07 H-08
@@ -455,8 +462,8 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-04 | Complete: [package verification and accepted baseline-test exception](FIX-LOG.md#wp-04-completion-16-december-2026); debug and release each passed 18/18 locally. Transfer-engine race deferred to WP-05. |
 | WP-03 | Closed: all 24 issues checkpointed; real-profile delay and portable notice tracked separately with user approval. [Closure](FIX-LOG.md#wp-03-closure-22-december-2026) |
 | WP-05 | Closed: [all 15 issues checkpointed](FIX-LOG.md#wp-05-closure-27-december-2026); physical MTP hardware limitations recorded |
-| WP-06 | Next package in priority queue (Trash, Restore, rename, New File, clipboard) |
-| WP-07 to WP-11 | Not started; remaining High-priority package group |
+| WP-06 | Closed: [all 23 issues checkpointed](FIX-LOG.md#wp-06-closure-29-december-2026); clean debug and release builds, full suite 19/21 with 2 container-only unavailabilities, independent review passed |
+| WP-07 to WP-11 | Not started; remaining High-priority package group (WP-07 next) |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 
 ## 11. Decisions

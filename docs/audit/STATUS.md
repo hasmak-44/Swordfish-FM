@@ -4,6 +4,23 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 closed** (29 December 2026): all 23 package issues (H-09 H-10 H-11
+  H-13 H-14 H-15 H-16 H-18 H-30 H-44 M-021 M-024 M-025 M-028 M-046 M-049 M-054
+  M-059 M-074 M-075 M-202 L-023 L-159) are addressed and verified;
+  **109 of 470 addressed, 361 remain**. Clean debug (92 s) and release (123 s)
+  builds from `a734f468`, both `EXIT 0` with **0 compiler warnings**; the full
+  suite in the CI-equivalent `swf-ci-deps` container passed **19/21 on both
+  configurations** (2 container-only unavailabilities: `system-integration`
+  private-directory-chain and `command-link` no Docker daemon; both passed in
+  GitHub CI runs `52540810123` and `52530026022`, debug and release).
+  Independent review of the whole WP-06 diff found no defects. Local-host
+  environment failures (missing preview/rsvg/openbox tools, baseline-reproduced
+  archive/theme assertions, and a 154–167 ms folder-event overrun on the loaded
+  desktop) are recorded in the
+  [closure record](FIX-LOG.md#wp-06-closure-29-december-2026). Next package:
+  WP-07 (Properties, H-07/H-08), after the user's R10 check-in.
+
+
 - **WP-06 Stage 3 H-18 checkpoint** (29 December 2026): H-18 addressed and
   verified; **109 of 470 addressed, 361 remain**. `FilePanel::onCmdMediaDownload`
   snapshots the selected media rows as `(name, pathname)` pairs before the

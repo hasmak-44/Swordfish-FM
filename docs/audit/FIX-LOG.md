@@ -5,6 +5,95 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 closure (29 December 2026)
+
+**Package closed.** All 23 WP-06 issues are addressed and verified, staying
+fixed: **109 of 470 addressed, 361 remain** (unchanged from the Stage 3 H-18
+checkpoint because closure adds no new issue). WP-06 scope: Trash, Restore,
+rename, New File and clipboard.
+
+- **Issues (23):** H-09 H-10 H-11 H-13 H-14 H-15 H-16 H-18 H-30 H-44
+  M-021 M-024 M-025 M-028 M-046 M-049 M-054 M-059 M-074 M-075 M-202 L-023 L-159.
+  Stage 1 (Trash & Restore): H-14 H-13 H-10 M-024 M-028 M-202 L-023 L-159.
+  Stage 2 (Clipboard & Selection Encoding): H-11 H-30 H-44 M-021 M-025 M-046
+  M-049 M-054 M-059 M-074 M-075. Stage 3 (Item Label & Filename Delimiters):
+  H-09 H-15 H-16 H-18. Each stage's baseline-failing / fixed-passing evidence is
+  in the sections below (R1).
+
+- **R4/R8, two clean builds.** Source exported from `a734f468`
+  (`git archive HEAD`) to fresh trees under `/tmp`:
+  - `--enable-debug`: `make -C src clean` then
+    `make -C src swordfish swordfish-network swordfish-command-link`,
+    **EXIT 0**, **0 compiler warnings**, 0 errors, 92 s; binaries present.
+  - `--enable-release`: same, **EXIT 0**, **0 compiler warnings**, 0 errors,
+    123 s. (`swordfish-preview` cannot link on this host — no `librsvg-2.0`,
+    `poppler-glib` or `libraw_r` dev files — so only the preview worker target
+    is skipped; a known accepted local limitation.)
+
+- **R4/R8, full suite on both builds (CI-equivalent container).** Reproduced
+  the workflow's `Native regressions` job inside the `swf-ci-deps` image
+  (Ubuntu 24.04 with the workflow's packages, all dev libs and `openbox`,
+  `rsvg-convert`, `ffmpegthumbnailer`), running as unprivileged uid 1000 with
+  `--shm-size=2g`:
+  - debug `./configure --enable-debug && make && tests/run-all.sh`:
+    configure/build/build **0**, suite **19 suites passed, 2 unavailable**,
+    timeout scale 1.
+  - release `./configure --enable-release && make && tests/run-all.sh`:
+    configure/build **0**, suite **19 suites passed, 2 unavailable**,
+    timeout scale 1.
+  - The two unavailable suites are container-environment only and both exit 77:
+    `system-integration` ("bundled helper check needs a private directory chain;
+    check /tmp") and `command-link` (no Docker daemon inside the container).
+    In GitHub CI they run on a runner that supplies both, and they passed there.
+  - All WP-06-relevant suites passed in the container on both configurations:
+    `folder-expansion`, `archive-folder`, `theme-workflow`, `preview`,
+    `portable-profile`, `custom-actions-ui`, `clipboard`, `filename-identity`.
+
+- **Existing CI (R4) on the same code.** GitHub *Native regressions*
+  run `52540810123` (commit `9f405670`, the H-18 code) and run `52530026022`
+  (commit `64a221d6`, H-09/H-16/H-15/test-only corrections) each completed with
+  `regressions (debug)` and `regressions (release)` `success`. `a734f468` is a
+  documentation-only commit after `9f405670`, so the CI evidence covers the
+  product code closed here.
+
+- **Local host note (not the closure result).** On this desktop a
+  non-container `tests/run-all.sh` on the clean debug tree gave 14 passed /
+  7 failed, every failure environmental: `preview` (no `ffmpegthumbnailer`),
+  `portable-profile` (no `openbox`/`rsvg-convert`), `custom-actions-ui`
+  (no `rsvg-convert`), `system-integration` (private directory chain),
+  `archive-folder` and `theme-workflow` (assertions reproduced on the stashed
+  baseline — host libarchive/icon environment), and `folder-expansion`
+  (responsiveness `pump` assertion: 154–167 ms vs the fixed 150 ms limit while
+  the owner's desktop session, including a running portable Swordfish and a
+  mounted SMB share, was active). The same `folder-expansion` source passed at
+  scale 1 in the container (`793 folders …, 1876 ms` batch, no overrun line).
+  Recorded for completeness; the container + CI runs are authoritative.
+
+- **R6 independent review.** Reviewed the whole WP-06 product diff
+  (`860a0889..HEAD`, `src/` and `tests/`, 25 files, +1312/−353):
+  - No defect found. Every panel path for the shared clipboard list is updated
+    (`FilePanel` **and** `DirPanel`: `onClipboardRequest`, `onClipboardLost`,
+    `onCmdCopyCut`, `onCmdPaste`); all rename callers thread the new
+    `resolvedTarget` out-parameter (`onCmdInlineRename`, `bulkRename`,
+    `onCmdFileMan`, `DirPanel::onCmdDirMan`); every `file://` producer now calls
+    `xf_filetouri` directly (no double `FXURL::encode`); both New File entry
+    points use `xf_createnewfile`.
+  - `getItemFullPathname` returns `item->itemPath` when set and still falls back
+    to the label's last column for rows without it, so non-search/non-trash
+    callers and the `..` row are unchanged.
+  - `labels[]` is declared `FXString labels[NMAX_COLS + 3]`, so the new
+    `i < NMAX_COLS + 3` loops are in range (the old `+2` bound was one short of
+    the array and skipped the pathname column).
+  - Only cosmetic note: a redundant extra brace block remains around the parsed
+    source loop in `DirList::onDNDDrop`; behaviour is correct.
+- **R7.** WP-06 changes are non-visual except one clearer trash-restore failure
+  message; no layout/theme change, so no screenshot set was produced.
+
+- **Check-in / next package:** WP-06 is closed. The next package in the
+  priority queue is WP-07 (Properties, H-07/H-08); start only after the user's
+  check-in (R10).
+
+
 ## WP-06 Stage 3 (in progress): H-18 media download row identity (29 December 2026)
 
 **T, checkpoint; WP-06 in progress.** Addressed `H-18` (S4-006).

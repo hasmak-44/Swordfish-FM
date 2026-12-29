@@ -287,8 +287,25 @@ with `tests/run-all.sh`; job logs are not readable anonymously (403), so the
 container is the way to diagnose a CI failure. `8c7b793f` added the bounded-wait and
 poll-cap rule (`.clinerules` section 6).
 
-**Next session target:** WP-06 package closure: full debug and release suites,
-independent review, user check-in. Stage 3 (H-09, H-15, H-16, H-18) is done.
+**Session checkpoint (29 December 2026 — WP-06 closure):**
+WP-06 (Trash, Restore, rename, New File, clipboard; 23 issues) is **closed**.
+All 23 are addressed and verified (H-09 H-10 H-11 H-13 H-14 H-15 H-16 H-18
+H-30 H-44 M-021 M-024 M-025 M-028 M-046 M-049 M-054 M-059 M-074 M-075 M-202
+L-023 L-159); **109 of 470 addressed, 361 remain**. From `a734f468` exports:
+`--enable-debug` and `--enable-release` both built clean (`EXIT 0`, **0
+warnings**); the full suite reproduced in the `swf-ci-deps` container passed
+**19/21 on both configurations** (2 container-only unavailabilities:
+`system-integration` and `command-link`; both pass in GitHub CI runs
+`52540810123` and `52530026022`). Independent review of the whole WP-06 diff
+found no defects. Local-host environment failures (missing preview/rsvg/openbox
+tools, baseline-reproduced archive/theme assertions, a 154–167 ms folder-event
+overrun on the loaded desktop) are recorded in the
+[closure record](audit/FIX-LOG.md#wp-06-closure-29-december-2026).
+
+**Next session target:** start WP-07 (Properties, H-07/H-08) after the user's
+R10 check-in. Short focused sprints with commit/push/document at every verified
+fix continue.
+
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 

@@ -8013,6 +8013,51 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.288. WP-06 closure (29 December 2026)
+
+- **Package closed.** All 23 WP-06 issues (Trash, Restore, rename, New File,
+  clipboard) are addressed and verified: H-09 H-10 H-11 H-13 H-14 H-15 H-16
+  H-18 H-30 H-44 M-021 M-024 M-025 M-028 M-046 M-049 M-054 M-059 M-074 M-075
+  M-202 L-023 L-159. **109 of 470 addressed, 361 remain** (unchanged, closure
+  adds no issue). Stage evidence is in the fix log per-issue sections.
+- **Clean builds (R4/R9).** Fresh `git archive HEAD` (`a734f468`) exports under
+  `/tmp`: `--enable-debug` `make -C src clean` + build **EXIT 0, 0 warnings**
+  (92 s); `--enable-release` the same **EXIT 0, 0 warnings** (123 s). Only
+  `swordfish-preview` is skipped on this host (no `librsvg-2.0`/`poppler-glib`/
+  `libraw_r` dev files), a known accepted local limitation.
+- **Full suite, both configurations (R4/R8).** The workflow's *Native
+  regressions* job was reproduced in the `swf-ci-deps` container (Ubuntu 24.04,
+  workflow packages, all dev libs, `openbox`/`rsvg-convert`/`ffmpegthumbnailer`),
+  run as unprivileged uid 1000 with `--shm-size=2g`. Debug and release each:
+  configure/build **0**, `tests/run-all.sh` **19 suites passed, 2 unavailable**,
+  timeout scale 1. The two unavailabilities are container-only and exit 77:
+  `system-integration` (private-directory-chain) and `command-link` (no Docker
+  daemon). GitHub CI runs `52540810123` (`9f405670`, H-18 code) and
+  `52530026022` (`64a221d6`, H-09/H-15/H-16/test-only) both passed
+  `regressions (debug)` and `regressions (release)`; `a734f468` is documentation
+  only after `9f405670`.
+- **Local-host note.** A non-container `tests/run-all.sh` on the clean debug
+  tree gave 14 passed / 7 failed, all environmental: `preview`,
+  `portable-profile`, `custom-actions-ui` (missing `ffmpegthumbnailer`/
+  `openbox`/`rsvg-convert`), `system-integration`, and `archive-folder` /
+  `theme-workflow` (assertions reproduced on the stashed baseline), plus
+  `folder-expansion` (responsiveness test 154–167 ms against the fixed 150 ms
+  limit while the owner's desktop run — a portable Swordfish and a mounted SMB
+  share — was active). The same `folder-expansion` passed at scale 1 in the
+  container. Recorded; the container and CI runs are authoritative.
+- **Independent review (R6).** The whole WP-06 diff (`860a0889..HEAD`, 25
+  files, +1312/−353) was reviewed against the issue text: no defects. Both
+  panels' clipboard paths, all rename callers (inline, bulk, context menu,
+  `DirPanel::onCmdDirMan`), all `file://` producers and both New File entry
+  points were checked; `getItemFullPathname` keeps its fallback and `labels[]`
+  is `NMAX_COLS + 3`, so the new loops are in range. One cosmetic note (a
+  redundant brace block in `DirList::onDNDDrop`). WP-06 changes are non-visual,
+  so no screenshot set was produced.
+- **Check-in / next.** WP-06 is closed. The next package is WP-07 (Properties,
+  H-07/H-08), to start after the user's check-in (R10). Preserve generated
+  `.gmo` and policy artifacts unstaged.
+
+
 ### 3.287. WP-06: Stage 3 H-18 media download row identity (29 December 2026)
 
 - Delivered H-18 (S4-006): `FilePanel::onCmdMediaDownload` saved the selected
