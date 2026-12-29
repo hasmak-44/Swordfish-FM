@@ -793,6 +793,12 @@ static gpointer serveMedia(gpointer data)
         {
             reply = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nonly part";
         }
+        else if (path == "/media/hugechunk")
+        {
+            // A chunk size that overflows a signed 64-bit value and can never be
+            // a real chunk; the decoder must reject it, not write from heap (M-187)
+            reply = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\nhello\r\n0\r\n\r\n";
+        }
         else
         {
             reply = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
@@ -904,6 +910,12 @@ static void mediaServer()
     assert(captured([&] { return media::download(root + "/media/sized", sized); }, output) == 0 &&
            output == "PROGRESS 0 11\nPROGRESS 11 11\nDONE\n");
     unlink(sized.c_str());
+    // M-187: a hostile chunk size must be rejected, not trusted
+    const std::string hostile = std::string(directory) + "/hostile.mp3";
+    assert(captured([&] { return media::download(root + "/media/hugechunk", hostile); }, output) == 1 &&
+           output.find("invalid chunked reply") != std::string::npos);
+    assert(access(hostile.c_str(), F_OK) != 0 && access((hostile + ".part").c_str(), F_OK) != 0);
+    puts("PASS: a hostile chunk size is rejected instead of overflowing (M-187)");
     // Cancelling (SIGTERM) removes the unfinished file
     const std::string slow = std::string(directory) + "/slow.mp3";
     const pid_t child = fork();

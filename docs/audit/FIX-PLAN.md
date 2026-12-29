@@ -268,9 +268,11 @@ Approach (theme 7): `FXString` or bounded copies using the destination size;
 one bounded history type; free the buffer that was returned. Tests: long
 paths, long histories and colour clipboard data, run under a memory checker.
 
-**In progress (29 December 2026).** H-31, H-32 and M-080 addressed and
-R1-verified; H-33, H-34 and M-187 fixes applied with focused tests pending. See
-the [checkpoint](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
+**Closed (29 December 2026).** All six issues addressed (H-31, H-32, H-33,
+M-080 and M-187 R1-verified; H-34 verified by review), with clean debug and
+release builds and the full suite 21/21 in the CI-equivalent container on both
+configurations. See the
+[closure record](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
 
 ### WP-09 Shell, credential and process boundaries (16 issues; H 5, M 10, L 1; S 11, M 5)
 
@@ -476,8 +478,8 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-05 | Closed: [all 15 issues checkpointed](FIX-LOG.md#wp-05-closure-27-december-2026); physical MTP hardware limitations recorded |
 | WP-06 | Closed: [all 23 issues checkpointed](FIX-LOG.md#wp-06-closure-29-december-2026); clean debug and release builds, full suite 19/21 with 2 container-only unavailabilities, independent review passed |
 | WP-07 | Closed: [H-07, H-08 fixed](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026); clean builds, full suite 20/20 in the container, CI run `52563151549` passed |
-| WP-08 | In progress: [H-31, H-32, M-080 verified; H-33, H-34, M-187 applied](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026) |
-| WP-09 to WP-11 | Not started; remaining High-priority package group |
+| WP-08 | Closed: [all six issues fixed](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026); clean builds, full suite 21/21 in the container on both configurations |
+| WP-09 to WP-11 | Not started; remaining High-priority package group (WP-09 next) |
 | WP-12 to WP-23 | Not started; Medium and lower-priority queue |
 
 ## 11. Decisions

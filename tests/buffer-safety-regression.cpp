@@ -10,6 +10,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "xfeutils.h"
+#include "icons.h"
+#include "XFileExplorer.h"
+#include "xfedefs.h"
+
+extern FXString execpath, homedir, xdgdatahome, xdgconfighome;
+extern FXMainWindow* mainWindow;
+extern char RunHistory[RUN_HIST_SIZE][MAX_COMMAND_SIZE];
 
 // H-31: xf_pathsize must build child paths internally, never writing into the
 // caller's buffer. The path is placed in a heap buffer sized to hold it exactly,
@@ -76,13 +83,51 @@ static void testFormatLong()
     puts("PASS: a formatted string beyond the old 8 KiB margin is sized exactly (M-080)");
 }
 
+// H-33: an overlong saved history entry must be truncated to its own row and
+// never overwrite the following row (the sentinel), while the following row is
+// preserved.
+static void testHistoryRows()
+{
+    assert(strlen(RunHistory[0]) == (size_t)(MAX_COMMAND_SIZE - 1));
+    assert(RunHistory[0][MAX_COMMAND_SIZE - 1] == '\0');
+    assert(strcmp(RunHistory[1], "sentinel") == 0);
+    assert(RunHistory[2][0] == '\0');
+    puts("PASS: an overlong history entry is truncated to its own row (H-33)");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
     assert(argc == 4);
     const FXString fixture = argv[1];
+    const FXString executable = FXPath::absolute(argv[2]);
+    const FXString icons = argv[3];
 
-    // These are pure buffer tests; no window or FXApp is required.
+    FXApp app("SwordfishBufferSafetyTest", "SwordfishBufferSafetyTest");
+    int appArgc = 1;
+    char* appArgv[] = {argv[0], NULL};
+    app.init(appArgc, appArgv);
+    homedir = FXSystem::getHomeDirectory();
+    xdgconfighome = homedir + "/config";
+    xdgdatahome = homedir + "/data";
+    execpath = executable;
+    app.reg().writeStringEntry("SETTINGS", "iconpath", icons.text());
+    // H-33: seed an overlong saved command then a sentinel. The main window
+    // restores history in create(), so this must be written first.
+    const std::string longEntry(600, 'A');
+    app.reg().writeStringEntry("HISTORY", "run", (longEntry + ":sentinel").c_str());
+    FXuint status;
+    assert(loadAppIcons(&app, &status));
+
+    vector_FXString paths;
+    paths.push_back(fixture);
+    XFileExplorer* explorer = new XFileExplorer(&app, paths, -1);
+    mainWindow = explorer;
+    app.create();
+    explorer->show();
+
+    // The history-row case first, then the pure buffer cases.
+    testHistoryRows();
     testPathSizeBuffer(fixture);
     testSubstitutecase();
     testFormatLong();

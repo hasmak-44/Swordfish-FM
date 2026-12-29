@@ -4,18 +4,21 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
-- **WP-08 in progress** (29 December 2026): H-31, H-32 and M-080 addressed and
-  R1-verified; H-33, H-34 and M-187 fixes applied, focused tests pending;
-  **114 of 470 addressed, 356 remain**. `xf_pathsize` takes `const char*` and
-  builds child paths in an `FXString` (no caller-buffer writes); `xf_substitutecase`
-  builds the result in a growable string and the unsafe `xf_replacestring` is
-  removed; every history-row copy passes the row size; `ColorWell` frees the
-  returned buffer; `FXString::vformat` sizes exactly with `vsnprintf`; the
-  chunked media decoder bounds and streams. New
-  `tests/buffer-safety-regression.cpp` (+ runner, wired into `run-all.sh`) fails
-  on frozen baseline `69b03c20` (canary clobber, `xf_substitutecase` abort,
-  `format` abort) and passes on the fix on clean debug and release builds. See
-  the [checkpoint](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
+- **WP-08 closed** (29 December 2026): all six issues (H-31, H-32, H-33, H-34,
+  M-080, M-187) addressed; **117 of 470 addressed, 353 remain**. `xf_pathsize`
+  takes `const char*` and builds child paths in an `FXString` (no caller-buffer
+  writes); `xf_substitutecase` builds the result in a growable string and the
+  unsafe `xf_replacestring` is removed; every history-row copy passes the row
+  size; `ColorWell` frees the returned buffer; `FXString::vformat` sizes exactly
+  with `vsnprintf`; the chunked media decoder bounds and streams. New
+  `tests/buffer-safety-regression.cpp` (+ runner, wired into `run-all.sh`) and an
+  extended `tests/network-discovery-regression.cpp` fail on frozen baseline
+  `69b03c20` (overlong history row; canary clobber; `xf_substitutecase` abort;
+  `format` abort; hostile chunk size) and pass on the fix on clean debug and
+  release builds. Full suite in the CI-equivalent container passed **21/21 on
+  both configurations** (2 container-only unavailabilities). H-34 is verified by
+  review (a runtime reproduction needs a native colour selection). See the
+  [closure](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
 
 
 - **WP-07 closed** (29 December 2026): H-07 and H-08 addressed and verified;

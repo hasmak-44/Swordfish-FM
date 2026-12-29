@@ -4,11 +4,11 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 [fix plan](FIX-PLAN.md) defines scope, order and verification. A checkpoint
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
+
 ## WP-08: Fixed buffers and in-place C string edits (29 December 2026)
 
-**T, checkpoint; WP-08 in progress.** H-31, H-32 and M-080 are addressed and
-R1-verified; H-33, H-34 and M-187 fixes are applied and their focused tests are
-pending. WP-08 has six issues.
+**T, package closed (29 December 2026).** All six issues addressed; H-31, H-32,
+H-33, M-080 and M-187 R1-verified, and H-34 verified by review (see below).
 
 - **H-31 (`xf_pathsize`, `src/xfeutils.cpp`).** The recursive size walk appended
   child names into the caller's fixed `path` buffer, so a deeply nested tree
@@ -50,22 +50,49 @@ pending. WP-08 has six issues.
   length apart from the buffer, streams each chunk to disk as it arrives, and
   bounds the pending size line.
 
-- **Test (`tests/buffer-safety-regression.cpp` + `run-buffer-safety-regression.sh`,
-  wired into `tests/run-all.sh`).** Cases: (H-31) `xf_pathsize` over a directory
-  whose caller buffer is sized exactly, with a canary after it; (H-32) a
-  case-insensitive replacement much longer than the match, all and single; (M-080)
-  a 10000-character `format` far beyond the old 8 KiB margin.
-- **R1 (frozen baseline `69b03c20`, `/tmp/swf-baseline`).** The test aborts on the
-  H-31 canary assert; a variant that prints the canary reports it clobbered and
-  then aborts inside `xf_substitutecase` (H-32); a variant that also skips the
-  substitute case aborts inside the `format` case (M-080). On the fix all four
-  assertions pass on clean debug and release builds (0 warnings, `EXIT 0`).
+- **Tests.** `tests/buffer-safety-regression.cpp` (+ `run-buffer-safety-regression.sh`,
+  wired into `tests/run-all.sh`): (H-33) an overlong saved `run` history entry,
+  restored from the registry, must be truncated to its own row and leave the
+  following sentinel row and the row after it untouched; (H-31) `xf_pathsize` over
+  a directory whose caller buffer is sized exactly, with a canary after it;
+  (H-32) a case-insensitive replacement much longer than the match, all and
+  single; (M-080) a 10000-character `format` far beyond the old 8 KiB margin.
+  `tests/network-discovery-regression.cpp` adds an (M-187) `/media/hugechunk`
+  route whose chunk size is `ffffffffffffffff`; the download must fail with
+  `invalid chunked reply` and leave no `.part` file.
+- **R1 (frozen baseline `69b03c20`, `/tmp/swf-baseline`).** The buffer-safety test
+  aborts on the H-33 history-row assert; with H-33 skipped it aborts on the H-31
+  canary assert; a variant that prints the canary reports it clobbered and then
+  aborts inside `xf_substitutecase` (H-32); a variant that also skips the
+  substitute case aborts inside the `format` case (M-080). The network-discovery
+  M-187 case aborts on the `invalid chunked reply` assert (the baseline reports
+  `Bad address`). On the fix every case passes on clean debug and release builds
+  (0 warnings).
 - **R2.** `xf_pathsize` callers, every `strlcpy`-into-fixed-buffer site and the
   `xf_substitutecase` callers (RenameDialog) were searched; the remaining
   `length()+1` copies (`Properties.cpp` `str[0]`/`str[1]`, `xfeutils.cpp` `args`)
-  target buffers allocated to exactly that size and are correct.
-- Package closure (full container suites on both configurations, H-33/H-34/M-187
-  focused tests, independent review, check-in) remains.
+  target buffers allocated to exactly that size and are correct. The rewritten
+  chunked decoder makes forward progress on every iteration and bounds both the
+  remaining chunk length and the pending size line.
+- **H-34 verification (review).** The finding is a static ownership defect:
+  pre-fix, `FXFREE(&color)` frees a stack value, so the branch would call `free()`
+  on a small integer once a real native-colour primary selection exists. A
+  runtime reproduction needs a primary-selection colour owner that the harness
+  does not provide, so `H-34` is verified by review of the one-line fix; this is
+  called out for the user at the check-in.
+- **R4/R8 full suite, both builds (package closure).** Fresh exports at `980be8ff`
+  plus the updated tests, reproduced in the `swf-ci-deps` container (unprivileged
+  uid 1000, `--shm-size=2g`, timeout scale 1). Debug and release each: configure
+  and full `make` `0`, then `tests/run-all.sh` **21 suites passed, 2 unavailable**
+  (the two container-only unavailabilities exit 77: `system-integration`
+  private-directory-chain and `command-link` no Docker daemon; both pass in
+  GitHub CI). The new `buffer-safety` suite and the extended `network-discovery`
+  suite passed on both configurations.
+- **R6 review.** The whole WP-08 diff was reviewed; no defect beyond the `H-34`
+  verification limitation above. **R7:** no visual change, so no screenshots.
+- **Counts / next.** **117 of 470 addressed, 353 remain.** WP-08 is closed. The
+  next package is WP-09 (Shell, credential and process boundaries,
+  H-25/H-27/H-28/H-29/H-45), to start after the user's R10 check-in.
 
 
 ## WP-07: Properties recursive permission bits and unchanged multi Accept (29 December 2026)
