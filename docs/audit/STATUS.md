@@ -16,6 +16,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   with `text()` so libselinux's dynamic initializer no longer crashes the suite
   locally. Stage 3 (H-09, H-15, H-16, H-18) is complete; WP-06 package closure
   (full debug and release suites, independent review, check-in) remains.
+  Committed as `9f405670`; CI *Native regressions* run `52540810123` passed
+  debug and release.
 
 
 - **WP-06 Stage 3 is CI-clean** (29 December 2026): GitHub run `52530026022`

@@ -39,6 +39,10 @@ T = behavioural test, B = build/static check, R = review only.
 - **Fixed build:** clean debug rebuild after `make -C src clean`; the
   folder-expansion suite passes (exit 0, longest GUI event 143 ms), and
   `filename-identity`, `clipboard` and `search-window` pass on the same build.
+- **CI (R4):** the push `141decf1..9f405670` was verified against
+  `origin/portable-layout`. GitHub *Native regressions* run `52540810123`
+  (commit `9f405670bda4c6feeb3141789b21de535b85b2ee`, run 62) completed with
+  `regressions (debug)` and `regressions (release)` both `success`.
 - Not the whole package: WP-06 package closure (full debug and release suites,
   independent review, user check-in) remains.
 

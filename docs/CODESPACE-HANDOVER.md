@@ -273,7 +273,8 @@ fails on frozen baseline `69b03c20` (`FileList::getItemFilename: index out of
 range.`) and passes on the fix. The folder-expansion fixture's interposed
 `fopen`/`setmntent`/`unlink` now test `text()` before `empty()`, so libselinux's
 dynamic initializer no longer crashes the suite locally. Stage 3 is complete:
-**109 of 470 addressed, 361 remain.**
+**109 of 470 addressed, 361 remain.** Committed as `9f405670` and pushed
+(verified); CI *Native regressions* run `52540810123` passed debug and release.
 
 
 **Session checkpoint (29 December 2026 — WP-06 Stage 3 CI clean):**

@@ -8046,7 +8046,10 @@ window layouts. All passed.
   `filename-identity`, `clipboard` and `search-window` pass on the same build.
 - Issue counts: 109 of 470 addressed, 361 remain. WP-06 Stage 3 is complete;
   package closure remains.
-- Committed and pushed to `origin/portable-layout` (verified).
+- Committed as `9f405670` and pushed to `origin/portable-layout` (verified:
+  `origin/portable-layout` == `9f405670`). CI *Native regressions* run
+  `52540810123` on `9f405670` completed with `regressions (debug)` and
+  `regressions (release)` both `success`.
 
 
 
