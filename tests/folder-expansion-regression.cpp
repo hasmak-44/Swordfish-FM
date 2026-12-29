@@ -8,6 +8,7 @@
 #include "RemoteDirectory.h"
 #include "Theme.h"
 #include "DialogBox.h"
+#include "BrowseInputDialog.h"
 #include "TabButtons.h"
 #include "File.h"
 #include "MessageBox.h"
@@ -100,7 +101,9 @@ extern "C" ssize_t read(int fd, void* bytes, size_t size)
 
 extern "C" int unlink(const char* path) noexcept
 {
-    if (!failedUnlink.empty() && failedUnlink == path)
+    // text() only reads the pointer, so this is safe even when the interposed
+    // call arrives during dynamic initialization before the FXString exists.
+    if (failedUnlink.text() && !failedUnlink.empty() && failedUnlink == path)
     {
         errno = EACCES;
         return -1;
@@ -114,16 +117,19 @@ extern "C" FILE* fopen(const char* path, const char* mode)
 {
     typedef FILE* (*Open)(const char*, const char*);
     static Open realOpen = reinterpret_cast<Open>(dlsym(RTLD_NEXT, "fopen"));
-    return realOpen(!simulatedMountTable.empty() && std::strcmp(path, MTAB_PATH) == 0 ?
-                    simulatedMountTable.text() : path, mode);
+    // libselinux's dynamic initializer opens /proc/filesystems through here before
+    // the FXString is constructed; text() reads only the pointer, while empty()
+    // would read str[-1] from a still-zeroed object.
+    return realOpen(simulatedMountTable.text() && std::strcmp(path, MTAB_PATH) == 0 &&
+                    !simulatedMountTable.empty() ? simulatedMountTable.text() : path, mode);
 }
 
 extern "C" FILE* setmntent(const char* path, const char* mode)
 {
     typedef FILE* (*Open)(const char*, const char*);
     static Open realOpen = reinterpret_cast<Open>(dlsym(RTLD_NEXT, "setmntent"));
-    return realOpen(!simulatedMountTable.empty() && std::strcmp(path, MTAB_PATH) == 0 ?
-                    simulatedMountTable.text() : path, mode);
+    return realOpen(simulatedMountTable.text() && std::strcmp(path, MTAB_PATH) == 0 &&
+                    !simulatedMountTable.empty() ? simulatedMountTable.text() : path, mode);
 }
 
 static void checkRemote(const char* path)
@@ -807,6 +813,37 @@ public:
         message = dialog->getText();
         title = dialog->getTitle();
         dialog->handle(this, FXSEL(SEL_COMMAND, MessageBox::ID_CLICKED_OK), NULL);
+        return 1;
+    }
+};
+
+// Rebuilds the media listing while the Download destination dialog is open (H-18)
+class MediaDownloadRebuild : public FXObject
+{
+public:
+    FileList* list = NULL;
+    FXint savedIndex = -1;
+    FXString destination;
+    bool rebuilt = false;
+    bool answered = false;
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        BrowseInputDialog* dialog = dynamic_cast<BrowseInputDialog*>(testApp->getModalWindow());
+        if (!dialog)
+        {
+            testApp->addTimeout(this, 1, 20);
+            return 1;
+        }
+        if (!rebuilt)
+        {
+            // Drop rows from the end so the number saved for the chosen file no
+            // longer exists when the dialog is accepted.
+            while (list->getNumItems() > savedIndex) list->removeItem(list->getNumItems() - 1);
+            rebuilt = true;
+        }
+        dialog->setText(destination);
+        dialog->handle(this, FXSEL(SEL_COMMAND, DialogBox::ID_ACCEPT), NULL);
+        answered = true;
         return 1;
     }
 };
@@ -2536,6 +2573,46 @@ int main(int argc, char** argv)
         mediaPanel->onCmdDirectoryUp(NULL, FXSEL(SEL_COMMAND, FilePanel::ID_DIRECTORY_UP), NULL);
         assert(mediaPanel->getDirectory() == "dlna://192.168.1.70:8200");
         puts("PASS: media servers browse read-only; files play with the Swordfish player, the desktop default or the browser; Play With and Copy Stream Address work");
+
+        // H-18 (S4-006): a media listing rebuilt while the Download destination dialog is
+        // open must not make the download resolve a stale row number
+        {
+            assert(mediaPanel->navigatePane("dlna://192.168.1.70:8200/Music"));
+            pump(app, 450);
+            FileList* h18List = mediaPanel->getList();
+            assert(h18List->getNumItems() == 3);
+            FXint h18Chosen = -1;
+            for (FXint i = 0; i < h18List->getNumItems(); ++i)
+                if (h18List->getItemFilename(i) == "Song One.mp3") h18Chosen = i;
+            assert(h18Chosen >= 0 && !h18List->isItemDirectory(h18Chosen));
+            h18List->killSelection();
+            h18List->selectItem(h18Chosen);
+            const FXString h18Source = h18List->getItemPathname(h18Chosen);
+            assert(RemoteDirectory::mediaLink(h18Source) == "http://192.168.1.70:8200/MediaItems/1.mp3");
+
+            const FXString h18Saved = fixture + "/empty/Song One.mp3";
+            unlink(h18Saved.text());
+            MediaDownloadRebuild responder;
+            responder.list = h18List;
+            responder.savedIndex = h18Chosen;
+            responder.destination = fixture + "/empty";
+            testApp->addTimeout(&responder, 1, 20);
+            mediaPanel->handle(NULL, FXSEL(SEL_COMMAND, FilePanel::ID_MEDIA_DOWNLOAD), NULL);
+            testApp->removeTimeout(&responder, 1);
+            assert(responder.answered);
+            // The chosen file is downloaded by its path, not the row that took its number
+            assert(RemoteDirectory::downloadsPending() == 1);
+            for (int waited = 0; waited < 60 && RemoteDirectory::downloadsPending(); ++waited) pump(app, 50);
+            assert(!RemoteDirectory::downloadsPending());
+            std::ifstream h18File(h18Saved.text());
+            std::string h18Text;
+            assert(std::getline(h18File, h18Text) &&
+                   h18Text == "media:http://192.168.1.70:8200/MediaItems/1.mp3");
+            assert(unlink(h18Saved.text()) == 0);
+            assert(mediaPanel->navigatePane("dlna://192.168.1.70:8200"));
+            pump(app, 300);
+            puts("PASS: a media listing rebuilt under the Download dialog still targets the file the user selected");
+        }
 
         // Downloads run in the background, never overwrite, and report failures once
         const FXString saved = fixture + "/empty/Song One.mp3";

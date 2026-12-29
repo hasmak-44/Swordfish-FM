@@ -4,6 +4,20 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 Stage 3 H-18 checkpoint** (29 December 2026): H-18 addressed and
+  verified; **109 of 470 addressed, 361 remain**. `FilePanel::onCmdMediaDownload`
+  snapshots the selected media rows as `(name, pathname)` pairs before the
+  destination dialog and resolves each stored path with
+  `RemoteDirectory::mediaLink` after it, so a listing rebuilt while the dialog is
+  open can no longer queue a different file or index an invalidated row. The new
+  folder-expansion case fails on frozen baseline `69b03c20`
+  (`FileList::getItemFilename: index out of range.`) and passes on the fix. The
+  folder-expansion fixture's interposed `fopen`/`setmntent`/`unlink` now guard
+  with `text()` so libselinux's dynamic initializer no longer crashes the suite
+  locally. Stage 3 (H-09, H-15, H-16, H-18) is complete; WP-06 package closure
+  (full debug and release suites, independent review, check-in) remains.
+
+
 - **WP-06 Stage 3 is CI-clean** (29 December 2026): GitHub run `52530026022`
   on `64a221d6` passed `regressions (debug)` and `regressions (release)`. That
   commit contains H-09 (`e3148168`), H-16 (`44df3bab`), H-15 (`553e97a4`) and
@@ -12,7 +26,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   fixture path makes the MessageBox wrap — and in release break inside the word
   (`"already e\nxists"`) — so the test now compares with all whitespace removed
   (`squashSpaces`). No product change in either correction. **108 of 470
-  addressed, 362 remain**; H-18 is the last open Stage 3 issue.
+  addressed, 362 remain** at that checkpoint; H-18 was the last open Stage 3
+  issue and is now closed (see the H-18 checkpoint above).
   A bounded-wait/poll-cap rule was added to `.clinerules` section 6,
   `AGENTS.md` and `.github/copilot-instructions.md` (`8c7b793f`) after a session
   polled a container run in an open-ended loop.

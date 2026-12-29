@@ -260,6 +260,22 @@ not. Configuring a tree needs
 `ffmpegthumbnailer` stub on `PATH`. Source `/tmp/swf-env.sh` for the libarchive
 development files before building or running tests.
 
+**Session checkpoint (29 December 2026 — WP-06 Stage 3, H-18):**
+`FilePanel::onCmdMediaDownload` now snapshots the selected media rows as stable
+`(name, pathname)` pairs before the Download destination dialog; after it, each
+stored path is resolved with `RemoteDirectory::mediaLink(path)` (which
+re-resolves the stream address from the current listing) and skipped when the
+file is no longer listed, so a listing rebuilt while the dialog is open can no
+longer queue a different file or index an invalidated row.
+`tests/folder-expansion-regression.cpp` adds an H-18 block (a
+`MediaDownloadRebuild` responder rebuilds the rows while the dialog is open); it
+fails on frozen baseline `69b03c20` (`FileList::getItemFilename: index out of
+range.`) and passes on the fix. The folder-expansion fixture's interposed
+`fopen`/`setmntent`/`unlink` now test `text()` before `empty()`, so libselinux's
+dynamic initializer no longer crashes the suite locally. Stage 3 is complete:
+**109 of 470 addressed, 361 remain.**
+
+
 **Session checkpoint (29 December 2026 — WP-06 Stage 3 CI clean):**
 GitHub run `52530026022` on `64a221d6` passed `regressions (debug)` and
 `regressions (release)`. `64a221d6` contains H-09 (`e3148168`), H-16 (`44df3bab`),
@@ -270,8 +286,8 @@ with `tests/run-all.sh`; job logs are not readable anonymously (403), so the
 container is the way to diagnose a CI failure. `8c7b793f` added the bounded-wait and
 poll-cap rule (`.clinerules` section 6).
 
-**Next session target:** WP-06 Stage 3 remainder (H-18), then package closure: full
-debug and release suites, independent review, check-in.
+**Next session target:** WP-06 package closure: full debug and release suites,
+independent review, user check-in. Stage 3 (H-09, H-15, H-16, H-18) is done.
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 

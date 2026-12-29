@@ -8013,6 +8013,43 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
+### 3.287. WP-06: Stage 3 H-18 media download row identity (29 December 2026)
+
+- Delivered H-18 (S4-006): `FilePanel::onCmdMediaDownload` saved the selected
+  media rows as integer indices and, after the modal Download destination
+  dialog, re-read `getItemFilename(index)`/`getItemPathname(index)` from the
+  then-current list. A media listing rebuilt while the dialog was open could
+  queue the wrong file, and an out-of-range index aborted the process
+  (`FileList::getItemFilename` -> `exit(EXIT_FAILURE)`).
+  1. `src/FilePanel.cpp` (`onCmdMediaDownload`): the selection is snapshotted
+     before the dialog as stable `(name, pathname)` pairs. After the dialog each
+     stored path is resolved with `RemoteDirectory::mediaLink(path)` (which
+     re-resolves the stream address from the current listing) and skipped
+     explicitly when the file is no longer listed. No post-dialog row number is
+     used. `<utility>` was added to the includes.
+- Tests: `tests/folder-expansion-regression.cpp` adds an H-18 block. It browses
+  the fake DLNA server's `Music` folder, selects `Song One.mp3`, and while the
+  destination dialog is open rebuilds the rows so the saved number no longer
+  exists (`MediaDownloadRebuild`); it asserts the app survives and downloads the
+  chosen file.
+- Test-harness robustness: the folder-expansion fixture's interposed
+  `fopen`/`setmntent`/`unlink` called `FXString::empty()` (reads `str[-1]`).
+  libselinux's dynamic initializer opens `/proc/filesystems` through the
+  interposed `fopen` before the static `FXString`s are constructed, so the suite
+  aborted with SIGSEGV on this host. The wrappers now test `text()` (a pointer
+  read) first, which is safe during dynamic init and inert elsewhere.
+- R1: on frozen baseline `69b03c20` the same H-18 block aborts with
+  `FileList::getItemFilename: index out of range.` (exit 1); the fixed build
+  prints the new PASS line.
+- Verification: clean debug rebuild after `make -C src clean`; the
+  folder-expansion suite passes (exit 0, longest GUI event 143 ms), and
+  `filename-identity`, `clipboard` and `search-window` pass on the same build.
+- Issue counts: 109 of 470 addressed, 361 remain. WP-06 Stage 3 is complete;
+  package closure remains.
+- Committed and pushed to `origin/portable-layout` (verified).
+
+
+
 ### 3.286. WP-06 Stage 3: CI clean on 64a221d6 (29 December 2026)
 
 - The release failure on `ce4a75e3` was the same test-only wording check: with

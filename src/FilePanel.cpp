@@ -3,6 +3,7 @@
 #include <set>
 #include <algorithm>
 #include <vector>
+#include <utility>
 #include <memory>
 #include "i18n.h"
 
@@ -3531,9 +3532,14 @@ long FilePanel::onCmdMediaCopyAddress(FXObject*, FXSelector, void*)
 long FilePanel::onCmdMediaDownload(FXObject*, FXSelector, void*)
 {
     if (!RemoteDirectory::isMedia(current->list->getDirectory())) return 0;
-    std::vector<FXint> items;
+    // Snapshot the selected files as stable name/path pairs: the media listing can
+    // be rebuilt while the destination dialog is open, so a saved row number may no
+    // longer name the file the user chose (H-18).
+    std::vector<std::pair<FXString, FXString> > items;
     for (FXint i = 0; i < current->list->getNumItems(); ++i)
-        if (current->list->isItemSelected(i) && !current->list->isItemDirectory(i)) items.push_back(i);
+        if (current->list->isItemSelected(i) && !current->list->isItemDirectory(i))
+            items.push_back(std::make_pair(current->list->getItemFilename(i),
+                                           current->list->getItemPathname(i)));
     if (items.empty())
     {
         MessageBox::information(this, BOX_OK, _("Download"), _("Select one or more files to download (not folders)."));
@@ -3564,10 +3570,12 @@ long FilePanel::onCmdMediaDownload(FXObject*, FXSelector, void*)
     }
     FXString skipped;
     FXint queued = 0;
-    for (FXint index : items)
+    for (const std::pair<FXString, FXString>& item : items)
     {
-        const FXString name = current->list->getItemFilename(index);
-        const FXString url = RemoteDirectory::mediaLink(current->list->getItemPathname(index));
+        const FXString& name = item.first;
+        // Resolve the stream address from the current listing: a file that vanished
+        // while the dialog was open returns no link and is skipped (H-18).
+        const FXString url = RemoteDirectory::mediaLink(item.second);
         const FXString destination = target + PATHSEPSTRING + name;
         if (url.empty() || xf_existfile(destination) || xf_existfile(destination + ".part"))
         {

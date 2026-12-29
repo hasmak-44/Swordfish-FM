@@ -5,6 +5,44 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 3 (in progress): H-18 media download row identity (29 December 2026)
+
+**T, checkpoint; WP-06 in progress.** Addressed `H-18` (S4-006).
+
+- **Root fix:** `FilePanel::onCmdMediaDownload` stored the selected media rows as
+  integer indices and, after the modal destination dialog, re-read
+  `getItemFilename(index)`/`getItemPathname(index)` from the then-current list.
+  A media listing rebuilt while the dialog was open could queue a different file,
+  and an out-of-range index aborted the process (`FileList::getItemFilename` ->
+  `exit(EXIT_FAILURE)`).
+- **Fix:** the selection is snapshotted before the dialog as stable
+  `(name, pathname)` pairs; after it, each stored path is resolved with the
+  existing `RemoteDirectory::mediaLink(path)` (which re-resolves the stream
+  address from the current listing) and a file that is no longer listed is
+  skipped explicitly. No post-dialog row number is used.
+- **Test:** `tests/folder-expansion-regression.cpp` adds an H-18 block: it browses
+  the fake DLNA server's `Music` folder, selects `Song One.mp3`, and while the
+  Download destination dialog is open rebuilds the rows so the saved number no
+  longer exists (`MediaDownloadRebuild` responder). It asserts the app survives
+  and downloads the chosen file (`media:.../MediaItems/1.mp3`).
+- **Test-harness robustness:** the interposed `fopen`/`setmntent`/`unlink` in the
+  folder-expansion fixture called `FXString::empty()`, which reads `str[-1]`.
+  libselinux's dynamic initializer opens `/proc/filesystems` through the
+  interposed `fopen` before the static `FXString`s are constructed, so the suite
+  aborted with SIGSEGV on this host. The wrappers now test `text()` (a pointer
+  read) first, which is safe during dynamic init and inert where the fixture
+  already ran.
+- **R1 (frozen baseline `69b03c20`, `/tmp/swf-baseline`):** with the same H-18
+  block the baseline aborts (`FileList::getItemFilename: index out of range.`,
+  exit 1) at the scenario; the fixed build prints the new
+  `PASS: a media listing rebuilt under the Download dialog...` line.
+- **Fixed build:** clean debug rebuild after `make -C src clean`; the
+  folder-expansion suite passes (exit 0, longest GUI event 143 ms), and
+  `filename-identity`, `clipboard` and `search-window` pass on the same build.
+- Not the whole package: WP-06 package closure (full debug and release suites,
+  independent review, user check-in) remains.
+
+
 ## WP-06 Stage 3: second CI correction — release message wraps inside a word (29 December 2026)
 
 **T, checkpoint support.** GitHub *Native regressions* run `52520942959` failed
