@@ -341,8 +341,10 @@ with commit/push/document at every verified fix continue.
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
-**Current checkpoint:** WP-03 and WP-05 are closed. WP-06 Stage 1 and Stage 2 are verified. Total audit progress: **105 of 470 addressed, 365 remain**. The Stage 2 commit `add07b8f` passed the *Native regressions* debug and release jobs in CI (run `52380204862`).
-WP-06 is next in priority. Physical MTP hardware testing limitations are recorded. See the
+**Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed. Total
+audit progress: **117 of 470 addressed, 353 remain**. The next package is
+**WP-09** (Shell, credential and process boundaries; H-25/H-27/H-28/H-29/H-45).
+Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),
 [GIO exact-target evidence](audit/FIX-LOG.md#wp-05-gio-exact-target-checkpoint-25-december-2026),
