@@ -8013,8 +8013,45 @@ window layouts. All passed.
 - Status: staged and committed to `render-engine-overhaul`.
 
 
-### 3.280. Standard operating procedure: short focused sprints (29 December 2026)
+### 3.281. WP-06: Stage 3 H-09 exact row identity (29 December 2026)
 
+- Delivered H-09 (S3-006, S17-012): a file name containing a tab shifted the
+  displayed label columns and made `getItemFilename`/`getItemPathname` rebuild
+  `notes` for both `notes` and `notes<TAB>x`, so Delete and Move to Trash could
+  act on the unselected sibling.
+  1. `src/FileList.h`: `FileItem` keeps the exact `itemName` and `itemPath`; the
+     search-only `searchPath` was renamed to `itemPath` (search rows already
+     kept their exact path there).
+  2. `src/FileList.cpp`: `listItems` fills both members, matches an old row by
+     exact identity (removing the tab-stopping `fileequal` helper), and
+     substitutes tabs in every displayed field. `getItemFilename`,
+     `getItemPathname` and `getItemFullPathname` read the exact members;
+     `setSearchResultPath`/`appendSearchResults` sanitize their displayed
+     fields; the search-list label loop bound was off by one and now includes
+     the pathname column.
+  3. `src/IconList.h`/`.cpp`: new overridable `inlineItemName(index)` identity
+     hook used by `placeInlineEditor` and `startInlineEdit`; `FileList`
+     overrides it with `getItemFilename`.
+  4. `src/FilePanel.cpp`: `bulkRenameFolderItem` and `onCmdPkgInstall` read the
+     name with `getItemFilename` instead of parsing the label.
+- Tests: new `tests/filename-identity-regression.cpp` and
+  `tests/run-filename-identity-regression.sh`, wired into `tests/run-all.sh`.
+- R1: a clean export of frozen baseline `69b03c20` (built under
+  `/tmp/swf-baseline` with the debug configuration and the preview/ffmpeg
+  configure workarounds this host needs) aborts in the new suite with both rows
+  reporting `notes` and `.../dir/notes` (exit 134). The fixed build passes the
+  suite, including the delete assertion that the same-prefix sibling survives.
+- Verification: clean debug rebuild after `make -C src clean`, no warnings;
+  `filename-identity`, `clipboard` and `search-window` pass. The local host
+  lacks `librsvg-2.0`, `poppler-glib`, `libraw_r` development files,
+  `rsvg-convert`, `ffmpegthumbnailer` and `openbox`, so the preview/portable
+  targets and their suites remain unavailable locally.
+- Issue counts: 106 of 470 addressed, 364 remain. H-15, H-16 and H-18 remain in
+  Stage 3.
+- Committed as `e3148168` and pushed to `origin/portable-layout` (verified).
+
+
+### 3.280. Standard operating procedure: short focused sprints (29 December 2026)
 - The user set a standing standard operating procedure (SOP) for all tasks,
   unless directed otherwise for a specific task:
   1. Work in short, focused sprints (one issue or a tightly-coupled group).

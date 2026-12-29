@@ -209,7 +209,27 @@ M-046, M-049, M-054, M-059, M-074, M-075) is completed and verified:
    into `tests/run-all.sh`; `search-window` and `folder-expansion` fixtures updated
    for the single-encoding contract.
 
-**Next session target:** WP-06 Stage 3 (Item Label & Filename Delimiters: H-09, H-15, H-16, H-18).
+**Session checkpoint (29 December 2026 — WP-06 Stage 3, H-09):**
+1. `src/FileList.h` (`FileItem`): exact `itemName` and `itemPath` are kept next to the
+   displayed label; the search-only `searchPath` was renamed `itemPath`.
+2. `src/FileList.cpp`: `listItems` fills both, matches an old row by exact identity
+   (the tab-stopping `fileequal` helper is removed) and substitutes tabs in every
+   displayed field; `getItemFilename`/`getItemPathname`/`getItemFullPathname` read the
+   exact members; the search-list label loop bound now covers the pathname column.
+3. `src/IconList.{h,cpp}`: new overridable `inlineItemName(index)` identity hook used by
+   `placeInlineEditor`/`startInlineEdit`; `FileList` overrides it with `getItemFilename`.
+4. `src/FilePanel.cpp`: `bulkRenameFolderItem` and `onCmdPkgInstall` use `getItemFilename`.
+5. New `tests/filename-identity-regression.cpp` + runner, wired into `tests/run-all.sh`.
+
+**Local environment note:** this host has no `librsvg-2.0`, `poppler-glib` or
+`libraw_r` development files and no `rsvg-convert`, `ffmpegthumbnailer` or `openbox`.
+`make -C src swordfish` works; `swordfish-preview` and the preview/portable suites do
+not. Configuring a tree needs
+`PREVIEW_WORKER_CFLAGS=-I/usr/include/fox-1.6 PREVIEW_WORKER_LIBS=-lFOX-1.6` and a
+`ffmpegthumbnailer` stub on `PATH`. Source `/tmp/swf-env.sh` for the libarchive
+development files before building or running tests.
+
+**Next session target:** WP-06 Stage 3 remainder (H-15, H-16, H-18).
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 

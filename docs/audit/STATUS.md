@@ -4,6 +4,19 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-06 Stage 3 checkpoint** (29 December 2026): H-09 addressed and verified;
+  **106 of 470 addressed, 364 remain**, including incremental M-205. The total
+  reconciles as 22 WP-01 + 12 WP-02 + 13 WP-04 + 24 WP-03 + 15 WP-05 + 19 WP-06 + 1
+  Stage 3 checkpoint. The 364 remaining are 363 issues across WP-06–WP-23 and
+  incremental M-205. Stage 3 continues with H-15, H-16 and H-18. New suite
+  `tests/run-filename-identity-regression.sh` fails on frozen baseline `69b03c20`
+  and passes on the fix (see the
+  [fix log](FIX-LOG.md#wp-06-stage-3-in-progress-h-09-tab-in-a-file-name-29-december-2026)).
+  This host lacks the librsvg/poppler/libraw development files,
+  `rsvg-convert`, `ffmpegthumbnailer` and `openbox`, so the preview and portable
+  suites are unavailable locally; `clipboard` and `search-window` passed on the
+  same clean debug build.
+
 - **WP-06 Stage 2 checkpoint** (28 December 2026): H-11, H-30, H-44, M-021, M-025,
   M-046, M-049, M-054, M-059, M-074, and M-075 addressed and verified;
   **105 of 470 addressed, 365 remain**, including incremental M-205. The total
