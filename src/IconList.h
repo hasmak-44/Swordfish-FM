@@ -338,6 +338,12 @@ public:
     virtual long showColumnMenu(FXEvent*) { return 0; }
     virtual void moveColumn(FXint, FXint) {}
     virtual FXbool applyColumnWidths() { return false; }
+    // Identity text of an item name for inline editing; the displayed label
+    // cannot be used when a name contains a column delimiter (H-09)
+    virtual FXString inlineItemName(int index) const
+    {
+        return ((FXuint)index >= (FXuint)items.no()) ? FXString::null : items[index]->label.section('\t', 0);
+    }
     FXint getHeaderFitWidth(FXint) const;
     int getViewIconSize() const { return viewIconSize; }
     int getDetailIconSize() const { return detailIconSize; }

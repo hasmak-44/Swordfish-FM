@@ -6591,20 +6591,13 @@ void FileList::showOnlyDirectories(FXbool shown)
 }
 
 
-// Compare till '\t' or '\0'
-static FXbool fileequal(const FXString& a, const FXString& b)
+// Tabs separate the displayed label columns, so a displayed field must not
+// contain one: the exact name and path live in FileItem::itemName/itemPath (H-09)
+static FXString displayText(const FXString& text)
 {
-    const FXuchar* p1 = (const FXuchar*)a.text();
-    const FXuchar* p2 = (const FXuchar*)b.text();
-    int c1, c2;
-
-    do
-    {
-        c1 = *p1++;
-        c2 = *p2++;
-    }
-    while (c1 != '\0' && c1 != '\t' && c1 == c2);
-    return (c1 == '\0' || c1 == '\t') && (c2 == '\0' || c2 == '\t');
+    FXString shown = text;
+    shown.substitute('\t', ' ');
+    return shown;
 }
 
 
@@ -6680,9 +6673,14 @@ FXString FileList::getItemFilename(int index) const
         exit(EXIT_FAILURE);
     }
     const FileItem* item = (const FileItem*)items[index];
-    if ((options & FILELIST_SEARCH) && !item->searchPath.empty())
+    if ((options & FILELIST_SEARCH) && !item->itemPath.empty())
     {
-        return FXPath::name(item->searchPath);
+        return FXPath::name(item->itemPath);
+    }
+    // The displayed label cannot carry the name: tabs separate its columns (H-09)
+    if (!item->itemName.empty())
+    {
+        return item->itemName;
     }
     FXString label = item->getText();
     return label.section('\t', 0);
@@ -6697,20 +6695,31 @@ FXString FileList::getItemPathname(int index) const
         fprintf(stderr, "%s::getItemPathname: index out of range.\n", getClassName());
         exit(EXIT_FAILURE);
     }
-    FXString label = items[index]->getText();
-    // Search results keep their full path in the last column
-    if ((options & FILELIST_SEARCH) || (inTrash && label.section('\t', 0) != ".."))
+    const FXString name = getItemFilename(index);
+    // Search results and trash rows keep their physical full path
+    if ((options & FILELIST_SEARCH) || (inTrash && name != ".."))
     {
         return getItemFullPathname(index);
     }
     if (RemoteDirectory::isServer(directory))
     {
-        gchar* name = g_uri_escape_string(label.section('\t', 0).text(), NULL, false);
-        FXString path = directory + "/" + name;
-        g_free(name);
+        gchar* escaped = g_uri_escape_string(name.text(), NULL, false);
+        FXString path = directory + "/" + escaped;
+        g_free(escaped);
         return path;
     }
-    return FXPath::absolute(directory, label.section('\t', 0));
+    return FXPath::absolute(directory, name);
+}
+
+
+// Exact name of the item being edited in place (the displayed label omits tabs)
+FXString FileList::inlineItemName(int index) const
+{
+    if ((FXuint)index >= (FXuint)items.no())
+    {
+        return FXString::null;
+    }
+    return getItemFilename(index);
 }
 
 
@@ -6721,14 +6730,14 @@ void FileList::setSearchResultPath(int index, const FXString& path)
     {
         return;
     }
-    ((FileItem*)items[index])->searchPath = path;
-    setItemText(index, FXPath::name(path) + "\t\t\t\t\t\t\t\t\t\t\t" + path);
+    ((FileItem*)items[index])->itemPath = path;
+    setItemText(index, displayText(FXPath::name(path)) + "\t\t\t\t\t\t\t\t\t\t\t" + displayText(path));
     updateItems(true, index, 1);
     sortItems();
 }
 
 
-// Get full pathname from item at index, as obtained from the label string
+// Get full pathname from item at index, independent of the displayed columns
 FXString FileList::getItemFullPathname(int index) const
 {
     if ((FXuint)index >= (FXuint)items.no())
@@ -6737,9 +6746,9 @@ FXString FileList::getItemFullPathname(int index) const
         exit(EXIT_FAILURE);
     }
     const FileItem* item = (const FileItem*)items[index];
-    if ((options & FILELIST_SEARCH) && !item->searchPath.empty())
+    if (!item->itemPath.empty())
     {
-        return item->searchPath;
+        return item->itemPath;
     }
     FXString label = item->getText();
     return label.rafter('\t');
@@ -7757,7 +7766,7 @@ FXbool FileList::updateItems(FXbool force, int first, int count)
             // Order labels
             setItemLabels(idCol, idColTrash, false, filename, dirname, hsize, filetype, ext, mod, usrid, grpid, perms,
                           linkpath, "", del, pathname, labels);
-            for (int i = 0; i < NMAX_COLS + 2; ++i)
+            for (int i = 0; i < NMAX_COLS + 3; ++i)
             {
                 labels[i].substitute('\t', ' ');
             }
@@ -7812,9 +7821,9 @@ void FileList::appendSearchResults(const FXString* paths, int count)
     for (int i = 0; i < count; i++)
     {
         // Keep the exact path separately: a filename can itself contain a tab
-        int index = appendItem(FXPath::name(paths[i]) + "\t\t\t\t\t\t\t\t\t\t\t" + paths[i],
+        int index = appendItem(displayText(FXPath::name(paths[i])) + "\t\t\t\t\t\t\t\t\t\t\t" + displayText(paths[i]),
                                minidocicon, minidocicon, NULL, false);
-        ((FileItem*)getItem(index))->searchPath = paths[i];
+        ((FileItem*)getItem(index))->itemPath = paths[i];
     }
     updateItems(true, first, count);
 }
@@ -8201,8 +8210,8 @@ void FileList::listItems(FXbool force)
                 // Find it, and take it out from the old list if found
                 for (pp = po; (item = *pp) != NULL; pp = &item->link)
                 {
-                    if (fileequal(item->label, relname) &&
-                        (!inTrash || item->label.rafter('\t') == pathname))
+                    if ((item->itemName == relname) &&
+                        (!inTrash || (item->itemPath == pathname)))
                     {
                         *pp = item->link;
                         item->link = NULL;
@@ -8270,6 +8279,9 @@ fnd:
                 {
                     itemsChanged = true;
                     if (remote) item->remoteRevision = remoteEntry->revision;
+                    // Keep the exact name and pathname out of the displayed label (H-09)
+                    item->itemName = relname;
+                    item->itemPath = pathname;
                     // Obtain user name
                     std::map<uid_t, FXString>::iterator user = users.find(linfo.st_uid);
                     if (user == users.end())
@@ -8795,6 +8807,10 @@ fnd:
                     // Order labels
                     setItemLabels(idCol, idColTrash, inTrash, relname, "", hsize, filetype, ext, mod, usrid, grpid,
                                   perms, linkpath, origpath, del, pathname, labels);
+                    for (int i = 0; i < NMAX_COLS + 3; ++i)
+                    {
+                        labels[i].substitute('\t', ' ');
+                    }
 
                     // Set labels
                     // NB : Item del is empty if we are not in trash can

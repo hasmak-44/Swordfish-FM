@@ -48,7 +48,7 @@ for test in icon-links-regression network-discovery-diagnostic-test portable-lau
 done
 for test in custom-actions system-integration network-discovery command-link launch-error file-copy file-containment \
             search-engine preview archive-folder portable-profile folder-expansion search-window \
-            theme-workflow custom-actions-ui clipboard; do
+            theme-workflow custom-actions-ui clipboard filename-identity; do
     runner="$root/tests/run-$test-regression.sh"
     if [[ $test == custom-actions-ui ]]; then
         check "$test" env SWORDFISH_TEST_WM=1 "$runner" "$native"

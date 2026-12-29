@@ -5,6 +5,48 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-06 Stage 3 (in progress): H-09 tab in a file name (29 December 2026)
+
+**T, checkpoint; WP-06 in progress.** Addressed `H-09` (S3-006, S17-012).
+
+- **Root fix:** an item label is the tab-joined displayed columns, so a file name
+  containing a tab shifted every column and `getItemFilename`/`getItemPathname`
+  rebuilt `notes` from the row of `notes<TAB>x`. `FileItem` now keeps the exact
+  `itemName` and `itemPath` next to the label (`src/FileList.h`), filled in
+  `FileList::listItems`. The existing search-only `searchPath` was renamed to
+  `itemPath`; search rows already kept their exact path there.
+- **Readers:** `getItemFilename`, `getItemPathname` and `getItemFullPathname`
+  read those members (falling back to the old label parse for rows without
+  them). The search-list label builder, `setSearchResultPath` and
+  `appendSearchResults` sanitize their displayed fields. `listItems` matches an
+  old item by exact `itemName`/`itemPath` instead of the removed tab-stopping
+  `fileequal` helper.
+- **Display:** `listItems` substitutes tabs in every displayed field
+  (0..`NMAX_COLS+2`, including the hidden pathname column that the tooltip
+  reads), as the search list already did; the search-list loop bound was off by
+  one and now covers the pathname column too.
+- **Inline rename identity:** `IconList::inlineItemName(index)` is a new
+  overridable identity hook used by `placeInlineEditor` and `startInlineEdit`;
+  `FileList` overrides it with `getItemFilename` so a tab-named row is still
+  found and validated after a refresh.
+- **Label-parsing call sites:** `FilePanel::bulkRenameFolderItem` and
+  `FilePanel::onCmdPkgInstall` read the name with `getItemFilename` rather than
+  `getItemText(...).section('\t', 0)`.
+- **Test:** new `tests/filename-identity-regression.cpp` and
+  `tests/run-filename-identity-regression.sh`, wired into `tests/run-all.sh`.
+  It lists `notes` and `notes<TAB>x`, resolves each row's name/pathname,
+  checks the displayed field count, rescans, starts an inline rename and
+  deletes the tab-named row with `confirm_delete` off.
+- **R1 (frozen baseline `69b03c20`, clean export under `/tmp/swf-baseline`,
+  `--enable-debug`):** the new suite aborts (`exit 134`) with both rows
+  reporting `notes` and `.../dir/notes`, so the tab row could not be found.
+  With the fix both rows keep their own identity.
+- **Fixed build:** `make -C src clean` then a clean debug rebuild, no warnings;
+  the new suite passes (exit 0) including the delete assertion that the
+  same-prefix sibling survives. `clipboard` and `search-window` suites also
+  pass on the same build.
+- Not the whole stage: H-15, H-16 and H-18 remain in Stage 3.
+
 ## WP-06 Stage 2: Clipboard & Selection Encoding Checkpoint (28 December 2026)
 
 **T, checkpoint; WP-06 in progress.** Addressed 11 issues in Stage 2 of WP-06:

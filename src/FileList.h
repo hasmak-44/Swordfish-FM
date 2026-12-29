@@ -32,7 +32,8 @@ protected:
     FileAssoc* assoc = NULL;                       // File association record
     FileItem* link = NULL;                         // Link to next item
     FileItem* parentitem = NULL;                   // Expanded parent folder item, if nested
-    FXString searchPath;                           // Exact pathname, independent of displayed columns
+    FXString itemPath;                             // Exact full pathname, independent of displayed columns
+    FXString itemName;                             // Exact entry name, independent of displayed columns
     FXulong size = 0;                              // File size
     FXlong foldersort = -1;                        // Folder size sort key (-1 if unknown)
     FXTime date = 0;                               // File date (mtime)
@@ -682,8 +683,11 @@ public:
     // Get pathname from item at index, relatively to the current directory
     FXString getItemPathname(int index) const;
 
-    // Get full pathname from item at index, as obtained from the label string
+    // Get full pathname from item at index, independent of the displayed columns
     FXString getItemFullPathname(int index) const;
+
+    // Exact name of the item being edited in place (the displayed label omits tabs)
+    FXString inlineItemName(int index) const;
 
     // Return file association of item
     FileAssoc* getItemAssoc(int index) const;

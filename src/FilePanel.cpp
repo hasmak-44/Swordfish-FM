@@ -3950,7 +3950,7 @@ int FilePanel::bulkRenameFolderItem() const
     {
         if (list->isItemSelected(u))
         {
-            FXString name = list->getItemText(u).section('\t', 0);
+            FXString name = list->getItemFilename(u);
             return (list->isItemDirectory(u) && name != ".." && name != ".") ? u : -1;
         }
     }
@@ -8872,8 +8872,7 @@ long FilePanel::onCmdPkgInstall(FXObject*, FXSelector, void*)
     current->list->getNumSelectedItems(&itm);
     if (current->list->getItem(itm))
     {
-        name = current->list->getItemText(itm).text();
-        name = name.section('\t', 0);
+        name = current->list->getItemFilename(itm);
         path = xf_quote(current->list->getItemPathname(itm));
 
         // Command to perform

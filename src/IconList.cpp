@@ -5455,12 +5455,12 @@ void IconList::placeInlineEditor(FXbool endIfHidden)
     }
 
     // The list may have been refreshed or sorted: find the item again
-    if ((inlineIndex >= items.no()) || (items[inlineIndex]->label.section('\t', 0) != inlineLabel))
+    if ((inlineIndex >= items.no()) || (inlineItemName(inlineIndex) != inlineLabel))
     {
         int found = -1;
         for (int i = 0; i < items.no(); i++)
         {
-            if (items[i]->label.section('\t', 0) == inlineLabel)
+            if (inlineItemName(i) == inlineLabel)
             {
                 found = i;
                 break;
@@ -5514,7 +5514,7 @@ FXbool IconList::startInlineEdit(int index, const FXString& text, int selstart, 
         }
     }
     inlineIndex = index;
-    inlineLabel = items[index]->label.section('\t', 0);
+    inlineLabel = inlineItemName(index);
     inlineEditor->setFont(font);
     inlineEditor->setText(text);
     makeItemVisible(index);
