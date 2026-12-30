@@ -512,7 +512,9 @@ live cache survived and is still usable); R1: frozen tree `963ceb0b` aborts at
 assigning `box->pid` directly, so the test now registers that child with `xf_ownchild`
 like the component does, and `theme-workflow` passes locally. **WP-09 Stage C is
 complete** (M-043 and M-201); the next package is WP-10. **124 of 470 addressed, 346
-remain.**
+remain.** `c6c9fe78` is pushed with the remote head verified, and *Native regressions*
+run `52830600432` completed with the `regressions (debug)` and `regressions (release)`
+jobs both `success`.
 
 **Next session target:** **WP-10** (H-37, H-38, H-39, H-41, H-46 with the seven coupled
 Mediums M-020, M-033, M-051, M-053, M-057, M-190, M-194), then WP-11. One issue or

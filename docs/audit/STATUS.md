@@ -18,7 +18,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   checkpoint also needed a CI correction: run `52823794201` failed both jobs because
   `theme-workflow` assigns a simulated Properties worker PID directly; the test now
   registers it with `xf_ownchild` like the component does, and `theme-workflow` passes
-  locally (`EXIT:0`). **WP-09 Stage C is complete.**
+  locally (`EXIT:0`). **WP-09 Stage C is complete**; `c6c9fe78` is pushed with the remote
+  head verified, and *Native regressions* run `52830600432` completed with the
+  `regressions (debug)` and `regressions (release)` jobs both `success`.
 
 - **WP-09 Stage C M-043 checkpoint** (30 December 2026): M-043 addressed and verified;
   **123 of 470 addressed, 347 remain**. `XFileExplorer::onSigHarvest` no longer reaps

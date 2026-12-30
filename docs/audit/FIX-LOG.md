@@ -98,8 +98,8 @@ edit).
   child's exit handlers had deleted the parent's cache. The fixed tree passes the whole
   suite (`EXIT:0`, 0 warnings).
 - **Checkpoint.** `c6c9fe78`, pushed and verified on `origin/portable-layout` (the remote
-  head equals the local head); *Native regressions* run `52830600432` — conclusion
-  pending at the time of writing, to be recorded here when the run completes.
+  head equals the local head); *Native regressions* run `52830600432` completed with the
+  `regressions (debug)` and `regressions (release)` jobs both `success`.
 
 ### M-043 checkpoint: the SIGCHLD harvester reaps only owned children (30 December 2026)
 
@@ -156,8 +156,8 @@ edit).
   (`EXIT:0`).
 - **Checkpoint.** `963ceb0b` (with the CI correction in `c6c9fe78`), pushed and verified
   on `origin/portable-layout` (the remote head equals the local head); *Native
-  regressions* run `52830600432` covers the correction — conclusion pending at the time
-  of writing, to be recorded here when the run completes.
+  regressions* run `52830600432` completed with the `regressions (debug)` and
+  `regressions (release)` jobs both `success`.
 
 ### H-28 checkpoint: the portable deb never lets root change ownership in a writable folder (30 December 2026)
 

@@ -9553,3 +9553,7 @@ tree passes the whole suite with 0 warnings.
 
 With M-043 and M-201 verified, **WP-09 is complete** (Stages A, B and C). The remaining
 rc2 scope is WP-10 and WP-11. Audit totals: **124 of 470 addressed, 346 remain**.
+`963ceb0b` (M-043), its CI correction and M-201 in `c6c9fe78`, and the documentation
+commit `25c411c3` are pushed to `origin/portable-layout` with the remote head verified;
+*Native regressions* run `52830600432` completed with the `regressions (debug)` and
+`regressions (release)` jobs both `success`.
