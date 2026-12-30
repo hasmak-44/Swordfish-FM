@@ -73,6 +73,37 @@ int main(int argc, char** argv)
     assert(answerer.seen.find("echo launch-error-detail >&2; exit 3") >= 0);
     printf("PASS: '&' in the message is shown, not taken as a hotkey\n");
 
+    // H-45: a flooding child must be drained while it runs, and only a bounded
+    // diagnostic may be kept. Without active draining the child blocks on a full
+    // pipe and this case never finishes.
+    {
+        const int beforeFlood = launchLogs();
+        const FXString flood = "i=0; while [ $i -lt 400 ]; do printf '%01000d\\n' 0 >&2; i=$((i+1)); done; exit 4";
+#ifdef STARTUP_NOTIFICATION
+        assert(runcmd(flood, "sh", "/tmp", "/tmp", false, "") == 0);
+#else
+        assert(runcmd(flood, "/tmp", "/tmp") == 0);
+#endif
+        int floodStatus = 0;
+        pid_t floodChild = 0;
+        for (int spins = 0; spins < 2000 && floodChild <= 0; ++spins)
+        {
+            floodChild = waitpid(-1, &floodStatus, WNOHANG);
+            if (floodChild <= 0)
+            {
+                app.runOneEvent(false);
+                usleep(1000);
+            }
+        }
+        assert(floodChild > 0);
+        answerer.seen.clear();
+        handleCommandExit(&owner, floodChild, floodStatus);
+        assert(answerer.seen.find("Exit status: 4") >= 0);
+        assert(answerer.seen.length() < 10000);
+        assert(launchLogs() == beforeFlood);
+        printf("PASS: a flooding child is drained and its captured output stays bounded (H-45)\n");
+    }
+
     // H-25: a place or mount folder name with shell metacharacters must reach the
     // second window as a single argument
     {

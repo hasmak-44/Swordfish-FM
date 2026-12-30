@@ -25,10 +25,80 @@ static FXString launchFolder(const FXString& dir)
     return ArchiveDirectory::handles(dir) ? ArchiveDirectory::realFolder(dir) : dir;
 }
 
+// A launched command's standard error is captured through a pipe the GUI thread
+// drains. Only the first MAX_LAUNCH_ERROR bytes are kept and the rest is
+// discarded, so a noisy or long-running child cannot fill the temporary
+// filesystem (H-45).
+const FXint MAX_LAUNCH_ERROR = 8192;
+
+class LaunchErrorLog : public FXObject
+{
+    FXDECLARE(LaunchErrorLog)
+public:
+    enum { ID_DRAIN = 1 };
+
+    // Start draining a non-blocking read end; false when it cannot be registered
+    FXbool attach(FXint handle)
+    {
+        if (handle < 0 || !FXApp::instance()) return false;
+        fd = handle;
+        FXApp::instance()->addInput(fd, INPUT_READ, this, ID_DRAIN);
+        return true;
+    }
+
+    // Stop draining and close the pipe
+    void detach()
+    {
+        if (fd < 0) return;
+        if (FXApp::instance()) FXApp::instance()->removeInput(fd, INPUT_READ);
+        ::close(fd);
+        fd = -1;
+    }
+
+    // Read everything available now, keeping at most MAX_LAUNCH_ERROR bytes.
+    // Returns true while the pipe may still deliver data.
+    FXbool drain()
+    {
+        if (fd < 0) return false;
+        char buffer[4096];
+        for (;;)
+        {
+            const ssize_t count = read(fd, buffer, sizeof(buffer));
+            if (count > 0)
+            {
+                const FXint room = MAX_LAUNCH_ERROR - text.length();
+                if (room > 0) text.append(buffer, FXMIN((FXint)count, room));
+                continue;
+            }
+            if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return true;
+            return false;
+        }
+    }
+
+    const FXString& getText() const { return text; }
+
+    ~LaunchErrorLog() { detach(); }
+
+    long onDrain(FXObject*, FXSelector, void*)
+    {
+        return drain() ? 1 : 0;
+    }
+
+private:
+    FXint fd = -1;
+    FXString text;
+};
+
+FXDEFMAP(LaunchErrorLog) LaunchErrorLogMap[] = {
+    FXMAPFUNC(SEL_IO_READ, LaunchErrorLog::ID_DRAIN, LaunchErrorLog::onDrain),
+};
+FXIMPLEMENT(LaunchErrorLog, FXObject, LaunchErrorLogMap, ARRAYNUMBER(LaunchErrorLogMap))
+
+
 struct LaunchedCommand
 {
     FXString command;
-    int errorFd;
+    LaunchErrorLog* log = NULL;
 };
 
 static std::map<pid_t, LaunchedCommand> launchedCommands;
@@ -50,25 +120,41 @@ static int launchCommand(const FXString& command, const FXString& program
     {
         launch = xf_hostcommand(command);
     }
-    char errorFile[] = "/tmp/swordfish-launch-XXXXXX";
-    int fd = mkstemp(errorFile);
-    if (fd < 0)
+    // Capture the child's diagnostics through a pipe the GUI thread drains. When
+    // the channel cannot be prepared the child inherits stderr instead (explicit
+    // fallback) and no diagnostics are captured (H-45).
+    int channel[2] = { -1, -1 };
+    FXbool capture = pipe(channel) == 0;
+    if (capture)
     {
-        perror("Cannot create launch error log");
-        return -1;
+        int flags = fcntl(channel[0], F_GETFL);
+        if (flags < 0 || fcntl(channel[0], F_SETFL, flags | O_NONBLOCK) < 0 ||
+            fcntl(channel[0], F_SETFD, FD_CLOEXEC) < 0 || fcntl(channel[1], F_SETFD, FD_CLOEXEC) < 0)
+        {
+            perror("Cannot prepare the launch error channel");
+            ::close(channel[0]);
+            ::close(channel[1]);
+            channel[0] = channel[1] = -1;
+            capture = false;
+        }
     }
-    // The log only lives through its descriptors, so nothing is left behind if Swordfish is killed
-    unlink(errorFile);
-    fcntl(fd, F_SETFD, FD_CLOEXEC);
+    else
+    {
+        perror("Cannot create the launch error channel");
+    }
     pid_t pid = fork();
     if (pid == 0)
     {
-        if (dup2(fd, STDERR_FILENO) < 0)
+        if (capture)
         {
-            perror("Cannot redirect launch errors");
-            _exit(127);
+            if (dup2(channel[1], STDERR_FILENO) < 0)
+            {
+                perror("Cannot redirect launch errors");
+                _exit(127);
+            }
+            ::close(channel[0]);
+            ::close(channel[1]);
         }
-        close(fd);
         xf_restorehostenv();
 #ifdef STARTUP_NOTIFICATION
         if (context)
@@ -82,13 +168,26 @@ static int launchCommand(const FXString& command, const FXString& program
     }
     if (pid < 0)
     {
-        close(fd);
+        if (capture)
+        {
+            ::close(channel[0]);
+            ::close(channel[1]);
+        }
         perror("Cannot fork command");
         return -1;
     }
     LaunchedCommand launched;
     launched.command = command;
-    launched.errorFd = fd;
+    if (capture)
+    {
+        ::close(channel[1]);
+        launched.log = new LaunchErrorLog();
+        if (!launched.log->attach(channel[0]))
+        {
+            delete launched.log;
+            launched.log = NULL;
+        }
+    }
     launchedCommands[pid] = launched;
     return 0;
 }
@@ -103,15 +202,13 @@ void handleCommandExit(FXWindow* owner, pid_t pid, int status)
     LaunchedCommand launched = entry->second;
     launchedCommands.erase(entry);
     FXString details;
-    char buffer[1024];
-    off_t offset = 0;
-    ssize_t count;
-    while (details.length() < 8192 && (count = pread(launched.errorFd, buffer, sizeof(buffer), offset)) > 0)
+    if (launched.log)
     {
-        details.append(buffer, (FXint)count);
-        offset += count;
+        // The child has exited: take what it wrote before its pipe closed
+        launched.log->drain();
+        details = launched.log->getText();
+        delete launched.log;
     }
-    close(launched.errorFd);
     if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
     {
         return;
