@@ -8345,9 +8345,11 @@ window layouts. All passed.
 - Fix: the name match is restricted to the `-system` form; everything else resolves
   to the built-in successor or `defaultIconThemePath()`. The unavailable-theme
   message is split by severity — a new non-modal, self-closing notice
-  (`XFileExplorer::showNotice`, a `TOOLTIP_PERMANENT` overlay like the tab drag
-  preview) replaces the error box, while `ICONPATH_MISSING_ICONS` and
-  `DEFAULTICONPATH_NOT_FOUND` keep their modal errors. `migrateRetiredIconTheme`
+  (`XFileExplorer::showNotice` with a small `NoticeWindow`/`FXTopWindow` subclass)
+  replaces the error box, while `ICONPATH_MISSING_ICONS` and
+  `DEFAULTICONPATH_NOT_FOUND` keep their modal errors. The notice names the theme
+  that was configured, because `main.cpp` reads `SETTINGS/iconpath` before
+  `loadAppIcons` rewrites an unavailable value. `migrateRetiredIconTheme`
   now documents the three scenarios (fresh, upgrade, copied profile).
 - Tests: `tests/theme-workflow-regression.cpp` keeps the six retired-name cases
   (they now hold even when a same-named installed theme exists — the fixture injects

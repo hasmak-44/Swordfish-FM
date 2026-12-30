@@ -430,9 +430,17 @@ its installed-theme name match for every retired/unavailable reference, so a
 retired built-in name could become the system theme of the same name; the match is
 now restricted to the recorded installed-theme form. The unavailable-theme message
 is split by severity: a brief, non-modal, self-closing notice
-(`XFileExplorer::showNotice`, built on the same permanent tooltip the tab drag
-preview uses) instead of an error box, with the modal errors kept for a theme whose
-icons cannot load and for a broken install. Tests updated in
+(`XFileExplorer::showNotice`, a small `NoticeWindow`/`FXTopWindow` subclass that
+closes itself after six seconds) instead of an error box, with the modal errors kept
+for a theme whose icons cannot load and for a broken install. It names the theme
+that was configured, because `main.cpp` reads `SETTINGS/iconpath` before
+`loadAppIcons` replaces an unavailable theme. Screenshot evidence is in the
+untracked `build/icon-notice-20261230/` (`notice-dark-default.png` verified); the
+light and narrow variants are still outstanding because the fixture did not apply
+its `theme_name`/`width`/`height` keys. Committed as `b9878021` and pushed (remote
+head verified); *Native regressions* run `52777893994` was still in progress when
+this record was written, so its job conclusions must be verified first in the next
+session. Tests updated in
 `tests/theme-workflow-regression.cpp` (host-independent guard plus the kept-choice
 case) and `tests/portable-profile-ui-regression.py` (absent vs present cases); both
 suites pass locally. Note for future fixtures: `themeRoots()` always scans

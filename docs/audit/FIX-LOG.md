@@ -31,12 +31,21 @@ Assigned to the icon/theme area (WP-20 owns `src/icons.cpp`/`src/SystemIcons.cpp
 - **Fix.** The name match now runs only for the `-system` (recorded
   installed-theme) form; every other retired or unavailable reference resolves to
   the built-in successor or `defaultIconThemePath()`. The unavailable-theme message
-  is split by severity: a **notice** (new, non-modal, self-closing
-  `XFileExplorer::showNotice`, the same permanent-tooltip overlay the tab drag
-  preview uses) says that the selected theme is not available here and the default
-  is in use while the selection is kept; the modal **errors** remain for a theme
-  whose icons cannot load (`ICONPATH_MISSING_ICONS`) and for a broken install
-  (`DEFAULTICONPATH_NOT_FOUND`).
+  is split by severity: a **notice** says that the selected theme is not available
+  here, the default is in use and the selection is kept, while the modal **errors**
+  remain for a theme whose icons cannot load (`ICONPATH_MISSING_ICONS`) and for a
+  broken install (`DEFAULTICONPATH_NOT_FOUND`). The notice is
+  `XFileExplorer::showNotice`, a small non-modal, self-closing window
+  (`NoticeWindow`, an `FXTopWindow` subclass in `XFileExplorer.cpp`; the owner
+  constructor is protected, as with `DragPreviewTip`) at the bottom centre of the
+  main window, closed by `ID_NOTICE_TIMEOUT` after six seconds. It names the theme
+  that was *configured*: `main.cpp` reads `SETTINGS/iconpath` before `loadAppIcons`
+  replaces an unavailable theme with the default.
+- **Screenshots (R7).** `build/icon-notice-20261230/notice-dark-default.png`
+  (untracked, preserved) shows the notice over the default dark theme with the
+  built-in icons in use and the message naming the configured theme. The light and
+  narrow variants were captured but the fixture's `theme_name`/`width`/`height` keys
+  did not take effect, so that evidence is still outstanding.
 - **Tests.** `tests/theme-workflow-regression.cpp` keeps the six retired-name cases
   (they now assert the built-in successor/default even when a same-named installed
   theme exists — the fixture injects one under a private `XDG_DATA_DIRS`) and adds
