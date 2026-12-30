@@ -5,6 +5,93 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-09: Shell, credential and process boundaries (in progress)
+
+**Stage A (High).** H-25, H-29 and H-45. Stage B: H-27, H-28. Stage C: M-043,
+M-044, M-048, M-162, M-163, M-201. Stage D: M-173, M-174, M-176, M-185, L-136.
+User decisions recorded before work began: **M-043 option A** (an owned-PID
+registry the SIGCHLD harvester reaps from, replacing `waitpid(-1)` and the global
+`ChildSignalGuard`) and **M-201 option A** (a creating-PID guard in
+`removeOwnCache` plus `_exit()` in the `xf_runst` fallback, with no vendored `st/`
+edit).
+
+### H-29 checkpoint: hostile chunked HTTP replies (30 December 2026)
+
+**T.** `src/NetworkDiscovery.cpp` (`dechunk`).
+
+- **Defect (baseline `69b03c20`).** The decoder for complete HTTP replies
+  (`dechunk`, used by `parseMetadataReply` and `httpBody`) trusted the chunk size
+  line: it passed the digits straight to `strtoul`, tested
+  `position + size > body.size()` (that addition itself can overflow for a hostile
+  64-bit size) and never bounded the decoded total, so a hostile LAN host
+  controlled the allocation through the finding's unbounded-growth/OOM path. A
+  failed decode also returned an empty string, which `httpBody` reported as
+  success.
+- **Fix.** `dechunk` now returns a status and decodes into an out-parameter: the
+  size line is limited to 16 hexadecimal digits (`g_ascii_isxdigit`) with chunk
+  extensions after `;` ignored, the remaining bytes are compared without adding to
+  the offset (`size > body.size() - position`, so it cannot overflow), the offset
+  always advances, every chunk must be followed by CRLF, and the decoded total is
+  capped at `MAX_REPLY`. `parseMetadataReply` reports
+  `invalid chunked metadata reply` and `httpBody` reports `invalid chunked reply`
+  instead of silently decoding an empty body.
+- **Tests.** `tests/network-discovery-regression.cpp` adds `hostileChunkSizes()`:
+  a 64-bit size (`ffffffffffffffff`), a size past the end of the body, a size that
+  overflows when added to the offset, a non-hex size line, a missing terminating
+  chunk, chunk data without CRLF, a decoded total beyond `MAX_REPLY`, a legal
+  chunk extension and the ordinary two-chunk reply. A decoder that throws on a
+  size counts as "accepted" so the check cannot pass by crashing.
+- **R1.** Frozen baseline `69b03c20` with the same test file aborts at the
+  `MAX_REPLY` case —
+  `network-discovery-regression.cpp:1053: Assertion '!chunkedReplyAccepted(head + chunked(METADATA + std::string(1536 * 1024, ' '))) ' failed`,
+  exit 134 — because the baseline accepts a decoded body larger than `MAX_REPLY`.
+  The fixed tree passes the whole suite (`EXIT:0`), including
+  `PASS: hostile and malformed chunk sizes are rejected, legal chunk extensions still decode (H-29)`.
+- **Evidence limits.** The hostile-size cases are the reachable ones (a LAN host
+  controls the size line); the `MAX_REPLY` cap is defence in depth, because the
+  socket reader already caps a raw reply at `MAX_REPLY`. The baseline's
+  wrap-and-grow loop was deliberately not driven to OOM on this host; the
+  arithmetic is recorded above instead. The focused run used the configured debug
+  tree in the worktree (`-Wall -g -DDEBUG`), 0 warnings. Full debug/release
+  suites, the container run, the independent review and package closure remain.
+- **Checkpoint.** `6fe1be0a`, pushed and verified on `origin/portable-layout`
+  (remote head equals local head). *Native regressions* run `52737929443`
+  completed with the `regressions (debug)` and `regressions (release)` jobs both
+  `success`.
+
+### H-25 checkpoint: New Window paths are not shell syntax (30 December 2026)
+
+**T.** `src/xfeutils.{h,cpp}` (`xf_newwindowcommand`), `src/DirPanel.cpp`,
+`src/XFileExplorer.cpp`.
+
+- **Defect (baseline `69b03c20`).** `DirPanel::onCmdOpenPlaceNewWindow` and
+  `onCmdOpenMountNewWindow` built `"swordfish " + directory + " &"` and ran it
+  with `system`, so a folder name with a space changed the arguments and one with
+  shell metacharacters was executed with the application's privileges. The
+  bookmark counterpart quoted the path but still used a shell string and the
+  `swordfish` name from `PATH`; `XFileExplorer::onCmdNewWindow` did the same.
+- **Fix.** New `xf_newwindowcommand(program, directory, bookmark)` quotes the
+  program and the path once for `/bin/sh` and adds `--bookmark <name>` when a
+  bookmark is given. The three `DirPanel` handlers share one
+  `openSwordfishWindow` helper that launches through `runcmd` with the running
+  `execpath`, and `XFileExplorer::onCmdNewWindow` uses the same command. A failed
+  start is reported by the existing launch-error path instead of being ignored.
+- **R1 probe (frozen command form).** With a stub `swordfish` that records its
+  arguments, `PATH=<stub dir>:$PATH sh -c
+  'swordfish /tmp/h25-probe/place dir;touch /tmp/h25-probe/pwned &'` recorded two
+  arguments (`/tmp/h25-probe/place`, `dir`) and created
+  `/tmp/h25-probe/pwned`: the injected command ran.
+- **Tests.** `tests/launch-error-regression.cpp` adds two cases: a folder name
+  containing `place dir;touch <scratch>/pwned` must reach the program as one
+  argument (and the marker must not be created), and the bookmark form must pass
+  `--bookmark`, the name and the folder as three separate arguments.
+- **Verification.** Focused debug run (`-Wall -g -DDEBUG`): `launch-error` passes
+  with both new cases, 0 warnings. The R2 sweep covers the four New Window entry
+  points (places, mounts, bookmarks, main window).
+- **Checkpoint.** `b8be1b6c` (helper and the three panel handlers) and `d0df890c`
+  (main window), pushed and verified on `origin/portable-layout`.
+
+
 ## WP-08: Fixed buffers and in-place C string edits (29 December 2026)
 
 **T, package closed (29 December 2026).** All six issues addressed; H-31, H-32,

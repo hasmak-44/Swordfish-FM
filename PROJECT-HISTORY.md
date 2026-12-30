@@ -8322,6 +8322,111 @@ window layouts. All passed.
 - Committed as `e3148168` and pushed to `origin/portable-layout` (verified).
 
 
+### 3.283. WP-09 Stage A: H-25 New Window launch path (30 December 2026)
+
+- *H-25 (unquoted shell path in the New Window commands)*:
+  `DirPanel::onCmdOpenPlaceNewWindow` and `onCmdOpenMountNewWindow` built
+  `"swordfish " + directory + " &"` and ran it with `system`, so a folder name with
+  a space changed the arguments and one with shell metacharacters was executed with
+  the application's privileges. The bookmark handler quoted the path but still used
+  a shell string and the `swordfish` name from `PATH`;
+  `XFileExplorer::onCmdNewWindow` did the same.
+- New `xf_newwindowcommand(program, directory, bookmark)` in
+  `src/xfeutils.{h,cpp}` quotes the program and the folder once for `/bin/sh` and
+  adds `--bookmark <name>` when one is given. The places, mounts and bookmark
+  handlers in `src/DirPanel.cpp` share one `openSwordfishWindow` helper that
+  launches the running `execpath` through `runcmd`, and
+  `XFileExplorer::onCmdNewWindow` uses the same command; a failed start is now
+  reported through the existing launch-error path.
+- R1 probe: with a stub `swordfish` that records its arguments,
+  `sh -c 'swordfish /tmp/h25-probe/place dir;touch /tmp/h25-probe/pwned &'`
+  recorded two arguments (`/tmp/h25-probe/place`, `dir`) and created
+  `/tmp/h25-probe/pwned`, i.e. the injected command ran; the fixed command passes
+  the folder as one argument and creates no marker.
+- Tests: `tests/launch-error-regression.cpp` adds the hostile-name case and the
+  bookmark-argument case. Focused debug run (`-Wall -g -DDEBUG`): `launch-error`
+  passes both, 0 warnings. The R2 sweep covers the four New Window entry points
+  (places, mounts, bookmarks, main window).
+- Issue counts: **119 of 470 addressed, 351 remain.** H-45 remains in Stage A;
+  H-27 and H-28 follow in Stage B.
+- Committed as `b8be1b6c` (helper and panel handlers) and `d0df890c` (main
+  window), pushed to `origin/portable-layout`; the remote head was verified equal
+  to the local head after each push.
+
+
+### 3.282. WP-09 Stage A: H-29 chunked HTTP decoder checkpoint (30 December 2026)
+
+- Package WP-09 (Shell, credential and process boundaries; 16 issues) started
+  after the user's R10 check-in. The user's decisions for the process-boundary
+  items were recorded before any edit: **M-043 option A** (an owned-PID registry
+  the SIGCHLD harvester reaps from, replacing `waitpid(-1)` and the global
+  `ChildSignalGuard`) and **M-201 option A** (a creating-PID guard in
+  `removeOwnCache` plus `_exit()` in the `xf_runst` fallback, with no vendored
+  `st/` edit).
+- *H-29 (hostile chunk size, `src/NetworkDiscovery.cpp`)*: the decoder for
+  complete HTTP replies (`dechunk`, used by `parseMetadataReply` and `httpBody`)
+  trusted the chunk size line. It passed the digits straight to `strtoul`, tested
+  `position + size > body.size()` (that addition itself can overflow for a hostile
+  64-bit size) and never bounded the decoded total, so a hostile LAN host
+  controlled the allocation through the finding's unbounded-growth/OOM path. A
+  failed decode also returned an empty string that `httpBody` reported as success.
+- The fix gives `dechunk` a status and an out-parameter result: the size line is
+  limited to 16 hexadecimal digits with chunk extensions after `;` ignored, the
+  remaining bytes are compared without adding to the offset
+  (`size > body.size() - position`), the offset always advances, every chunk must
+  be followed by CRLF, and the decoded total is capped at `MAX_REPLY`.
+  `parseMetadataReply` reports `invalid chunked metadata reply` and `httpBody`
+  reports `invalid chunked reply` instead of silently decoding an empty body.
+- Tests: `tests/network-discovery-regression.cpp` adds `hostileChunkSizes()` with
+  nine cases (64-bit size, size past the body, overflowing size, non-hex size
+  line, missing terminator, chunk data without CRLF, decoded total beyond
+  `MAX_REPLY`, a legal chunk extension and the ordinary two-chunk reply); a
+  decoder that throws on a size counts as "accepted" so the check cannot pass by
+  crashing.
+- R1: the frozen baseline `69b03c20` with the same test file aborts at the
+  `MAX_REPLY` case (`network-discovery-regression.cpp:1053`, exit 134) because the
+  baseline accepts a decoded body larger than `MAX_REPLY`; the fixed tree passes
+  the whole suite (`EXIT:0`), including the new
+  `PASS: hostile and malformed chunk sizes are rejected, legal chunk extensions
+  still decode (H-29)`. Focused run: the configured debug tree in the worktree
+  (`-Wall -g -DDEBUG`), 0 warnings.
+- Evidence limits: the hostile-size cases are the reachable ones (a LAN host
+  controls the size line); the `MAX_REPLY` cap is defence in depth because the
+  socket reader already caps a raw reply at `MAX_REPLY`. The baseline's
+  wrap-and-grow loop was deliberately not driven to OOM on this host; the
+  arithmetic is recorded in the fix log. Full debug/release suites, the container
+  run, the independent review and the package closure remain.
+- Issue counts: **118 of 470 addressed, 352 remain.** H-25 and H-45 remain in
+  Stage A; H-27 and H-28 follow in Stage B.
+- Committed as `6fe1be0a` and pushed to `origin/portable-layout`; the remote head
+  was verified equal to the local head. The *Native regressions* workflow
+  triggered by that commit is run `52737929443`, which completed with the
+  `regressions (debug)` and `regressions (release)` jobs both `success`.
+
+
+### 3.281. Scope check-in rule at the start of each resume or task (30 December 2026)
+
+- The user added a standing rule: at the beginning of every `resume` or new task,
+  present a compact summary of the scope and the issues to be addressed — package
+  or task, each issue ID with a one-line description, the files/areas affected,
+  the proposed stage order, and any alternative choices that need a decision —
+  then pause for the user's approval, a change of scope or order, or confirmation
+  of an alternative before editing any file. The summary is derived from the
+  handover documents; the user is never asked to re-explain context. In Plan mode
+  the work waits for the user to switch to Act mode.
+- Recorded in `.clinerules` (§0.1, with R10 now cross-referencing it),
+  `AGENTS.md` (Session-start item 5), `.github/copilot-instructions.md` and
+  `docs/CODESPACE-HANDOVER.md` ("Start of each session", new item 4 with the
+  following items renumbered).
+- Committed as `f2b464d7` and pushed to `origin/portable-layout`; the remote head
+  was verified equal to the local head. `.clinerules`, `AGENTS.md` and
+  `.github/copilot-instructions.md` are not in the workflow's `paths-ignore`, so
+  the commit triggered *Native regressions* run `52737113203`, which completed
+  with the `regressions (debug)` and `regressions (release)` jobs both
+  `success`. `gh` is not installed in this environment, so runs are
+  verified through the REST API with bounded polls.
+
+
 ### 3.280. Standard operating procedure: short focused sprints (29 December 2026)
 - The user set a standing standard operating procedure (SOP) for all tasks,
   unless directed otherwise for a specific task:

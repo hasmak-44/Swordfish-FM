@@ -340,16 +340,45 @@ verified by review (a runtime reproduction needs a native colour selection).
 **117 of 470 addressed, 353 remain.** See the
 [closure](audit/FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026).
 
-**Next session target:** WP-09 (Shell, credential and process boundaries;
-H-25/H-27/H-28/H-29/H-45) after the user's R10 check-in. Short focused sprints
-with commit/push/document at every verified fix continue.
+**Session checkpoint (30 December 2026 — WP-09 Stage A, H-29):**
+`src/NetworkDiscovery.cpp` (`dechunk`) validates the chunk size line (hexadecimal,
+at most 16 digits, chunk extensions after `;` ignored), compares the remaining
+bytes without adding to the offset, requires forward progress and CRLF framing, and
+caps the decoded total at `MAX_REPLY`; `parseMetadataReply` and `httpBody` report
+an invalid chunked reply instead of silently using an empty body.
+`tests/network-discovery-regression.cpp` adds `hostileChunkSizes()` (nine cases,
+including a 64-bit size, a decoded body beyond `MAX_REPLY` and a legal chunk
+extension). R1: frozen baseline `69b03c20` aborts at the `MAX_REPLY` case
+(exit 134); the fixed debug tree passes the suite (`EXIT:0`, 0 warnings).
+`6fe1be0a` is pushed and verified (*Native regressions* run `52737929443`,
+both jobs `success`). H-45 remains in Stage A. The user's decisions for Stage C are M-043 option A and M-201 option A.
+The scope check-in rule (`f2b464d7`, CI run `52737113203` completed with both
+jobs `success`) is now part of the start-of-session procedure.
+
+**Session checkpoint (30 December 2026 — WP-09 Stage A, H-25):**
+`src/xfeutils.{h,cpp}` adds `xf_newwindowcommand(program, directory, bookmark)`,
+which quotes the program and the folder once for `/bin/sh`; the places, mounts and
+bookmark New Window handlers in `src/DirPanel.cpp` share one `openSwordfishWindow`
+helper that launches the running `execpath` through `runcmd`, and
+`XFileExplorer::onCmdNewWindow` uses the same command, so a folder name with spaces
+or shell metacharacters can no longer change the arguments or run as shell syntax.
+R1 probe: the frozen command form passed two arguments to the stub and executed the
+injected `touch`. `tests/launch-error-regression.cpp` adds both cases (focused
+debug run `EXIT:0`, 0 warnings). `b8be1b6c` and `d0df890c` are pushed and verified.
+H-45 remains in Stage A. The scope check-in rule's CI run `52737113203` completed
+with both jobs `success`.
+
+**Next session target:** WP-09 continues with H-45 (Stage A),
+then H-27 and H-28 (Stage B). Short focused sprints with
+commit/push/document at every verified fix continue.
 
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
-**Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed. Total
-audit progress: **117 of 470 addressed, 353 remain**. The next package is
-**WP-09** (Shell, credential and process boundaries; H-25/H-27/H-28/H-29/H-45).
+**Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed and
+**WP-09** (Shell, credential and process boundaries; H-25/H-27/H-28/H-29/H-45)
+is in progress at Stage A (H-29 and H-25 checkpointed). Total audit progress:
+**119 of 470 addressed, 351 remain**.
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

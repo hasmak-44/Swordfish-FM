@@ -4,6 +4,30 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-09 Stage A H-25 checkpoint** (30 December 2026): H-25 addressed and
+  verified; **119 of 470 addressed, 351 remain**. `xf_newwindowcommand`
+  (`src/xfeutils.{h,cpp}`) quotes the program and the folder once for `/bin/sh`;
+  the places, mounts and bookmark New Window handlers in `src/DirPanel.cpp` share
+  one `openSwordfishWindow` helper that launches the running `execpath` through
+  `runcmd`, and `XFileExplorer::onCmdNewWindow` uses the same command. On the
+  frozen command form the stub received two arguments and the injected `touch`
+  ran; the fixed command passes the folder as one argument.
+  `tests/launch-error-regression.cpp` adds the hostile-name and bookmark-argument
+  cases (focused debug run `EXIT:0`, 0 warnings). `b8be1b6c` and `d0df890c` are
+  pushed and verified. H-45 remains in Stage A.
+
+- **WP-09 Stage A H-29 checkpoint** (30 December 2026): H-29 addressed and
+  verified; **118 of 470 addressed, 352 remain**. `dechunk` in
+  `src/NetworkDiscovery.cpp` now validates the size line (hexadecimal, at most 16
+  digits, chunk extensions after `;` ignored), compares the remaining bytes
+  without adding to the offset, requires forward progress and CRLF framing, and
+  caps the decoded total at `MAX_REPLY`; `parseMetadataReply` and `httpBody`
+  report an invalid chunked reply instead of silently using an empty body.
+  `tests/network-discovery-regression.cpp` adds `hostileChunkSizes()`; the frozen
+  baseline `69b03c20` aborts at the `MAX_REPLY` case (exit 134) and the fixed
+  debug tree passes the whole suite (`EXIT:0`, 0 warnings). *Native regressions*
+  run `52737929443` completed with both jobs `success`. H-45 remains in Stage A.
+
 - **WP-08 closed** (29 December 2026): all six issues (H-31, H-32, H-33, H-34,
   M-080, M-187) addressed; **117 of 470 addressed, 353 remain**. `xf_pathsize`
   takes `const char*` and builds child paths in an `FXString` (no caller-buffer
