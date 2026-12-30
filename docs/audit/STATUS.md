@@ -18,7 +18,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   `folder-expansion`, `search-window` and `theme-workflow` aborted in the
   `swf-ci-deps` container while passing on the pre-WP-09 tree, so the event source
   was removed; the same three suites then passed in the container. `451f41d2` and
-  the correction `7fc16de7` are pushed and verified. Stage B (H-27, H-28) is next.
+  the correction `7fc16de7` are pushed and verified; *Native regressions* run
+  `52748787391` on the correction completed with both jobs `success`. Stage B
+  (H-27, H-28) is next.
 
 - **WP-09 Stage A H-25 checkpoint** (30 December 2026): H-25 addressed and
   verified; **119 of 470 addressed, 351 remain**. `xf_newwindowcommand`

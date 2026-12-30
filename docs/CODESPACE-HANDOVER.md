@@ -382,7 +382,8 @@ with a FOX input handler and failed *Native regressions* run `52741697765`
 `swf-ci-deps` container, and passed on the pre-WP-09 tree `f2b464d7`); removing the
 event source (`7fc16de7`) made the same three suites pass in the container.
 `tests/launch-error-regression.cpp` adds the flooding-child case (focused debug
-run `EXIT:0`, 0 warnings). `451f41d2` and `7fc16de7` are pushed and verified.
+run `EXIT:0`, 0 warnings). `451f41d2` and `7fc16de7` are pushed and verified; *Native regressions* run
+`52748787391` on the correction completed with both jobs `success`.
 **WP-09 Stage A (H-25, H-29, H-45) is complete**; Stage B (H-27, H-28) is next.
 
 **Next session target:** WP-09 Stage B (H-27 network credential handling,

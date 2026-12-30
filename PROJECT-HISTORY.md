@@ -8360,7 +8360,8 @@ window layouts. All passed.
   H-45) is complete; Stage B (H-27, H-28) is next.
 - Committed as `451f41d2` with the correction `7fc16de7` and pushed to
   `origin/portable-layout`; the remote head was verified equal to the local head
-  after each push. The earlier H-25 commit `d0df890c`
+  after each push. *Native regressions* run `52748787391` on `7fc16de7` completed
+  with the `regressions (debug)` and `regressions (release)` jobs both `success`. The earlier H-25 commit `d0df890c`
   (*Native regressions* run `52739854617`) completed with the `regressions (debug)`
   and `regressions (release)` jobs both `success`.
 

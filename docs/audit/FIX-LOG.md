@@ -137,7 +137,9 @@ edit).
 - **Verification.** Focused debug run (`-Wall -g -DDEBUG`): `launch-error` passes
   all four cases, 0 warnings. **Stage A is complete** (H-25, H-29, H-45).
 - **Checkpoint.** `451f41d2` and the correction `7fc16de7`, pushed and verified
-  on `origin/portable-layout`.
+  on `origin/portable-layout`; *Native regressions* run `52748787391` on
+  `7fc16de7` completed with the `regressions (debug)` and `regressions (release)`
+  jobs both `success`.
 
 ## WP-08: Fixed buffers and in-place C string edits (29 December 2026)
 
