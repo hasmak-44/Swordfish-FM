@@ -473,18 +473,42 @@ longest GUI event 141 ms, 0 warnings. Two rejected designs are recorded in
 crashed inside `FX::FXApp::removeSignal` (gdb backtrace captured), and restoring only
 the library path left `GIO_MODULE_DIR` from the bundle in the helper.
 
-**Next session target:** WP-09 Stage B (H-28 portable deb staging as `INSTALL_USER`),
-then Stage C (M-043, M-044, M-048, M-162, M-163, M-201) and Stage D (M-173, M-174,
-M-176, M-185, L-136). Short focused sprints with commit/push/document at every
-verified fix continue.
+**Session checkpoint (30 December 2026 — WP-09 Stage B, H-28; Stage B complete):** The
+portable deb no longer lets root create a folder or change ownership inside a tree the
+install user can write to. `install_copy` created its staging folder with a root
+`mktemp -d` and a separate `chown`, so the user could swap the empty folder for a
+symbolic link and have root chown the link's target; now the staging folder is created
+by the install user (`as_user mktemp -d …`) whenever they can write to the parent, and
+only under a parent root alone can write (for example `/opt`) does root create it and
+hand it over with `chown -h` plus a real-directory check. The rename into place and the
+removal of an older copy run as the user when their parent allows it (new
+`user_writable` and `remove_tree` helpers). The `/opt` wording in
+`packaging/deb-portable/README.md` was corrected.
+`tests/run-portable-deb-regression.sh` wraps `chown` and `mktemp` in its container,
+installs again and asserts root never chowns inside the user's folder, that the staging
+folder was created by the user and that the installed copy is entirely user-owned. R1:
+packages built from the baseline and the fixed `postinst` behave differently — the
+baseline prints `FAIL: root changed ownership inside a folder the user can write to
+(H-28)` and exits 1, the fixed one prints the matching PASS and exits 0. The H-27
+checkpoint also had to be corrected: extending `xf_restorehostenv()` broke
+`custom-actions-ui` (`checkLaunchEnvironment`) in *Native regressions* run
+`52788879742`, so only the network helper now gets the host environment, through an
+`env` argument list; `custom-actions-ui` and `folder-expansion` both pass in the
+`swf-ci-deps` container again.
+
+**Next session target:** WP-09 Stage C (M-043 option A owned-PID registry, M-044,
+M-048, M-162, M-163, M-201 option A), then Stage D (M-173, M-174, M-176, M-185,
+L-136). Short focused sprints with commit/push/document at every verified fix
+continue.
 
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed and
 **WP-09** (Shell, credential and process boundaries; H-25/H-27/H-28/H-29/H-45)
-Stage A (H-29, H-25, H-45) and H-27 of Stage B are checkpointed; **H-28 is next**.
-Total audit progress: **121 of 470 addressed, 349 remain**.
+Stages A and B (H-29, H-25, H-45, H-27, H-28) are checkpointed; **Stage C is next**
+(M-043, M-044, M-048, M-162, M-163, M-201).
+Total audit progress: **122 of 470 addressed, 348 remain**.
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

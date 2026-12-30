@@ -50,6 +50,33 @@ run_for 300 docker run --rm --network none --platform "$platform" \
             exit 1
         fi
 
+        # H-28: root must not create the staging folder or change ownership inside a
+        # folder the install user can write to. Wrap chown and mktemp so the calls the
+        # maintainer script makes are recorded, then install again.
+        h28=/tmp/h28.log
+        for tool in chown mktemp; do
+            mv "/usr/bin/$tool" "/usr/bin/$tool.real"
+            printf "%s\n" "#!/bin/sh" \
+                "echo uid=\$(id -u) $tool \"\$*\" >> $h28" \
+                "exec /usr/bin/$tool.real \"\$@\"" > "/usr/bin/$tool"
+            chmod 755 "/usr/bin/$tool"
+        done
+        SUDO_USER=tester DEBIAN_FRONTEND=noninteractive dpkg -i /tmp/swordfish-portable.deb
+        for tool in chown mktemp; do mv "/usr/bin/$tool.real" "/usr/bin/$tool"; done
+        if grep -q "^uid=0 chown .*$parent" "$h28"; then
+            echo "FAIL: root changed ownership inside a folder the user can write to (H-28)" >&2
+            exit 1
+        fi
+        if ! grep -Eq "^uid=[1-9][0-9]* mktemp .*$parent" "$h28"; then
+            echo "FAIL: the staging folder was not created by the install user (H-28)" >&2
+            exit 1
+        fi
+        if [ -n "$(find "$target" ! -user tester -print -quit)" ]; then
+            echo "FAIL: the installed copy has files the install user does not own (H-28)" >&2
+            exit 1
+        fi
+        echo "PASS: the install user creates the staging folder and root never changes ownership in a writable folder (H-28)"
+
         DEBIAN_FRONTEND=noninteractive dpkg -r swordfish-portable
         if [ -e "$target" ] || [ -L "$link" ] ||
            ! grep -Fxq "existing user data" "$existing/user-data"; then

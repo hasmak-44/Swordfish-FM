@@ -4,6 +4,23 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-09 Stage B H-28 checkpoint** (30 December 2026): H-28 addressed and verified;
+  **122 of 470 addressed, 348 remain**. The portable deb's `install_copy` no longer
+  lets root create a folder or change ownership inside a tree the install user can
+  write to: the staging folder is created by that user (`as_user mktemp -d …`), and only
+  under a parent root alone can write (for example `/opt`) does root create it and hand
+  it over with `chown -h` plus a real-directory check. The rename into place and the
+  removal of an older copy run as the user when their parent allows it
+  (`user_writable`/`remove_tree`), so root only touches `/usr/local/bin` and
+  `/var/lib/swordfish-portable`. The `/opt` description in
+  `packaging/deb-portable/README.md` was corrected.
+  `tests/run-portable-deb-regression.sh` wraps `chown` and `mktemp` in its container and
+  asserts root never chowns inside the user's folder, that the staging folder was
+  created by the user and that the installed copy is entirely user-owned. R1: packages
+  built from the baseline and fixed `postinst` behave differently — baseline
+  `FAIL: root changed ownership inside a folder the user can write to (H-28)` (exit 1),
+  fixed `PASS` and exit 0.
+
 - **WP-09 Stage B H-27 checkpoint** (30 December 2026): H-27 addressed and verified;
   **121 of 470 addressed, 349 remain**. `FilePanel::resolveNetworkPath` no longer
   builds any GVFS or keyring helper as a shell string: new
@@ -22,7 +39,14 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   its standard input and its parent's command line; `folder-expansion` asserts the
   password is in neither. R1 probe: the baseline parent command line contains the
   secret, the fixed one does not. `tests/run-folder-expansion-regression.sh` passes
-  locally (`EXIT:0`, all cases PASS, longest GUI event 141 ms, 0 warnings).
+  locally (`EXIT:0`, all cases PASS, longest GUI event 141 ms, 0 warnings). The first
+  pushed version also restored the whole host environment in `xf_restorehostenv()` and
+  failed *Native regressions* run `52788879742` (both jobs) at
+  `custom-actions-ui`'s `checkLaunchEnvironment`, which requires a launched bundle
+  command to keep the bundle's `XDG_CONFIG_HOME`; the corrected version gives only the
+  network helper the host environment, through an `env` argument list, and passes
+  `custom-actions-ui` (`CAUI_EXIT:0`) and `folder-expansion` in the `swf-ci-deps`
+  container.
 
 - **S20-001 icon theme rule** (30 December 2026, outside the 470): a retired or
   unavailable icon theme reference is no longer replaced by an installed theme that

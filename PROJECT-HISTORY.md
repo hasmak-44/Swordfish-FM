@@ -9386,3 +9386,50 @@ argument list while still arriving on standard input. The R1 probe shows the bas
 parent command line containing the secret and the fixed one not. Local
 `tests/run-folder-expansion-regression.sh` passes with `EXIT:0`, all cases PASS and the
 longest GUI event at 141 ms (limit 150 ms), 0 warnings.
+
+## 12. WP-09 Stage B complete: H-27 corrected and H-28 fixed (30 December 2026)
+
+The H-27 checkpoint had to be corrected after its first pushed version failed *Native
+regressions* run `52788879742` in both jobs. That version also restored the whole host
+environment inside `xf_restorehostenv()`, which removed the bundle's `XDG_CONFIG_HOME`,
+`SWORDFISH_PORTABLE` and `SWORDFISH_PORTABLE_DATA` from commands the bundle launches:
+`custom-actions-ui` aborts in `checkLaunchEnvironment`
+(`tests/custom-actions-ui-regression.cpp:173`). The corrected design leaves
+`xf_restorehostenv()` untouched and gives the host environment only to the network
+helper, through the new file-static `xf_hostenvironment()`, which builds the `env`
+argument list that `xf_hostcommand()` used to build as a string. The reproduction in the
+`swf-ci-deps` container showed the same assertion before the correction and passes
+`custom-actions-ui` (`CAUI_EXIT:0`) after it.
+
+H-28 (`packaging/deb-portable/debian/postinst`, finding S14-030) is fixed in the same
+sprint. `install_copy` created its staging folder as root with `mktemp -d` followed by a
+separate `chown`, inside a folder the install user can write to (any location outside
+`/opt`), so that user could replace the empty folder with a symbolic link and have root
+change the ownership of the link's target, for example `/etc/passwd`; upgrades and
+`dpkg-reconfigure` reuse the recorded owner and could be raced the same way. Now:
+
+- the staging folder is created by the install user (`as_user mktemp -d …`) whenever
+  they can write to the parent, so root neither creates a folder nor changes ownership
+  in a tree that user can modify;
+- under a parent only root can write (for example `/opt`), where the user cannot replace
+  the folder, root creates it and hands it over with `chown -h` and the result must be a
+  real directory;
+- the rename into place and the removal of an older copy run as the install user when
+  their parent allows it (new `user_writable` and `remove_tree` helpers), so root only
+  touches system paths such as `/usr/local/bin` and `/var/lib/swordfish-portable`;
+- the `/opt` description in `packaging/deb-portable/README.md` now says that root
+  creates the `Swordfish-Portable` folder there and gives that folder to the user,
+  because `/opt` itself stays root-owned.
+
+`tests/run-portable-deb-regression.sh` wraps `chown` and `mktemp` inside its
+`debian:bookworm-slim` container, installs the package again and asserts that root never
+runs `chown` with a path inside the user's folder, that the staging folder was created
+by the install user, and that no installed file is owned by anyone else. R1 used two
+packages built from the same payload: the baseline `postinst` fails the check
+(`FAIL: root changed ownership inside a folder the user can write to (H-28)`, exit 1)
+and the fixed one passes the whole suite (exit 0), including the pre-existing install,
+reinstall and removal checks.
+
+With H-27 and H-28 verified, **WP-09 Stage B is complete**; Stage C (M-043 option A,
+M-044, M-048, M-162, M-163, M-201 option A) is next. Audit totals: **122 of 470
+addressed, 348 remain**.

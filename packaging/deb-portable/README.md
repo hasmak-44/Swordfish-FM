@@ -29,10 +29,14 @@ self-contained folder, instead of spreading files across `/usr`.
 7. **Remove.** Removing the package deletes the copied folder, including its
    settings, the command link and the menu entry.
 
-The installer refuses system folders (`/usr`, `/etc`, `/var`, ...), folders
-the user can't write to (except `/opt`, which it creates and hands to the
-user) and existing `Swordfish-Portable` folders it didn't create. Removal only
-deletes a folder that carries the package's marker file.
+The installer refuses system folders (`/usr`, `/etc`, `/var`, ...) and folders
+the user can't write to. `/opt` is the exception: root creates the
+`Swordfish-Portable` folder there and gives that folder to the user, because
+`/opt` itself stays root-owned and unwritable. Anywhere the user can write, the
+installer works as that user, so root never creates a folder or changes
+ownership inside a folder the user can modify. Existing `Swordfish-Portable`
+folders it didn't create are refused. Removal only deletes a folder that
+carries the package's marker file.
 
 ## Building
 

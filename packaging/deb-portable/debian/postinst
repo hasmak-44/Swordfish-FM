@@ -190,6 +190,18 @@ debconf_choose() {
     done
 }
 
+# True when $1 can be written by the install user, so work there needs no root.
+user_writable() { as_user test -w "$1"; }
+
+# Removes $1 as the install user when its parent allows it, as root otherwise.
+remove_tree() {
+    if user_writable "$(dirname -- "$1")"; then
+        as_user rm -rf -- "$1"
+    else
+        rm -rf -- "$1"
+    fi
+}
+
 # Installs a fresh copy at $1, moving portable-data from $2 when it is ours.
 install_copy() {
     target=$1 old=$2
@@ -200,8 +212,26 @@ install_copy() {
             *) as_user mkdir -p -- "$parent" ;;
         esac
     fi
-    staging=$(mktemp -d -- "$parent/.$FOLDER.installing.XXXXXX")
-    chown "$INSTALL_USER:$(id -gn "$INSTALL_USER")" "$staging"
+    # The staging folder is created by the install user whenever they can write to
+    # the parent, so root never creates a folder or changes ownership in a tree that
+    # user can modify (H-28): with a root mktemp -d followed by a separate chown, the
+    # user could replace the still-empty folder with a symbolic link and have root
+    # give them the link's target, for example /etc/passwd. Under a parent only root
+    # can write to, the user cannot replace the folder, so root creates it and hands
+    # it over with chown -h (which never follows a link).
+    if user_writable "$parent"; then
+        staging=$(as_user mktemp -d -- "$parent/.$FOLDER.installing.XXXXXX") || staging=
+    else
+        staging=$(mktemp -d -- "$parent/.$FOLDER.installing.XXXXXX") || staging=
+        if [ -n "$staging" ]; then
+            chown -h "$INSTALL_USER:$(id -gn "$INSTALL_USER")" "$staging" || staging=
+        fi
+    fi
+    if [ -z "$staging" ] || [ ! -d "$staging" ] || [ -L "$staging" ]; then
+        [ -n "$staging" ] && rm -rf -- "$staging"
+        say "could not create a staging folder in $parent"
+        return 1
+    fi
     if ! as_user tar -xzf "$PAYLOAD" -C "$staging" --strip-components=1 >&2; then
         rm -rf -- "$staging"
         say "could not unpack into $parent (it must support symbolic links and executable files)"
@@ -212,9 +242,13 @@ install_copy() {
         as_user mv -- "$old/portable-data" "$staging/portable-data" ||
             mv -- "$old/portable-data" "$staging/portable-data"
     fi
-    if is_ours "$old"; then rm -rf -- "$old"; fi
-    if is_ours "$target"; then rm -rf -- "$target"; fi
-    mv -- "$staging" "$target"
+    if is_ours "$old"; then remove_tree "$old"; fi
+    if is_ours "$target"; then remove_tree "$target"; fi
+    if user_writable "$parent"; then
+        as_user mv -- "$staging" "$target"
+    else
+        mv -- "$staging" "$target"
+    fi
     if [ -L "$LINK" ] || [ ! -e "$LINK" ]; then
         mkdir -p /usr/local/bin
         ln -sfn -- "$target/AppRun" "$LINK"

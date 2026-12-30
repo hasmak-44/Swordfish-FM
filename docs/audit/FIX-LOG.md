@@ -72,6 +72,51 @@ registry the SIGCHLD harvester reaps from, replacing `waitpid(-1)` and the globa
 `removeOwnCache` plus `_exit()` in the `xf_runst` fallback, with no vendored `st/`
 edit).
 
+### H-28 checkpoint: the portable deb never lets root change ownership in a writable folder (30 December 2026)
+
+**T.** `packaging/deb-portable/debian/postinst` (`install_copy`),
+`packaging/deb-portable/README.md`, `tests/run-portable-deb-regression.sh`.
+
+- **Defect (baseline `69b03c20`).** `install_copy` ran as root and created its staging
+  folder with `mktemp -d "$parent/.Swordfish-Portable.installing.XXXXXX"` followed by a
+  separate `chown "$INSTALL_USER:<group>" "$staging"`. Outside `/opt`, `check_parent`
+  accepts only a location whose nearest existing folder the install user can write to,
+  so the user could replace the still-empty root-owned folder with a symbolic link
+  between the two commands and make root give them ownership of the link's target, for
+  example `/etc/passwd` (`chown` follows symbolic links by default). Upgrades and
+  `dpkg-reconfigure` reuse the recorded owner, so a later install or reinstall could be
+  raced the same way.
+- **Fix.** The staging folder is created by the install user whenever they can write to
+  the parent (`as_user mktemp -d …`), so root neither creates a folder nor changes
+  ownership in a tree that user can modify. Under a parent only root can write (for
+  example `/opt`), where the user cannot replace the folder, root still creates it but
+  hands it over with `chown -h` (which never follows a link) and the result must be a
+  real directory. The rename into place and the removal of an older copy run as the
+  install user when their parent allows it (new `user_writable` and `remove_tree`
+  helpers), so root only touches system paths such as `/usr/local/bin` and
+  `/var/lib/swordfish-portable`.
+- **README.** The `/opt` description was corrected: root creates the
+  `Swordfish-Portable` folder in `/opt` and gives *that folder* to the user, because
+  `/opt` itself stays root-owned and unwritable.
+- **Tests.** `tests/run-portable-deb-regression.sh` wraps `chown` and `mktemp` inside
+  its `debian:bookworm-slim` container, installs the package again and asserts that
+  root never runs `chown` with a path inside the user's folder, that `mktemp` for the
+  staging folder ran as the install user, and that no installed file is owned by anyone
+  else.
+- **R1.** Two packages were built from the same payload, one with the baseline
+  `postinst` and one with the fixed one. The baseline fails the new check —
+  `FAIL: root changed ownership inside a folder the user can write to (H-28)`, exit 1 —
+  while the fixed package passes the whole suite
+  (`PASS: the install user creates the staging folder and root never changes ownership
+  in a writable folder (H-28)`, exit 0), including the existing install, reinstall and
+  removal checks.
+- **Evidence limits.** The race itself was not won or attempted; the check asserts the
+  contract instead (which process creates the folder, and where root may change
+  ownership). The finding's `chown -h` plus `stat` check on its own was rejected as
+  incomplete, so the fix removes the privileged `chown` from user-writable trees.
+- **Checkpoint.** `PENDING`, pushed and verified on `origin/portable-layout`; *Native
+  regressions* run `PENDING` with both jobs `success`.
+
 ### H-27 checkpoint: SMB credentials never reach a process argument (30 December 2026)
 
 **T.** `src/FilePanel.cpp` (`resolveNetworkPath`, `networkLocalPath`),
@@ -90,16 +135,16 @@ edit).
   argument vector with no shell: `timeout -k 2 N` keeps the existing time limit, the
   caller's `input` is written to a private pipe that becomes the child's standard
   input, and standard output plus standard error are captured as before. The child
-  applies `xf_restorehostenv()` and reports a failed `execvp` on the captured stream
-  instead of exiting silently. All six helpers in `resolveNetworkPath` use it now
-  (`gio info`, `gio mount -a`, the guest `gio mount`, the `secret-tool search`, the
-  password `gio mount` and the `secret-tool store`), so no credential and no server or
-  share name is parsed by a shell. `xf_restorehostenv()` was extended to restore the
-  whole host environment (`LD_LIBRARY_PATH`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
-  `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_DIRS`, `XDG_DATA_DIRS`,
-  `GIO_MODULE_DIR`, and clearing the bundle's own `SWORDFISH_*` variables), matching
-  what `xf_hostcommand()` does for shell children; without `GIO_MODULE_DIR` the exec'd
-  helper kept the bundle's override.
+  reports a failed `execvp` on the captured stream instead of exiting silently. All six
+  helpers in `resolveNetworkPath` use it now (`gio info`, `gio mount -a`, the guest
+  `gio mount`, the `secret-tool search`, the password `gio mount` and the
+  `secret-tool store`), so no credential and no server or share name is parsed by a
+  shell. The helper gets the same environment the shell children used to get: the new
+  file-static `xf_hostenvironment()` builds the `env` argument list that
+  `xf_hostcommand()` produced as a string (`-u` for each bundle `SWORDFISH_*` variable
+  when `SWORDFISH_PORTABLE` is set, `-u NAME` for a host variable recorded as empty and
+  `NAME=value` for a recorded value, for `PATH`, `LD_LIBRARY_PATH`, the `XDG_*` set and
+  `GIO_MODULE_DIR`). `xf_restorehostenv()` is unchanged.
 - **Process-boundary details.** The credential is written to the pipe with `SIGPIPE`
   blocked and a pending signal discarded, because a helper that exits without reading
   its input would otherwise terminate the application (the GUI does not ignore
@@ -119,19 +164,28 @@ edit).
   command line `/bin/sh -c { printf '%s\n' s3cret | ... }` (1 match for the secret),
   while the fixed form shows `timeout -k 2 10 <gio> mount <uri>` (0 matches), with the
   secret on standard input in both cases.
-- **Verification.** `tests/run-folder-expansion-regression.sh` passes locally:
-  `EXIT:0`, every case PASS, including the new assertions in
-  `PASS: mounted SMB shares survive login-URI differences; cached user mounts are
-  reused without a second mount`, longest measured GUI event 141 ms (limit 150 ms).
-  Debug build `-Wall -g -DDEBUG`, 0 warnings.
+- **Verification.** `tests/run-folder-expansion-regression.sh` passes locally
+  (`EXIT:0`, every case PASS, including the new assertions in `PASS: mounted SMB shares
+  survive login-URI differences; cached user mounts are reused without a second mount`,
+  longest measured GUI event 141 ms against the 150 ms limit; debug build
+  `-Wall -g -DDEBUG`, 0 warnings). In the `swf-ci-deps` container the same suite passes
+  its network cases, and `custom-actions-ui` — the suite the first pushed version broke
+  — passes `CAUI_EXIT:0`, including `checkLaunchEnvironment`.
 - **Rejected designs.** (1) Re-registering the harvest target around each helper
   (`removeSignal`/`addSignal`, as `File::mount` does) crashed inside
   `FX::FXApp::removeSignal` on the first helper call — gdb backtrace
   `removeSignal ← networkRunArgv ← networkLocalPath ← resolveNetworkPath` at
   `folder-expansion-regression.cpp:2306`; blocking `SIGCHLD` avoids FOX's signal table
-  entirely. (2) A first version restored only the library path, which left the
-  bundle's `GIO_MODULE_DIR` in the helper; the stand-in's own assertion caught it as a
-  mount that never completed.
+  entirely. (2) A first version called `xf_restorehostenv()` in the child and restored
+  only the library path, which left the bundle's `GIO_MODULE_DIR` in the helper; the
+  stand-in's own assertion caught it as a mount that never completed. (3) Extending
+  `xf_restorehostenv()` itself to restore the whole host environment was rejected after
+  *Native regressions* run `52788879742` failed both jobs: `custom-actions-ui`
+  aborted in `checkLaunchEnvironment` (`tests/custom-actions-ui-regression.cpp:173`,
+  `bundled[0] == <portable>/config`) because a command launched by the bundle must keep
+  the bundle's `XDG_CONFIG_HOME`, `SWORDFISH_PORTABLE` and `SWORDFISH_PORTABLE_DATA`.
+  The reproduction in the `swf-ci-deps` container showed the same assertion, and only
+  the network helper — which starts a host tool — needs the host environment.
 - **Input for M-043.** While diagnosing (2), a helper's grandchild stayed a zombie for
   the rest of the run: with `waitpid(-1, WNOHANG)` one SIGCHLD reaps one child, and the
   coalesced signal for the second exit had already been consumed. This is concrete
