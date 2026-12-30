@@ -767,6 +767,10 @@ FXuint xf_missingassociation(FXWindow*, const FXString&);
 FXbool xf_filemimetype(FXWindow*, const FXString&, FXString&);
 FXString xf_commandprogram(const FXString&);
 FXString xf_getcommandoutput(FXString);
+// Run a program with explicit arguments and optional standard input, without a
+// shell, under a time limit, and return its combined output. A secret written to
+// input never appears in a process argument (H-27).
+FXString xf_runargvoutput(const vector_FXString&, const FXString&, int);
 FXIcon* xf_loadiconfile(FXApp*, const FXString, const FXString, const double, const FXColor,
                         const FXbool blend = true, const FXbool upscale = false);
 

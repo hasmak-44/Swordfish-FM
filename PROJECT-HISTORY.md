@@ -9301,7 +9301,6 @@ Avoid speculative automatic synchronization, a large plugin framework or a new
 application suite without renewed requirements.
 
 ## 10. Release and continuity discipline
-
 At the end of an earlier session, unrelated staged files still existed, including
 editor/customization files, source ZIPs, generated autotools files and
 translation changes. Some paths had both staged and unstaged edits.
@@ -9337,3 +9336,53 @@ autotools files may remain modified after local builds and must not be included
 in feature commits. Inspect the current branch and worktree rather than relying
 on an old experimental ZIP, roadmap or handoff. Do not publish local work
 without the user's permission.
+
+## 11. WP-09 Stage B checkpoint: SMB credentials off the process argument list (30 December 2026)
+
+`FilePanel::resolveNetworkPath` used to build every GVFS and keyring helper as a
+shell string and run it through `popen`: the mount used
+`printf '%s\n' <password> | gio mount <uri>` and the keyring store used
+`printf '%s' <password> | secret-tool store ...`. The password was therefore part of
+the parent `/bin/sh -c "<string>"` command line and any local user could read it from
+`ps` or `/proc/<pid>/cmdline` for as long as the mount ran (up to
+`NETWORK_MOUNT_TIMEOUT`); the same string also passed the server, share, domain and
+user names through the shell.
+
+H-27 is fixed with `xf_runargvoutput(argv, input, seconds)` in
+`src/xfeutils.{h,cpp}`: a program is started from an explicit argument vector with no
+shell (`timeout -k 2 N` keeps the existing time limit), the caller's `input` is
+written to a private pipe that becomes the child's standard input, and standard output
+plus standard error are captured. All six helpers in `resolveNetworkPath` use it
+(`gio info`, `gio mount -a`, the guest `gio mount`, the `secret-tool search`, the
+password `gio mount` and the `secret-tool store`). The child applies
+`xf_restorehostenv()`, which was extended to restore the whole host environment
+(`LD_LIBRARY_PATH`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`,
+`XDG_STATE_HOME`, `XDG_CONFIG_DIRS`, `XDG_DATA_DIRS`, `GIO_MODULE_DIR`) and to clear
+the bundle's own `SWORDFISH_*` variables, matching what `xf_hostcommand()` does for
+shell children.
+
+Two process-boundary details matter for later work:
+
+- `SIGPIPE` is blocked while the credential is written and a pending signal is
+  discarded, because a helper that exits without reading its input would otherwise
+  terminate the application (the GUI does not ignore `SIGPIPE`).
+- `SIGCHLD` is blocked for the duration of each helper so the application's harvester
+  cannot reap the child before its exit status is read. The deferred signal reaches the
+  harvester when the mask is restored. A rejected alternative — re-registering the FOX
+  harvest target with `removeSignal`/`addSignal`, as `File::mount` does — crashed inside
+  `FX::FXApp::removeSignal` (backtrace:
+  `removeSignal ← networkRunArgv ← networkLocalPath ← resolveNetworkPath`).
+
+While diagnosing a first version that restored only the library path (the bundle's
+`GIO_MODULE_DIR` leaked into the helper), a helper's grandchild stayed a zombie for the
+rest of the run: with `waitpid(-1, WNOHANG)` one SIGCHLD reaps one child and the
+coalesced signal for the second exit was already consumed. That is concrete evidence
+for the owned-PID registry agreed for M-043 in Stage C.
+
+Verification: the `gio` stand-in (`tests/fake-remote-directory.py`) now records its own
+arguments, its standard input and its parent's command line, and the
+`folder-expansion` case for `smb://bob:password@...` asserts the password is in neither
+argument list while still arriving on standard input. The R1 probe shows the baseline
+parent command line containing the secret and the fixed one not. Local
+`tests/run-folder-expansion-regression.sh` passes with `EXIT:0`, all cases PASS and the
+longest GUI event at 141 ms (limit 150 ms), 0 warnings.

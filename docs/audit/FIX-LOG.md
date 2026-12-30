@@ -72,6 +72,73 @@ registry the SIGCHLD harvester reaps from, replacing `waitpid(-1)` and the globa
 `removeOwnCache` plus `_exit()` in the `xf_runst` fallback, with no vendored `st/`
 edit).
 
+### H-27 checkpoint: SMB credentials never reach a process argument (30 December 2026)
+
+**T.** `src/FilePanel.cpp` (`resolveNetworkPath`, `networkLocalPath`),
+`src/xfeutils.{h,cpp}` (`xf_runargvoutput`, `xf_restorehostenv`).
+
+- **Defect (baseline `69b03c20`).** Every GVFS and keyring helper in
+  `FilePanel::resolveNetworkPath` was built as a shell string and run through
+  `popen` (`networkRun` → `xf_getcommandoutput`): the mount used
+  `printf '%s\n' <password> | gio mount <uri>` and the keyring store used
+  `printf '%s' <password> | secret-tool store ...`. The password therefore appeared
+  in the `/bin/sh -c "<string>"` argument list of the helper's parent, readable by any
+  user through `ps` or `/proc/<pid>/cmdline` for as long as the mount lasted (up to
+  `NETWORK_MOUNT_TIMEOUT`). The same string also passed the server, share, domain and
+  user names through the shell.
+- **Fix.** `xf_runargvoutput(argv, input, seconds)` runs a program from an explicit
+  argument vector with no shell: `timeout -k 2 N` keeps the existing time limit, the
+  caller's `input` is written to a private pipe that becomes the child's standard
+  input, and standard output plus standard error are captured as before. The child
+  applies `xf_restorehostenv()` and reports a failed `execvp` on the captured stream
+  instead of exiting silently. All six helpers in `resolveNetworkPath` use it now
+  (`gio info`, `gio mount -a`, the guest `gio mount`, the `secret-tool search`, the
+  password `gio mount` and the `secret-tool store`), so no credential and no server or
+  share name is parsed by a shell. `xf_restorehostenv()` was extended to restore the
+  whole host environment (`LD_LIBRARY_PATH`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+  `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_DIRS`, `XDG_DATA_DIRS`,
+  `GIO_MODULE_DIR`, and clearing the bundle's own `SWORDFISH_*` variables), matching
+  what `xf_hostcommand()` does for shell children; without `GIO_MODULE_DIR` the exec'd
+  helper kept the bundle's override.
+- **Process-boundary details.** The credential is written to the pipe with `SIGPIPE`
+  blocked and a pending signal discarded, because a helper that exits without reading
+  its input would otherwise terminate the application (the GUI does not ignore
+  `SIGPIPE`). `SIGCHLD` is blocked for the duration of each helper so the
+  application's harvester cannot reap the child before its exit status is read; the
+  deferred signal reaches the harvester when the mask is restored.
+- **Tests.** The `gio` stand-in in `tests/fake-remote-directory.py` records, for a
+  mount, its own arguments (`SWORDFISH_TEST_ARGV_LOG`), its standard input
+  (`SWORDFISH_TEST_STDIN_LOG`) and its parent's `/proc/<ppid>/cmdline`
+  (`SWORDFISH_TEST_PARENT_LOG`). `tests/folder-expansion-regression.cpp` sets those
+  three variables for the existing `smb://bob:password@...` case and asserts that
+  `mount` is in the helper's arguments, that `password` is in neither the helper's
+  arguments nor its parent's command line, and that the password still arrives on
+  standard input.
+- **R1.** Focused probe with the same stand-in: the baseline form
+  (`/bin/sh -c "{ printf '%s\n' s3cret | gio mount <uri> ; } 2>&1"`) shows the parent
+  command line `/bin/sh -c { printf '%s\n' s3cret | ... }` (1 match for the secret),
+  while the fixed form shows `timeout -k 2 10 <gio> mount <uri>` (0 matches), with the
+  secret on standard input in both cases.
+- **Verification.** `tests/run-folder-expansion-regression.sh` passes locally:
+  `EXIT:0`, every case PASS, including the new assertions in
+  `PASS: mounted SMB shares survive login-URI differences; cached user mounts are
+  reused without a second mount`, longest measured GUI event 141 ms (limit 150 ms).
+  Debug build `-Wall -g -DDEBUG`, 0 warnings.
+- **Rejected designs.** (1) Re-registering the harvest target around each helper
+  (`removeSignal`/`addSignal`, as `File::mount` does) crashed inside
+  `FX::FXApp::removeSignal` on the first helper call — gdb backtrace
+  `removeSignal ← networkRunArgv ← networkLocalPath ← resolveNetworkPath` at
+  `folder-expansion-regression.cpp:2306`; blocking `SIGCHLD` avoids FOX's signal table
+  entirely. (2) A first version restored only the library path, which left the
+  bundle's `GIO_MODULE_DIR` in the helper; the stand-in's own assertion caught it as a
+  mount that never completed.
+- **Input for M-043.** While diagnosing (2), a helper's grandchild stayed a zombie for
+  the rest of the run: with `waitpid(-1, WNOHANG)` one SIGCHLD reaps one child, and the
+  coalesced signal for the second exit had already been consumed. This is concrete
+  evidence for the owned-PID registry planned in Stage C.
+- **Checkpoint.** `PENDING`, pushed and verified on `origin/portable-layout`; *Native
+  regressions* run `PENDING` with both jobs `success`.
+
 ### H-29 checkpoint: hostile chunked HTTP replies (30 December 2026)
 
 **T.** `src/NetworkDiscovery.cpp` (`dechunk`).

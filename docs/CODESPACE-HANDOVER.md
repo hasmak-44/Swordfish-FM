@@ -447,18 +447,44 @@ suites pass locally. Note for future fixtures: `themeRoots()` always scans
 host's themes by environment alone. Not part of WP-09; the 470 totals are unchanged
 (120 addressed, 350 remaining).
 
-**Next session target:** WP-09 Stage B (H-27 network credential handling,
-H-28 portable deb staging), then Stage C (M-043, M-044, M-048, M-162, M-163,
-M-201) and Stage D (M-173, M-174, M-176, M-185, L-136). Short focused sprints with
-commit/push/document at every verified fix continue.
+**Session checkpoint (30 December 2026 — WP-09 Stage B, H-27):** SMB and keyring
+credentials no longer appear in any process argument. `FilePanel::resolveNetworkPath`
+built every GVFS/keyring helper as a shell string for `popen`
+(`printf '%s\n' <password> | gio mount <uri>`, `printf '%s' <password> |
+secret-tool store ...`), so the password sat in the parent `/bin/sh -c "<string>"`
+command line and was readable through `ps`/`/proc/<pid>/cmdline`. New
+`xf_runargvoutput(argv, input, seconds)` in `src/xfeutils.{h,cpp}` runs a program from
+an explicit argument vector with no shell (`timeout -k 2 N` keeps the time limit),
+feeds the caller's `input` through a private pipe to the child's standard input, and
+captures stdout+stderr; all six helpers use it now, so no credential and no
+server/share name is parsed by a shell. `xf_restorehostenv()` was extended to restore
+the whole host environment (`LD_LIBRARY_PATH`, the `XDG_*` set, `GIO_MODULE_DIR`) and
+to clear the bundle's `SWORDFISH_*` variables, matching `xf_hostcommand()`; without
+`GIO_MODULE_DIR` an exec'd helper kept the bundle's override. `SIGPIPE` is blocked
+while the credential is written (a helper that exits without reading must not kill the
+GUI), and `SIGCHLD` is blocked for the duration of each helper so the harvester cannot
+reap it before its status is read. The `gio` stand-in records its arguments, its
+standard input and its parent's command line; the suite's `smb://bob:password@...`
+case asserts the password is in neither. R1 probe: baseline parent command line
+contains the secret (1 match), fixed one does not (0 matches). Local
+`tests/run-folder-expansion-regression.sh` passes with `EXIT:0`, all cases PASS,
+longest GUI event 141 ms, 0 warnings. Two rejected designs are recorded in
+`docs/audit/FIX-LOG.md`: re-registering the FOX harvest target around the helper
+crashed inside `FX::FXApp::removeSignal` (gdb backtrace captured), and restoring only
+the library path left `GIO_MODULE_DIR` from the bundle in the helper.
+
+**Next session target:** WP-09 Stage B (H-28 portable deb staging as `INSTALL_USER`),
+then Stage C (M-043, M-044, M-048, M-162, M-163, M-201) and Stage D (M-173, M-174,
+M-176, M-185, L-136). Short focused sprints with commit/push/document at every
+verified fix continue.
 
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed and
 **WP-09** (Shell, credential and process boundaries; H-25/H-27/H-28/H-29/H-45)
-Stage A is complete (H-29, H-25 and H-45 checkpointed) and Stage B is next.
-Total audit progress: **120 of 470 addressed, 350 remain**.
+Stage A (H-29, H-25, H-45) and H-27 of Stage B are checkpointed; **H-28 is next**.
+Total audit progress: **121 of 470 addressed, 349 remain**.
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

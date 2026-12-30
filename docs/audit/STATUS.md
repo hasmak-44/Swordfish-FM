@@ -4,6 +4,26 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-09 Stage B H-27 checkpoint** (30 December 2026): H-27 addressed and verified;
+  **121 of 470 addressed, 349 remain**. `FilePanel::resolveNetworkPath` no longer
+  builds any GVFS or keyring helper as a shell string: new
+  `xf_runargvoutput(argv, input, seconds)` (`src/xfeutils.{h,cpp}`) runs an explicit
+  argument vector with no shell, feeds the credential through a private pipe to the
+  helper's standard input and captures its output, so the password (and the server,
+  share, domain and user names) never appear in a process argument list. All six
+  helpers use it (`gio info`, `gio mount -a`, guest `gio mount`, `secret-tool search`,
+  password `gio mount`, `secret-tool store`). `xf_restorehostenv()` now restores the
+  whole host environment (`LD_LIBRARY_PATH`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+  `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_DIRS`, `XDG_DATA_DIRS`,
+  `GIO_MODULE_DIR`) and clears the bundle's `SWORDFISH_*` variables, matching
+  `xf_hostcommand()`. `SIGPIPE` is blocked while the credential is written and
+  `SIGCHLD` while the helper runs (the deferred signal reaches the harvester when the
+  mask is restored). `tests/fake-remote-directory.py` records the helper's arguments,
+  its standard input and its parent's command line; `folder-expansion` asserts the
+  password is in neither. R1 probe: the baseline parent command line contains the
+  secret, the fixed one does not. `tests/run-folder-expansion-regression.sh` passes
+  locally (`EXIT:0`, all cases PASS, longest GUI event 141 ms, 0 warnings).
+
 - **S20-001 icon theme rule** (30 December 2026, outside the 470): a retired or
   unavailable icon theme reference is no longer replaced by an installed theme that
   merely shares its name — only a reference recorded from an installed theme (the

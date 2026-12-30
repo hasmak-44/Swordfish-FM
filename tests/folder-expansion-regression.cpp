@@ -2342,11 +2342,36 @@ int main(int argc, char** argv)
     assert(access(getenv("SWORDFISH_TEST_MOUNT_LOG"), F_OK) != 0);
     // An explicit different user must not silently inherit Alice's connection.
     const FXString bobMount = gvfs + "/smb-share:user=bob,share=Team%20files,server=reuse.test,domain=WORKGROUP";
+    const FXString argvLog = fixture + "/h27-argv.log";
+    const FXString parentLog = fixture + "/h27-parent.log";
+    const FXString stdinLog = fixture + "/h27-stdin.log";
+    setenv("SWORDFISH_TEST_ARGV_LOG", argvLog.text(), 1);
+    setenv("SWORDFISH_TEST_PARENT_LOG", parentLog.text(), 1);
+    setenv("SWORDFISH_TEST_STDIN_LOG", stdinLog.text(), 1);
     assert(sharePanel->resolveNetworkPath("smb://bob:password@reuse.test/Team%20files", reusedPath) == 1);
     assert(reusedPath == bobMount);
     std::ifstream bobLog(getenv("SWORDFISH_TEST_MOUNT_LOG"));
     assert(std::getline(bobLog, mountedUri) && mountedUri == "smb://WORKGROUP;bob@reuse.test/Team%20files/");
     assert(!std::getline(bobLog, mountedUri));
+    // The credential must be in no process argument: not in the helper's own
+    // arguments and not in the command line its parent was started with, while it
+    // still reaches the helper on standard input (H-27)
+    {
+        std::string line, argvText, parentText, stdinText;
+        std::ifstream argvFile(argvLog.text());
+        while (std::getline(argvFile, line)) argvText += line;
+        std::ifstream parentFile(parentLog.text());
+        while (std::getline(parentFile, line)) parentText += line;
+        std::ifstream stdinFile(stdinLog.text());
+        while (std::getline(stdinFile, line)) stdinText += line;
+        assert(argvText.find("mount") != std::string::npos);
+        assert(argvText.find("password") == std::string::npos);
+        assert(parentText.find("password") == std::string::npos);
+        assert(stdinText == "password");
+    }
+    unsetenv("SWORDFISH_TEST_ARGV_LOG");
+    unsetenv("SWORDFISH_TEST_PARENT_LOG");
+    unsetenv("SWORDFISH_TEST_STDIN_LOG");
     assert(rmdir(bobMount.text()) == 0 && rmdir(userMount.text()) == 0 &&
            rmdir(gvfs.text()) == 0 && rmdir(runtime.text()) == 0);
     unsetenv("SWORDFISH_TEST_GVFS_ROOT");

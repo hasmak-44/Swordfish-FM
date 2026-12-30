@@ -14,6 +14,7 @@
 #include <libgen.h>
 #include <stdlib.h>
 #include <fcntl.h>
+#include <signal.h>
 #if defined(linux)
 #include <sys/statfs.h>
 #include <linux/magic.h>
@@ -410,22 +411,23 @@ FXHotKey xf_parseaccel(const FXString& string)
 }
 
 
-// In a portable bundle, give a child process the host library path, but keep the bundle
-// tools (swordfish-open, ...) first on PATH, followed by the host PATH.
+// In a portable bundle, give a child process the host environment: library path, XDG
+// directories and GIO module directory, with the bundle tools (swordfish-open, ...)
+// first on PATH, followed by the host PATH. A host child must not keep the bundle's
+// own variables. The same variables are restored by xf_hostcommand() for children
+// started through a shell.
 // Called in a forked child just before exec.
 void xf_restorehostenv()
 {
-    const char* host_ld = getenv("SWORDFISH_HOST_LD_LIBRARY_PATH");
-    if (host_ld)
+    const char* names[] = {"LD_LIBRARY_PATH", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
+                           "XDG_STATE_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "GIO_MODULE_DIR"};
+    for (FXuint i = 0; i < sizeof(names) / sizeof(names[0]); i++)
     {
-        if (*host_ld)
-        {
-            setenv("LD_LIBRARY_PATH", host_ld, 1);
-        }
-        else
-        {
-            unsetenv("LD_LIBRARY_PATH");
-        }
+        FXString host = FXString("SWORDFISH_HOST_") + names[i];
+        const char* value = getenv(host.text());
+        if (!value) continue;
+        if (*value) setenv(names[i], value, 1);
+        else unsetenv(names[i]);
     }
 
     const char* host_path = getenv("SWORDFISH_HOST_PATH");
@@ -446,6 +448,24 @@ void xf_restorehostenv()
             }
         }
         setenv("PATH", host_path, 1);
+    }
+
+    // A host child must not see the bundle's own variables
+    if (getenv("SWORDFISH_PORTABLE"))
+    {
+        const char* portable_names[] = {
+            "SWORDFISH_PORTABLE", "SWORDFISH_PORTABLE_DATA", "SWORDFISH_PORTABLE_RESTART_FD",
+            "SWORDFISH_PREVIEW_PIXBUF_MODULEDIR", "SWORDFISH_PREVIEW_PIXBUF_MODULE_FILE",
+            "SWORDFISH_PREVIEW_DATA_DIRS", "SWORDFISH_HOST_PATH", "SWORDFISH_HOST_LD_LIBRARY_PATH",
+            "SWORDFISH_HOST_XDG_CONFIG_HOME", "SWORDFISH_HOST_XDG_DATA_HOME",
+            "SWORDFISH_HOST_XDG_CACHE_HOME", "SWORDFISH_HOST_XDG_STATE_HOME",
+            "SWORDFISH_HOST_XDG_CONFIG_DIRS", "SWORDFISH_HOST_XDG_DATA_DIRS",
+            "SWORDFISH_HOST_GIO_MODULE_DIR"
+        };
+        for (FXuint i = 0; i < sizeof(portable_names) / sizeof(portable_names[0]); i++)
+        {
+            unsetenv(portable_names[i]);
+        }
     }
 }
 
@@ -3200,6 +3220,132 @@ FXString xf_getcommandoutput(FXString cmd)
         pclose(stream);
     }
     return data;
+}
+
+
+// Run a program with explicit arguments and optional standard input, without a
+// shell, under a time limit, and return its combined output. A secret written to
+// input never appears in a process argument (H-27).
+FXString xf_runargvoutput(const vector_FXString& argv, const FXString& input, int seconds)
+{
+    FXString output;
+    if (argv.empty()) return output;
+    int inpipe[2] = { -1, -1 };
+    int outpipe[2] = { -1, -1 };
+    if (pipe(inpipe) != 0) return output;
+    if (pipe(outpipe) != 0)
+    {
+        ::close(inpipe[0]);
+        ::close(inpipe[1]);
+        return output;
+    }
+
+    // The time limit uses the standard tool, like the shell wrapper this replaces
+    vector_FXString command;
+    command.push_back("timeout");
+    command.push_back("-k");
+    command.push_back("2");
+    command.push_back(FXStringVal(seconds));
+    command.insert(command.end(), argv.begin(), argv.end());
+
+    pid_t child = fork();
+    if (child == 0)
+    {
+        ::close(inpipe[1]);
+        ::close(outpipe[0]);
+        if (dup2(inpipe[0], STDIN_FILENO) < 0 || dup2(outpipe[1], STDOUT_FILENO) < 0 ||
+            dup2(outpipe[1], STDERR_FILENO) < 0)
+        {
+            _exit(127);
+        }
+        ::close(inpipe[0]);
+        ::close(outpipe[1]);
+        setpgid(0, 0);
+        xf_restorehostenv();
+        std::vector<char*> arguments;
+        for (const FXString& argument : command) arguments.push_back(const_cast<char*>(argument.text()));
+        arguments.push_back(NULL);
+        execvp(arguments[0], arguments.data());
+        dprintf(STDERR_FILENO, "%s: %s\n", arguments[0], strerror(errno));
+        _exit(127);
+    }
+    int failure = errno;
+    ::close(inpipe[0]);
+    ::close(outpipe[1]);
+    if (child < 0)
+    {
+        ::close(inpipe[1]);
+        ::close(outpipe[0]);
+        errno = failure;
+        return output;
+    }
+    setpgid(child, child);
+
+    // Feed the input, then close the write end so the child sees end of file. A helper
+    // that exits without reading closes the pipe: that write must not raise SIGPIPE,
+    // which would terminate the application.
+    sigset_t pipeblocked, pipeprevious;
+    sigemptyset(&pipeblocked);
+    sigaddset(&pipeblocked, SIGPIPE);
+    sigprocmask(SIG_BLOCK, &pipeblocked, &pipeprevious);
+    size_t written = 0;
+    while (written < (size_t)input.length())
+    {
+        const ssize_t count = write(inpipe[1], input.text() + written, input.length() - written);
+        if (count > 0)
+        {
+            written += count;
+            continue;
+        }
+        if (count < 0 && errno == EINTR) continue;
+        break;
+    }
+    ::close(inpipe[1]);
+    sigset_t pending;
+    sigpending(&pending);
+    if (sigismember(&pending, SIGPIPE))
+    {
+        const struct timespec immediate = {0, 0};
+        sigtimedwait(&pipeblocked, NULL, &immediate);
+    }
+    sigprocmask(SIG_SETMASK, &pipeprevious, NULL);
+
+    const int flags = fcntl(outpipe[0], F_GETFL);
+    if (flags >= 0) fcntl(outpipe[0], F_SETFL, flags | O_NONBLOCK);
+    int status = 0;
+    const FXlong deadline = FXThread::time() + (FXlong)(seconds + 5) * 1000000000LL;
+    for (;;)
+    {
+        char buffer[4096];
+        const ssize_t count = read(outpipe[0], buffer, sizeof(buffer));
+        if (count > 0)
+        {
+            output.append(buffer, (FXint)count);
+            continue;
+        }
+        if (count == 0) break;
+        if (count < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) break;
+        if (FXThread::time() >= deadline)
+        {
+            kill(-child, SIGKILL);
+            break;
+        }
+        waitpid(child, &status, WNOHANG);
+        usleep(20000);
+    }
+    ::close(outpipe[0]);
+    pid_t reaped;
+    do
+    {
+        reaped = waitpid(child, &status, 0);
+    }
+    while (reaped < 0 && errno == EINTR);
+    if (reaped < 0) status = 0;
+    if (WIFEXITED(status) && (WEXITSTATUS(status) == 124 || WEXITSTATUS(status) == 137))
+    {
+        output += "\n" + FXString(_("The server did not respond in time."));
+    }
+    return output;
 }
 
 

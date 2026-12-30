@@ -1119,11 +1119,19 @@ static FXString networkLastLine(FXString out)
 #define NETWORK_INFO_TIMEOUT  10
 #define NETWORK_GUEST_TIMEOUT 10
 #define NETWORK_MOUNT_TIMEOUT 20
-static FXString networkRun(const FXString& input, const FXString& command, int seconds)
+// Run a network helper without a shell, so a credential never appears in a process
+// argument (H-27). SIGCHLD stays blocked while the helper runs, so the application's
+// harvester cannot reap the child before its exit status is read; the pending signal
+// reaches that harvester as soon as the mask is restored.
+static FXString networkRunArgv(const vector_FXString& argv, const FXString& input, int seconds)
 {
-    FXString cmd = "{ " + input + xf_hostcommand("timeout -k 2 " + FXStringVal(seconds) + " " + command) +
-                   " ; } 2>&1; s=$?; [ $s -ne 124 ] && [ $s -ne 137 ] || echo " + xf_quote(_("The server did not respond in time."));
-    return xf_getcommandoutput(cmd);
+    sigset_t blocked, previous;
+    sigemptyset(&blocked);
+    sigaddset(&blocked, SIGCHLD);
+    sigprocmask(SIG_BLOCK, &blocked, &previous);
+    const FXString out = xf_runargvoutput(argv, input, seconds);
+    sigprocmask(SIG_SETMASK, &previous, NULL);
+    return out;
 }
 
 
@@ -1177,8 +1185,15 @@ static FXString networkLocalPath(const FXString& gio, const NetworkAddress& addr
             if (!mounted.empty()) return mounted;
         }
     }
-    FXString out = networkRun("", "env LC_ALL=C " + xf_quote(gio) + " info -a standard::name " +
-                             xf_quote(networkMountUri(addr, true)) + " </dev/null", NETWORK_INFO_TIMEOUT);
+    vector_FXString argv;
+    argv.push_back("env");
+    argv.push_back("LC_ALL=C");
+    argv.push_back(gio);
+    argv.push_back("info");
+    argv.push_back("-a");
+    argv.push_back("standard::name");
+    argv.push_back(networkMountUri(addr, true));
+    FXString out = networkRunArgv(argv, "", NETWORK_INFO_TIMEOUT);
     int pos = out.find("local path: ");
     if (pos < 0)
     {
@@ -1277,7 +1292,6 @@ int FilePanel::resolveNetworkPath(const FXString& text, FXString& localpath, FXb
 Please install gio and gvfs to be able to connect to a server..."));
         return -1;
     }
-    FXString hostenv = xf_hostcommand("");
 
     if (addr.scheme == "smb" && addr.share.empty())
     {
@@ -1305,8 +1319,12 @@ Please install gio and gvfs to be able to connect to a server..."));
     if (mounted.empty() && addr.user.empty() && addr.password.empty())
     {
         // GVFS may also reuse credentials saved by the desktop session.
-        FXString out = networkRun("", xf_quote(gio) + " mount -a " + xf_quote(networkMountUri(addr, false)) + " </dev/null",
-                                  NETWORK_GUEST_TIMEOUT);
+        vector_FXString argv;
+        argv.push_back(gio);
+        argv.push_back("mount");
+        argv.push_back("-a");
+        argv.push_back(networkMountUri(addr, false));
+        FXString out = networkRunArgv(argv, "", NETWORK_GUEST_TIMEOUT);
         mounted = networkLocalPath(gio, addr);
         // A server that ignores an anonymous login usually ignores a guest login too
         FXbool stalled = out.find(_("The server did not respond in time.")) >= 0;
@@ -1316,8 +1334,11 @@ Please install gio and gvfs to be able to connect to a server..."));
             NetworkAddress guest = addr;
             guest.domain = "WORKGROUP";
             guest.user = "guest";
-            out = networkRun("printf '\\n' | ", xf_quote(gio) + " mount " + xf_quote(networkMountUri(guest, true)),
-                             NETWORK_GUEST_TIMEOUT);
+            vector_FXString argv;
+            argv.push_back(gio);
+            argv.push_back("mount");
+            argv.push_back(networkMountUri(guest, true));
+            out = networkRunArgv(argv, "\n", NETWORK_GUEST_TIMEOUT);
             mounted = networkLocalPath(gio, addr);
         }
         if (mounted.empty())
@@ -1336,9 +1357,18 @@ Please install gio and gvfs to be able to connect to a server..."));
         FXString secret = archiveFindProgram("secret-tool");
         if (!secret.empty())
         {
-            FXString out = networkRun("", xf_quote(secret) + " search sharetype smb server " + xf_quote(addr.host) +
-                                      " share " + xf_quote(addr.share) + " user " + xf_quote(user) + " </dev/null",
-                                      NETWORK_INFO_TIMEOUT);
+            vector_FXString argv;
+            argv.push_back(secret);
+            argv.push_back("search");
+            argv.push_back("sharetype");
+            argv.push_back("smb");
+            argv.push_back("server");
+            argv.push_back(addr.host);
+            argv.push_back("share");
+            argv.push_back(addr.share);
+            argv.push_back("user");
+            argv.push_back(user);
+            FXString out = networkRunArgv(argv, "", NETWORK_INFO_TIMEOUT);
             int pos = out.find("secret = ");
             if (pos >= 0)
             {
@@ -1378,9 +1408,11 @@ Please install gio and gvfs to be able to connect to a server..."));
             // Avoid an extra stdin prompt before the password.
             login.domain = "WORKGROUP";
         }
-        FXString out = networkRun("printf '%s\\n' " + xf_quote(password) + " | ",
-                                  xf_quote(gio) + " mount " + xf_quote(networkMountUri(login, true)),
-                                  NETWORK_MOUNT_TIMEOUT);
+        vector_FXString argv;
+        argv.push_back(gio);
+        argv.push_back("mount");
+        argv.push_back(networkMountUri(login, true));
+        FXString out = networkRunArgv(argv, password + "\n", NETWORK_MOUNT_TIMEOUT);
         mounted = networkLocalPath(gio, login);
         if (mounted.empty())
         {
@@ -1397,10 +1429,21 @@ Please install gio and gvfs to be able to connect to a server..."));
             FXString secret = archiveFindProgram("secret-tool");
             if (!secret.empty())
             {
-                xf_getcommandoutput("printf '%s' " + xf_quote(password) + " | " + hostenv + xf_quote(secret) +
-                                    " store --label='SMB Share' sharetype smb server " + xf_quote(addr.host) +
-                                    " share " + xf_quote(addr.share) + " domain " + xf_quote(domain) +
-                                    " user " + xf_quote(user));
+                vector_FXString argv;
+                argv.push_back(secret);
+                argv.push_back("store");
+                argv.push_back("--label=SMB Share");
+                argv.push_back("sharetype");
+                argv.push_back("smb");
+                argv.push_back("server");
+                argv.push_back(addr.host);
+                argv.push_back("share");
+                argv.push_back(addr.share);
+                argv.push_back("domain");
+                argv.push_back(domain);
+                argv.push_back("user");
+                argv.push_back(user);
+                networkRunArgv(argv, password, NETWORK_INFO_TIMEOUT);
             }
         }
     }

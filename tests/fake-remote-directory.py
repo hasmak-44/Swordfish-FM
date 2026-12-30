@@ -201,6 +201,25 @@ if os.path.basename(sys.argv[0]) == "gio":
     if sys.argv[1] == "mount":
         with open(state, "a") as log:
             log.write(sys.argv[-1] + "\n")
+        # Record the helper's own arguments, its standard input and the command line
+        # of its parent, so a test can prove that a credential is in no process
+        # argument (H-27)
+        argv_log = os.environ.get("SWORDFISH_TEST_ARGV_LOG")
+        if argv_log:
+            with open(argv_log, "w") as log:
+                log.write("\x00".join(sys.argv[1:]) + "\n")
+        parent_log = os.environ.get("SWORDFISH_TEST_PARENT_LOG")
+        if parent_log:
+            try:
+                with open("/proc/%d/cmdline" % os.getppid(), "rb") as parent:
+                    with open(parent_log, "w") as log:
+                        log.write(parent.read().decode(errors="replace"))
+            except OSError:
+                pass
+        stdin_log = os.environ.get("SWORDFISH_TEST_STDIN_LOG")
+        if stdin_log:
+            with open(stdin_log, "w") as log:
+                log.write(sys.stdin.read())
         if remount:
             os.mkdir(remount)
         if gvfs:
