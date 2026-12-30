@@ -4,6 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **S20-001 icon theme rule** (30 December 2026, outside the 470): a retired or
+  unavailable icon theme reference is no longer replaced by an installed theme that
+  merely shares its name — only a reference recorded from an installed theme (the
+  old `portable:icons/<name>-system` form) is re-resolved to that theme when the
+  target machine has it. The unavailable-theme message is now a brief non-modal
+  notice (`XFileExplorer::showNotice`) instead of an error box, while the two
+  genuinely broken cases keep their modal errors. `theme-workflow` and
+  `portable-profile` pass locally after the fixture updates; user-approved
+  30 December 2026, assigned to the icon/theme area (WP-20 owns `src/icons.cpp`).
+
 - **WP-09 Stage A complete** (30 December 2026): H-25, H-29 and H-45 addressed
   and verified; **120 of 470 addressed, 350 remain**. H-45: `launchCommand` no
   longer gives the child an unlinked temporary file as stderr; the output goes

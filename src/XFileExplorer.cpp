@@ -851,6 +851,7 @@ FXDEFMAP(XFileExplorer) XFileExplorerMap[] =
     FXMAPFUNC(SEL_KEYPRESS, 0, XFileExplorer::onKeyPress),
     FXMAPFUNC(SEL_KEYRELEASE, 0, XFileExplorer::onKeyRelease),
     FXMAPFUNC(SEL_SIGNAL, XFileExplorer::ID_HARVEST, XFileExplorer::onSigHarvest),
+    FXMAPFUNC(SEL_TIMEOUT, XFileExplorer::ID_NOTICE_TIMEOUT, XFileExplorer::onNoticeTimeout),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_NETWORK_UNMOUNTED, XFileExplorer::onNetworkUnmounted),
     FXMAPFUNC(SEL_COMMAND, XFileExplorer::ID_PREPARE_UNMOUNT, XFileExplorer::onPrepareUnmount),
     FXMAPFUNC(SEL_SIGNAL, XFileExplorer::ID_QUIT, XFileExplorer::onQuit),
@@ -4346,6 +4347,7 @@ XFileExplorer::~XFileExplorer()
     delete rundialog;
     delete prefsdialog;
     delete helpwindow;
+    delete noticewindow;
     delete filesearch;
     delete bookmarkssep;
     delete bookmarksmenutitle;
@@ -4557,6 +4559,58 @@ long XFileExplorer::onNetworkUnmounted(FXObject*, FXSelector, void* data)
     FXString directory = dirpanel->getDirectory();
     if (directory == mountpoint || directory.left(mountpoint.length() + 1) == mountpoint + "/")
         dirpanel->setDirectory(destination, true);
+    return 1;
+}
+
+
+// A small, self-closing, non-modal notice window (S20-001). FXTopWindow's window
+// owner constructor is protected, so the notice is a subclass, like DragPreviewTip.
+class NoticeWindow : public FXTopWindow
+{
+public:
+    NoticeWindow(FXWindow* owner, const FXString& text, FXColor back, FXColor fore)
+        : FXTopWindow(owner, _("Notice"), NULL, NULL, DECOR_TITLE | DECOR_BORDER | DECOR_CLOSE,
+                      0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    {
+        FXVerticalFrame* frame = new FXVerticalFrame(this, LAYOUT_FILL_X | LAYOUT_FILL_Y);
+        frame->setBackColor(back);
+        FXLabel* label = new FXLabel(frame, text, NULL, JUSTIFY_LEFT | LAYOUT_CENTER_Y,
+                                     0, 0, 0, 0, 14, 14, 10, 10);
+        label->setBackColor(back);
+        label->setTextColor(fore);
+    }
+};
+
+
+// A brief, non-modal notice shown after startup, for example when the configured
+// icon theme is not available on this machine. It never blocks the event loop and
+// closes itself, so a copied profile degrades gracefully instead of raising an error.
+void XFileExplorer::showNotice(const FXString& text)
+{
+    if (noticewindow)
+    {
+        delete noticewindow;
+        noticewindow = NULL;
+    }
+    // A small non-modal window: it never blocks the event loop and closes itself
+    noticewindow = new NoticeWindow(this, text, getApp()->getBaseColor(), getApp()->getForeColor());
+    noticewindow->create();
+    const FXint width = FXMIN(noticewindow->getDefaultWidth() + 20, FXMAX(240, getWidth() - 60));
+    noticewindow->resize(width, noticewindow->getDefaultHeight());
+    noticewindow->move(getX() + (getWidth() - noticewindow->getWidth()) / 2,
+                       getY() + getHeight() - noticewindow->getHeight() - 60);
+    noticewindow->show();
+    getApp()->addTimeout(this, ID_NOTICE_TIMEOUT, 6000);
+}
+
+
+long XFileExplorer::onNoticeTimeout(FXObject*, FXSelector, void*)
+{
+    if (noticewindow)
+    {
+        delete noticewindow;
+        noticewindow = NULL;
+    }
     return 1;
 }
 

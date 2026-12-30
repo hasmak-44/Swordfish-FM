@@ -51,6 +51,9 @@ class PortableProfileTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.home = self.root / "home"
         self.home.mkdir()
+        # The host's installed icon themes must not decide the profile's outcome
+        self.system_data = self.root / "system-data"
+        (self.system_data / "icons").mkdir(parents=True)
         self.env = os.environ.copy()
         for key in list(self.env):
             if key.startswith("SWORDFISH_") or key in ("APPIMAGE", "APPDIR"):
@@ -59,7 +62,8 @@ class PortableProfileTests(unittest.TestCase):
             HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / ".config"),
             XDG_DATA_HOME=str(self.home / ".local/share"),
             XDG_CACHE_HOME=str(self.home / ".cache"),
-            XDG_STATE_HOME=str(self.home / ".local/state"), LC_ALL="C")
+            XDG_STATE_HOME=str(self.home / ".local/state"),
+            XDG_DATA_DIRS=str(self.system_data), LC_ALL="C")
         self.processes = []
         self.restarted = []
         self.main_windows = {}
@@ -824,22 +828,39 @@ class PortableProfileTests(unittest.TestCase):
         self.assertIn("iconpath=bundle:icons/Bundled theme", moved_config.read_text())
 
     def test_retired_icon_themes_are_replaced_silently(self):
-        cases = (("bundle:icons/gnome-dust", "bundle:icons/GNOME-Dust"),
-                 ("portable:icons/Old format theme", "bundle:icons/GNOME-Human"),
-                 ("portable:icons/Papirus-system", "bundle:icons/GNOME-Human"))
-        for index, (saved, expected) in enumerate(cases):
+        # A retired theme is replaced by the built-in successor or the built-in
+        # default; a theme recorded from an installed theme (the old
+        # "<name>-system" form) is kept when this machine has it (S20-001)
+        cases = (("bundle:icons/gnome-dust", "bundle:icons/GNOME-Dust", None),
+                 ("portable:icons/Old format theme", "bundle:icons/GNOME-Human", None),
+                 # A name that cannot exist as an installed theme, so the case is
+                 # deterministic on a machine that happens to have one installed
+                 ("portable:icons/Swordfish Absent Theme-system", "bundle:icons/GNOME-Human", None),
+                 ("portable:icons/Fixture-Theme-system", None, "Fixture-Theme"))
+        for index, (saved, expected, installed) in enumerate(cases):
             with self.subTest(saved=saved):
                 bundle = self.bundle(f"retired theme {index}")
                 data = bundle / "portable-data"
                 old_format = data / "icons/Old format theme"
                 old_format.mkdir(parents=True)
                 shutil.copy2(ROOT / "icons/default-theme/bigfolder.png", old_format / "bigfolder.png")
+                if installed:
+                    theme = self.system_data / "icons" / installed
+                    (theme / "16x16/places").mkdir(parents=True)
+                    (theme / "index.theme").write_text(
+                        "[Icon Theme]\nName=%s\nDirectories=16x16/places\n\n"
+                        "[16x16/places]\nSize=16\nType=Fixed\nContext=Places\n" % installed)
+                    shutil.copy2(ROOT / "icons/default-theme/bigfolder.png",
+                                 theme / "16x16/places/bigfolder.png")
                 config = self.profile(data, f"Retired{index}", self.root / f"retired-{index}-ran")
                 config.write_text(f"[SETTINGS]\niconpath={saved}\n\n" + config.read_text())
                 process, window = self.start(bundle)
                 self.assertFalse(self.windows("Error loading icons", process.pid))
                 self.normal_quit(process, window)
-                self.assertIn(f"iconpath={expected}\n", config.read_text())
+                if expected is None:
+                    self.assertIn(f"iconpath={self.system_data}/icons/{installed}\n", config.read_text())
+                else:
+                    self.assertIn(f"iconpath={expected}\n", config.read_text())
 
 
 if __name__ == "__main__":

@@ -374,6 +374,15 @@ FXString defaultIconThemePath()
 
 // Old-format and converted icon themes are no longer supported. Replace them with
 // their bundled successor, a same-named installed theme, or the default theme.
+// One rule for the three ways a profile reaches a machine (S20-001):
+//  - a fresh profile has no saved theme, so the built-in default is used;
+//  - an upgrade keeps the saved theme when it is still present and valid;
+//  - a profile copied to another machine keeps the saved theme when that machine
+//    has it (including an installed theme recorded as "<name>-system"), and
+//    otherwise adopts the built-in default while keeping the saved value, so the
+//    choice returns if the theme becomes available again.
+// A retired built-in name is never replaced by an installed theme that merely
+// shares its name.
 void migrateRetiredIconTheme(FXSettings& settings)
 {
     const FXString saved = settings.readStringEntry("SETTINGS", "iconpath", "");
@@ -404,7 +413,12 @@ void migrateRetiredIconTheme(FXSettings& settings)
     for (FXuint i = 0; i < ARRAYNUMBER(successors) && target.empty(); ++i)
         if (name == successors[i][0])
             target = bundledIconDirectory() + "/" + successors[i][1];
-    if (target.empty() && name != "default-theme")
+    // A reference that recorded an installed theme (the old portable profile's
+    // "<name>-system" form) is re-resolved to that theme when the target machine
+    // has it. A retired built-in name is never replaced by a system theme that
+    // merely shares its name: it adopts the built-in successor or the default, so
+    // the icons stay the ones Swordfish ships (S20-001).
+    if (converted && target.empty() && name != "default-theme")
     {
         std::vector<SystemTheme> installed;
         scanSystemThemes(installed);

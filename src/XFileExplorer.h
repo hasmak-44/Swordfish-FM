@@ -153,6 +153,7 @@ protected:
     double treetwopanels_lpanel_pct = 0;
     int prev_width = 0;
     FileSearch* filesearch = NULL;
+    FXTopWindow* noticewindow = NULL;                 // Transient startup notice, if any
     progsmap progs;                                 // Map between program string identifiers and integer indexes
     FXbool winshow = true;                          // If false, do not show the Xfe window
     FXbool stop = false;                            // If true, stop Xfe immediately
@@ -265,6 +266,7 @@ public:
         ID_MAIN_TOOLBAR_ZOOM_OUT,
         ID_MAIN_TOOLBAR_ZOOM_RESET,
         ID_MAIN_TOOLBAR_ZOOM_IN,
+        ID_NOTICE_TIMEOUT,
         ID_LAST
     };
 
@@ -288,6 +290,7 @@ public:
 
     void openFiles(vector_FXString);
     long onSigHarvest(FXObject*, FXSelector, void*);
+    long onNoticeTimeout(FXObject*, FXSelector, void*);
     long onNetworkUnmounted(FXObject*, FXSelector, void*);
     long onPrepareUnmount(FXObject*, FXSelector, void*);
     long onQuit(FXObject*, FXSelector, void*);
@@ -490,6 +493,11 @@ public:
     }
 
     int readScriptDir(FXWindow*, FXMenuPane*, FXString);
+
+    // Brief, non-modal notice shown after startup (for example when the configured
+    // icon theme is not available on this machine). It never blocks the event loop
+    // and closes itself
+    void showNotice(const FXString& text);
 
 };
 #endif

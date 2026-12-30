@@ -619,6 +619,9 @@ int main(int argc, char* argv[])
                                                                PROGRAM_MODE_SYSTEM_DEFAULTS),
                           panel_mode, getenv("SWORDFISH_PORTABLE") ? "yes" : "no");
     appLog(APP_LOG_APPLICATION, "started", startupDetails);
+    // Read the configured theme before loadAppIcons replaces an unavailable one, so
+    // the notice can name the theme the user had selected (S20-001)
+    const FXString configuredtheme = application->reg().readStringEntry("SETTINGS", "iconpath", "");
     loadicons = loadAppIcons(application, &iconpathstatus);
     appStartupMark("icons-loaded");
 
@@ -691,12 +694,25 @@ int main(int argc, char* argv[])
     application->setTooltipPause(TOOLTIP_PAUSE);
     application->setTooltipTime(TOOLTIP_TIME);
 
-    // Icon path doesn't exist
+    // The configured icon theme is not available on this machine: adopt the default
+    // icons and say so briefly. The saved selection is kept, so the user's choice
+    // returns if the theme becomes available again (S20-001).
     if (iconpathstatus == ICONPATH_NOT_FOUND)
     {
-        MessageBox::error(application->getRootWindow(), BOX_OK, _("Error loading icons"),
-                          _("The configured icon theme is unavailable; the default icon theme was selected.\
-\n\nFrom Swordfish, please check your icon path in Edit / Preferences / Appearance..."));
+        FXString themename = FXPath::name(configuredtheme);
+        if (themename.empty()) themename = configuredtheme;
+        FXString notice;
+        if (themename.empty())
+        {
+            notice = _("The selected icon theme is not available here; the default icon theme is in use.");
+        }
+        else
+        {
+            notice.format(_("Icon theme '%s' is not available here; the default icon theme is in use. "
+                            "Your selection is kept."), themename.text());
+        }
+        appLog(APP_LOG_SETTINGS, "icon-theme-unavailable", notice);
+        static_cast<XFileExplorer*>(mainWindow)->showNotice(notice);
     }
 
     // Some icons not found

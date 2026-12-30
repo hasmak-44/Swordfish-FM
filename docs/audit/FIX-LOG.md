@@ -5,6 +5,50 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## S20-001: icon theme choice on a new machine (30 December 2026)
+
+**New defect, outside the 470, fixed with the user's approval (30 December 2026).**
+Assigned to the icon/theme area (WP-20 owns `src/icons.cpp`/`src/SystemIcons.cpp`).
+
+- **The agreed rule.** Swordfish ships its own icon themes for a uniform UI on any
+  X11 desktop. A fresh profile starts on the built-in default (GNOME-Human). An
+  upgrade keeps the saved choice. A profile copied to another machine keeps the
+  saved choice when that machine has it (including an installed theme recorded by
+  the old portable profile as `<name>-system`), and otherwise adopts the built-in
+  default while keeping the saved value, so the choice returns if the theme becomes
+  available again. A retired built-in name is never replaced by an installed theme
+  that merely shares its name.
+- **Defect.** `migrateRetiredIconTheme` (`src/icons.cpp`) ran its installed-theme
+  name match for every retired or unavailable reference, not only for the recorded
+  installed-theme form. On this host that turned a retired built-in name into the
+  system theme of the same name (`/usr/share/swordfish/icons/Obsidian-Aqua` →
+  `/usr/share/icons/Obsidian-Aqua`) and `portable:icons/Papirus-system` into
+  `/usr/share/icons/Papirus`, so a machine's own themes could silently override the
+  built-in set. `themeScanThemes` roots also always include
+  `/usr/local/share/icons` and `/usr/share/icons` (`src/SystemIcons.cpp:143-144`),
+  which is why the fixtures could not isolate the host's themes by environment
+  alone.
+- **Fix.** The name match now runs only for the `-system` (recorded
+  installed-theme) form; every other retired or unavailable reference resolves to
+  the built-in successor or `defaultIconThemePath()`. The unavailable-theme message
+  is split by severity: a **notice** (new, non-modal, self-closing
+  `XFileExplorer::showNotice`, the same permanent-tooltip overlay the tab drag
+  preview uses) says that the selected theme is not available here and the default
+  is in use while the selection is kept; the modal **errors** remain for a theme
+  whose icons cannot load (`ICONPATH_MISSING_ICONS`) and for a broken install
+  (`DEFAULTICONPATH_NOT_FOUND`).
+- **Tests.** `tests/theme-workflow-regression.cpp` keeps the six retired-name cases
+  (they now assert the built-in successor/default even when a same-named installed
+  theme exists — the fixture injects one under a private `XDG_DATA_DIRS`) and adds
+  the recorded installed-theme case, which must be kept.
+  `tests/portable-profile-ui-regression.py` splits the portable case into an absent
+  name (built-in fallback) and a present fixture theme (kept).
+- **Verification.** `theme-workflow` and `portable-profile` pass locally
+  (`EXIT:0`); the full local suite is re-run for the record. Builds are clean with
+  0 warnings after `make -C src clean` (header change).
+- **Not part of WP-09** and not counted in the 470: the audit totals stay at 120
+  addressed, 350 remaining.
+
 ## WP-09: Shell, credential and process boundaries (in progress)
 
 **Stage A (High).** H-25, H-29 and H-45. Stage B: H-27, H-28. Stage C: M-043,

@@ -419,6 +419,27 @@ Items 2 and 3 are environment-sensitive test expectations rather than product
 defects; whether to make those fixtures host-independent is a decision for the
 user.
 
+**Session checkpoint (30 December 2026 — S20-001 icon theme rule):**
+A new defect outside the 470 was fixed with the user's approval. Swordfish ships its
+own icon themes for a uniform UI: a fresh profile starts on the built-in default
+(GNOME-Human), an upgrade keeps the saved choice, and a profile copied to another
+machine keeps the saved choice when that machine has it (including an installed
+theme recorded as `<name>-system`) or otherwise adopts the built-in default while
+keeping the saved value. `migrateRetiredIconTheme` (`src/icons.cpp`) previously ran
+its installed-theme name match for every retired/unavailable reference, so a
+retired built-in name could become the system theme of the same name; the match is
+now restricted to the recorded installed-theme form. The unavailable-theme message
+is split by severity: a brief, non-modal, self-closing notice
+(`XFileExplorer::showNotice`, built on the same permanent tooltip the tab drag
+preview uses) instead of an error box, with the modal errors kept for a theme whose
+icons cannot load and for a broken install. Tests updated in
+`tests/theme-workflow-regression.cpp` (host-independent guard plus the kept-choice
+case) and `tests/portable-profile-ui-regression.py` (absent vs present cases); both
+suites pass locally. Note for future fixtures: `themeRoots()` always scans
+`/usr/local/share/icons` and `/usr/share/icons`, so a fixture cannot isolate the
+host's themes by environment alone. Not part of WP-09; the 470 totals are unchanged
+(120 addressed, 350 remaining).
+
 **Next session target:** WP-09 Stage B (H-27 network credential handling,
 H-28 portable deb staging), then Stage C (M-043, M-044, M-048, M-162, M-163,
 M-201) and Stage D (M-173, M-174, M-176, M-185, L-136). Short focused sprints with

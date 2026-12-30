@@ -2277,6 +2277,23 @@ public:
             const FXString oldFormat = scratch + "/Old format";
             assert(xf_mkpath(oldFormat.text(), 0755) == 0);
             assert(FXFile::copy(bundledIconRoot + "/default-theme/bigfolder.png", oldFormat + "/bigfolder.png"));
+            // A machine that also has a theme with a retired built-in name must not
+            // change the outcome, while a recorded installed-theme choice (the old
+            // "<name>-system" form) is kept when this machine has that theme (S20-001)
+            const FXString installedRoot = scratch + "/system-data";
+            const FXString installedTheme = installedRoot + "/icons/Obsidian-Aqua";
+            const FXString places = installedTheme + "/16x16/places";
+            assert(xf_mkpath(places.text(), 0755) == 0);
+            {
+                std::ofstream index((installedTheme + "/index.theme").text());
+                index << "[Icon Theme]\nName=Obsidian-Aqua\nDirectories=16x16/places\n\n"
+                         "[16x16/places]\nSize=16\nType=Fixed\nContext=Places\n";
+            }
+            assert(FXFile::copy(bundledIconRoot + "/default-theme/bigfolder.png",
+                                installedTheme + "/16x16/places/bigfolder.png"));
+            const char* previousDirs = getenv("XDG_DATA_DIRS");
+            const FXString savedDirs = previousDirs ? previousDirs : "";
+            assert(setenv("XDG_DATA_DIRS", installedRoot.text(), 1) == 0);
             const char* cases[][2] = {
                 {"/usr/share/swordfish/icons/gnome-human", "GNOME-Human"},
                 {"/usr/share/swordfish/icons/gnome-brave/", "GNOME-Brave"},
@@ -2292,6 +2309,13 @@ public:
                 assert(selected() ==
                        xf_realpath(bundledIconRoot + "/" + item[1]));
             }
+            // The recorded installed-theme choice is kept when the machine has it
+            settings.writeStringEntry("SETTINGS", "iconpath",
+                                      "~/.config/swordfish/icons/Obsidian-Aqua-system");
+            migrateRetiredIconTheme(settings);
+            assert(selected() == xf_realpath(installedTheme));
+            if (previousDirs) assert(setenv("XDG_DATA_DIRS", savedDirs.text(), 1) == 0);
+            else assert(unsetenv("XDG_DATA_DIRS") == 0);
             settings.writeStringEntry("SETTINGS", "iconpath", (bundledIconRoot + "/default-theme").text());
             migrateRetiredIconTheme(settings);
             assert(selected() == xf_realpath(defaultIconThemePath()));

@@ -8322,6 +8322,44 @@ window layouts. All passed.
 - Committed as `e3148168` and pushed to `origin/portable-layout` (verified).
 
 
+### 3.286. S20-001: icon theme choice on a new machine (30 December 2026)
+
+- New defect outside the 470, reported by the user and fixed with explicit
+  approval; assigned to the icon/theme area (WP-20 owns `src/icons.cpp` and
+  `src/SystemIcons.cpp`). The audit totals are unchanged.
+- The agreed rule: Swordfish ships its own icon themes for a uniform UI on any X11
+  desktop. A fresh profile starts on the built-in default (GNOME-Human); an upgrade
+  keeps the saved choice; a profile copied to another machine keeps the saved choice
+  when that machine has it (including an installed theme recorded by the old
+  portable profile as `<name>-system`) and otherwise adopts the built-in default
+  while keeping the saved value, so the choice returns if the theme becomes
+  available again. A retired built-in name is never replaced by an installed theme
+  that merely shares its name.
+- Defect: `migrateRetiredIconTheme` ran its installed-theme name match for every
+  retired or unavailable reference, not only for the recorded installed-theme form.
+  Measured on this host: `/usr/share/swordfish/icons/Obsidian-Aqua` became
+  `/usr/share/icons/Obsidian-Aqua`, and `portable:icons/Papirus-system` became
+  `/usr/share/icons/Papirus`. `themeRoots()` also always appends
+  `/usr/local/share/icons` and `/usr/share/icons` (`src/SystemIcons.cpp:143-144`),
+  so the host's themes are always in the scan set.
+- Fix: the name match is restricted to the `-system` form; everything else resolves
+  to the built-in successor or `defaultIconThemePath()`. The unavailable-theme
+  message is split by severity — a new non-modal, self-closing notice
+  (`XFileExplorer::showNotice`, a `TOOLTIP_PERMANENT` overlay like the tab drag
+  preview) replaces the error box, while `ICONPATH_MISSING_ICONS` and
+  `DEFAULTICONPATH_NOT_FOUND` keep their modal errors. `migrateRetiredIconTheme`
+  now documents the three scenarios (fresh, upgrade, copied profile).
+- Tests: `tests/theme-workflow-regression.cpp` keeps the six retired-name cases
+  (they now hold even when a same-named installed theme exists — the fixture injects
+  one under a private `XDG_DATA_DIRS`) and adds the recorded installed-theme case
+  that must be kept; `tests/portable-profile-ui-regression.py` splits the portable
+  case into an absent name (built-in fallback) and a present fixture theme (kept).
+  Both suites pass locally (`EXIT:0`); builds are clean with 0 warnings after
+  `make -C src clean`.
+- The two local suite failures recorded in section 3.285 are resolved by this change
+  plus the fixture updates; only the `folder-expansion` event-timing overrun remains.
+
+
 ### 3.285. Local test environment completed and first full local suite (30 December 2026)
 
 - The user installed the remaining host packages, so the local host now matches the
