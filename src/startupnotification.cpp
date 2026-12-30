@@ -25,80 +25,30 @@ static FXString launchFolder(const FXString& dir)
     return ArchiveDirectory::handles(dir) ? ArchiveDirectory::realFolder(dir) : dir;
 }
 
-// A launched command's standard error is captured through a pipe the GUI thread
-// drains. Only the first MAX_LAUNCH_ERROR bytes are kept and the rest is
-// discarded, so a noisy or long-running child cannot fill the temporary
-// filesystem (H-45).
+// A launched command's standard error is captured through a bounded pipe: the
+// read end is drained when the command is harvested and the child writes to a
+// non-blocking standard error, so a noisy or long-running child can neither fill
+// the temporary filesystem nor block. Only the first MAX_LAUNCH_ERROR bytes are
+// kept and the rest is discarded (H-45).
 const FXint MAX_LAUNCH_ERROR = 8192;
 
-class LaunchErrorLog : public FXObject
+// Read what a launched command wrote, keeping at most MAX_LAUNCH_ERROR bytes
+static void readLaunchError(FXint fd, FXString& text)
 {
-    FXDECLARE(LaunchErrorLog)
-public:
-    enum { ID_DRAIN = 1 };
-
-    // Start draining a non-blocking read end; false when it cannot be registered
-    FXbool attach(FXint handle)
+    char buffer[4096];
+    for (;;)
     {
-        if (handle < 0 || !FXApp::instance()) return false;
-        fd = handle;
-        FXApp::instance()->addInput(fd, INPUT_READ, this, ID_DRAIN);
-        return true;
+        const ssize_t count = read(fd, buffer, sizeof(buffer));
+        if (count <= 0) break;
+        const FXint room = MAX_LAUNCH_ERROR - text.length();
+        if (room > 0) text.append(buffer, FXMIN((FXint)count, room));
     }
-
-    // Stop draining and close the pipe
-    void detach()
-    {
-        if (fd < 0) return;
-        if (FXApp::instance()) FXApp::instance()->removeInput(fd, INPUT_READ);
-        ::close(fd);
-        fd = -1;
-    }
-
-    // Read everything available now, keeping at most MAX_LAUNCH_ERROR bytes.
-    // Returns true while the pipe may still deliver data.
-    FXbool drain()
-    {
-        if (fd < 0) return false;
-        char buffer[4096];
-        for (;;)
-        {
-            const ssize_t count = read(fd, buffer, sizeof(buffer));
-            if (count > 0)
-            {
-                const FXint room = MAX_LAUNCH_ERROR - text.length();
-                if (room > 0) text.append(buffer, FXMIN((FXint)count, room));
-                continue;
-            }
-            if (count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) return true;
-            return false;
-        }
-    }
-
-    const FXString& getText() const { return text; }
-
-    ~LaunchErrorLog() { detach(); }
-
-    long onDrain(FXObject*, FXSelector, void*)
-    {
-        return drain() ? 1 : 0;
-    }
-
-private:
-    FXint fd = -1;
-    FXString text;
-};
-
-FXDEFMAP(LaunchErrorLog) LaunchErrorLogMap[] = {
-    FXMAPFUNC(SEL_IO_READ, LaunchErrorLog::ID_DRAIN, LaunchErrorLog::onDrain),
-};
-FXIMPLEMENT(LaunchErrorLog, FXObject, LaunchErrorLogMap, ARRAYNUMBER(LaunchErrorLogMap))
-
+}
 
 struct LaunchedCommand
 {
     FXString command;
-    LaunchErrorLog* log = NULL;
+    FXint errorFd = -1;
 };
 
 static std::map<pid_t, LaunchedCommand> launchedCommands;
@@ -137,6 +87,14 @@ static int launchCommand(const FXString& command, const FXString& program
             channel[0] = channel[1] = -1;
             capture = false;
         }
+#if defined(linux) && defined(F_SETPIPE_SZ)
+        else if (fcntl(channel[0], F_SETPIPE_SZ, MAX_LAUNCH_ERROR) < 0)
+        {
+            // The default capacity applies; the capture stays bounded because the
+            // read end is drained and the child's writes are non-blocking
+            errno = 0;
+        }
+#endif
     }
     else
     {
@@ -152,6 +110,8 @@ static int launchCommand(const FXString& command, const FXString& program
                 perror("Cannot redirect launch errors");
                 _exit(127);
             }
+            // A child that floods its standard error must not block on a full pipe
+            fcntl(STDERR_FILENO, F_SETFL, O_NONBLOCK);
             ::close(channel[0]);
             ::close(channel[1]);
         }
@@ -181,12 +141,7 @@ static int launchCommand(const FXString& command, const FXString& program
     if (capture)
     {
         ::close(channel[1]);
-        launched.log = new LaunchErrorLog();
-        if (!launched.log->attach(channel[0]))
-        {
-            delete launched.log;
-            launched.log = NULL;
-        }
+        launched.errorFd = channel[0];
     }
     launchedCommands[pid] = launched;
     return 0;
@@ -202,12 +157,11 @@ void handleCommandExit(FXWindow* owner, pid_t pid, int status)
     LaunchedCommand launched = entry->second;
     launchedCommands.erase(entry);
     FXString details;
-    if (launched.log)
+    if (launched.errorFd >= 0)
     {
         // The child has exited: take what it wrote before its pipe closed
-        launched.log->drain();
-        details = launched.log->getText();
-        delete launched.log;
+        readLaunchError(launched.errorFd, details);
+        ::close(launched.errorFd);
     }
     if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
     {

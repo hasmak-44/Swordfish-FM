@@ -73,9 +73,10 @@ int main(int argc, char** argv)
     assert(answerer.seen.find("echo launch-error-detail >&2; exit 3") >= 0);
     printf("PASS: '&' in the message is shown, not taken as a hotkey\n");
 
-    // H-45: a flooding child must be drained while it runs, and only a bounded
-    // diagnostic may be kept. Without active draining the child blocks on a full
-    // pipe and this case never finishes.
+    // H-45: a flooding child must not block and only a bounded diagnostic may be
+    // kept. The capture is a bounded pipe whose read end is drained when the child
+    // is harvested and whose write end is non-blocking, so this case finishes and
+    // the retained text stays small.
     {
         const int beforeFlood = launchLogs();
         const FXString flood = "i=0; while [ $i -lt 400 ]; do printf '%01000d\\n' 0 >&2; i=$((i+1)); done; exit 4";
