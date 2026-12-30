@@ -411,23 +411,22 @@ FXHotKey xf_parseaccel(const FXString& string)
 }
 
 
-// In a portable bundle, give a child process the host environment: library path, XDG
-// directories and GIO module directory, with the bundle tools (swordfish-open, ...)
-// first on PATH, followed by the host PATH. A host child must not keep the bundle's
-// own variables. The same variables are restored by xf_hostcommand() for children
-// started through a shell.
+// In a portable bundle, give a child process the host library path, but keep the bundle
+// tools (swordfish-open, ...) first on PATH, followed by the host PATH.
 // Called in a forked child just before exec.
 void xf_restorehostenv()
 {
-    const char* names[] = {"LD_LIBRARY_PATH", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
-                           "XDG_STATE_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "GIO_MODULE_DIR"};
-    for (FXuint i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+    const char* host_ld = getenv("SWORDFISH_HOST_LD_LIBRARY_PATH");
+    if (host_ld)
     {
-        FXString host = FXString("SWORDFISH_HOST_") + names[i];
-        const char* value = getenv(host.text());
-        if (!value) continue;
-        if (*value) setenv(names[i], value, 1);
-        else unsetenv(names[i]);
+        if (*host_ld)
+        {
+            setenv("LD_LIBRARY_PATH", host_ld, 1);
+        }
+        else
+        {
+            unsetenv("LD_LIBRARY_PATH");
+        }
     }
 
     const char* host_path = getenv("SWORDFISH_HOST_PATH");
@@ -448,24 +447,6 @@ void xf_restorehostenv()
             }
         }
         setenv("PATH", host_path, 1);
-    }
-
-    // A host child must not see the bundle's own variables
-    if (getenv("SWORDFISH_PORTABLE"))
-    {
-        const char* portable_names[] = {
-            "SWORDFISH_PORTABLE", "SWORDFISH_PORTABLE_DATA", "SWORDFISH_PORTABLE_RESTART_FD",
-            "SWORDFISH_PREVIEW_PIXBUF_MODULEDIR", "SWORDFISH_PREVIEW_PIXBUF_MODULE_FILE",
-            "SWORDFISH_PREVIEW_DATA_DIRS", "SWORDFISH_HOST_PATH", "SWORDFISH_HOST_LD_LIBRARY_PATH",
-            "SWORDFISH_HOST_XDG_CONFIG_HOME", "SWORDFISH_HOST_XDG_DATA_HOME",
-            "SWORDFISH_HOST_XDG_CACHE_HOME", "SWORDFISH_HOST_XDG_STATE_HOME",
-            "SWORDFISH_HOST_XDG_CONFIG_DIRS", "SWORDFISH_HOST_XDG_DATA_DIRS",
-            "SWORDFISH_HOST_GIO_MODULE_DIR"
-        };
-        for (FXuint i = 0; i < sizeof(portable_names) / sizeof(portable_names[0]); i++)
-        {
-            unsetenv(portable_names[i]);
-        }
     }
 }
 
@@ -3223,6 +3204,56 @@ FXString xf_getcommandoutput(FXString cmd)
 }
 
 
+// The environment a shell child gets from xf_hostcommand(), as an argument list for
+// env(1): a host tool must not receive the bundle's own SWORDFISH_* or XDG_* settings,
+// and the host values recorded by the launcher must win (H-27).
+static vector_FXString xf_hostenvironment()
+{
+    vector_FXString environment;
+    environment.push_back("env");
+    const char* portable_names[] = {
+        "SWORDFISH_PORTABLE", "SWORDFISH_PORTABLE_DATA", "SWORDFISH_PORTABLE_RESTART_FD",
+        "SWORDFISH_PREVIEW_PIXBUF_MODULEDIR", "SWORDFISH_PREVIEW_PIXBUF_MODULE_FILE",
+        "SWORDFISH_PREVIEW_DATA_DIRS", "SWORDFISH_HOST_PATH", "SWORDFISH_HOST_LD_LIBRARY_PATH",
+        "SWORDFISH_HOST_XDG_CONFIG_HOME", "SWORDFISH_HOST_XDG_DATA_HOME",
+        "SWORDFISH_HOST_XDG_CACHE_HOME", "SWORDFISH_HOST_XDG_STATE_HOME",
+        "SWORDFISH_HOST_XDG_CONFIG_DIRS", "SWORDFISH_HOST_XDG_DATA_DIRS",
+        "SWORDFISH_HOST_GIO_MODULE_DIR"
+    };
+    if (getenv("SWORDFISH_PORTABLE"))
+    {
+        for (FXuint i = 0; i < sizeof(portable_names) / sizeof(portable_names[0]); i++)
+        {
+            environment.push_back("-u");
+            environment.push_back(portable_names[i]);
+        }
+    }
+    const char* names[] = {"PATH", "LD_LIBRARY_PATH", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+                           "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_CONFIG_DIRS",
+                           "XDG_DATA_DIRS", "GIO_MODULE_DIR"};
+    for (FXuint i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+    {
+        FXString host = FXString("SWORDFISH_HOST_") + names[i];
+        const char* value = getenv(host.text());
+        if (value && !*value)
+        {
+            environment.push_back("-u");
+            environment.push_back(names[i]);
+        }
+    }
+    for (FXuint i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+    {
+        FXString host = FXString("SWORDFISH_HOST_") + names[i];
+        const char* value = getenv(host.text());
+        if (value && *value)
+        {
+            environment.push_back(FXString(names[i]) + "=" + value);
+        }
+    }
+    return environment;
+}
+
+
 // Run a program with explicit arguments and optional standard input, without a
 // shell, under a time limit, and return its combined output. A secret written to
 // input never appears in a process argument (H-27).
@@ -3240,8 +3271,9 @@ FXString xf_runargvoutput(const vector_FXString& argv, const FXString& input, in
         return output;
     }
 
-    // The time limit uses the standard tool, like the shell wrapper this replaces
-    vector_FXString command;
+    // Host tools get the environment a shell child used to get from xf_hostcommand(),
+    // and the time limit still uses the standard tool
+    vector_FXString command = xf_hostenvironment();
     command.push_back("timeout");
     command.push_back("-k");
     command.push_back("2");
@@ -3261,7 +3293,6 @@ FXString xf_runargvoutput(const vector_FXString& argv, const FXString& input, in
         ::close(inpipe[0]);
         ::close(outpipe[1]);
         setpgid(0, 0);
-        xf_restorehostenv();
         std::vector<char*> arguments;
         for (const FXString& argument : command) arguments.push_back(const_cast<char*>(argument.text()));
         arguments.push_back(NULL);
