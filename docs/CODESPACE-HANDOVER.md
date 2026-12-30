@@ -438,9 +438,8 @@ that was configured, because `main.cpp` reads `SETTINGS/iconpath` before
 untracked `build/icon-notice-20261230/` (`notice-dark-default.png` verified); the
 light and narrow variants are still outstanding because the fixture did not apply
 its `theme_name`/`width`/`height` keys. Committed as `b9878021` and pushed (remote
-head verified); *Native regressions* run `52777893994` was still in progress when
-this record was written, so its job conclusions must be verified first in the next
-session. Tests updated in
+head verified); *Native regressions* run `52777893994` completed with the
+`regressions (debug)` and `regressions (release)` jobs both `success`. Tests updated in
 `tests/theme-workflow-regression.cpp` (host-independent guard plus the kept-choice
 case) and `tests/portable-profile-ui-regression.py` (absent vs present cases); both
 suites pass locally. Note for future fixtures: `themeRoots()` always scans

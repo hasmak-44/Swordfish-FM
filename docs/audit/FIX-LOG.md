@@ -53,8 +53,12 @@ Assigned to the icon/theme area (WP-20 owns `src/icons.cpp`/`src/SystemIcons.cpp
   `tests/portable-profile-ui-regression.py` splits the portable case into an absent
   name (built-in fallback) and a present fixture theme (kept).
 - **Verification.** `theme-workflow` and `portable-profile` pass locally
-  (`EXIT:0`); the full local suite is re-run for the record. Builds are clean with
-  0 warnings after `make -C src clean` (header change).
+  (`EXIT:0`); the full local suite then passed 22 of 23 suites (the remaining
+  failure is the `folder-expansion` event-timing overrun) and one full-suite
+  `custom-actions-ui` failure was a flake that passes standalone. Builds are clean
+  with 0 warnings after `make -C src clean` (header change).
+- **CI.** Committed as `b9878021`; *Native regressions* run `52777893994` completed
+  with the `regressions (debug)` and `regressions (release)` jobs both `success`.
 - **Not part of WP-09** and not counted in the 470: the audit totals stay at 120
   addressed, 350 remaining.
 
