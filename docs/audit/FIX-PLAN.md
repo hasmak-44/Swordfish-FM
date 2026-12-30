@@ -71,17 +71,19 @@ unaddressed project defects generally.
 | Foundation | WP-01 and WP-02 core | Complete; prerequisites for the audit fixes |
 | Critical | 11 issues across WP-01, WP-03 and WP-04 | All 11 have tested fix checkpoints |
 | WP-03 | Closed with user-accepted limitations | Track the real-profile delay and missing portable licence notice separately; see the closure record |
-| High | 35 issues remain | After WP-03, tackle WP-05 then WP-06 for common file operations, followed by WP-07 through WP-11 |
-| Medium | 180 issues remain | After WP-03 and the High group, continue WP-12 through WP-23 while preserving dependencies. M-205 remains incremental in its assigned packages |
-| Low / Info | 179 Low and 5 Info remain | Address after Medium work; tightly coupled items may stay with their package |
+| High | **8 issues remain**, all in WP-10 and WP-11 | WP-10 and WP-11 are the last High packages; each is fixed together with its tightly coupled Mediums |
+| Medium / Low / Info | **340 issues deferred** until `0.0.5-rc2` is released (decision 6) | Classified in [DEFERRED.md](DEFERRED.md) with class, reachability and cost; promotion candidates are decided by the user before the rc2 cut |
 
-As of 22 December, 71/470 issues have been addressed: 11 Critical, 11 High,
-33 Medium and 16 Low. No Info issue is closed. Some packages contain more than
-one rating: keep a coherent package together where practical. The user has
-specifically prioritized completing WP-03 before the remaining High packages.
-The former deferral of seven WP-03 findings is superseded; determine the
-appropriate fix or re-audit for each, and consult the user before any redesign
-requiring a new functional or visual decision.
+As of 22 December, 71/470 issues had been addressed. As of 30 December, **122 of 470
+are addressed** (all 11 Critical, 38 High, about 54 Medium and 18 Low): WP-01 to
+WP-08 are closed and WP-09 Stages A and B are checkpointed. The remaining High work
+is WP-10 (H-37, H-38, H-39, H-41, H-46) and WP-11 (H-19, H-20, H-21); every other
+remaining issue is Medium, Low or Info and is deferred by decision 6 until rc2 is
+released. The user has specifically prioritized completing WP-03 before the remaining
+High packages, and on 30 December set the High-first rule above. The former deferral
+of seven WP-03 findings is superseded; determine the appropriate fix or re-audit for
+each, and consult the user before any redesign requiring a new functional or visual
+decision.
 
 Dependencies and sequencing:
 
@@ -98,6 +100,12 @@ Dependencies and sequencing:
 - WP-15 after WP-09 (same `XFileExplorer.cpp` code).
 - Within the Medium and lower queue, preserve the package order and shared-file
   dependencies: WP-12, then WP-13 through WP-23.
+- **rc2 sequence (decision 6):** WP-09 Stage C (M-043, M-201) first, because the
+  owned-PID registry replaces the `waitpid(-1)` harvester that every child-spawning
+  test in the later packages exercises and the current workaround would have to be
+  redone; then WP-10, then WP-11. WP-12 to WP-23 and every deferred Medium, Low and
+  Info issue resume after rc2 is released, in the order recorded in
+  [DEFERRED.md](DEFERRED.md) and under its ride-along rule.
 
 ## 4. Work packages: WP-01 to WP-11
 
@@ -479,8 +487,10 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-06 | Closed: [all 23 issues checkpointed](FIX-LOG.md#wp-06-closure-29-december-2026); clean debug and release builds, full suite 19/21 with 2 container-only unavailabilities, independent review passed |
 | WP-07 | Closed: [H-07, H-08 fixed](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026); clean builds, full suite 20/20 in the container, CI run `52563151549` passed |
 | WP-08 | Closed: [all six issues fixed](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026); clean builds, full suite 21/21 in the container on both configurations |
-| WP-09 to WP-11 | Not started; remaining High-priority package group (WP-09 next) |
-| WP-12 to WP-23 | Not started; Medium and lower-priority queue |
+| WP-09 | Stages A and B checkpointed (H-29, H-25, H-45, H-27, H-28); **Stage C (M-043, M-201) is next** |
+| WP-10 | Not started; the High package H-37, H-38, H-39, H-41, H-46 with its coupled Mediums (M-020, M-033, M-051, M-053, M-057, M-190, M-194); rc2 scope |
+| WP-11 | Not started; the High package H-19, H-20, H-21 with its coupled Mediums and Lows (M-111, M-112, M-115–M-120, M-200, L-080, L-081); rc2 scope |
+| WP-12 to WP-23 | Deferred until rc2 is released (decision 6); every remaining Medium is classified in [DEFERRED.md](DEFERRED.md), Lows and Info as a group |
 
 ## 11. Decisions
 
@@ -499,3 +509,17 @@ package. The effort letters are the report's; no time estimates are given.
    (added to WP-02).
 5. Closing a Medium or Low issue as "by design" still needs the user's
    approval each time.
+6. **30 December 2026 — High-first scope until rc2.** Only High issues and the
+   Medium/Low issues tightly coupled to them are fixed before `0.0.5-rc2`; the rest
+   of Medium/Low is deferred until rc2 is released. rc2 is a test build for the
+   user's own evaluation and is published as rc2 only if approved; its target is a
+   build with no known data-loss defect reachable in a normal workflow and no crash
+   in a normal workflow. Coupling is decided by the rubric in
+   [DEFERRED.md](DEFERRED.md): same function or class, same failure mode and fixture,
+   a verification dependency, or shared ownership/lifetime. A new fixture or harness,
+   a file outside the package, a product decision, a user-visible change beyond the
+   High, or an effort larger than the High all exclude an issue. Every deferred issue
+   is recorded with its class, reachability and now-cost; a promotion is presented to
+   the user with that cost before it starts. Committed rc2 scope: WP-09 Stage C
+   (M-043, M-201), WP-10 and WP-11. The version bump to `0.0.5-rc2` is one commit made
+   when the artifact is cut, not during development.

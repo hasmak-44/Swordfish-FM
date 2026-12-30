@@ -9438,3 +9438,45 @@ Committed as `3aa9088b` (the H-27 correction) and `e113c76b` (H-28), pushed to
 `origin/portable-layout` with the remote head verified equal to the local head.
 *Native regressions* run `52796780005` completed with the `regressions (debug)` and
 `regressions (release)` jobs both `success`.
+
+## 13. High-first scope for 0.0.5-rc2 and the deferred register (30 December 2026)
+
+On 30 December 2026 the user set the scope for the run to `0.0.5-rc2`: only High
+issues and the Medium/Low issues tightly coupled to them are fixed before rc2, and the
+rest of Medium/Low is deferred until rc2 is released. rc2 is a test build for the
+user's own evaluation and is published as rc2 only if approved. Its target is a build
+with no known data-loss defect reachable in a normal workflow and no crash in a normal
+workflow, with items discovered during testing evaluated against that target and
+discussed rather than left open-ended.
+
+The coupling judgement is written down rather than felt. An issue joins a package only
+if it shares the High's function or class, the same failure mode and fixture, a
+verification dependency, or the ownership/lifetime of the object the High changes; a
+new fixture or harness, a file outside the package, a product decision, a user-visible
+change beyond the High, or a larger effort than the High all exclude it. Each inclusion
+is recorded with the shared file and function, so "while I'm here" cannot creep in.
+
+`docs/audit/DEFERRED.md` is the register. It classifies all 159 remaining Mediums by
+consequence (42 data-loss, 19 crash, 3 security, 31 GUI-freeze, 50 wrong-result, 12
+cosmetic, 2 code-quality), reachability (normal, precondition, hostile) and now-cost,
+and marks 25 promotion candidates in three tiers: Tier 1 rides on a pattern already
+written and verified in a fixed High (about 2.2 sessions), Tier 2 is a severe
+consequence in normal use with new work (about 3.2 sessions), Tier 3 is data placement
+or mis-target at medium confidence (about 4.1 sessions). About 176 Lows and 5 Info stay
+deferred as a group and are picked up by the ride-along rule, which pulls deferred
+items in when a later package has to visit their files anyway. The register also lists
+which candidates must first be checked against a closed package's fix, so already-fixed
+work is not repeated.
+
+Committed rc2 scope: WP-09 Stage C (M-043, M-201) first — the owned-PID registry
+replaces the `waitpid(-1)` harvester that every child-spawning test in the later
+packages exercises, so doing it first avoids redoing the workaround the H-45 and H-27
+sprints had to build — then WP-10 (H-37, H-38, H-39, H-41, H-46 with seven coupled
+Mediums) and WP-11 (H-19, H-20, H-21 with nine Mediums and two Lows). The version bump
+to `0.0.5-rc2` is a single commit made when the artifact is cut, not during
+development; local test builds for the user are produced under `build/` with a
+descriptive name and checksums without touching the tree version; no tag or release is
+created without the user's instruction.
+
+Audit totals at this decision: **122 of 470 addressed, 348 remain** — 8 High and 340
+Medium/Low/Info.

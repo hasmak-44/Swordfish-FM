@@ -498,19 +498,40 @@ checkpoint also had to be corrected: extending `xf_restorehostenv()` broke
 `3aa9088b` and pushed; *Native regressions* run `52796780005` completed with the
 `regressions (debug)` and `regressions (release)` jobs both `success`.
 
-**Next session target:** WP-09 Stage C (M-043 option A owned-PID registry, M-044,
-M-048, M-162, M-163, M-201 option A), then Stage D (M-173, M-174, M-176, M-185,
-L-136). Short focused sprints with commit/push/document at every verified fix
-continue.
+**Session checkpoint (30 December 2026 — High-first scope rule, deferred register, rc2
+plan):** The user set the scope for the run to `0.0.5-rc2`: only High issues and the
+Medium/Low issues tightly coupled to them are fixed before rc2, and the rest of
+Medium/Low is deferred until rc2 is released. rc2 is a test build for the user's own
+evaluation and is published as rc2 only if approved; its target is a build with no
+known data-loss defect reachable in a normal workflow and no crash in a normal
+workflow. `docs/audit/DEFERRED.md` classifies all 159 remaining Mediums by class,
+reachability, now-cost and decision — 42 data-loss, 19 crash, 3 security, 31
+GUI-freeze, 50 wrong-result, 12 cosmetic, 2 code-quality — and lists 25 promotion
+candidates in three tiers (about 9.5 sessions in total) for the user to choose from
+before the cut; ~176 Lows and 5 Info stay deferred as a group and are picked up by the
+ride-along rule. Committed rc2 scope: WP-09 Stage C (M-043, M-201), then WP-10 (H-37,
+H-38, H-39, H-41, H-46 with the seven coupled Mediums M-020, M-033, M-051, M-053,
+M-057, M-190, M-194), then WP-11 (H-19, H-20, H-21 with M-111, M-112, M-115–M-120,
+M-200, L-080, L-081). The version bump to `0.0.5-rc2` is a single commit made when the
+artifact is cut, not during development; local test builds for the user are produced
+under `build/` with a descriptive name and checksums without touching the tree version,
+and no tag or release is created without the user's instruction.
+
+**Next session target:** WP-09 Stage C — M-043 (owned-PID registry, option A) then
+M-201 (option A), each with baseline/fixed evidence and its own checkpoint; then WP-10
+and WP-11. Short focused sprints with commit/push/document at every verified fix
+continue, and the promotion tiers are confirmed before the rc2 cut.
 
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed and
-**WP-09** (Shell, credential and process boundaries; H-25/H-27/H-28/H-29/H-45)
-Stages A and B (H-29, H-25, H-45, H-27, H-28) are checkpointed; **Stage C is next**
-(M-043, M-044, M-048, M-162, M-163, M-201).
-Total audit progress: **122 of 470 addressed, 348 remain**.
+**WP-09** Stages A and B (H-29, H-25, H-45, H-27, H-28) are checkpointed. Under the
+High-first rule (FIX-PLAN decision 6) the committed rc2 scope is WP-09 Stage C
+(M-043, M-201), WP-10 (H-37, H-38, H-39, H-41, H-46 with seven coupled Mediums) and
+WP-11 (H-19, H-20, H-21 with nine Mediums and two Lows); every other Medium, Low and
+Info issue is deferred to `docs/audit/DEFERRED.md` until rc2 is released.
+Total audit progress: **122 of 470 addressed, 348 remain** (8 High, 340 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

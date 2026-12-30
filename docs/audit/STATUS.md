@@ -4,6 +4,23 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **High-first scope until rc2** (30 December 2026, FIX-PLAN decision 6): only High
+  issues and the Medium/Low issues tightly coupled to them are fixed before
+  `0.0.5-rc2`; the rest of Medium/Low is deferred until rc2 is released. rc2 is a test
+  build for the user's evaluation, published as rc2 only if approved, and its target is
+  a build with no known data-loss defect reachable in a normal workflow and no crash in
+  a normal workflow. The 8 remaining Highs are all in WP-10 (H-37, H-38, H-39, H-41,
+  H-46) and WP-11 (H-19, H-20, H-21); each is fixed together with its tightly coupled
+  Mediums. Committed rc2 scope: WP-09 Stage C (M-043, M-201), then WP-10, then WP-11.
+  All 159 remaining Mediums are classified by class, reachability and now-cost in
+  [DEFERRED.md](DEFERRED.md) — 42 data-loss, 19 crash, 3 security, 31 GUI-freeze, 50
+  wrong-result, 12 cosmetic, 2 code-quality — while ~176 Lows and 5 Info stay deferred
+  as a group. 25 items are promotion candidates in three tiers (about 9.5 sessions in
+  total); the user decides which tiers to take before the rc2 cut. **122 of 470
+  addressed, 348 remain** (8 High plus 340 Medium/Low/Info). The version bump to
+  `0.0.5-rc2` is one commit made when the artifact is cut, and no tag or release is
+  created without the user's instruction.
+
 - **WP-09 Stage B H-28 checkpoint** (30 December 2026): H-28 addressed and verified;
   **122 of 470 addressed, 348 remain**. The portable deb's `install_copy` no longer
   lets root create a folder or change ownership inside a tree the install user can
