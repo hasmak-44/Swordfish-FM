@@ -12,6 +12,7 @@
   2. Read `AGENTS.md`, `docs/CODESPACE-HANDOVER.md` and the latest dated section of `PROJECT-HISTORY.md` before changing code.
   3. Consult `docs/audit/FIX-PLAN.md` for the active Work Package specifications, and `docs/audit/FIX-LOG.md` for recent checkpoint evidence.
 - Treat these files as the single source of truth for continuity: immediately identify what was just completed, what is pending, and resume execution without asking the user to re-explain context.
+- **Scope check-in rule (before any edit)**: at the start of every `resume` or new task, present a compact summary of the scope and the issues to be addressed — package or task, each issue ID with a one-line description, the files/areas affected, the proposed stage order, and any alternative choices that need a decision — then **pause for the user's answer**: approval, a change of scope or order, or confirmation of an alternative. Build it from the handover documents (never ask the user to re-explain context), and do not edit any file before the summary has been presented and answered. In Plan mode, wait for the user to toggle to Act mode once they approve. The same applies to a new task given mid-session.
 - **Immediate Status Sync Rule**: As soon as any fix, issue, or checkpoint is verified, immediately document its technical evidence in `docs/audit/FIX-LOG.md`, record it in `PROJECT-HISTORY.md`, and update `docs/CODESPACE-HANDOVER.md` and `docs/audit/STATUS.md`. Never defer documentation to the end of a package or session. Push verified commits promptly.
 
 ## 1. Zero Error Tolerance Policy
@@ -25,7 +26,7 @@
 - R5 (No stale objects): run tests with clean, verified object links; no skipped checks without recording them as unavailable.
 - R8 (Full test suite): run `tests/run-all.sh` and check its exit status before completing a package.
 - R9 (Build hygiene): after changing C++ headers in `src/`, run `make -C src clean` before rebuilding. Build in a clean tree under /tmp when practical.
-- R10 (Check-in): work one audit package at a time and check in with the user before starting the next.
+- R10 (Check-in): work one audit package at a time and check in with the user before starting the next (see the scope check-in rule in §0.1).
 
 ## 3. FOX Toolkit & UI Event Safety
 - The GUI is single-threaded. Never add blocking waits or sleeps that stall the FOX event dispatcher.

@@ -33,7 +33,13 @@ Every new task starts with the keyword `resume`.
    checkout/revert commands to discard work. Generated autotools files,
    translation catalogs, and untracked binaries may be present after builds;
    identify their origin and stage only intentional source, test, and docs files.
-4. **Bounded waits (rule 6 in `.clinerules`)**: never poll a build, suite,
+4. **Scope check-in (before any edit)**: present a compact summary of the scope and
+   the issues to be addressed — package or task, issue IDs with a one-line
+   description, files affected, proposed stage order, and any alternative choices —
+   then pause for the user's approval, a scope change or confirmation of the
+   alternatives. Derive it from these documents; never ask the user to re-explain
+   context. In Plan mode, wait for the user to toggle to Act mode.
+5. **Bounded waits (rule 6 in `.clinerules`)**: never poll a build, suite,
    container or CI run in an open-ended loop. Start the work detached
    (`setsid nohup <cmd> > /tmp/run.log 2>&1 </dev/null &`), wait with one
    command that carries its own deadline
@@ -43,7 +49,7 @@ Every new task starts with the keyword `resume`.
    path. CI verification means the API reports `status: completed` plus each
    job's `conclusion`; when job logs are unavailable, reproduce in the
    `swf-ci-deps` container and say so.
-5. Session planning: at the start, report an approximate expected duration,
+6. Session planning: at the start, report an approximate expected duration,
    normally 3–4 hours and not a hard requirement, plus the solid push point aimed
    for in that session. Stop or prepare to stop after each issue/package stage at a
    verified checkpoint rather than waiting for the whole package. A solid checkpoint
@@ -51,15 +57,15 @@ Every new task starts with the keyword `resume`.
    commits, and a normal push to `origin/portable-layout`. Update this handover and
    PROJECT-HISTORY.md before ending, keep generated `.gmo` and policy outputs unstaged,
    and name the next concrete issue or stage.
-6. During audit fixes, keep `portable-layout` for that work only. Push each
+7. During audit fixes, keep `portable-layout` for that work only. Push each
    ready checkpoint to `origin/portable-layout` without asking each time.
    Check the outgoing commits first, use a normal fast-forward push and verify
    the remote commit. Report any work still local if blocked. Ask before
    changing the destination or dealing with divergent history; never force
    a routine push.
-7. Do not create, move, or publish tags/releases unless the user explicitly
+8. Do not create, move, or publish tags/releases unless the user explicitly
    asks. A test build is not a release.
-8. Before ending a work session, update `PROJECT-HISTORY.md` with decisions,
+9. Before ending a work session, update `PROJECT-HISTORY.md` with decisions,
    verified tests, unresolved issues, and commit/push/release status. Update this
    file only when the continuation procedure or active handoff state changes.
 

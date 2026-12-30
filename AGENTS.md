@@ -35,6 +35,7 @@ continuation session, or when the user prompt says `resume`:
 2. Read [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and the latest dated section of [PROJECT-HISTORY.md](PROJECT-HISTORY.md).
 3. Read [docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md) and [docs/audit/STATUS.md](docs/audit/STATUS.md) for the active Work Package specifications.
 4. Immediately resume execution based on the documented handover without asking the user to re-explain context.
+5. Before editing any file, present a compact summary of the scope and the issues to be addressed — package or task, issue IDs with one-line descriptions, files/areas affected, proposed stage order, and any open alternatives — then pause for the user's approval, a scope change or confirmation of the alternatives. Derive it from these documents; never ask the user to re-explain context. In Plan mode, wait for the user to toggle to Act mode.
 
 Immediate Status Sync Rule:
 As soon as any issue or checkpoint within a Work Package is verified, immediately document its technical evidence in [docs/audit/FIX-LOG.md](docs/audit/FIX-LOG.md), record it in [PROJECT-HISTORY.md](PROJECT-HISTORY.md), and update [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and [docs/audit/STATUS.md](docs/audit/STATUS.md). Never defer documentation to the end of a package or session. Push verified commits promptly.

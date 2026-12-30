@@ -41,6 +41,13 @@ committed, and a normal push to `origin/portable-layout`. Update the handover an
 project history before ending, preserve generated `.gmo` and policy artifacts
 unstaged, and leave a concise next-session target.
 
+Scope check-in: at the start of each `resume` or new task, present a compact summary
+of the scope and the issues to be addressed (issue IDs with one-line descriptions,
+files affected, stage order, open alternatives) and pause for the user's approval, a
+scope change or confirmation of the alternatives before editing any file. Derive it
+from the handover documents rather than asking the user to re-explain context; in
+Plan mode wait for the user to switch to Act mode.
+
 **The code audit is complete and its fix plan is agreed** (see
 [docs/audit/FIX-PLAN.md](../docs/audit/FIX-PLAN.md), [docs/audit/REPORT.md](../docs/audit/REPORT.md)
 and [docs/audit/STATUS.md](../docs/audit/STATUS.md)). Follow the plan's
