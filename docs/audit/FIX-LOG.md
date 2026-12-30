@@ -136,6 +136,14 @@ edit).
   file appears.
 - **Verification.** Focused debug run (`-Wall -g -DDEBUG`): `launch-error` passes
   all four cases, 0 warnings. **Stage A is complete** (H-25, H-29, H-45).
+- **Additional local evidence (30 December 2026).** With the host toolchain
+  completed, a clean `./configure --enable-debug && make` (0 warnings, no `/tmp`
+  staging) and `tests/run-all.sh` passed 20 of 23 suites locally, including
+  `preview`, `system-integration`, `archive-folder` and the `strace` cases of
+  `portable-profile`. The three remaining failures are host-specific
+  (`folder-expansion` 167 ms event overrun; the two icon-theme migration
+  expectations with 87 system icon themes installed) and pass in CI run
+  `52748787391`. See `PROJECT-HISTORY.md` section 3.285.
 - **Checkpoint.** `451f41d2` and the correction `7fc16de7`, pushed and verified
   on `origin/portable-layout`; *Native regressions* run `52748787391` on
   `7fc16de7` completed with the `regressions (debug)` and `regressions (release)`

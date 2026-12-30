@@ -8322,6 +8322,46 @@ window layouts. All passed.
 - Committed as `e3148168` and pushed to `origin/portable-layout` (verified).
 
 
+### 3.285. Local test environment completed and first full local suite (30 December 2026)
+
+- The user installed the remaining host packages, so the local host now matches the
+  project's build and test requirements: `librsvg2-dev`, `librsvg2-bin`
+  (`rsvg-convert`), `libpoppler-glib-dev`, `libraw-dev`, `ffmpegthumbnailer`,
+  `openbox`, `libarchive-dev`, `valgrind`, `clang-tidy`, `cppcheck`, `ccache`,
+  `lhasa` (the provider of `lha`), `unace`, `arj`, `ncompress` (`compress`),
+  `lzip`, `lz4`, `devscripts` and `lintian`, plus the `debian:bookworm-slim`
+  Docker image.
+- Host fixes applied: `~` was mode 777 and is now 700 (this also removes a local
+  security hole and lets `system-integration` run its private-directory-chain
+  check); `strace` 6.8 was built from source into `~/.local/bin` because the
+  distribution's 6.1 build has no `--kill-on-exit` (its `configure` also needs
+  `--enable-mpers=no` on this host), which `portable-profile` requires.
+- `libarchive-dev` makes the `/tmp/swordfish-build-deps` staging and
+  `/tmp/swf-env.sh` unnecessary: a clean `./configure --enable-debug && make`
+  without them built both `src/swordfish` and `src/swordfish-preview` (real
+  librsvg/poppler/libraw worker) with 0 warnings.
+- First full local `tests/run-all.sh` on a quiet host: **20 of 23 suites passed**,
+  including `preview` (previously impossible locally), `system-integration`,
+  `archive-folder` and `portable-profile`'s `strace` cases. The three remaining
+  failures are host-specific, not product regressions (CI run `52748787391` and
+  the `swf-ci-deps` container pass all three):
+  1. `folder-expansion`: `pump(): Assertion 'elapsed < limit' failed` with
+     `UI event took 167 ms (limit 150 ms)` — the documented local event-timing
+     overrun.
+  2. `portable-profile`: `test_retired_icon_themes_are_replaced_silently` — the
+     profile ended with `iconpath=/usr/share/icons/Papirus` because this host has
+     87 system icon themes and the migration prefers an installed theme of the
+     same name over the bundled fallback.
+  3. `theme-workflow`: `theme-workflow-regression.cpp:2292`, the same migration
+     block (`migrateRetiredIconTheme`, `src/icons.cpp:377`) with `gnome-human`,
+     `gnome-brave`, `gnome-dust`, `Obsidian-Aqua` and `Papirus*` installed.
+- Items 2 and 3 are environment-sensitive test expectations rather than product
+  defects; whether to make those fixtures host-independent is left to the user's
+  decision.
+- No source, test or packaging file changed in this step; only the documentation
+  was updated.
+
+
 ### 3.284. WP-09 Stage A complete: H-45 bounded launch error capture (30 December 2026)
 
 - *H-45 (captured command stderr)*: `launchCommand` in

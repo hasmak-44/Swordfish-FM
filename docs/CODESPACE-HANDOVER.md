@@ -258,13 +258,17 @@ debug and release.
 4. `src/FilePanel.cpp`: `bulkRenameFolderItem` and `onCmdPkgInstall` use `getItemFilename`.
 5. New `tests/filename-identity-regression.cpp` + runner, wired into `tests/run-all.sh`.
 
-**Local environment note:** this host has no `librsvg-2.0`, `poppler-glib` or
-`libraw_r` development files and no `rsvg-convert`, `ffmpegthumbnailer` or `openbox`.
-`make -C src swordfish` works; `swordfish-preview` and the preview/portable suites do
-not. Configuring a tree needs
-`PREVIEW_WORKER_CFLAGS=-I/usr/include/fox-1.6 PREVIEW_WORKER_LIBS=-lFOX-1.6` and a
-`ffmpegthumbnailer` stub on `PATH`. Source `/tmp/swf-env.sh` for the libarchive
-development files before building or running tests.
+**Local environment note (updated 30 December 2026):** the host now has the full
+build and test toolchain. Installed on 30 December: `librsvg2-dev`, `librsvg2-bin`,
+`libpoppler-glib-dev`, `libraw-dev`, `ffmpegthumbnailer`, `openbox`,
+`libarchive-dev`, `valgrind`, `clang-tidy`, `cppcheck`, `ccache`, `lhasa`,
+`unace`, `arj`, `ncompress`, `lzip`, `lz4`, `devscripts` and `lintian`; `strace`
+6.8 with `--kill-on-exit` was built into `~/.local/bin` (the distro 6.1 lacks the
+option) and `~` is now mode 700. `libarchive-dev` makes the
+`/tmp/swordfish-build-deps` staging and `/tmp/swf-env.sh` unnecessary, and
+`./configure --enable-debug && make` builds `src/swordfish-preview` for real, so
+the preview suite runs locally. The remaining host-specific suite failures are
+recorded in the session checkpoint below.
 
 **Session checkpoint (29 December 2026 — WP-06 Stage 3, H-18):**
 `FilePanel::onCmdMediaDownload` now snapshots the selected media rows as stable
@@ -385,6 +389,35 @@ event source (`7fc16de7`) made the same three suites pass in the container.
 run `EXIT:0`, 0 warnings). `451f41d2` and `7fc16de7` are pushed and verified; *Native regressions* run
 `52748787391` on the correction completed with both jobs `success`.
 **WP-09 Stage A (H-25, H-29, H-45) is complete**; Stage B (H-27, H-28) is next.
+
+**Session checkpoint (30 December 2026 — local test environment completed):**
+After the package install and the host fixes above, a clean reconfigure and build
+without the `/tmp` staging (`./configure --enable-debug && make`, 0 warnings)
+produced a real `src/swordfish-preview`, and `tests/run-all.sh` on an otherwise
+quiet host passed **20 of 23 suites**. Newly passing locally: `preview` (real
+preview worker), `system-integration` (private home chain after `chmod 700 ~`),
+`archive-folder` (system `libarchive-dev` instead of the `/tmp`-staged copy) and
+`portable-profile`'s `strace` cases. Three failures remain, all host-specific and
+none a product regression (CI run `52748787391` and the `swf-ci-deps` container
+both pass them):
+1. `folder-expansion` (exit 134) — `folder-expansion-regression.cpp:662`
+   `pump(): Assertion 'elapsed < limit' failed` after
+   `UI event took 167 ms (limit 150 ms)`: the documented event-timing overrun on
+   this desktop.
+2. `portable-profile` (exit 1, 23/24 tests pass) —
+   `test_retired_icon_themes_are_replaced_silently`: this host has 87 system icon
+   themes, and the retired-theme migration prefers an installed system theme with
+   the same name, so the profile ended with `iconpath=/usr/share/icons/Papirus`
+   instead of the bundled `bundle:icons/GNOME-Human` the test expects.
+3. `theme-workflow` (exit 134) — `theme-workflow-regression.cpp:2292`, the same
+   migration block: `migrateRetiredIconTheme` (`src/icons.cpp:377`) deliberately
+   selects an installed system theme whose id matches the retired name before
+   falling back to the bundled default, and this host has `gnome-human`,
+   `gnome-brave`, `gnome-dust`, `Obsidian`, `Obsidian-Aqua` and `Papirus*`
+   installed.
+Items 2 and 3 are environment-sensitive test expectations rather than product
+defects; whether to make those fixtures host-independent is a decision for the
+user.
 
 **Next session target:** WP-09 Stage B (H-27 network credential handling,
 H-28 portable deb staging), then Stage C (M-043, M-044, M-048, M-162, M-163,
