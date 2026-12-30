@@ -5244,10 +5244,15 @@ long XFileExplorer::onCmdNewWindow(FXObject*, FXSelector, void*)
         startdir = FXSystem::getHomeDirectory();
     }
 
-    // Run
-    FXString cmd = "swordfish " + xf_quote(startdir) + " &";
+    // Run through the normal launch path, with the running executable and the
+    // folder as a single quoted argument (H-25)
+    const FXString cmd = xf_newwindowcommand(execpath, startdir, FXString::null);
 
-    int ret = system(cmd.text());
+#ifdef STARTUP_NOTIFICATION
+    const int ret = runcmd(cmd, "swordfish", ROOTDIR, startlocation, false, "");
+#else
+    const int ret = runcmd(cmd, ROOTDIR, startlocation);
+#endif
 
     if (ret < 0)
     {
