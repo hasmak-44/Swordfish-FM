@@ -747,6 +747,10 @@ FXbool xf_isidentical(const FXString&, const FXString&);
 int xf_setwaitcursor(FXApp*, FXuint);
 int xf_runst(FXString);
 FXString xf_terminalcommand(const FXString&, const FXString&, const FXString& = FXString::null);
+// Command line for a second Swordfish window on a folder: the program and the
+// path are each quoted once for /bin/sh, so a name with spaces or shell
+// metacharacters cannot change the arguments (H-25)
+FXString xf_newwindowcommand(const FXString&, const FXString&, const FXString& = FXString::null);
 FXString xf_terminalprogram(FXApp*);
 FXString xf_hostcommand(const FXString&);
 FXbool xf_hostcommandoutput(const FXString&, FXString&);

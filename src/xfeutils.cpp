@@ -2994,6 +2994,19 @@ FXString xf_terminalcommand(const FXString& terminal, const FXString& directory,
 }
 
 
+// Command line for a second Swordfish window on a folder, built for /bin/sh with
+// each argument quoted exactly once (H-25).
+FXString xf_newwindowcommand(const FXString& program, const FXString& directory, const FXString& bookmark)
+{
+    FXString command = xf_quote(program);
+    if (!bookmark.empty())
+    {
+        command += " --bookmark " + xf_quote(bookmark);
+    }
+    return command + " " + xf_quote(directory);
+}
+
+
 // Run a command in an internal st terminal
 // Return 0 if success, -1 else
 // N.B.: zombie process should be dealt with in the main application class

@@ -1674,23 +1674,37 @@ long DirPanel::onCmdOpenPlaceNewTab(FXObject*, FXSelector, void*)
 }
 
 
+// Open a second window on a folder through the normal launch path: the folder is
+// passed as a single argument, the running executable is used, and a failed start
+// is reported (H-25).
+static long openSwordfishWindow(FXWindow* owner, const FXString& directory, const FXString& bookmark,
+                                 const FXString& startlocation)
+{
+    const FXString command = xf_newwindowcommand(execpath, directory, bookmark);
+
+#ifdef STARTUP_NOTIFICATION
+    const int result = runcmd(command, "swordfish", ROOTDIR, startlocation, false, "");
+#else
+    const int result = runcmd(command, ROOTDIR, startlocation);
+#endif
+
+    if (result < 0)
+    {
+        MessageBox::error(owner, BOX_OK, _("Error"), _("Can't execute command %s"), command.text());
+        return 0;
+    }
+
+    return 1;
+}
+
+
 // Open place in new window
 long DirPanel::onCmdOpenPlaceNewWindow(FXObject*, FXSelector, void*)
 {
     FXString key = placeslist->getCurrentItem();
     FXString directory = placeslist->getItemPathname(key);
 
-    FXString cmd = "swordfish " + directory + " &";
-
-    int ret = system(cmd.text());
-
-    if (ret < 0)
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Can't execute command %s"), cmd.text());
-        return 0;
-    }
-
-    return 1;
+    return openSwordfishWindow(this, directory, FXString::null, startlocation);
 }
 
 
@@ -1790,17 +1804,7 @@ long DirPanel::onCmdOpenMountNewWindow(FXObject*, FXSelector, void*)
     FXString key = mountslist->getCurrentItem();
     FXString directory = mountslist->getItemPathname(key);
 
-    FXString cmd = "swordfish " + directory + " &";
-
-    int ret = system(cmd.text());
-
-    if (ret < 0)
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Can't execute command %s"), cmd.text());
-        return 0;
-    }
-
-    return 1;
+    return openSwordfishWindow(this, directory, FXString::null, startlocation);
 }
 
 
@@ -1903,17 +1907,7 @@ long DirPanel::onCmdOpenBookmarkNewWindow(FXObject*, FXSelector, void*)
     FXString name = bookmarkslist->getCurrentItem();
     FXString directory = bookmarkslist->getItemPathname(name);
 
-    FXString cmd = xf_quote(execpath) + " --bookmark " + xf_quote(name) + " " + xf_quote(directory) + " &";
-
-    int ret = system(cmd.text());
-
-    if (ret < 0)
-    {
-        MessageBox::error(this, BOX_OK, _("Error"), _("Can't execute command %s"), cmd.text());
-        return 0;
-    }
-
-    return 1;
+    return openSwordfishWindow(this, directory, name, startlocation);
 }
 
 // Properties of the folder pointed by the bookmark

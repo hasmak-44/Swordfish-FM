@@ -4,12 +4,15 @@
 #include "i18n.h"
 #include "MessageBox.h"
 #include "startupnotification.h"
+#include "xfeutils.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <cstdlib>
 
 class Answerer : public FXObject
 {
@@ -69,5 +72,46 @@ int main(int argc, char** argv)
     printf("PASS: the failure dialog shows the command's error output\n");
     assert(answerer.seen.find("echo launch-error-detail >&2; exit 3") >= 0);
     printf("PASS: '&' in the message is shown, not taken as a hotkey\n");
+
+    // H-25: a place or mount folder name with shell metacharacters must reach the
+    // second window as a single argument
+    {
+        char scratchTemplate[] = "/tmp/swordfish-h25-XXXXXX";
+        char* scratch = mkdtemp(scratchTemplate);
+        assert(scratch);
+        const FXString folder = FXString(scratch) + "/place dir;touch " + FXString(scratch) + "/pwned";
+        const FXString stub = FXString(scratch) + "/stub";
+        const FXString recorded = FXString(scratch) + "/argv";
+        const FXString marker = FXString(scratch) + "/pwned";
+        FILE* script = fopen(stub.text(), "w");
+        assert(script);
+        fprintf(script, "#!/bin/sh\nprintf '%%s\\n' \"$@\" > '%s'\n", recorded.text());
+        assert(fclose(script) == 0);
+        assert(chmod(stub.text(), 0755) == 0);
+
+        auto runAndRead = [&](const FXString& command) -> FXString
+        {
+            assert(system(command.text()) == 0);
+            FXFile file;
+            assert(file.open(recorded, FXIO::Reading));
+            char buffer[1024];
+            FXival count = file.readBlock(buffer, sizeof(buffer) - 1);
+            assert(count > 0);
+            buffer[count] = '\0';
+            file.close();
+            return FXString(buffer);
+        };
+
+        assert(runAndRead(xf_newwindowcommand(stub, folder, FXString::null)) == folder + "\n");
+        assert(!xf_existfile(marker));
+        printf("PASS: a folder name with spaces and shell metacharacters arrives as one argument (H-25)\n");
+
+        assert(runAndRead(xf_newwindowcommand(stub, folder, "book mark")) ==
+               "--bookmark\nbook mark\n" + folder + "\n");
+        printf("PASS: the bookmark name and folder stay separate arguments (H-25)\n");
+        unlink(stub.text());
+        unlink(recorded.text());
+        rmdir(scratch);
+    }
     return 0;
 }
