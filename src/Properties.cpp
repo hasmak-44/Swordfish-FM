@@ -51,6 +51,7 @@ FXbool PropertiesBox::harvest(int child, int)
     if (found == propertiesChildren.end()) return false;
     found->second->pid = -1;
     found->second->childFinished = true;
+    xf_disownchild(child);
     propertiesChildren.erase(found);
     return true;
 }
@@ -2310,6 +2311,7 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
                     ::close(pipes[1]);
                     pipes[1] = -1;
                     propertiesChildren[pid] = this;
+                    xf_ownchild(pid);
                     // Make sure we get called so we can check when child has finished
                     getApp()->addChore(this, ID_WATCHPROCESS);
                 }
@@ -2390,6 +2392,7 @@ long PropertiesBox::onUpdSizeAndPerms(FXObject* sender, FXSelector sel, void* pt
                 ::close(pipes[1]);
                 pipes[1] = -1;
                 propertiesChildren[pid] = this;
+                xf_ownchild(pid);
                 // Make sure we get called so we can check when child has finished
                 getApp()->addChore(this, ID_WATCHPROCESS);
             }

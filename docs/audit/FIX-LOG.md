@@ -72,6 +72,56 @@ registry the SIGCHLD harvester reaps from, replacing `waitpid(-1)` and the globa
 `removeOwnCache` plus `_exit()` in the `xf_runst` fallback, with no vendored `st/`
 edit).
 
+### M-043 checkpoint: the SIGCHLD harvester reaps only owned children (30 December 2026)
+
+**T.** `src/xfeutils.{h,cpp}` (owned-child registry), `src/XFileExplorer.cpp`
+(`onSigHarvest`), the harvest consumers (`CommandWindow`, `ExtractProgress`,
+`Properties`, `Preview`, `RemoteDirectory`, `DirPanel`, `startupnotification`),
+`src/File.cpp` (guard removed), `src/FilePanel.cpp` (signal mask removed),
+`tests/owned-children-regression.cpp` (+ runner, wired into `run-all.sh`).
+
+- **Defect (baseline `36e3d309`).** `XFileExplorer::onSigHarvest` reaped with
+  `waitpid(-1, &status, WNOHANG)` and then offered the status to a fixed chain of
+  components. Any child the application owns was therefore consumed by the harvester
+  first, including children whose owner waits for them itself: `popen`/`pclose` in
+  `File::mount` (which needed a global `ChildSignalGuard` that unregistered SIGCHLD and
+  re-armed it), the helpers in `xf_runargvoutput` and `xf_runst`, and the direct
+  `waitpid` calls in `CustomActions`, `SystemIntegration`, `Properties`, `Preview` and
+  `ExtractProgress`. The owner then saw `ECHILD` and lost the exit status:
+  `ExtractProgress::onPoll` records "Reaped elsewhere without a status" and assumes
+  success, and `CommandWindow::onWatchProcess` reports "Unable to obtain command
+  status". Two children exiting in quick succession also left one unreaped, because a
+  single coalesced SIGCHLD reaps one child (observed while fixing H-27).
+- **Fix (option A).** A bounded registry of owned PIDs in `src/xfeutils.h`
+  (`xf_ownchild`, `xf_disownchild`, `xf_isownchild`, `xf_reapowned`): a fixed array so
+  the harvester can read it from a signal context — no allocation, no locks, one word per
+  slot. It is implemented as inline functions over one function-local static table, so
+  every translation unit shares the same slots and no new object joins the small
+  `swordfish-preview` link (the `preview` suite links only `Preview.o` and `AppLogger.o`).
+  `onSigHarvest` reaps with `xf_reapowned` instead of `waitpid(-1)`, so only registered
+  children are harvested and every other child keeps its exit status with its owner. The
+  components whose statuses the harvest chain consumes register their child right after
+  `fork()` and release it when they reap it themselves (22 call sites across the seven
+  files). `xf_reapowned` drops an entry whose owner reaped the child first (`ECHILD`), so
+  the two paths cannot double-report.
+- **Simplifications this allows.** `File::mount`'s `ChildSignalGuard` is deleted (its
+  `popen` child is no longer stolen, so `pclose` returns the status), and the SIGCHLD
+  masking H-27 added to `networkRunArgv` is removed — that workaround existed only
+  because of this defect.
+- **Tests.** New `tests/owned-children-regression.cpp` (+ `run-owned-children-regression.sh`,
+  wired into `run-all.sh`): (1) a child another owner waits for keeps its exit status
+  across a harvest, (2) a registered child is reaped exactly once, (3) an entry whose
+  owner reaped first is dropped, (4) one harvest reaps the registered child and leaves
+  the other alone, (5) the registry rejects invalid PIDs and is idempotent. The registry
+  cases compile only when `XF_OWNED_CHILDREN_API` is defined, so the same test file also
+  runs on a pre-fix tree.
+- **R1.** Frozen pre-fix tree `36e3d309` with the same test file: case 1 aborts,
+  `owned-children-regression.cpp:85: Assertion 'reaped == child' failed`, exit 134 —
+  the baseline harvester consumed the child. The fixed tree passes all five cases
+  (`EXIT:0`, 0 warnings).
+- **Checkpoint.** `PENDING`, pushed and verified on `origin/portable-layout`; *Native
+  regressions* run `PENDING` with both jobs `success`.
+
 ### H-28 checkpoint: the portable deb never lets root change ownership in a writable folder (30 December 2026)
 
 **T.** `packaging/deb-portable/debian/postinst` (`install_copy`),

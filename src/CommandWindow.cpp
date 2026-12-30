@@ -223,6 +223,7 @@ int CommandWindow::execArgs(const std::vector<FXString>& args)
     ::close(pipes[1]);
     pipes[1] = -1;
     commandChildren[pid] = this;
+    xf_ownchild(pid);
     getApp()->addChore(this, ID_WATCHPROCESS);
     return 0;
 }
@@ -345,6 +346,7 @@ int CommandWindow::execCmd(FXString command)
         ::close(pipes[1]);
         pipes[1] = -1;
         commandChildren[pid] = this;
+        xf_ownchild(pid);
         // Make sure we get called so we can check when child has finished
         getApp()->addChore(this, ID_WATCHPROCESS);
     }
@@ -365,6 +367,7 @@ long CommandWindow::onWatchProcess(FXObject*, FXSelector, void*)
         {
             childFinished = true;
             childStatus = status;
+            xf_disownchild(pid);
         }
         else if (result < 0 && errno != EINTR)
         {

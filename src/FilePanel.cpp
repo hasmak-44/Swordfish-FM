@@ -1120,18 +1120,11 @@ static FXString networkLastLine(FXString out)
 #define NETWORK_GUEST_TIMEOUT 10
 #define NETWORK_MOUNT_TIMEOUT 20
 // Run a network helper without a shell, so a credential never appears in a process
-// argument (H-27). SIGCHLD stays blocked while the helper runs, so the application's
-// harvester cannot reap the child before its exit status is read; the pending signal
-// reaches that harvester as soon as the mask is restored.
+// argument (H-27). Its child is not registered with the harvester (M-043), so the
+// exit status stays with xf_runargvoutput and no signal masking is needed.
 static FXString networkRunArgv(const vector_FXString& argv, const FXString& input, int seconds)
 {
-    sigset_t blocked, previous;
-    sigemptyset(&blocked);
-    sigaddset(&blocked, SIGCHLD);
-    sigprocmask(SIG_BLOCK, &blocked, &previous);
-    const FXString out = xf_runargvoutput(argv, input, seconds);
-    sigprocmask(SIG_SETMASK, &previous, NULL);
-    return out;
+    return xf_runargvoutput(argv, input, seconds);
 }
 
 

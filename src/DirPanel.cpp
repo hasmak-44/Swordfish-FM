@@ -2395,6 +2395,7 @@ void DirPanel::startNetworkDiscovery()
     }
 
     ::close(out[1]);
+    xf_ownchild(networkPid);
     networkReadFd = out[0];
     getApp()->addInput(networkReadFd, INPUT_READ, this, ID_NETWORK_READ);
     getApp()->addTimeout(this, ID_NETWORK_TIMEOUT, 15000);
@@ -2599,6 +2600,7 @@ FXbool DirPanel::handleNetworkExit(pid_t child, int status)
         return false;
     }
     networkPid = -1;
+    xf_disownchild(child);
     networkExitStatus = status;
     networkExited = true;
     finishNetworkDiscovery();

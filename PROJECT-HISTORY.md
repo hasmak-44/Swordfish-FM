@@ -9480,3 +9480,44 @@ created without the user's instruction.
 
 Audit totals at this decision: **122 of 470 addressed, 348 remain** — 8 High and 340
 Medium/Low/Info.
+
+## 14. WP-09 Stage C: the SIGCHLD harvester reaps only owned children (30 December 2026)
+
+M-043 (option A) is fixed. `XFileExplorer::onSigHarvest` reaped with
+`waitpid(-1, &status, WNOHANG)` and then offered each status to a fixed chain of
+components, so any child the application owned was consumed by the harvester first —
+including children whose owner waits for them itself: `popen`/`pclose` in `File::mount`
+(which needed a global `ChildSignalGuard` that unregistered SIGCHLD and re-armed it),
+the helpers in `xf_runargvoutput` and `xf_runst`, and the direct `waitpid` calls in
+`CustomActions`, `SystemIntegration`, `Properties`, `Preview` and `ExtractProgress`. The
+owner then saw `ECHILD` and lost the status: `ExtractProgress::onPoll` records "Reaped
+elsewhere without a status" and assumes success, and `CommandWindow::onWatchProcess`
+reports "Unable to obtain command status". Two children exiting in quick succession also
+left one unreaped, because one coalesced SIGCHLD reaps one child — the evidence that
+surfaced while fixing H-27.
+
+The fix is a bounded registry of owned PIDs in `src/xfeutils.h` (`xf_ownchild`,
+`xf_disownchild`, `xf_isownchild`, `xf_reapowned`), implemented as inline functions over
+one function-local static table: a fixed array the harvester can read from a signal
+context (no allocation, no locks, one word per slot), shared by every translation unit
+without adding an object to the small `swordfish-preview` link. `onSigHarvest` reaps with
+`xf_reapowned` instead of `waitpid(-1)`, so only registered children are harvested and
+every other child keeps its exit status with its owner. The seven components whose
+statuses the harvest chain consumes register their child right after `fork()` and release
+it when they reap it themselves — 22 call sites across `CommandWindow`,
+`ExtractProgress`, `Properties`, `Preview`, `RemoteDirectory`, `DirPanel` and
+`startupnotification`. An entry whose owner reaped the child first is dropped on
+`ECHILD`, so the two paths cannot double-report.
+
+Two workarounds are deleted with the defect: `File::mount`'s global `ChildSignalGuard`
+and the SIGCHLD masking H-27 had added to `networkRunArgv`.
+
+Verification: new `tests/owned-children-regression.cpp` (+
+`run-owned-children-regression.sh`, wired into `run-all.sh`) covers the kept status
+across a harvest, the single reap, the stale entry, a mixed harvest and the registry
+bounds; its registry cases compile only when `XF_OWNED_CHILDREN_API` is defined, so the
+same file also runs on a pre-fix tree. R1: the frozen tree `36e3d309` aborts at
+`owned-children-regression.cpp:85: Assertion 'reaped == child' failed` (exit 134); the
+fixed tree passes all five cases with 0 warnings, and `preview` (including its
+"centralized child harvesting ... leave no zombies" case), `launch-error`, `properties`
+and `archive-folder` pass locally. Audit totals: **123 of 470 addressed, 347 remain**.

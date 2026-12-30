@@ -1,6 +1,7 @@
 #include "config.h"
 #include "Preview.h"
 #include "AppLogger.h"
+#include "xfeutils.h"
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 #include <sys/stat.h>
@@ -135,10 +136,15 @@ long PreviewQueue::tick(FXObject*, FXSelector, void*)
     {
         int status;
         pid_t result = waitpid(child, &status, WNOHANG);
-        if (result == child) completed(status);
+        if (result == child)
+        {
+            xf_disownchild(child);
+            completed(status);
+        }
         else if (result < 0 && errno != EINTR)
         {
             appLog(APP_LOG_ERRORS, "preview-child-status-failed", strerror(errno));
+            xf_disownchild(child);
             completed(1 << 8);
         }
         if (child > 0 && FXThread::time() - started > 12 * 1000000000LL && !timedOut)
@@ -206,6 +212,7 @@ long PreviewQueue::tick(FXObject*, FXSelector, void*)
             else
             {
                 setpgid(child, child);
+                xf_ownchild(child);
                 started = FXThread::time();
                 timedOut = false;
             }

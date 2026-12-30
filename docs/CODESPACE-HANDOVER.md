@@ -498,6 +498,28 @@ checkpoint also had to be corrected: extending `xf_restorehostenv()` broke
 `3aa9088b` and pushed; *Native regressions* run `52796780005` completed with the
 `regressions (debug)` and `regressions (release)` jobs both `success`.
 
+**Session checkpoint (30 December 2026 — WP-09 Stage C, M-043):** The SIGCHLD harvester
+no longer reaps with `waitpid(-1)`. A bounded registry of owned PIDs in `src/xfeutils.h`
+(`xf_ownchild`, `xf_disownchild`, `xf_isownchild`, `xf_reapowned`; inline functions over
+one shared static table, so no object is added to the small `swordfish-preview` link)
+lets `XFileExplorer::onSigHarvest` reap only the children the application registered.
+The seven harvest consumers register their child right after `fork()` and release it
+when they reap it themselves (22 call sites), so a child another owner waits for keeps
+its exit status. `File::mount`'s global `ChildSignalGuard` and the SIGCHLD masking H-27
+added to `networkRunArgv` are both deleted — they existed only because of this defect.
+New `tests/owned-children-regression.cpp` (+ runner, wired into `run-all.sh`) covers the
+kept status, the single reap, the stale entry, the mixed harvest and the registry
+bounds. R1: the frozen tree `36e3d309` aborts at
+`owned-children-regression.cpp:85: Assertion 'reaped == child' failed` (exit 134); the
+fixed tree passes all five cases and `preview`, `launch-error`, `properties` and
+`archive-folder` pass locally. **123 of 470 addressed, 347 remain.**
+
+**Next session target:** WP-09 Stage C — **M-201** (option A: a creating-PID guard in
+`removeOwnCache` plus an `_exit()` fallback in the `xf_runst` path, with no vendored
+`st/` edit), then WP-10 (H-37, H-38, H-39, H-41, H-46 with the seven coupled Mediums)
+and WP-11. Short focused sprints with commit/push/document at every verified fix
+continue, and the promotion tiers are confirmed before the rc2 cut.
+
 **Session checkpoint (30 December 2026 — High-first scope rule, deferred register, rc2
 plan):** The user set the scope for the run to `0.0.5-rc2`: only High issues and the
 Medium/Low issues tightly coupled to them are fixed before rc2, and the rest of
@@ -525,13 +547,13 @@ continue, and the promotion tiers are confirmed before the rc2 cut.
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
-**Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed and
-**WP-09** Stages A and B (H-29, H-25, H-45, H-27, H-28) are checkpointed. Under the
-High-first rule (FIX-PLAN decision 6) the committed rc2 scope is WP-09 Stage C
-(M-043, M-201), WP-10 (H-37, H-38, H-39, H-41, H-46 with seven coupled Mediums) and
-WP-11 (H-19, H-20, H-21 with nine Mediums and two Lows); every other Medium, Low and
-Info issue is deferred to `docs/audit/DEFERRED.md` until rc2 is released.
-Total audit progress: **122 of 470 addressed, 348 remain** (8 High, 340 Medium/Low/Info).
+**Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09**
+Stages A and B (H-29, H-25, H-45, H-27, H-28) are checkpointed and **Stage C has
+started with M-043**. Under the High-first rule (FIX-PLAN decision 6) the committed
+rc2 scope is M-201, WP-10 (H-37, H-38, H-39, H-41, H-46 with seven coupled Mediums)
+and WP-11 (H-19, H-20, H-21 with nine Mediums and two Lows); every other Medium, Low
+and Info issue is deferred to `docs/audit/DEFERRED.md` until rc2 is released.
+Total audit progress: **123 of 470 addressed, 347 remain** (8 High, 339 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

@@ -144,6 +144,7 @@ ExtractProgress::~ExtractProgress()
     if (child > 0)
     {
         running.erase(child);
+        xf_disownchild(child);
         if (!exited)
         {
             kill(-child, SIGKILL);
@@ -205,6 +206,7 @@ ExtractProgress::Result ExtractProgress::run()
     }
     setpgid(child, child);
     running[child] = this;
+    xf_ownchild(child);
     channel = pipes[0];
     fcntl(channel, F_SETFD, FD_CLOEXEC);
     fcntl(channel, F_SETFL, fcntl(channel, F_GETFL) | O_NONBLOCK);
@@ -362,10 +364,12 @@ long ExtractProgress::onPoll(FXObject*, FXSelector, void*)
         {
             exited = true;
             exitStatus = status;
+            xf_disownchild(child);
         }
         else if (done < 0 && errno == ECHILD)
         {
             // Reaped elsewhere without a status; the extractor output is the only remaining evidence
+            xf_disownchild(child);
             exited = true;
             exitStatus = 0;
         }

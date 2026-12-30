@@ -767,6 +767,91 @@ FXuint xf_missingassociation(FXWindow*, const FXString&);
 FXbool xf_filemimetype(FXWindow*, const FXString&, FXString&);
 FXString xf_commandprogram(const FXString&);
 FXString xf_getcommandoutput(FXString);
+// Owned child processes (M-043). The SIGCHLD harvester reaps only the PIDs registered
+// here, so a child's exit status can never be consumed by the wrong owner: a component
+// registers a child right after fork(), and releases it with xf_disownchild() when it
+// reaps the child itself. Children that a caller waits for directly (popen/pclose,
+// waitpid) are deliberately not registered and are left to their owner.
+// The table is a fixed array read from a signal context (no allocation, no locks, one
+// word per slot) and lives in an inline function so every translation unit shares the
+// same slots without adding an object to the small preview-worker link.
+#define XF_MAX_OWNED_CHILDREN 64
+// Present only in builds that carry the owned-child registry (M-043); a frozen baseline
+// tree does not define it, so a test can compile the registry cases conditionally.
+#define XF_OWNED_CHILDREN_API 1
+inline pid_t* xf_ownedchildtable()
+{
+    static pid_t table[XF_MAX_OWNED_CHILDREN];
+    return table;
+}
+inline FXbool xf_ownchild(pid_t pid)
+{
+    if (pid <= 0) return false;
+    pid_t* table = xf_ownedchildtable();
+    for (FXuint i = 0; i < XF_MAX_OWNED_CHILDREN; i++)
+    {
+        if (table[i] == pid) return true;
+    }
+    for (FXuint i = 0; i < XF_MAX_OWNED_CHILDREN; i++)
+    {
+        if (table[i] == 0)
+        {
+            table[i] = pid;
+            return true;
+        }
+    }
+    return false;
+}
+inline FXbool xf_disownchild(pid_t pid)
+{
+    if (pid <= 0) return false;
+    pid_t* table = xf_ownedchildtable();
+    for (FXuint i = 0; i < XF_MAX_OWNED_CHILDREN; i++)
+    {
+        if (table[i] == pid)
+        {
+            table[i] = 0;
+            return true;
+        }
+    }
+    return false;
+}
+inline FXbool xf_isownchild(pid_t pid)
+{
+    if (pid <= 0) return false;
+    pid_t* table = xf_ownedchildtable();
+    for (FXuint i = 0; i < XF_MAX_OWNED_CHILDREN; i++)
+    {
+        if (table[i] == pid) return true;
+    }
+    return false;
+}
+// Reaps the next registered child that has exited (WNOHANG). Returns its PID and stores
+// its status, or 0 when no registered child has exited. An entry whose child was already
+// reaped by its owner is dropped.
+inline pid_t xf_reapowned(int* status)
+{
+    pid_t* table = xf_ownedchildtable();
+    for (FXuint i = 0; i < XF_MAX_OWNED_CHILDREN; i++)
+    {
+        const pid_t pid = table[i];
+        if (pid <= 0) continue;
+        int state = 0;
+        const pid_t reaped = waitpid(pid, &state, WNOHANG);
+        if (reaped == pid)
+        {
+            table[i] = 0;
+            if (status) *status = state;
+            return pid;
+        }
+        if (reaped < 0 && errno == ECHILD)
+        {
+            // Its owner reaped it first; the entry is stale
+            table[i] = 0;
+        }
+    }
+    return 0;
+}
 // Run a program with explicit arguments and optional standard input, without a
 // shell, under a time limit, and return its combined output. A secret written to
 // input never appears in a process argument (H-27).

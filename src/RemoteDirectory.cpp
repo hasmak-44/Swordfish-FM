@@ -234,6 +234,7 @@ void RemoteQueue::start(const FXString& path, Listing& listing)
     }
     ::close(pipefd[1]);
     ::close(input[0]);
+    xf_ownchild(listing.pid);
     if (listing.pid < 0)
     {
         ::close(pipefd[0]);
@@ -540,6 +541,7 @@ FXbool RemoteQueue::tickDownloads()
                 _exit(127);
             }
             ::close(pipefd[1]);
+            xf_ownchild(current.pid);
             if (current.pid < 0)
             {
                 ::close(pipefd[0]);
@@ -760,7 +762,11 @@ void RemoteDirectory::release(FXObject* object, const FXString& subtree)
 
 FXbool RemoteDirectory::harvest(pid_t pid, int status)
 {
-    if (queue.cancelled.erase(pid)) return true;
+    if (queue.cancelled.erase(pid))
+    {
+        xf_disownchild(pid);
+        return true;
+    }
     for (Download& download : queue.downloads)
     {
         if (download.pid == pid)
@@ -768,6 +774,7 @@ FXbool RemoteDirectory::harvest(pid_t pid, int status)
             download.pid = -1;
             download.status = status;
             download.exited = true;
+            xf_disownchild(pid);
             return true;
         }
     }
@@ -778,6 +785,7 @@ FXbool RemoteDirectory::harvest(pid_t pid, int status)
             pair.second.pid = -1;
             pair.second.status = status;
             pair.second.exited = true;
+            xf_disownchild(pid);
             return true;
         }
     }

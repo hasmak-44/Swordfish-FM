@@ -4620,7 +4620,9 @@ long XFileExplorer::onSigHarvest(FXObject*, FXSelector, void*)
 {
     int status;
     pid_t child;
-    while ((child = waitpid(-1, &status, WNOHANG)) > 0)
+    // Reap only the children this application registered (M-043): a child another owner
+    // waits for itself (popen/pclose, a direct waitpid) keeps its exit status.
+    while ((child = xf_reapowned(&status)) > 0)
     {
         if (CommandWindow::harvest(child, status)) continue;
         if (ExtractProgress::harvest(child, status)) continue;

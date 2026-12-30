@@ -4,6 +4,26 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-09 Stage C M-043 checkpoint** (30 December 2026): M-043 addressed and verified;
+  **123 of 470 addressed, 347 remain**. `XFileExplorer::onSigHarvest` no longer reaps
+  with `waitpid(-1)`: a bounded registry of owned PIDs in `src/xfeutils.h`
+  (`xf_ownchild`, `xf_disownchild`, `xf_isownchild`, `xf_reapowned`, inline over one
+  shared static table) lets the harvester reap only the children the application
+  registered, so a child another owner waits for keeps its exit status. The seven
+  harvest consumers (`CommandWindow`, `ExtractProgress`, `Properties`, `Preview`,
+  `RemoteDirectory`, `DirPanel`, `startupnotification`) register their child after
+  `fork()` and release it when they reap it themselves — 22 call sites. `File::mount`'s
+  global `ChildSignalGuard` is deleted and the SIGCHLD masking H-27 added to
+  `networkRunArgv` is removed, because the defect they worked around is gone. New
+  `tests/owned-children-regression.cpp` (+ runner, wired into `run-all.sh`) covers the
+  kept status, the single reap, the stale entry, the mixed harvest and the registry
+  bounds; its registry cases compile only when `XF_OWNED_CHILDREN_API` is defined so the
+  same file runs on a pre-fix tree. R1: frozen tree `36e3d309` aborts at
+  `owned-children-regression.cpp:85: Assertion 'reaped == child' failed` (exit 134); the
+  fixed tree passes all five cases (`EXIT:0`, 0 warnings), as do `preview` (including
+  its "centralized child harvesting ... leave no zombies" case), `launch-error`,
+  `properties` and `archive-folder`.
+
 - **High-first scope until rc2** (30 December 2026, FIX-PLAN decision 6): only High
   issues and the Medium/Low issues tightly coupled to them are fixed before
   `0.0.5-rc2`; the rest of Medium/Low is deferred until rc2 is released. rc2 is a test

@@ -144,6 +144,7 @@ static int launchCommand(const FXString& command, const FXString& program
         launched.errorFd = channel[0];
     }
     launchedCommands[pid] = launched;
+    xf_ownchild(pid);
     return 0;
 }
 
@@ -155,6 +156,7 @@ void handleCommandExit(FXWindow* owner, pid_t pid, int status)
         return;
     }
     LaunchedCommand launched = entry->second;
+    xf_disownchild(pid);
     launchedCommands.erase(entry);
     FXString details;
     if (launched.errorFd >= 0)
