@@ -1019,6 +1019,54 @@ static void phoneMountControl()
     puts("PASS: actual GIO phone helper accepts cancellation for MTP and AFC");
 }
 
+// A hostile or malformed chunk size must be rejected, never trusted (H-29).
+// "Accepted" also covers a decoder that throws on the size: that is the baseline
+// behaviour this check exists to catch.
+static bool chunkedReplyAccepted(const std::string& reply)
+{
+    try
+    {
+        Computer computer;
+        std::string error;
+        return parseMetadataReply(reply, computer, error);
+    }
+    catch (const std::exception&)
+    {
+        return true;
+    }
+}
+
+static void hostileChunkSizes()
+{
+    const std::string head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+    // A chunk size that only fits 64 bits must not be added to the offset or allocated
+    assert(!chunkedReplyAccepted(head + "ffffffffffffffff\r\nhello\r\n0\r\n\r\n"));
+    // A size past the end of the body, and one that overflows when added to the offset
+    assert(!chunkedReplyAccepted(head + "1000\r\nabc\r\n0\r\n\r\n"));
+    assert(!chunkedReplyAccepted(head + "7fffffffffffffff\r\nabc\r\n0\r\n\r\n"));
+    // Not hexadecimal, and no terminating chunk
+    assert(!chunkedReplyAccepted(head + "zz\r\nhello\r\n0\r\n\r\n"));
+    assert(!chunkedReplyAccepted(head + "5\r\nhello\r\n"));
+    // Chunk data not followed by CRLF
+    assert(!chunkedReplyAccepted(head + "5\r\nhelloXX0\r\n\r\n"));
+    // Every chunk is well formed but the decoded total exceeds MAX_REPLY
+    assert(!chunkedReplyAccepted(head + chunked(METADATA + std::string(1536 * 1024, ' '))));
+    // A legal chunk extension still decodes
+    {
+        char size[32];
+        const std::string first = METADATA.substr(0, 128);
+        const std::string second = METADATA.substr(first.size());
+        std::snprintf(size, sizeof(size), "%zx", first.size());
+        std::string body = std::string(size) + ";name=value\r\n" + first + "\r\n";
+        std::snprintf(size, sizeof(size), "%zx", second.size());
+        body += std::string(size) + "\r\n" + second + "\r\n0\r\n\r\n";
+        assert(chunkedReplyAccepted(head + body));
+    }
+    // The ordinary two-chunk reply still decodes
+    assert(chunkedReplyAccepted(head + chunked(METADATA)));
+    puts("PASS: hostile and malformed chunk sizes are rejected, legal chunk extensions still decode (H-29)");
+}
+
 int main()
 {
     phoneMountControl();
@@ -1026,6 +1074,7 @@ int main()
     phoneStorageReadiness();
     phoneProbeCancellation();
     parsers();
+    hostileChunkSizes();
     serviceParsers();
     mediaServer();
     shareAuthentication();

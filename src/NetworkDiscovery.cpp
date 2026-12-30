@@ -595,22 +595,35 @@ void metadataText(GMarkupParseContext*, const gchar* text, gsize length, gpointe
         parse->computer += std::string(text, length);
 }
 
-std::string dechunk(const std::string& body)
+// Chunked-transfer decoder for a complete reply. A hostile or malformed size is
+// rejected instead of trusted: the remaining bytes are compared without adding
+// to the offset, the offset always moves forward, and the decoded total is
+// capped at MAX_REPLY (H-29). Chunk extensions after ';' are ignored.
+bool dechunk(const std::string& body, std::string& result)
 {
-    std::string result;
+    result.clear();
     size_t position = 0;
     while (position < body.size())
     {
         const size_t line = body.find("\r\n", position);
-        if (line == std::string::npos) return "";
-        const unsigned long size = strtoul(body.substr(position, line - position).c_str(), NULL, 16);
-        if (size == 0) return result;
+        if (line == std::string::npos) return false;
+        size_t sizeEnd = body.find(';', position);
+        if (sizeEnd == std::string::npos || sizeEnd > line) sizeEnd = line;
+        const std::string sizeText = trim(body.substr(position, sizeEnd - position));
+        if (sizeText.empty() || sizeText.size() > 16) return false;
+        for (char c : sizeText)
+            if (!g_ascii_isxdigit(c)) return false;
+        const guint64 size = g_ascii_strtoull(sizeText.c_str(), NULL, 16);
+        if (size == 0) return true;                        // terminating chunk
         position = line + 2;
-        if (position + size > body.size()) return "";
+        if (size > body.size() - position) return false;   // never adds, so it cannot overflow
+        if (size > MAX_REPLY - result.size()) return false;
         result.append(body, position, size);
+        if (position + size + 2 > body.size()) return false;
+        if (body.compare(position + size, 2, "\r\n") != 0) return false;
         position += size + 2;
     }
-    return "";
+    return false;                                          // no terminating chunk
 }
 
 // Parse an HTTP reply carrying WS-Transfer Get metadata; returns false on any error.
@@ -630,7 +643,16 @@ bool parseMetadataReply(const std::string& reply, Computer& computer, std::strin
         return false;
     }
     std::string body = reply.substr(headerEnd + 4);
-    if (headers.find("\r\ntransfer-encoding: chunked") != std::string::npos) body = dechunk(body);
+    if (headers.find("\r\ntransfer-encoding: chunked") != std::string::npos)
+    {
+        std::string decoded;
+        if (!dechunk(body, decoded))
+        {
+            error = "invalid chunked metadata reply";
+            return false;
+        }
+        body = decoded;
+    }
     MetadataParse parse;
     GMarkupParser parser = {metadataStart, metadataEnd, metadataText, NULL, NULL};
     if (!parseXml(body, parser, &parse))
@@ -758,7 +780,15 @@ bool httpBody(const std::string& reply, std::string& body, std::string& error)
     }
     body = reply.substr(headerEnd + 4);
     if (lower(reply.substr(0, headerEnd)).find("\r\ntransfer-encoding: chunked") != std::string::npos)
-        body = dechunk(body);
+    {
+        std::string decoded;
+        if (!dechunk(body, decoded))
+        {
+            if (error.empty()) error = "invalid chunked reply";
+            return false;
+        }
+        body = decoded;
+    }
     return true;
 }
 
