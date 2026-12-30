@@ -368,8 +368,23 @@ debug run `EXIT:0`, 0 warnings). `b8be1b6c` and `d0df890c` are pushed and verifi
 H-45 remains in Stage A. The scope check-in rule's CI run `52737113203` completed
 with both jobs `success`.
 
-**Next session target:** WP-09 continues with H-45 (Stage A),
-then H-27 and H-28 (Stage B). Short focused sprints with
+**Session checkpoint (30 December 2026 — WP-09 Stage A, H-45; Stage A complete):**
+`src/startupnotification.cpp` no longer gives a launched command an unlinked
+`mkstemp` file as its standard error. The child's stderr goes to a pipe whose read
+end is drained on the GUI thread by a new `LaunchErrorLog` (`FXApp::addInput` with
+`SEL_IO_READ`), which keeps at most `MAX_LAUNCH_ERROR` (8192) bytes and discards
+the rest, so a flooding child neither blocks on a full pipe nor accumulates
+temporary storage; `handleCommandExit` uses the retained text for the failure
+dialog and destroys the drainer. If the channel cannot be prepared the child
+inherits stderr (explicit fallback). R1 probe: the baseline mechanism retained
+400,400 bytes of a 400 KB flood, the fixed one at most 8192.
+`tests/launch-error-regression.cpp` adds the flooding-child case (focused debug
+run `EXIT:0`, 0 warnings). `451f41d2` is pushed and verified. **WP-09 Stage A
+(H-25, H-29, H-45) is complete**; Stage B (H-27, H-28) is next.
+
+**Next session target:** WP-09 Stage B (H-27 network credential handling,
+H-28 portable deb staging), then Stage C (M-043, M-044, M-048, M-162, M-163,
+M-201) and Stage D (M-173, M-174, M-176, M-185, L-136). Short focused sprints with
 commit/push/document at every verified fix continue.
 
 
@@ -377,8 +392,8 @@ commit/push/document at every verified fix continue.
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed and
 **WP-09** (Shell, credential and process boundaries; H-25/H-27/H-28/H-29/H-45)
-is in progress at Stage A (H-29 and H-25 checkpointed). Total audit progress:
-**119 of 470 addressed, 351 remain**.
+Stage A is complete (H-29, H-25 and H-45 checkpointed) and Stage B is next.
+Total audit progress: **120 of 470 addressed, 350 remain**.
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

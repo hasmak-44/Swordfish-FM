@@ -8322,6 +8322,40 @@ window layouts. All passed.
 - Committed as `e3148168` and pushed to `origin/portable-layout` (verified).
 
 
+### 3.284. WP-09 Stage A complete: H-45 bounded launch error capture (30 December 2026)
+
+- *H-45 (captured command stderr)*: `launchCommand` in
+  `src/startupnotification.cpp` gave the child an unlinked `mkstemp` file as its
+  standard error and read it only after the child exited, so a noisy or
+  long-running child wrote every byte into the temporary filesystem while
+  `handleCommandExit` kept only the first 8192 bytes.
+- The child's stderr now goes to a pipe whose read end is drained on the GUI thread
+  by a new `LaunchErrorLog` object (`FXApp::addInput` with `SEL_IO_READ`), which
+  keeps at most `MAX_LAUNCH_ERROR` (8192) bytes and discards the rest as it
+  arrives, so the child never blocks on a full pipe and no temporary storage
+  accumulates. `handleCommandExit` takes the remaining bytes, uses the retained
+  text for the failure dialog and destroys the drainer, which unregisters the
+  input and closes the read end. When the channel cannot be created or prepared,
+  the child inherits stderr instead (explicit fallback) and no diagnostic is
+  captured.
+- R1 mechanism probe: the baseline mechanism retained 400,400 bytes for a child
+  that wrote 400 KB to stderr; the fixed mechanism drained the same 400,400 bytes
+  through a pipe and the application retains at most 8192.
+- Tests: `tests/launch-error-regression.cpp` adds a flooding-child case that
+  writes 400 KB to stderr and exits 4, pumping the event loop while it runs (a pipe
+  without an active drain would block the child and the case would never finish),
+  then asserting `Exit status: 4`, retained text under 10000 characters and no
+  `/tmp/swordfish-launch-*` file. Focused debug run (`-Wall -g -DDEBUG`):
+  `launch-error` passes all four cases, 0 warnings.
+- Issue counts: **120 of 470 addressed, 350 remain.** WP-09 Stage A (H-25, H-29,
+  H-45) is complete; Stage B (H-27, H-28) is next.
+- Committed as `451f41d2` and pushed to `origin/portable-layout`; the remote head
+  was verified equal to the local head. The *Native regressions* workflow triggered
+  by that commit is run `52741697765`. The earlier H-25 commit `d0df890c`
+  (*Native regressions* run `52739854617`) completed with the `regressions (debug)`
+  and `regressions (release)` jobs both `success`.
+
+
 ### 3.283. WP-09 Stage A: H-25 New Window launch path (30 December 2026)
 
 - *H-25 (unquoted shell path in the New Window commands)*:

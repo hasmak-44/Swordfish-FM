@@ -4,6 +4,17 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-09 Stage A complete** (30 December 2026): H-25, H-29 and H-45 addressed
+  and verified; **120 of 470 addressed, 350 remain**. H-45: `launchCommand` no
+  longer gives the child an unlinked temporary file as stderr; the output goes
+  through a pipe drained on the GUI thread by `LaunchErrorLog`, which keeps at
+  most 8192 bytes and discards the rest, so a flooding child neither blocks nor
+  grows temporary storage (`handleCommandExit` reports the retained text). The
+  baseline mechanism retained 400,400 bytes for a 400 KB flood; the fixed one
+  retains at most 8192. `tests/launch-error-regression.cpp` adds the
+  flooding-child case (focused debug run `EXIT:0`, 0 warnings). `451f41d2` is
+  pushed and verified. Stage B (H-27, H-28) is next.
+
 - **WP-09 Stage A H-25 checkpoint** (30 December 2026): H-25 addressed and
   verified; **119 of 470 addressed, 351 remain**. `xf_newwindowcommand`
   (`src/xfeutils.{h,cpp}`) quotes the program and the folder once for `/bin/sh`;

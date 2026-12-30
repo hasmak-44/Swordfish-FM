@@ -90,7 +90,42 @@ edit).
   points (places, mounts, bookmarks, main window).
 - **Checkpoint.** `b8be1b6c` (helper and the three panel handlers) and `d0df890c`
   (main window), pushed and verified on `origin/portable-layout`.
+  *Native regressions* run `52739854617` completed with the `regressions (debug)`
+  and `regressions (release)` jobs both `success`.
 
+
+### H-45 checkpoint: a launched command's error output is bounded (30 December 2026)
+
+**T.** `src/startupnotification.cpp` (`LaunchErrorLog`, `launchCommand`,
+`handleCommandExit`).
+
+- **Defect (baseline `69b03c20`).** `launchCommand` gave the child an unlinked
+  `mkstemp` file as its standard error and read it only after the child exited,
+  so a noisy or long-running child wrote every byte into the temporary
+  filesystem; `handleCommandExit` kept only the first 8192 bytes afterwards.
+- **Fix.** The child's standard error now goes to a pipe whose read end is drained
+  on the GUI thread by `LaunchErrorLog` (registered with `FXApp::addInput` and
+  `SEL_IO_READ`). At most `MAX_LAUNCH_ERROR` (8192) bytes are kept and the rest is
+  discarded as it arrives, so the child never blocks on a full pipe and no
+  temporary storage accumulates. `handleCommandExit` takes the remaining bytes,
+  uses the retained text for the failure dialog and destroys the drainer (which
+  unregisters the input and closes the read end). If the channel cannot be created
+  or prepared, the child inherits stderr instead (explicit fallback) and no
+  diagnostic is captured.
+- **R1 mechanism probe.** The baseline mechanism (an unlinked `mkstemp` file as
+  the child's stderr) retained 400,400 bytes for a child that wrote 400 KB to
+  stderr; the fixed mechanism drained the same 400,400 bytes through a pipe and
+  the application retains at most 8192.
+- **Tests.** `tests/launch-error-regression.cpp` adds a flooding-child case: the
+  command writes 400 KB to stderr and exits 4; the test pumps the event loop while
+  it runs (a pipe without an active drain would block the child and the case would
+  never finish), then asserts that the dialog reports `Exit status: 4`, that the
+  retained text is under 10000 characters and that no `/tmp/swordfish-launch-*`
+  file appears.
+- **Verification.** Focused debug run (`-Wall -g -DDEBUG`): `launch-error` passes
+  all four cases, 0 warnings. **Stage A is complete** (H-25, H-29, H-45).
+- **Checkpoint.** `451f41d2`, pushed and verified on `origin/portable-layout`;
+  *Native regressions* run `52741697765`.
 
 ## WP-08: Fixed buffers and in-place C string edits (29 December 2026)
 
