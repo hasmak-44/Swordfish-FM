@@ -9521,3 +9521,35 @@ same file also runs on a pre-fix tree. R1: the frozen tree `36e3d309` aborts at
 fixed tree passes all five cases with 0 warnings, and `preview` (including its
 "centralized child harvesting ... leave no zombies" case), `launch-error`, `properties`
 and `archive-folder` pass locally. Audit totals: **123 of 470 addressed, 347 remain**.
+
+The M-043 checkpoint needed one CI correction. The first push (`963ceb0b`) failed
+*Native regressions* run `52823794201` in both jobs: `theme-workflow` simulates a
+Properties worker by assigning `box->pid` directly instead of forking through the
+component, so the registry-based harvester no longer reaped it. The test now registers
+that simulated child with `xf_ownchild`, the same contract the component follows, and
+`theme-workflow` passes locally.
+
+## 15. WP-09 Stage C closed: M-201 and the terminal child (30 December 2026)
+
+M-201 (option A) is fixed. `cacheDirectory()` registers `removeOwnCache` with `atexit`,
+and `removeOwnCache` deleted whatever `cacheRoot` named. `xf_runst` forks a child that
+runs the internal `st` terminal in-process and then called `exit()`, so that child ran
+the application exit handlers and removed `<cache>/swordfish/archives/<pid>` — the live
+cache of the running parent, including nested-archive copies and opened files; the
+vendored terminal's own `exit()` paths did the same.
+
+The fix records the creating PID in `cacheOwner` and removes the cache only when
+`cacheOwner == getpid()`, so a forked child's handlers are inert, and the `xf_runst`
+child now uses `_exit(EXIT_SUCCESS)` so it never runs the handlers at all. No vendored
+`st/` file is edited.
+
+Verification: `tests/archive-folder-regression.cpp` adds `checkCacheOwnership`, which
+creates the cache by listing an archive, forks a child that exits normally (the real
+defect path) and asserts the live cache survived and is still usable. R1: the frozen
+tree `963ceb0b` aborts at
+`archive-folder-regression.cpp:689: void checkCacheOwnership(...): Assertion
+'stat(cache.c_str(), &info) == 0 && S_ISDIR(info.st_mode)' failed` (exit 134); the fixed
+tree passes the whole suite with 0 warnings.
+
+With M-043 and M-201 verified, **WP-09 is complete** (Stages A, B and C). The remaining
+rc2 scope is WP-10 and WP-11. Audit totals: **124 of 470 addressed, 346 remain**.

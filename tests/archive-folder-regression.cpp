@@ -25,6 +25,7 @@
 #include <string>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/wait.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <vector>
@@ -662,6 +663,35 @@ static void checkConflictResult(FXWindow* owner, Answerer& answerer, const std::
     answerer.conflictDefault = OverwriteBox::ID_CLICKED_SKIP;
 }
 
+// M-201: a forked child that runs the application exit handlers (the internal terminal
+// started by xf_runst) must not delete the live archive cache of its parent.
+static void checkCacheOwnership(FXApp& app, const std::string& work)
+{
+    const std::string archive = work + "/owned.tar";
+    writeArchive(archive, archive_write_set_format_pax_restricted, NULL, {fileItem("inside", "contents")});
+    assert(row(list(app, archive), "inside"));
+    const std::string cache = std::string(getenv("HOME")) + "/.cache/swordfish/archives/" + std::to_string(getpid());
+    struct stat info;
+    assert(stat(cache.c_str(), &info) == 0 && S_ISDIR(info.st_mode));
+
+    fflush(stdout);
+    const pid_t child = fork();
+    assert(child >= 0);
+    if (child == 0)
+    {
+        // What the terminal child does: the registered exit handlers run, then it exits
+        exit(EXIT_SUCCESS);
+    }
+    int status = 0;
+    assert(waitpid(child, &status, 0) == child);
+    assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    // The live cache survived its child and is still usable by the owner
+    assert(stat(cache.c_str(), &info) == 0 && S_ISDIR(info.st_mode));
+    assert(row(list(app, archive), "inside"));
+    puts("PASS: a forked child exit handlers do not delete the parent live archive cache (M-201)");
+}
+
+
 int main(int argc, char* argv[])
 {
     umask(022);
@@ -1057,6 +1087,8 @@ int main(int argc, char* argv[])
            ArchiveDirectory::contains((sfx + "/payload/readme.txt").c_str()) &&
            ArchiveDirectory::containsAny(("file://" + sfx + "/payload/readme.txt\r\n").c_str()));
     printf("PASS: preference disables implicit archives while explicit archive selection remains available\n");
+
+    checkCacheOwnership(app, work);
 
     std::string command = "rm -rf '" + root + "'";
     assert(system(command.c_str()) == 0);

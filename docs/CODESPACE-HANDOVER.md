@@ -498,6 +498,27 @@ checkpoint also had to be corrected: extending `xf_restorehostenv()` broke
 `3aa9088b` and pushed; *Native regressions* run `52796780005` completed with the
 `regressions (debug)` and `regressions (release)` jobs both `success`.
 
+**Session checkpoint (30 December 2026 — WP-09 Stage C complete: M-043 and M-201):**
+M-201: `removeOwnCache` now removes the archive cache only when the calling process
+created it (`cacheOwner == getpid()`), and the internal terminal child started by
+`xf_runst` uses `_exit(EXIT_SUCCESS)` instead of `exit()`, so a forked child can no
+longer run the application exit handlers and delete the running parent's live cache.
+No vendored `st/` file is edited. `tests/archive-folder-regression.cpp` adds
+`checkCacheOwnership` (create the cache, fork a child that exits normally, assert the
+live cache survived and is still usable); R1: frozen tree `963ceb0b` aborts at
+`archive-folder-regression.cpp:689` (exit 134), the fixed tree passes the whole suite
+(`EXIT:0`, 0 warnings). The M-043 checkpoint needed a CI correction after run
+`52823794201` failed both jobs: `theme-workflow` simulates a Properties worker by
+assigning `box->pid` directly, so the test now registers that child with `xf_ownchild`
+like the component does, and `theme-workflow` passes locally. **WP-09 Stage C is
+complete** (M-043 and M-201); the next package is WP-10. **124 of 470 addressed, 346
+remain.**
+
+**Next session target:** **WP-10** (H-37, H-38, H-39, H-41, H-46 with the seven coupled
+Mediums M-020, M-033, M-051, M-053, M-057, M-190, M-194), then WP-11. One issue or
+coupled group per sprint with commit/push/document at every verified fix, and the
+promotion tiers are confirmed before the rc2 cut.
+
 **Session checkpoint (30 December 2026 — WP-09 Stage C, M-043):** The SIGCHLD harvester
 no longer reaps with `waitpid(-1)`. A bounded registry of owned PIDs in `src/xfeutils.h`
 (`xf_ownchild`, `xf_disownchild`, `xf_isownchild`, `xf_reapowned`; inline functions over
@@ -547,13 +568,13 @@ continue, and the promotion tiers are confirmed before the rc2 cut.
 
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
-**Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09**
-Stages A and B (H-29, H-25, H-45, H-27, H-28) are checkpointed and **Stage C has
-started with M-043**. Under the High-first rule (FIX-PLAN decision 6) the committed
-rc2 scope is M-201, WP-10 (H-37, H-38, H-39, H-41, H-46 with seven coupled Mediums)
-and WP-11 (H-19, H-20, H-21 with nine Mediums and two Lows); every other Medium, Low
-and Info issue is deferred to `docs/audit/DEFERRED.md` until rc2 is released.
-Total audit progress: **123 of 470 addressed, 347 remain** (8 High, 339 Medium/Low/Info).
+**Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09 is
+complete** (Stages A, B and C: H-29, H-25, H-45, H-27, H-28, M-043, M-201). Under the
+High-first rule (FIX-PLAN decision 6) the remaining rc2 scope is WP-10 (H-37, H-38,
+H-39, H-41, H-46 with seven coupled Mediums) and WP-11 (H-19, H-20, H-21 with nine
+Mediums and two Lows); every other Medium, Low and Info issue is deferred to
+`docs/audit/DEFERRED.md` until rc2 is released.
+Total audit progress: **124 of 470 addressed, 346 remain** (8 High, 338 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

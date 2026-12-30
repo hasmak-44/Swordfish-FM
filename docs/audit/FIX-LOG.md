@@ -72,6 +72,34 @@ registry the SIGCHLD harvester reaps from, replacing `waitpid(-1)` and the globa
 `removeOwnCache` plus `_exit()` in the `xf_runst` fallback, with no vendored `st/`
 edit).
 
+### M-201 checkpoint: a terminal child cannot delete the parent's archive cache (30 December 2026)
+
+**T.** `src/ArchiveDirectory.cpp` (`removeOwnCache`, `cacheDirectory`),
+`src/xfeutils.cpp` (`xf_runst`), `tests/archive-folder-regression.cpp`.
+
+- **Defect (baseline `963ceb0b`).** `cacheDirectory()` registers `removeOwnCache` with
+  `atexit`, and `removeOwnCache` deleted whatever `cacheRoot` named. `xf_runst` forks a
+  child that runs the internal `st` terminal in-process and then called `exit()`, so the
+  child ran the application exit handlers and removed
+  `<cache>/swordfish/archives/<pid>` — the **live** cache of the running parent,
+  including nested-archive copies and opened files. The vendored terminal's own `exit()`
+  paths did the same.
+- **Fix (option A).** `cacheOwner` records the PID that created the cache and
+  `removeOwnCache` removes it only when `cacheOwner == getpid()`, so a forked child's
+  handlers are inert; the `xf_runst` child now uses `_exit(EXIT_SUCCESS)` instead of
+  `exit()`, so it never runs the handlers at all. No vendored `st/` file is edited.
+- **Tests.** `tests/archive-folder-regression.cpp` adds `checkCacheOwnership`: it creates
+  the cache by listing an archive, forks a child that exits normally (the real defect
+  path — the registered handlers run), and asserts the live cache survived and is still
+  usable, which the baseline fails.
+- **R1.** Frozen pre-fix tree `963ceb0b` with the same test file:
+  `archive-folder-regression.cpp:689: void checkCacheOwnership(...): Assertion
+  'stat(cache.c_str(), &info) == 0 && S_ISDIR(info.st_mode)' failed`, exit 134 — the
+  child's exit handlers had deleted the parent's cache. The fixed tree passes the whole
+  suite (`EXIT:0`, 0 warnings).
+- **Checkpoint.** `PENDING`, pushed and verified on `origin/portable-layout`; *Native
+  regressions* run `PENDING` with both jobs `success`.
+
 ### M-043 checkpoint: the SIGCHLD harvester reaps only owned children (30 December 2026)
 
 **T.** `src/xfeutils.{h,cpp}` (owned-child registry), `src/XFileExplorer.cpp`
@@ -119,6 +147,12 @@ edit).
   `owned-children-regression.cpp:85: Assertion 'reaped == child' failed`, exit 134 —
   the baseline harvester consumed the child. The fixed tree passes all five cases
   (`EXIT:0`, 0 warnings).
+- **CI correction.** The first push (`963ceb0b`) failed *Native regressions* run
+  `52823794201` in both jobs: `theme-workflow` simulates a Properties worker by assigning
+  `box->pid` directly instead of forking through the component, so the harvester no
+  longer reaped it. The test now registers that simulated child with `xf_ownchild`, the
+  same contract the component follows, and `theme-workflow` passes locally
+  (`EXIT:0`).
 - **Checkpoint.** `PENDING`, pushed and verified on `origin/portable-layout`; *Native
   regressions* run `PENDING` with both jobs `success`.
 

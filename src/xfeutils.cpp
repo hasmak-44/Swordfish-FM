@@ -3090,7 +3090,9 @@ int xf_runst(FXString cmd)
         {
             xf_restorehostenv();
             st(nbargs, args);
-            exit(EXIT_SUCCESS);
+            // _exit, not exit: this child must not run the application exit handlers,
+            // which would delete the parent live archive cache (M-201).
+            _exit(EXIT_SUCCESS);
         }
         else // Parent
         {

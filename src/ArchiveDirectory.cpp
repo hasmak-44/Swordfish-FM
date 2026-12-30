@@ -139,6 +139,8 @@ FXint formatState = -1;
 std::map<std::string, Archive> archives;
 std::vector<Watch> watches;
 std::string cacheRoot;
+// The process that created the cache; only it may remove it (M-201).
+pid_t cacheOwner = 0;
 
 // Uncompressed sizes of archives read in this session, kept after their index is evicted
 struct KnownSize
@@ -746,8 +748,12 @@ FXbool removeTree(const std::string& path)
 
 void removeOwnCache()
 {
-    if (!cacheRoot.empty()) removeTree(cacheRoot);
+    // Only the process that created the cache may remove it (M-201): a forked child that
+    // runs the application exit handlers, for example the internal terminal started by
+    // xf_runst, must not delete the live cache of its parent.
+    if (!cacheRoot.empty() && cacheOwner == getpid()) removeTree(cacheRoot);
 }
+
 
 // Private per-process cache for nested archives and opened files
 const std::string& cacheDirectory()
@@ -784,6 +790,7 @@ const std::string& cacheDirectory()
         return cacheRoot;
     }
     cacheRoot = own;
+    cacheOwner = getpid();
     atexit(removeOwnCache);
     return cacheRoot;
 }

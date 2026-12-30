@@ -4,6 +4,22 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-09 Stage C M-201 checkpoint** (30 December 2026): M-201 addressed and verified;
+  **124 of 470 addressed, 346 remain**. `removeOwnCache` removes the archive cache only
+  when the calling process created it (`cacheOwner == getpid()`), and the internal
+  terminal child started by `xf_runst` now uses `_exit(EXIT_SUCCESS)` instead of
+  `exit()`, so a forked child can no longer run the application exit handlers and delete
+  the running parent's live cache (nested-archive copies and opened files). No vendored
+  `st/` file is edited. `tests/archive-folder-regression.cpp` adds `checkCacheOwnership`,
+  which creates the cache, forks a child that exits normally and asserts the live cache
+  survived and is still usable. R1: frozen tree `963ceb0b` aborts at
+  `archive-folder-regression.cpp:689 ... Assertion 'stat(cache.c_str(), &info) == 0'`
+  (exit 134); the fixed tree passes the whole suite (`EXIT:0`, 0 warnings). The M-043
+  checkpoint also needed a CI correction: run `52823794201` failed both jobs because
+  `theme-workflow` assigns a simulated Properties worker PID directly; the test now
+  registers it with `xf_ownchild` like the component does, and `theme-workflow` passes
+  locally (`EXIT:0`). **WP-09 Stage C is complete.**
+
 - **WP-09 Stage C M-043 checkpoint** (30 December 2026): M-043 addressed and verified;
   **123 of 470 addressed, 347 remain**. `XFileExplorer::onSigHarvest` no longer reaps
   with `waitpid(-1)`: a bounded registry of owned PIDs in `src/xfeutils.h`

@@ -5,6 +5,7 @@
 #include <fxkeys.h>
 #include "FileList.h"
 #include "XFileExplorer.h"
+#include "xfeutils.h"
 #include "Preferences.h"
 #include "Properties.h"
 #include "CommandWindow.h"
@@ -938,6 +939,9 @@ public:
                 for (;;) pause();
             }
             box->pid = child;
+            // The component registers its worker with the harvester (M-043); this test
+            // simulates that worker, so it registers it the same way.
+            xf_ownchild(child);
             app.addChore(box, PropertiesBox::ID_WATCHPROCESS);
             if (FXString(route) == "button")
                 box->handle(box, FXSEL(SEL_COMMAND, PropertiesBox::ID_CANCEL), NULL);
