@@ -19,7 +19,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   created by the user and that the installed copy is entirely user-owned. R1: packages
   built from the baseline and fixed `postinst` behave differently — baseline
   `FAIL: root changed ownership inside a folder the user can write to (H-28)` (exit 1),
-  fixed `PASS` and exit 0.
+  fixed `PASS` and exit 0. Committed as `e113c76b` and pushed; *Native regressions* run
+  `52796780005` completed with both jobs `success`.
 
 - **WP-09 Stage B H-27 checkpoint** (30 December 2026): H-27 addressed and verified;
   **121 of 470 addressed, 349 remain**. `FilePanel::resolveNetworkPath` no longer

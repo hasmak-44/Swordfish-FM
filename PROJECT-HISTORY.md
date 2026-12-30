@@ -9433,3 +9433,8 @@ reinstall and removal checks.
 With H-27 and H-28 verified, **WP-09 Stage B is complete**; Stage C (M-043 option A,
 M-044, M-048, M-162, M-163, M-201 option A) is next. Audit totals: **122 of 470
 addressed, 348 remain**.
+
+Committed as `3aa9088b` (the H-27 correction) and `e113c76b` (H-28), pushed to
+`origin/portable-layout` with the remote head verified equal to the local head.
+*Native regressions* run `52796780005` completed with the `regressions (debug)` and
+`regressions (release)` jobs both `success`.

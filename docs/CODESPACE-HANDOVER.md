@@ -494,7 +494,9 @@ checkpoint also had to be corrected: extending `xf_restorehostenv()` broke
 `custom-actions-ui` (`checkLaunchEnvironment`) in *Native regressions* run
 `52788879742`, so only the network helper now gets the host environment, through an
 `env` argument list; `custom-actions-ui` and `folder-expansion` both pass in the
-`swf-ci-deps` container again.
+`swf-ci-deps` container again. Committed as `e113c76b` (H-28) with the H-27 correction
+`3aa9088b` and pushed; *Native regressions* run `52796780005` completed with the
+`regressions (debug)` and `regressions (release)` jobs both `success`.
 
 **Next session target:** WP-09 Stage C (M-043 option A owned-PID registry, M-044,
 M-048, M-162, M-163, M-201 option A), then Stage D (M-173, M-174, M-176, M-185,

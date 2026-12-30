@@ -114,8 +114,9 @@ edit).
   contract instead (which process creates the folder, and where root may change
   ownership). The finding's `chown -h` plus `stat` check on its own was rejected as
   incomplete, so the fix removes the privileged `chown` from user-writable trees.
-- **Checkpoint.** `PENDING`, pushed and verified on `origin/portable-layout`; *Native
-  regressions* run `PENDING` with both jobs `success`.
+- **Checkpoint.** `e113c76b`, pushed and verified on `origin/portable-layout` (the remote
+  head equals the local head); *Native regressions* run `52796780005` completed with the
+  `regressions (debug)` and `regressions (release)` jobs both `success`.
 
 ### H-27 checkpoint: SMB credentials never reach a process argument (30 December 2026)
 
@@ -190,8 +191,10 @@ edit).
   the rest of the run: with `waitpid(-1, WNOHANG)` one SIGCHLD reaps one child, and the
   coalesced signal for the second exit had already been consumed. This is concrete
   evidence for the owned-PID registry planned in Stage C.
-- **Checkpoint.** `PENDING`, pushed and verified on `origin/portable-layout`; *Native
-  regressions* run `PENDING` with both jobs `success`.
+- **Checkpoint.** `3aa9088b` (the corrected version; `1afd63cc` is the first version,
+  whose CI failure is recorded above), pushed and verified on `origin/portable-layout`;
+  *Native regressions* run `52796780005` completed with the `regressions (debug)` and
+  `regressions (release)` jobs both `success`.
 
 ### H-29 checkpoint: hostile chunked HTTP replies (30 December 2026)
 
