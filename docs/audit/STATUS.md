@@ -7,13 +7,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **WP-09 Stage A complete** (30 December 2026): H-25, H-29 and H-45 addressed
   and verified; **120 of 470 addressed, 350 remain**. H-45: `launchCommand` no
   longer gives the child an unlinked temporary file as stderr; the output goes
-  through a pipe drained on the GUI thread by `LaunchErrorLog`, which keeps at
-  most 8192 bytes and discards the rest, so a flooding child neither blocks nor
-  grows temporary storage (`handleCommandExit` reports the retained text). The
-  baseline mechanism retained 400,400 bytes for a 400 KB flood; the fixed one
-  retains at most 8192. `tests/launch-error-regression.cpp` adds the
-  flooding-child case (focused debug run `EXIT:0`, 0 warnings). `451f41d2` is
-  pushed and verified. Stage B (H-27, H-28) is next.
+  through a bounded pipe (capacity reduced to 8192 bytes where the kernel allows)
+  whose read end is drained when the command is harvested and whose write end is
+  non-blocking, so a flooding child neither blocks nor grows temporary storage
+  (`handleCommandExit` reports the retained text). The baseline mechanism retained
+  400,400 bytes for a 400 KB flood; the fixed one retains at most 8192.
+  `tests/launch-error-regression.cpp` adds the flooding-child case (focused debug
+  run `EXIT:0`, 0 warnings). The first implementation registered a FOX input
+  handler and failed *Native regressions* run `52741697765` (both jobs):
+  `folder-expansion`, `search-window` and `theme-workflow` aborted in the
+  `swf-ci-deps` container while passing on the pre-WP-09 tree, so the event source
+  was removed; the same three suites then passed in the container. `451f41d2` and
+  the correction `7fc16de7` are pushed and verified. Stage B (H-27, H-28) is next.
 
 - **WP-09 Stage A H-25 checkpoint** (30 December 2026): H-25 addressed and
   verified; **119 of 470 addressed, 351 remain**. `xf_newwindowcommand`

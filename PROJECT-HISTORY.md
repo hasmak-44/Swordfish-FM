@@ -8329,15 +8329,24 @@ window layouts. All passed.
   standard error and read it only after the child exited, so a noisy or
   long-running child wrote every byte into the temporary filesystem while
   `handleCommandExit` kept only the first 8192 bytes.
-- The child's stderr now goes to a pipe whose read end is drained on the GUI thread
-  by a new `LaunchErrorLog` object (`FXApp::addInput` with `SEL_IO_READ`), which
-  keeps at most `MAX_LAUNCH_ERROR` (8192) bytes and discards the rest as it
-  arrives, so the child never blocks on a full pipe and no temporary storage
-  accumulates. `handleCommandExit` takes the remaining bytes, uses the retained
-  text for the failure dialog and destroys the drainer, which unregisters the
-  input and closes the read end. When the channel cannot be created or prepared,
-  the child inherits stderr instead (explicit fallback) and no diagnostic is
-  captured.
+- The child's stderr now goes to a bounded pipe (capacity reduced to
+  `MAX_LAUNCH_ERROR`, 8192, where the kernel allows) whose read end is drained when
+  the command is harvested and whose write end is non-blocking, so a flooding
+  child neither blocks on a full pipe nor accumulates temporary storage;
+  `handleCommandExit` reports the retained text. No event source is registered
+  with the application. When the channel cannot be created or prepared, the child
+  inherits stderr instead (explicit fallback) and no diagnostic is captured.
+- CI failure and correction: the first implementation (`451f41d2`) drained the
+  pipe with a `LaunchErrorLog` FOX input handler, and *Native regressions* run
+  `52741697765` failed on both jobs. Reproduced in the `swf-ci-deps` container:
+  `folder-expansion` (`folder-expansion-regression.cpp:3399`), `search-window`
+  (`search-window-regression.cpp:3078`) and `theme-workflow`
+  (`theme-workflow-regression.cpp:2753`) each aborted with exit 134, in isolation
+  and in the full suite, while the same three suites passed on the pre-WP-09 tree
+  `f2b464d7` in the same container. The extra registered input handler changed how
+  those suites' event pumping processed synthetic drag/motion and rendering
+  events. `7fc16de7` removes the event source and the same three suites passed in
+  the container.
 - R1 mechanism probe: the baseline mechanism retained 400,400 bytes for a child
   that wrote 400 KB to stderr; the fixed mechanism drained the same 400,400 bytes
   through a pipe and the application retains at most 8192.
@@ -8349,9 +8358,9 @@ window layouts. All passed.
   `launch-error` passes all four cases, 0 warnings.
 - Issue counts: **120 of 470 addressed, 350 remain.** WP-09 Stage A (H-25, H-29,
   H-45) is complete; Stage B (H-27, H-28) is next.
-- Committed as `451f41d2` and pushed to `origin/portable-layout`; the remote head
-  was verified equal to the local head. The *Native regressions* workflow triggered
-  by that commit is run `52741697765`. The earlier H-25 commit `d0df890c`
+- Committed as `451f41d2` with the correction `7fc16de7` and pushed to
+  `origin/portable-layout`; the remote head was verified equal to the local head
+  after each push. The earlier H-25 commit `d0df890c`
   (*Native regressions* run `52739854617`) completed with the `regressions (debug)`
   and `regressions (release)` jobs both `success`.
 

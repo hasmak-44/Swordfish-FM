@@ -370,17 +370,20 @@ with both jobs `success`.
 
 **Session checkpoint (30 December 2026 — WP-09 Stage A, H-45; Stage A complete):**
 `src/startupnotification.cpp` no longer gives a launched command an unlinked
-`mkstemp` file as its standard error. The child's stderr goes to a pipe whose read
-end is drained on the GUI thread by a new `LaunchErrorLog` (`FXApp::addInput` with
-`SEL_IO_READ`), which keeps at most `MAX_LAUNCH_ERROR` (8192) bytes and discards
-the rest, so a flooding child neither blocks on a full pipe nor accumulates
-temporary storage; `handleCommandExit` uses the retained text for the failure
-dialog and destroys the drainer. If the channel cannot be prepared the child
-inherits stderr (explicit fallback). R1 probe: the baseline mechanism retained
-400,400 bytes of a 400 KB flood, the fixed one at most 8192.
+`mkstemp` file as its standard error. The child's stderr goes to a bounded pipe
+(capacity reduced to `MAX_LAUNCH_ERROR`, 8192, where the kernel allows) whose read
+end is drained when the command is harvested and whose write end is non-blocking,
+so a flooding child neither blocks nor accumulates temporary storage;
+`handleCommandExit` reports the retained text. No event source is registered with
+the application. R1 probe: the baseline mechanism retained 400,400 bytes of a
+400 KB flood, the fixed one at most 8192. The first implementation drained the pipe
+with a FOX input handler and failed *Native regressions* run `52741697765`
+(`folder-expansion`, `search-window` and `theme-workflow` aborted in the
+`swf-ci-deps` container, and passed on the pre-WP-09 tree `f2b464d7`); removing the
+event source (`7fc16de7`) made the same three suites pass in the container.
 `tests/launch-error-regression.cpp` adds the flooding-child case (focused debug
-run `EXIT:0`, 0 warnings). `451f41d2` is pushed and verified. **WP-09 Stage A
-(H-25, H-29, H-45) is complete**; Stage B (H-27, H-28) is next.
+run `EXIT:0`, 0 warnings). `451f41d2` and `7fc16de7` are pushed and verified.
+**WP-09 Stage A (H-25, H-29, H-45) is complete**; Stage B (H-27, H-28) is next.
 
 **Next session target:** WP-09 Stage B (H-27 network credential handling,
 H-28 portable deb staging), then Stage C (M-043, M-044, M-048, M-162, M-163,
