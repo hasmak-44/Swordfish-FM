@@ -4,6 +4,27 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-00R stage 1, item 5 — `c9ff98e3` (WP-04 archive and package actions)** (31 December 2026): **130 of 470
+  addressed, 340 remain**. **No defects.** The largest commit in the delta (941 changed lines in `FilePanel.cpp`)
+  is mostly new functionality - archive-save watching with verification, a package-identity lookup with a timeout,
+  and extraction progress reporting - and it already carries `search-window` coverage for those paths. Every
+  refusal it adds is loud and names the archive or path; `delete closefilter` is the standard FOX detach idiom
+  rather than a double free; `ArchiveSaveWarning::dismiss` notifies its owner **before** `delete this`; and both
+  new timers are removed at the top of `~FilePanel`, which also stops and reaps every verification and lookup child
+  group - closing the "timer outlives its object" class for this machinery. **RA-09** (an open archive-save warning
+  survives only because it is a child window of the panel; the assumption is now recorded together with the
+  hardening it would need) and **RA-10** (closing a panel intentionally abandons the post-save verification) are
+  recorded. Details in [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+
+- **Plan set: reduced audit, then two local test builds** (31 December 2026). WP-00R runs in its reduced form -
+  Stage 1 finishes the Tier-1 items and the Stage 3 manifest, and the harness stage waits for the rc2 test
+  round. When the audit closes I produce a **local test build labelled `0.0.5-rc1-fix1.<date>-<time>`** (the
+  version string in `configure.ac` carries the label so `swordfish --version` identifies the build; the artifact
+  lands under `build/` beside its bundle, built with `portable/build-portable.sh` and the locally present
+  `swordfish-portable-builder:debian-buster-slim-amd64` image) for the user to test. A second local build follows
+  once the open High issues are closed (H-38, H-39, H-46, H-19, H-20, H-21). A local test build is not a tag or a
+  release, and `build/` stays as evidence.
+
 - **WP-00R stage 1, item 4 — H-27 credentials** (31 December 2026): **130 of 470 addressed, 340 remain**. The
   property holds, and it is the one item of this pass asserted end to end: every network command is now an argv
   vector with the credential on **stdin**, `networkMountUri` carries only user and domain (never the password),
@@ -599,6 +620,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-31 | WP-00R stage 1 | mx-ryzen (8-core) | claude-sonnet-4.5 | — | RC verification of `66ae7404` and `923bcb9a` at L3 against the current code: one defect found and fixed (RA-01, the tab-separated `OK` marker in `itemName`), RA-02 and RA-03 recorded, `checkExtractionProgressNames` added to the archive suite (33 cases PASS, `EXIT:0`; R1 `EXIT:134`), method correction recorded (the commit diff is a map, not the target). Confirmed after the checkpoint: debug full suite **25/25 suites, `EXIT:0`** (575 PASS, `folder-expansion` passing inside it at 147 ms), and *Native regressions* run `52981989204` `completed`/`success` on both jobs. | `5ef513c1`, `398f30c4` |
 | 2026-12-31 | WP-00R stage 1 (item 3) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | M-043 RC verification against the current code: registry design holds, all 14 `waitpid` sites clean, **RA-06 fixed** in three owner-reap paths, **RA-05/RA-07 recorded**, `owned-children` case 6 added (6 cases PASS, `EXIT:0`). | (this commit) |
 | 2026-12-31 | WP-00R stage 1 (item 4) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | H-27 RC verification: the credential never reaches an argv or the parent's cmdline (asserted end to end by the commit's fake-helper test), the timeout/stalled-server protocol is preserved by `xf_runargvoutput`, the host environment now goes to the network helper alone, and the SIGCHLD masking was correctly superseded by M-043. RA-08 recorded. No defect, no new fixture. | (this commit) |
+| 2026-12-31 | WP-00R stage 1 (item 5) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | `c9ff98e3` (WP-04 archive/package, the largest commit in the delta) verified: no defects; every new refusal loud, both new timers removed in `~FilePanel` which also reaps the verification/lookup children, the FOX child-delete idiom and the owner-first dismiss confirmed; RA-09 (warning dialog lifetime assumption) and RA-10 (post-save verification abandoned on teardown, by design) recorded. | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

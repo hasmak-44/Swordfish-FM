@@ -5,7 +5,36 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-00R stage 1, item 4: H-27 credential RC verification (31 December 2026)
+## WP-00R stage 1, item 5: `c9ff98e3` (WP-04 archive and package actions) RC verification (31 December 2026)
+
+**Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
+
+- **Item 5, `c9ff98e3`: no defects.** This is the largest commit in the delta (941 changed lines in
+  `FilePanel.cpp` alone) and it is mostly **new functionality** - archive-save watching with verification, a
+  package-identity lookup with a timeout, and extraction that reports progress - which already carries suite
+  coverage in `search-window` for exactly those paths.
+- **The checks that mattered.** Every refusal the commit adds is loud, each naming the archive or path
+  ("Can't verify archive %s", "Can't read extracted item %s", "Reading the package identity timed out", "Archive %s
+  is still being saved..."). `delete closefilter` is the standard FOX detach idiom rather than a double free (the
+  button is a child of a frame that is never deleted explicitly). `ArchiveSaveWarning::dismiss` notifies its owner
+  **before** `delete this` (the same owner-first discipline as the menu-pane reaper). Both new timers
+  (`ID_ARCHIVE_SAVE_TIMER`, `ID_PACKAGE_LOOKUP_TIMER`) are removed at the top of `~FilePanel`, which also stops
+  and reaps every verification and lookup child group and closes its pipe before the widgets go - which closes the
+  "timer outlives its object" and "child abandoned at teardown" classes for this commit's new machinery.
+- **RA-09 (recorded, no code change).** An open `ArchiveSaveWarning` survives the panel only because it is a child
+  window of the panel, which FOX destroys with it; that is exactly why the dialog's `watcher` pointer never
+  dangles. The assumption is now written down - if the dialog were ever reparented or shown top-level,
+  `forgetArchiveSaveWarning` would be a use-after-free on a destroyed panel - and so is the hardening that would
+  follow (dismiss outstanding warnings in the destructor). Not changed in a release candidate, because that path
+  has no fixture.
+- **RA-10 (recorded, not a defect).** Closing a panel while its archive is still saving intentionally abandons the
+  post-save verification; the save itself continues because the archivemount process is not the panel's child.
+  That is the documented intent and is asserted by the suite ("archive verification ... stops on panel teardown").
+- **Evidence.** The four `search-window` cases covering these paths passed in both full runs recorded below, and
+  the verdicts come from reading the current code (`~FilePanel` and the two reaper helpers) rather than the commit
+  diff.
+
+
 
 **Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
 

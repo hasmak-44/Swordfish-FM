@@ -193,3 +193,46 @@ the portable launcher's profile handling.
   in the `folder-expansion` suite of both full runs recorded in the fix log.
 - No new fixture was needed: unlike the earlier items, this claim was already asserted end to end, and the audit
   confirms it by reading the assertions rather than trusting the commit message.
+
+## Tier 1 item 5 - `c9ff98e3` (WP-04: finish responsive archive and package fixes, 16 December 2026)
+
+Files: `ArchiveDirectory.cpp`, `CommandWindow.cpp/.h`, `DirPanel.cpp`, `File.cpp`, `FilePanel.cpp/.h`. It is the
+largest single commit in the delta (941 changed lines in `FilePanel.cpp` alone), and most of it is **new
+functionality** rather than edits to existing flows: archive-save watching with verification, a package-identity
+lookup with a timeout, and extraction that reports progress. It ships with suite coverage in
+`search-window` ("package lookup stays responsive, rejects invalid identities, times out and stops on panel
+teardown", "concurrent legacy archive saves remain responsive and verify after completion, including after
+warning", "archive verification stays responsive, preserves later changes and stops on panel teardown", "legacy
+archive close uses a fake unmount, preserves cwd and verifies after the save exits").
+**Verdict: no defects. Two notes recorded; three checks worth naming.**
+
+| Question | Verdict |
+|---|---|
+| The 16 added early returns and every new refusal | all **loud**: the commit's refusals carry `MessageBox::error`/`warning` with the path involved ("Can't verify archive %s", "Can't read extracted item %s", "Can't read extraction staging folder %s", "Reading the package identity timed out", "Archive %s is still being saved..."). None returns quietly |
+| `delete closefilter;` in `~FilePanel` | the standard FOX idiom, not a double free: deleting a child detaches it from its parent, and `closefilter`'s frame (`hframe`) is never deleted explicitly, so FOX destroys it later without seeing the button |
+| `delete this;` in `ArchiveSaveWarning::dismiss()` | owner-notified-first, the same discipline as the menu-pane reaper: `watcher->forgetArchiveSaveWarning(this)` runs **before** the dialog frees itself |
+| Timers outliving the object (`ID_ARCHIVE_SAVE_TIMER`, `ID_PACKAGE_LOOKUP_TIMER`) | both are removed at the top of `~FilePanel`, before any widget is deleted, and each is armed only while its work vector is non-empty and re-armed only while work remains |
+| Child processes abandoned at teardown | `~FilePanel` stops and reaps every verification and package-lookup child group and closes its pipe before the widgets go |
+| Can a refusal fire for a legitimate input? | the package-identity failure and the timeout both need a genuinely unreadable or hung `dpkg-deb`/`rpm`, and the archive-save warning only appears after the save exceeds its deadline; the destination and staging refusals are checked before any work starts |
+
+**RA-09 (recorded, no code change).** An open `ArchiveSaveWarning` is a child of the panel
+(`DialogBox(owner, ...)` with `show(PLACEMENT_OWNER)`), so FOX destroys it together with the panel and
+`dismiss()` cannot run afterwards - which is why the dangling `watcher` pointer never bites. That assumption is
+load-bearing: if such a dialog were ever reparented or shown as an independent top-level window,
+`forgetArchiveSaveWarning` would be a use-after-free on a destroyed panel. It is recorded rather than changed
+because the fix (dismiss outstanding warnings in the destructor) touches an untested lifetime path in a release
+candidate; the assumption is now written down instead of being implicit.
+
+**RA-10 (not a defect, recorded for clarity).** A panel closed while its archive is still being saved
+intentionally stops the post-save verification: the save itself continues (the archivemount process is not the
+panel's child) and the check is abandoned with no notice. That is the documented intent of this commit and is
+asserted by the suite ("archive verification ... stops on panel teardown"), so it is listed to make the
+behaviour explicit rather than to change it.
+
+### Evidence of this item
+
+- `search-window` passed in both full runs recorded in the fix log, including the four cases above that cover
+  this commit's new paths.
+- Reading the current code, not the diff, is what produced the verdicts above: the diff for this commit is
+  mostly new functions, and the lifetime/pairing questions are answered by `~FilePanel` and the two reaper
+  helpers as they stand.
