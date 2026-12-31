@@ -109,6 +109,13 @@ EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-
              tests/archive-folder-regression.cpp tests/run-archive-folder-regression.sh \
              tests/launch-error-regression.cpp tests/run-launch-error-regression.sh \
              tests/file-copy-regression.cpp tests/run-file-copy-regression.sh \
+             tests/clipboard-regression.cpp tests/run-clipboard-regression.sh \
+             tests/filename-identity-regression.cpp tests/run-filename-identity-regression.sh \
+             tests/properties-regression.cpp tests/run-properties-regression.sh \
+             tests/buffer-safety-regression.cpp tests/run-buffer-safety-regression.sh \
+             tests/file-containment-regression.cpp tests/run-file-containment-regression.sh \
+             tests/owned-children-regression.cpp tests/run-owned-children-regression.sh \
+             tests/lifetime-regression.cpp tests/run-lifetime-regression.sh \
              tests/run-portable-deb-regression.sh tests/icon-links-regression.py \
              tests/network-discovery-diagnostic-test.py \
              tests/fake-remote-directory.py tests/fake-swordfish-network.sh tests/native-directory-helper-regression.py \
