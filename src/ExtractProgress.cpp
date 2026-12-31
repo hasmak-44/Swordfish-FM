@@ -51,7 +51,10 @@ FXColor contrastText(FXColor color)
     return light < 150 ? FXRGB(255, 255, 255) : FXRGB(0, 0, 0);
 }
 
-// Name of the item an extractor is working on, from one line of its verbose output
+}
+
+// Name of the item an extractor is working on, from one line of its verbose output. Declared in
+// ExtractProgress.h so the archive regression suite can pin the accepted output forms (L-004).
 FXString itemName(FXString line)
 {
     line.trim();
@@ -70,13 +73,14 @@ FXString itemName(FXString line)
             break;
         }
     }
-    if (line.right(3) == " OK" || line.right(4) == "\tOK")
+    // The marker is three characters: " OK" as unrar prints it, or "\tOK" for a tool that separates it
+    // with a tab. A name that merely ends in the letters OK keeps them (L-004).
+    if (line.right(3) == " OK" || line.right(3) == "\tOK")
     {
-        line.trunc(line.length() - (line.right(3) == " OK" ? 3 : 4));
+        line.trunc(line.length() - 3);
         line.trim();
     }
     return line;
-}
 }
 
 

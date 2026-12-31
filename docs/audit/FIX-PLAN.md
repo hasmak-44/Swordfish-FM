@@ -113,6 +113,33 @@ These detailed package definitions are grouped by subsystem, not execution
 priority. Issue titles are in [REPORT.md](REPORT.md). Counts: C = Critical,
 H = High, M = Medium, L = Low, I = Info; effort S/M/L as in the report.
 
+### WP-00R RC verification: re-audit the shipped delta (no frozen-audit issues; open)
+
+Added 31 December 2026 at the user's request, after the WP-10 H-41 fix (`94d9719e`) gave a guard a
+precondition that does not always hold and refused work **silently**. This package re-verifies the fixes
+already shipped in the delta between the tag `swordfish-0.0.5-rc1` (9 December 2026) and the candidate, at
+evidence level L3, and it owns the harness that makes the remaining verification cheap.
+
+Findings live in [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md). They are **not** part of the frozen 470
+inventory; a defect found here gets an `RA-` id, a severity and a disposition (fixed / recorded / raised).
+
+**Stage 1 (in progress).** Tier 1, in order: `66ae7404` and `923bcb9a` (new refusals and error branches
+with no test in the commit), then `963ceb0b` (M-043, process ownership across 11 files), `1afd63cc` and
+`3aa9088b` (H-27 credentials), `c9ff98e3` (WP-04 archive and package actions), `c6c9fe78` (M-201 archive
+cache), `a45edf20` (its directory-recursion identity guard must agree with the H-41 correction), the
+transfer and containment refusal commits (`10d59468`, `36eade30`, `9eb0e7c0`, `3d5f8f82`, `023aae26`) and
+the rest of the `b63a02f2` (M-057) mechanical read.
+
+**Stage 2 (agreed, to run during the rc2 test window).** Harness: an ASan+UBSan CI job, an Xvfb UI smoke
+matrix, a fake-remote Expand Tree case, and the coverage-of-changed-lines report wired into the
+per-package gate.
+
+**Stage 3.** The keep / defer / revert manifest for the candidate, with each commit's evidence level and a
+known-unverified appendix.
+
+Tier 2 (the remaining source commits of the delta) is covered by the suites, the harness and the
+behaviour-delta triage rather than by reading every patch.
+
 ### WP-01 Retire `swfw` (22 issues; S 13, M 9)
 
 Issues assigned to retirement:
@@ -523,3 +550,8 @@ package. The effort letters are the report's; no time estimates are given.
    the user with that cost before it starts. Committed rc2 scope: WP-09 Stage C
    (M-043, M-201), WP-10 and WP-11. The version bump to `0.0.5-rc2` is one commit made
    when the artifact is cut, not during development.
+7. **31 December 2026 — WP-00R RC verification.** The fixes already shipped in the delta since
+   `swordfish-0.0.5-rc1` are re-verified at evidence level L3 before rc3, starting with the commits that
+   carry new refusals or error branches and no test in the commit. Findings use `RA-` ids, are recorded in
+   [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md), and are not part of the frozen 470. A defect found here is
+   fixed when the fix is trivial and clear, or logged and raised with the user.

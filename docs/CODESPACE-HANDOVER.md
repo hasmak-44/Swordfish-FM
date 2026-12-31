@@ -926,6 +926,17 @@ signal/env change. rc2 carries that delta.
   `023aae26`) and the rest of the `b63a02f2` (M-057) mechanical read. Then the harness - ASan+UBSan job,
   Xvfb UI smoke matrix, a fake-remote Expand Tree case and the coverage-of-changed-lines report - during
   the rc2 test window, and the keep/defer/revert manifest for the candidate before rc3.
+- **WP-00R stage 1 (same day):** the delta's two commits that add refusals or error branches with **no test
+  in the commit** were re-verified against the **current** code. `66ae7404` is clean (all refusals loud;
+  archive path quoted once; the size preflight's `mkstemp` precondition holds; the SIGCHLD harvester reaps
+  only registered children; all 14 `waitpid` sites checked for a status read after a failed wait).
+  `923bcb9a` hid one real defect - **RA-01**: `itemName` compared `line.right(4)` with the three-character
+  `"\tOK"`, so a tab-separated `OK` marker was never stripped from the extraction progress name; fixed, with
+  a new suite case as its regression test (33 PASS, `EXIT:0`; R1 `EXIT:134`). RA-02 and RA-03 are recorded.
+  **Method for the next stages: audit the current code, not the commit diff** - two of `66ae7404`'s hunks
+  had already been superseded, so a diff-reading audit would have reported a UI stall that no longer exists.
+  Findings live in [docs/audit/REGRESSION-AUDIT.md](audit/REGRESSION-AUDIT.md); the package is WP-00R in the
+  fix plan.
 - **Estimate:** ~10-14 sprints for the whole audit programme, ~5 sprints for the rc2 minimum. The owner
   chose to ship the corrected candidate first: testers cover routine work, so the non-routine paths (MTP,
   credentials, mounts, archives, permissions) belong to the audit.

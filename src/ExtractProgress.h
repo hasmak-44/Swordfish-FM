@@ -83,4 +83,10 @@ public:
     long onComplete(FXObject*, FXSelector, void*);
 };
 
+// The file name an extraction tool printed on one progress line, with the verb prefix and the
+// trailing " OK" marker removed. Declared here so the archive regression suite can pin the accepted
+// output forms: the marker has to be separated from the name by a space or a tab, because a name that
+// merely ends in the letters OK must keep them (L-004).
+FXString itemName(FXString line);
+
 #endif

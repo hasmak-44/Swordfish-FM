@@ -4,6 +4,25 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-00R stage 1 — RC verification of the shipped delta, items 1 and 2** (31 December 2026):
+  **130 of 470 addressed, 340 remain** (WP-00R findings carry `RA-` ids and are outside the frozen
+  inventory). The two commits of the delta that add refusals or error branches with no test in the commit
+  were re-verified against the **current** code, not the diff: `66ae7404` has no defects (every refusal is
+  loud; the archive path is quoted once; the size preflight's `mkstemp` precondition holds; the SIGCHLD
+  harvester reaps only registered children; and a sweep of all 14 `waitpid` sites found no status read
+  after a failed wait), while `923bcb9a` yielded one real defect - **RA-01**: `itemName` compared
+  `line.right(4)` with the three-character literal `"\tOK"`, so a tab-separated `OK` marker was never
+  stripped from the extraction progress label. It is fixed, with the new `checkExtractionProgressNames`
+  case in the archive suite as its regression test (33 cases PASS, `EXIT:0`; R1: `EXIT:134` against the
+  pre-L-004 condition). Recorded rather than changed: **RA-02** (the rpm identity line passes `--`, the
+  `dpkg-deb` one does not - unreachable, the argument is an absolute path) and **RA-03** (a `readdir` error
+  now fails a delete/chmod/chown instead of continuing). Details in
+  [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md); the package is WP-00R in [FIX-PLAN.md](FIX-PLAN.md). Two
+  full-suite failures on the release build were both this suite's own load-sensitive checks (a 170 ms single
+  UI event against its 150 ms budget, and an exact tab-drag geometry equality); the suite is `EXIT:0` alone
+  on a quiet machine (longest event 140 ms) and neither check is reachable from this change - recorded as
+  **RA-04**.
+
 - **WP-10 H-41 correction — the walk takes the directory identity from the row** (31 December 2026):
   **130 of 470 addressed, 340 remain**. The guard added with `94d9719e` stat'ed the row's path before the
   identity test, so a row whose path cannot be stat'ed was refused silently, and on a filesystem that
@@ -548,6 +567,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-15 | S19 follow-up | Codespace | — | — | On a fresh RC1 install, the project owner confirmed that the file remained root-owned after saves with FeatherPad, Pluma, Mousepad and Geany. Pluma and Mousepad both offered to reload after Geany saved edit 6. Recorded in [S19-root-edit-test.md](S19-root-edit-test.md). Documentation only. | `8da08a35`, `2923c9bb`, `6fece236`, `7291ea63`, `ac52210a`, (this commit) |
 | 2026-12-15 | Retire `swfw` | Codespace | — | — | Removed the editor from source, build, portable launch, icons, desktop/man metadata and keybindings UI; migrated saved `swfw`/`xfw` commands. Clean build, theme migration, custom-actions UI, portable launcher, staged install and source-distribution checks passed. Supplemental narrow-dialog finding S19-FU-001 deferred. No commit or push. | (uncommitted) |
 | 2026-12-31 | RC2 packaging | mx-ryzen (8-core) | claude-sonnet-4.5 | 10:20–13:20 | WP-10 H-41 corrected: the walk takes the directory identity from the tree row, adds a row and a time budget to the depth cap and reports a reached bound; diagnosis of my own earlier overstatement (the `smb://`/`dlna://` tree-row scenario is not reachable); the archive staging cleanup spot check (a cleanup failure no longer rewrites a successful extraction as a failure); the symlinked-theme refusal raised with the owner and left unchanged; RC2 tester checklist and known-unverified list written; delta since `swordfish-0.0.5-rc1` measured by shape (302 commits, 72 source, 11 with no test). Clean debug rebuild `EXIT:0`, 0 warnings; `lifetime` 9 cases PASS `EXIT:0`; R1 fail-before `EXIT:134`. Follow-up: release configuration (`./configure --enable-release`) `EXIT:0` with 0 warnings, lifetime 9 PASS; the release `run-all.sh` passed 24/25 suites — `folder-expansion` tripped its own 150 ms single-event stall check at 170 ms while the machine was busy, and passes 67/67 when re-run alone (raised with the owner as a test limitation, not changed). *Native regressions* run `52972245394` for `21b64a9f` completed successfully, both jobs `success`. | `21b64a9f`, `129b4da2`, (this commit) |
+| 2026-12-31 | WP-00R stage 1 | mx-ryzen (8-core) | claude-sonnet-4.5 | — | RC verification of `66ae7404` and `923bcb9a` at L3 against the current code: one defect found and fixed (RA-01, the tab-separated `OK` marker in `itemName`), RA-02 and RA-03 recorded, `checkExtractionProgressNames` added to the archive suite (33 cases PASS, `EXIT:0`; R1 `EXIT:134`), method correction recorded (the commit diff is a map, not the target). | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

@@ -1,0 +1,105 @@
+# RC verification: re-audit of the shipped delta
+
+Companion to [FIX-LOG.md](FIX-LOG.md), [STATUS.md](STATUS.md) and the [fix plan](FIX-PLAN.md) package
+WP-00R. Baseline for this pass: the tag `swordfish-0.0.5-rc1` (9 December 2026) - 302 commits, 72 of them
+touching `src/`, 11 of those with no test change in the same commit.
+
+## Why this file exists
+
+The WP-10 H-41 fix (`94d9719e`) gave a guard a precondition that does not always hold (it stat'ed a row
+path) and refused work **silently**; the CI evidence quoted for that commit could not see it, because CI
+covers a clean build and the local-path suites. This pass re-verifies the shipped fixes of the delta at
+evidence level **L3**, and it is the first stage of the audit programme agreed with the project owner on
+31 December 2026.
+
+Evidence levels: **L0** clean build in both configurations · **L1** existing suite · **L2** a test that
+fails before the fix and passes after it · **L3** L2 plus the input-class table for every precondition the
+patch assumes · **L4** L3 plus a hand-exercised flow.
+
+## Method, and a correction to it
+
+Read the **current** code, not the commit diff. The first item proved why: the commit's forked
+`waitpid`-based package removal and its blocking archive-close poll were both **superseded** later by
+other work (an argv-based `CommandWindow`, and the timer-driven `FilePanel::watchArchiveSave`), so a
+diff-reading audit would have reported "blocking package removal blocks the event loop" - a finding that
+no longer exists. The commit is a map of *what to read*; the verdict is about the tree as it stands.
+
+For every changed refusal the pass asks three questions: (1) what does it refuse, (2) can it fire for a
+legitimate input class, (3) if it fires wrongly, is the failure loud or silent?
+
+## Tier 1 item 1 - `66ae7404` (WP-04 archive and package hardening, 16 December 2026)
+
+Files at the time: `File.cpp`, `File.h`, `FilePanel.cpp`. No test change in the commit. **Verdict: no
+defects in the current tree; one consistency note.**
+
+| Input class the patch can see | Verdict |
+|---|---|
+| Extraction destination: ordinary folder | checked, proceeds |
+| Destination is a symlink to a folder | `xf_isdirectory` follows the link, proceeds |
+| Destination is a file, or is read-only | refused with `MessageBox::error("Can't write to %s")` - **loud**, correct |
+| Staging folder cannot be created (`mkdtemp`) | refused with an error box - loud |
+| Staging folder cannot be listed or closed | error box - loud |
+| Staging folder cannot be removed after a successful extraction | fixed earlier in this sprint: warning, and the extraction's own result is kept (`finishExtractionStage`) |
+| Archive format not extractable here | warning box, exit - loud |
+| Package file whose metadata cannot be read | error box "The package identity could not be read from %s" - loud; the file is left alone |
+| Archive name or member name with spaces, quotes, `;`, `|`, `` ` ``, `$`, or a leading `-` | quoting verified: `xf_quote` at every command site, `./` prefixed for leading-dash names, and the archive path is quoted exactly once before any command is built (lines 70/99 of `onCmdAddToArch` overwrite each other, so no double quoting) |
+| A single-stream format (`.gz`/`.bz2`/`.xz`/`.zst`) with 0 or 2+ selected files | warning "A single-stream archive needs exactly one selected file." - loud, correct |
+| More than 64 MB of transfer request | refused by the size preflight with `strerror(E2BIG)` in "Transfer could not start" - loud; the cap matches the reader's own limit (`Transfer.cpp:43,403`) |
+| `writeRequest`'s request file | it is a `mkstemp` regular file (`Transfer.cpp:1243`), so the preflight's `lseek` succeeds; a socket would have failed with `ESPIPE` and every transfer would break - precondition verified at the call site |
+| SIGCHLD harvester versus the direct `waitpid` users this commit added | verified clean: `xf_reapowned` reaps **only registered** children (`XFileExplorer::onSigHarvest`), and the mount child is deliberately unregistered, so `watchArchiveSave` keeps its status |
+| `waitpid` status variables read after a failed wait (a sweep of all 14 `waitpid` sites) | none: every site either initialises the status, or reads it only when the wait returned the child. The two sites the commit introduced were both already replaced by the current code, which initialises `status = 0` and checks `waited == child` (`FilePanel.cpp:177`) |
+
+**Consistency note (no action).** In the package-identity helper the rpm line passes `--` before the path
+(`rpm -qp --qf %{NAME} -- <path>`) while the dpkg-deb line does not (`dpkg-deb -f <path> Package`).
+`dpkg-deb -f -- <path> Package` was verified to work on this machine, so the `--` could be added - but the
+argument is the panel's **absolute** path, so a leading `-` cannot reach it, and the identity **name** is
+validated separately. Unreachable, therefore recorded rather than changed before a release candidate.
+
+## Tier 1 item 2 - `923bcb9a` (WP-05 enumeration checks, deletion progress, size preflight, status parsing, 27 December 2026)
+
+Files at the time: `ExtractProgress.cpp`, `File.cpp`, `File.h`, `Transfer.cpp`. No test change in the
+commit. **Verdict: one real defect found and fixed, the rest clean.**
+
+| Change | Audit question | Verdict |
+|---|---|---|
+| `itemName` strips a *separated* `OK` marker | which output forms reach it, and does a name that merely ends in `OK` survive? | **defect, fixed** - see RA-01 |
+| `File::remove`: a `static FXbool ISDIR` became a per-instance `removingDirectory`, saved and restored around the recursion | is the flag restored on every path out of the directory branch? | clean: restored on cancel, on a child failure and after the loop; the recursion keeps it true for the whole subtree and restores the caller's value |
+| `File::remove`, `rchmod`, `rchown`: `readdir` errors now fail the operation | is the new failure loud, and can it fire for a legitimate input? | correct direction: a transient `readdir` error used to be ignored, so an operation could report success with files left behind. It now fails with `errno` set, and the delete/chmod/chown callers report it. No legitimate input class is refused |
+| `Transfer.cpp`: request size preflight | does it refuse legitimate transfers? | clean: the cap is 64 MB and matches the reader's own limit (`Transfer.cpp:43,403`), the descriptor is a regular `mkstemp` file so `lseek` succeeds, and the refusal is loud ("Transfer could not start: <strerror>") |
+| `ExtractProgress` output parsing: the name is taken from the last line of the pending output | can the parser attribute a name to the wrong item? | no fixture; the parser is line-driven and the suite pins the forms it recognises - listed as partially verified |
+
+### Findings from this stage
+
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| RA-01 | Low (cosmetic, silent) | `itemName` never stripped a tab-separated `OK` marker: `line.right(4) == "\tOK"` compares a four-character suffix with a three-character literal, so it is always false and the toolbar's progress label kept the marker and the tab | **fixed in this sprint**, with the new suite case as its regression test |
+| RA-02 | Note | package identity: `dpkg-deb -f <path>` lacks the `--` that the rpm line has | recorded; unreachable (absolute path argument), so not changed |
+| RA-03 | Note | `File::remove` / `rchmod` / `rchown` now fail on a `readdir` error where they previously continued | behaviour change in the correct direction; raised with the owner |
+| RA-04 | Low (test robustness, not a product defect) | `tests/folder-expansion-regression.sh` carries two load-sensitive checks: `pump` asserts that a **single** UI event finishes within 150 ms, and the tab-drag case asserts exact pixel geometry (`firstTab->getX() == firstHome + distance`). In a full `run-all.sh` on a machine that was also being polled, the first failed once at 170 ms and the second failed once after the drag; both pass when the suite is run alone on a quiet machine (`EXIT:0`, longest measured event 140 ms) | raised with the owner. The 150 ms budget **stays** by his decision (it is the only automated stall guarantee, and CI has never tripped it); the pixel equality is a test-precision issue and should be given a small tolerance rather than loosening anything product-side |
+
+### Not verified by this stage - recorded rather than assumed
+
+| Class | Why |
+|---|---|
+| Real `rpm`/`dpkg` removal behaviour with a leading-dash name, and `--` acceptance by rpm | Needs a disposable system with those tools; the argument cannot be reached from the panel (absolute path, validated name) |
+| A forced `readdir` failure (I/O error, `EOVERFLOW`) in `File::remove`, `rchmod`, `rchown` | No fault-injecting filesystem available |
+| A transfer request larger than 64 MB | Would need hundreds of thousands of items in one selection |
+| Extraction progress output from every supported tool (`unrar`, `lha`, `unace`, `arj`, `7z`) | Only the forms seen in the field are pinned; a tool that prints the marker differently will show it in the label until a fixture exists |
+| Package install / removal flows end to end | Needs a disposable package database; listed in the RC2 checklist as tester territory |
+
+### Evidence of this stage
+
+- `tests/archive-folder-regression.sh` with the new `checkExtractionProgressNames`: **33 cases PASS,
+  `EXIT:0`** on the release build, and the suite is green in the full runs below.
+- Full suites: on the release build **24 of 25 pass** - `folder-expansion` failed on the two load-sensitive
+  checks of RA-04 and passes `EXIT:0` when run alone on a quiet machine; the debug build's run is recorded
+  in the fix log. Both configurations have the two standard unavailable checks (root-window check without
+  `SWORDFISH_TEST_ROOT=1`, portable Debian install without `SWORDFISH_TEST_DEB`).
+- **R1 for RA-01**: with the pre-L-004 condition (`line.right(2) == "OK"`) temporarily restored, the suite
+  fails on `itemName("inflating: folder/READMEOK") == "folder/READMEOK"` (`EXIT:134`); with the fix it
+  passes. The tab assertion of the same case fails against the shipped L-004 code - that is how RA-01 was
+  found, so the test is genuinely load-bearing.
+- `itemName` moved out of the anonymous namespace in `ExtractProgress.cpp` and declared in
+  `ExtractProgress.h` so the suite can call it: test-enabling only, no behaviour change.
+- Everything else in the two commits was checked by reading the current code. Where no fixture could be
+  built, that is written down above instead of being reported as verified.

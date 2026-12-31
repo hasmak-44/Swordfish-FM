@@ -5,7 +5,60 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-10 H-41 correction: the walk takes a directory identity from the row (31 December 2026)
+## WP-00R stage 1: RC verification of the shipped delta, items 1 and 2 (31 December 2026)
+
+**Class T/B. New package WP-00R (see the fix plan). Findings are `RA-` ids, not part of the 470.
+130 of 470 addressed, 340 remain.**
+
+- **Why.** After the H-41 correction in this sprint, the user asked for the fixes already shipped since
+  `swordfish-0.0.5-rc1` to be re-verified rather than trusted. This stage covers the two commits in the
+  302-commit delta that carry new refusals or error branches **and no test in the commit**: `66ae7404`
+  (WP-04 archive and package hardening) and `923bcb9a` (WP-05 enumeration checks, deletion progress,
+  transfer size preflight, archive status parsing). Verdicts and input-class tables are in
+  [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+- **`66ae7404`: no defects in the current tree.** Every refusal it added is loud (destination not a
+  directory or unwritable, staging folder creation/listing/closing, unsupported archive format, package
+  identity unreadable); the archive path is quoted exactly once before any command is built and a
+  leading-dash member name is prefixed with `./`; the transfer size preflight's precondition holds (the
+  request file is a seekable `mkstemp` regular file, not the protocol socket); and the SIGCHLD harvester
+  reaps **only registered** children, so the direct `waitpid` users keep their status. A sweep of all 14
+  `waitpid` sites found no status read after a failed wait. **RA-02 (note):** the package-identity helper
+  passes `--` for rpm but not for `dpkg-deb` (`dpkg-deb -f <path> Package`); `dpkg-deb -f -- <path>` was
+  verified to work on this machine, but the argument is the panel's absolute path, so a leading `-` cannot
+  reach it. Recorded, not changed before a release candidate.
+- **`923bcb9a`: one defect found and fixed. RA-01.** `ExtractProgress::itemName` compared a four-character
+  suffix against the three-character literal `"\tOK"` (`line.right(4) == "\tOK"`), which can never be
+  equal, so a tool that separates its `OK` marker with a tab left the marker and the tab in the name shown
+  in the extraction progress label. The condition is now `line.right(3) == " OK" || line.right(3) == "\tOK"`
+  and truncates three characters. It was found by the new suite case, not by reading. **RA-03 (note):**
+  `File::remove`, `rchmod` and `rchown` now fail when `readdir` reports an error where they previously
+  continued - the correct direction (an operation can no longer report success with entries left behind),
+  raised with the owner because it is a behaviour change.
+- **Method correction, recorded for the next stages.** The commit diff is a map, not the audit target.
+  `66ae7404`'s package removal forked `dpkg`/`rpm` and waited for it on the GUI thread, and its
+  archive-close poll could block for ten minutes; **both were superseded** before this audit (an argv-based
+  `CommandWindow`, and the timer-driven `FilePanel::watchArchiveSave`). A diff-reading audit would have
+  reported a UI stall that no longer exists.
+- **Evidence.** `tests/archive-folder-regression.cpp` gains `checkExtractionProgressNames`, which pins the
+  L-004 parser forms: **33 cases PASS, `EXIT:0`** on the release build. **R1 for RA-01:** with the pre-L-004
+  condition (`line.right(2) == "OK"`) temporarily restored, the suite fails on
+  `itemName("inflating: folder/READMEOK") == "folder/READMEOK"` (`EXIT:134`); with the fix it passes, and the
+  new case's tab assertion fails against the shipped L-004 code - which is how RA-01 was found.
+  `itemName` moved out of the anonymous namespace in `ExtractProgress.cpp` and declared in
+  `ExtractProgress.h` so the suite can call it (test-enabling only, no behaviour change).
+- **Two full-suite failures, both explained and re-verified (RA-04).** The release `run-all.sh` first
+  reported 24 of 25 with `folder-expansion` failing its own 150 ms single-event budget (170 ms measured
+  while the machine was also being polled), and the second run failed the same suite on an exact
+  tab-geometry equality after its drag simulation (`firstTab->getX() == firstHome + distance`). Run alone on
+  a quiet machine the suite is `EXIT:0` with a longest measured event of 140 ms. Neither check can be
+  affected by this stage's change (`ExtractProgress.cpp` and `tests/archive-folder-regression.cpp`), and the
+  150 ms budget **stays** by the owner's decision of the same day; the pixel equality is test precision and
+  is recommended for a small tolerance rather than a looser product guarantee. Recorded as RA-04.
+- **Not verified, recorded rather than assumed:** real rpm/dpkg removal with a leading-dash name, a forced
+  `readdir` failure, a request larger than 64 MB, the progress output of every supported archive tool, and
+  package install/removal end to end. The list is in [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+
+
 
 **Class T. WP-10 issue H-41, correcting `94d9719e`. 130 of 470 addressed, 340 remain.**
 

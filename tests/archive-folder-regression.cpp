@@ -6,6 +6,7 @@
 #include "MessageBox.h"
 #include "OverwriteBox.h"
 #include "xfedefs.h"
+#include "ExtractProgress.h"
 #include "File.h"
 #include "lib/FailureFixtures.h"
 #include "lib/TestDeadline.h"
@@ -692,6 +693,24 @@ static void checkCacheOwnership(FXApp& app, const std::string& work)
 }
 
 
+// L-004: the extraction progress name parser. The suite pins the output forms the archive tools
+// print, so a later change to the marker handling cannot silently leave "OK" in a displayed name or
+// strip the last two letters of a name that merely ends in OK.
+static void checkExtractionProgressNames()
+{
+    // unrar pads the name with spaces before the marker, and some tools separate it with a tab
+    assert(itemName("Extracting  folder/file.txt                         OK") == "folder/file.txt");
+    assert(itemName("Extracting  folder/file.txt\tOK") == "folder/file.txt");
+    // The verb prefix is removed, with or without the marker
+    assert(itemName("inflating: folder/file.txt") == "folder/file.txt");
+    assert(itemName("creating: folder/") == "folder/");
+    assert(itemName("+ folder/ok.txt") == "folder/ok.txt");
+    // A name that ends in the letters OK keeps them: the marker needs a separating space or tab
+    assert(itemName("inflating: folder/READMEOK") == "folder/READMEOK");
+    assert(itemName("Extracting  folder/OK") == "folder/OK");
+    puts("PASS: extraction progress names lose their verb prefix and only a separated OK marker (L-004)");
+}
+
 int main(int argc, char* argv[])
 {
     umask(022);
@@ -721,6 +740,7 @@ int main(int argc, char* argv[])
     assert(readArchiveFile(out + "/dropped.txt") == "drop from another window");
     printf("PASS: a receiving window can extract a dropped member before listing any archive\n");
 
+    checkExtractionProgressNames();
     checkIndexStart(app, work);
     checkExtractionStart(app, &owner, answerer, work, out);
     checkArchiveRewrite(app, &owner, answerer, work, out);
