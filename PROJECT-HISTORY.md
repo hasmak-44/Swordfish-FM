@@ -9777,8 +9777,9 @@ restored temporarily - the fail-before/pass-after evidence for this correction.
 Two spot checks from the same review: `finishExtractionStage` no longer turns a successful extraction
 into a failure when only its temporary staging folder cannot be removed (warning instead of error, with
 the extraction's own result kept, verified by inspection only), and the theme loader's refusal of
-symlinked theme files was raised with the owner and deliberately left alone, since the theme-library
-removal path distrusts symlinked theme files by design.
+symlinked theme files was raised with the owner, since the theme-library removal path distrusts
+symlinked theme files by design. **Owner decision, 31 December 2026: keep refusing symlinked theme
+files.** No code change; the behaviour is recorded as intended in the RC2 test checklist.
 
 rc2 packaging: [docs/audit/RC2-TEST-CHECKLIST.md](docs/audit/RC2-TEST-CHECKLIST.md) carries the tester
 checklist for the delta since `swordfish-0.0.5-rc1` (302 commits, 72 touching `src/`) plus the

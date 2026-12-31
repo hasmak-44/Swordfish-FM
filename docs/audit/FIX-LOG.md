@@ -64,9 +64,11 @@ T = behavioural test, B = build/static check, R = review only.
 - **Spot check 2, symlinked theme files (`023aae26`).** `loadThemeFile` opens with `O_PATH|O_NOFOLLOW`,
   so a theme reached through a symlink is refused as "not a regular file" while the same file loads by
   its real path. This is a behaviour question, not a defect in itself - the theme-library removal path
-  deliberately distrusts symlinked theme files (`Preferences.cpp:5482`) - so it was **raised with the
-  project owner** and deliberately left unchanged in a release candidate. It is listed in the RC2
-  checklist instead of being silently changed.
+  deliberately distrusts symlinked theme files (`Preferences.cpp:5482`) - so it was raised with the
+  project owner instead of being changed in a release candidate. **Owner decision (31 December 2026):
+  keep refusing symlinked theme files.** No code change; the behaviour is now a recorded decision rather
+  than an open question, and it is stated in the RC2 test checklist so a tester who uses symlinked theme
+  files knows it is intended.
 - **rc2 packaging.** [RC2-TEST-CHECKLIST.md](RC2-TEST-CHECKLIST.md) adds the tester checklist for the
   delta since `swordfish-0.0.5-rc1` and, more importantly, the known-unverified list: the paths testers
   will not reach (MTP, `smb://`/`dlna://`, keyring, root-owned and read-only targets, filesystem error

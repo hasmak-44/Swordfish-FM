@@ -904,9 +904,10 @@ signal/env change. rc2 carries that delta.
   checklist for the delta plus the known-unverified list (MTP, `smb://`/`dlna://`, keyring, root-owned and
   read-only targets, filesystem error paths, inode-0 filesystems). Silence from a test round is not
   verification.
-- **Raised with the owner, deliberately not changed:** `loadThemeFile` refuses a theme reached through a
-  symlink (`O_PATH|O_NOFOLLOW`). Fixing it is a behaviour change in a release candidate, and the
-  theme-library removal path distrusts symlinked theme files on purpose.
+- **Decided, 31 December 2026: keep refusing a theme reached through a symlink.** `loadThemeFile` opens
+  with `O_PATH|O_NOFOLLOW`, so a symlinked theme file is refused as "not a regular file"; the
+  theme-library removal path distrusts symlinked theme files on purpose, so the refusal is intended
+  behaviour and is stated as such in the RC2 test checklist. Do not "fix" it without asking again.
 - **Also in this sprint:** `finishExtractionStage` no longer turns a successful archive extraction into a
   failure when only its temporary staging folder cannot be removed (warning instead of error, the
   extraction's own result kept); verified by inspection only, and recorded as such.

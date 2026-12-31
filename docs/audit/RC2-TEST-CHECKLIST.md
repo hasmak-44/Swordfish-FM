@@ -68,7 +68,7 @@ unreachable in CI or impossible to fabricate here. Treat them as untested.
 | Filesystems that report inode 0 (or no device) for every directory, as some FUSE and network mounts do | No such filesystem here. The tree walk's identity rule was written for exactly this case, but no fixture exercises it |
 | MTP/camera transfers and every `smb://`/`dlna://` server listing | Needs real hardware or a live server. CI uses a fake backend for the panel, and the folders tree holds filesystem paths only |
 | The archive extraction staging-folder cleanup path (a successful extraction whose temporary folder cannot be removed) | No unprivileged fixture can make the staging folder unremovable; this path is verified by inspection only |
-| Themes reached through a symlink | Refused by the theme load guard's design, and consistent with the library-removal path's distrust of symlinked theme files. Raised with the project owner and deliberately not changed in a release candidate |
+| Themes reached through a symlink | **Intended behaviour, decided by the project owner on 31 December 2026**: a theme file reached through a symlink is refused ("not a regular file"), consistently with the library-removal path's distrust of symlinked theme files. Set the theme by its real path. Please do not report this as a defect |
 | Signals and process ownership (`SIGCHLD`, command windows) with unusual child processes | The owned-children suite covers the normal producers only |
 | Password, keyring and credential handling with a locked or absent keyring | Needs a live session keyring |
 | Filesystem error paths (full disk, quota exceeded, I/O error) | Needs a fault-injecting block device |
