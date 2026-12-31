@@ -264,6 +264,11 @@ enum
 // Scripts path
 #ifndef SCRIPTPATH
 #define SCRIPTPATH    "scripts"
+
+// Supported screen resolution range (the Preferences "Screen Resolution" spinner). A stored value
+// outside this range used to round to a zero integer scale, which the menu painters divide by.
+#define SCALEMIN      60
+#define SCALEMAX      800
 #endif
 
 #ifndef PROGRAM_MODE_SYSTEM_DEFAULTS

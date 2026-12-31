@@ -5,7 +5,33 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## Local test build 0.0.5-rc1-fix1.20261231-2009 (31 December 2026)
+## WP-10 Stage B/C: H-38, H-39 and H-46 fixed and verified (31 December 2026)
+
+**Class T/B. 133 of 470 addressed, 340 remain** (three Highs closed; the `RA-` findings stay outside the 470).
+
+- **H-38 (`S8-019`, out-of-range stored scale).** The stored screen resolution is repaired once at startup to
+  the range the Preferences spinner offers (`SCALEMIN..SCALEMAX`, now defined once in `xfedefs.h` and used by the
+  spinner too), the repaired value is written back and logged (`screen-resolution-repaired`), and the integer
+  scale comes from one shared helper (`xf_repairedscreenres` / `xf_integerscale` in `xfeutils`). The two menu
+  painters that divide by the scale (`FXMenuRadio::onPaint`, `FXMenuCheck::onPaint`) now use
+  `5 / FXMAX(1, scaleint)`. **Fail before:** with the pre-fix code and `scaleint = 0`, painting a menu radio gave
+  `Floating point exception` and `exit 136`. **Pass after:** the case passes and the lifetime suite is
+  `SUITE_EXIT:0`.
+- **H-39 (`S8-023`, combo menus outliving their combo box).** `ComboBox::onCmdPopupMenu` builds its context menu
+  once (`if (popupmenu == NULL)`), reuses it for every right-click, and `~ComboBox` deletes it; the dead
+  `list->getCursorPosition` call is gone. **Fail before:** three right-clicks grew the root window count
+  `from 1301 to 1316` (five windows per menu) and the run aborted at
+  `Assertion 'afterRepeats == withMenu'`, `exit 134`. **Pass after:** the count is stable, deleting the combo box
+  returns it to its starting value, and a whole-application refresh afterwards is safe.
+- **H-46 (`S3-007`, Thumbnails view leaking the items it hides).** `FileList::deleteHiddenChainItems()` frees the
+  chain items the item array no longer owns, called before `clearItems()` in `setDirectory` and in the
+  destructor. **Fail before:** `4646216 bytes are kept per directory change with 400 hidden files` (about 11.6 kB
+  per hidden item), aborting at `exit 134`. **Pass after:** the measured slope is below the 8 kB bound.
+- **Tests.** The three cases live in `tests/lifetime-regression.cpp` beside the existing WP-10 cases
+  (`checkMenuPaintingScale`, `checkComboMenuLifetime`, `checkThumbnailHiddenItemsFreed`), and the suite passes in
+  the debug configuration. `TODO.md` carries the state of the remaining work.
+
+
 
 **Class B/T. The WP-00R-closed candidate, cut as a local test build for the project owner. Not a tag, not a
 release. 130 of 470 addressed, 340 remain.**

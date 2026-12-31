@@ -2197,7 +2197,7 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     new FXLabel(matrix, _("DPI:") + FXString(" "), NULL, JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
     spindpi = new FXSpinner(matrix, 4, this, ID_UIDPI, JUSTIFY_RIGHT | LAYOUT_FILL_X | LAYOUT_FILL_ROW, 0, 0, 0, 0, 2,
                             2, 1, 1);
-    spindpi->setRange(60, 800);
+    spindpi->setRange(SCALEMIN, SCALEMAX);
     uidpi = getApp()->reg().readUnsignedEntry("SETTINGS", "screenres", 100);
     spindpi->setValue(uidpi);
 

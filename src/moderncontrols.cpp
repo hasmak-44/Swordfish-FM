@@ -2715,8 +2715,9 @@ long FXMenuRadio::onPaint(FXObject*, FXSelector, void* ptr)
         }
     }
 
-    // Draw the radio
-    xx = 5 / scaleint;
+    // Draw the radio. The scale is repaired at startup; the guard keeps a zero divisor impossible even
+    // if the global scale were changed elsewhere (S8-019, H-38).
+    xx = 5 / FXMAX(1, scaleint);
     yy = (height - 9 * scaleint) / 2;
 
     if (!isEnabled())
@@ -2873,8 +2874,8 @@ long FXMenuCheck::onPaint(FXObject*, FXSelector, void* ptr)
         }
     }
 
-    // Draw the box
-    xx = 5 / scaleint;
+    // Draw the box. Same guard as the radio above (S8-019, H-38).
+    xx = 5 / FXMAX(1, scaleint);
     yy = (height - 9 * scaleint) / 2;
     if (!isEnabled())
     {

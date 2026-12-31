@@ -576,9 +576,19 @@ int main(int argc, char* argv[])
     // Write package format
     application->reg().writeUnsignedEntry("SETTINGS", "package_format", pkg_format);
 
-    // Integer scaling factor depending on the monitor resolution
-    FXint res = application->reg().readUnsignedEntry("SETTINGS", "screenres", 100);
-    scaleint = round(res / 100.0);
+    // Integer scaling factor depending on the monitor resolution. A value stored outside the range the
+    // Preferences spinner offers (SCALEMIN..SCALEMAX) can come from a hand-edited or older profile;
+    // anything below 50 rounds to a zero scale, and FXMenuRadio/FXMenuCheck divide by that scale
+    // (5 / scaleint) on the next menu paint, which terminated the process (S8-019, H-38). Repair it once.
+    FXint res = (FXint)application->reg().readUnsignedEntry("SETTINGS", "screenres", 100);
+    FXint valid = xf_repairedscreenres(res);
+    if (valid != res)
+    {
+        application->reg().writeUnsignedEntry("SETTINGS", "screenres", (FXuint)valid);
+        appLog(APP_LOG_ERRORS, "screen-resolution-repaired",
+               "stored=" + FXStringVal(res) + " used=" + FXStringVal(valid));
+    }
+    scaleint = xf_integerscale(valid);
 
     // Redefine the default hand cursor depending on the integer scaling factor
     FXCursor* hand;

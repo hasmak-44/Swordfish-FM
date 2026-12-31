@@ -4433,3 +4433,18 @@ void xf_shadebar(FXWindow* w, FXColor color)
         xf_shadebar(child, color);
     }
 }
+
+
+// Clamp a stored screen resolution to the supported range (S8-019, H-38). A hand-edited or older
+// profile can hold a value the Preferences spinner never offers.
+FXint xf_repairedscreenres(FXint stored)
+{
+    return FXCLAMP(SCALEMIN, stored, SCALEMAX);
+}
+
+
+// Integer interface scale for a screen resolution, never zero: the menu painters divide by it
+FXint xf_integerscale(FXint resolution)
+{
+    return FXMAX(1, (FXint)round(xf_repairedscreenres(resolution) / 100.0));
+}

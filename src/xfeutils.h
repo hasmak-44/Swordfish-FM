@@ -639,6 +639,11 @@ static inline int xf_lstat(const char* path, struct stat* buf)
 
 FXString xf_mimetype(FXString);
 FXint xf_filesystemlocality(const FXString&);
+// Screen resolution support (S8-019, H-38): the stored value is clamped to the range the Preferences
+// spinner offers, and the integer scale derived from it is never zero, because the menu painters
+// divide by that scale.
+FXint xf_repairedscreenres(FXint stored);
+FXint xf_integerscale(FXint resolution);
 
 // OPTIONS/copy_intermediate: when copies are written to destination.part and renamed when complete
 enum

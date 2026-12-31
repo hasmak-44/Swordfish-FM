@@ -1253,6 +1253,25 @@ void FileList::create()
 }
 
 
+// The Thumbnails view hides files without a preview by removing them from items[] only, so they stay in
+// the list chain for reuse while the folder is open. Anything the chain still holds when the array is
+// cleared or the list is destroyed becomes unreachable, so free it before that happens (S3-007, H-46).
+void FileList::deleteHiddenChainItems()
+{
+    for (FileItem* item = list; item != NULL;)
+    {
+        FileItem* next = item->link;
+        FXbool owned = false;
+        for (FXint index = 0; !owned && index < items.no(); ++index)
+        {
+            owned = items[index] == item;
+        }
+        if (!owned) delete item;
+        item = next;
+    }
+}
+
+
 // Cleanup
 FileList::~FileList()
 {
@@ -1278,6 +1297,7 @@ FileList::~FileList()
     delete forwardhist;
     delete backhist;
 
+    deleteHiddenChainItems();
     associations = (FileDict*)-1;
     list = (FileItem*)-1L;
 }
@@ -6080,6 +6100,7 @@ void FileList::setDirectory(const FXString& pathname, const FXbool histupdate, F
             expandedstamp = 0;
             resetFolderSizes();
             directory = xf_cleanpath(path);
+            deleteHiddenChainItems();
             clearItems();
             list = NULL;
             scan(true);

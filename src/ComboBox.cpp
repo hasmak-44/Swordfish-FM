@@ -885,6 +885,10 @@ void ComboBox::load(FXStream& store)
 // Delete it
 ComboBox::~ComboBox()
 {
+    // The context menu is owned by this combo box but parented to the root window, so it is not freed
+    // with the dialog's children and has to be deleted here (S8-023, H-39).
+    delete popupmenu;
+    popupmenu = (FXMenuPane*)-1L;
     delete pane;
     pane = (FXPopup*)-1L;
     field = (FXTextField*)-1L;
@@ -896,23 +900,25 @@ ComboBox::~ComboBox()
 // Popup menu on text field
 long ComboBox::onCmdPopupMenu(FXObject*, FXSelector, void*)
 {
-    int x, y;
-    FXuint state;
+    int x = 0, y = 0;
+    FXuint state = 0;
 
-    list->getCursorPosition(x, y, state);
-
-    // Right mouse popup
-    popupmenu = new FXMenuPane(this);
-    new FXMenuCommand(popupmenu, _("&Copy"), minicopyicon, this, ID_COPY_TEXT);
-    new FXMenuCommand(popupmenu, _("C&ut"), minicuticon, this, ID_CUT_TEXT);
-    new FXMenuCommand(popupmenu, _("&Paste"), minipasteicon, this, ID_PASTE_TEXT);
-    
-    // For address bar, add a menu to paste and open directory
-    if (address)
+    // Right mouse popup. Build the menu the first time and reuse it: every right-click used to replace
+    // the pointer and leak the previous menu and its X windows until application teardown (S8-023, H-39).
+    if (popupmenu == NULL)
     {
-        new FXMenuCommand(popupmenu, _("Paste and &Open"), minigotodiricon, this, ID_PASTE_OPEN);        
+        popupmenu = new FXMenuPane(this);
+        new FXMenuCommand(popupmenu, _("&Copy"), minicopyicon, this, ID_COPY_TEXT);
+        new FXMenuCommand(popupmenu, _("C&ut"), minicuticon, this, ID_CUT_TEXT);
+        new FXMenuCommand(popupmenu, _("&Paste"), minipasteicon, this, ID_PASTE_TEXT);
+    
+        // For address bar, add a menu to paste and open directory
+        if (address)
+        {
+            new FXMenuCommand(popupmenu, _("Paste and &Open"), minigotodiricon, this, ID_PASTE_OPEN);
+        }
+        new FXMenuCommand(popupmenu, _("C&lear"), minicloseicon, this, ID_CLEAR_TEXT);
     }
-    new FXMenuCommand(popupmenu, _("C&lear"), minicloseicon, this, ID_CLEAR_TEXT);
 
     getRoot()->getCursorPosition(x, y, state);
 

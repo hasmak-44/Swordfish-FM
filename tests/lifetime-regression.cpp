@@ -36,9 +36,15 @@
 #include "Places.h"
 #include "DirList.h"
 #include "xfedefs.h"
+#include "ComboBox.h"
+#include <fcntl.h>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 
 extern FXString execpath, homedir, xdgdatahome, xdgconfighome;
 extern FXMainWindow* mainWindow;
+extern FXint scaleint;                  // the interface scale the menu painters divide by (main.cpp)
 
 // Runs the GUI event loop for a bounded time so the window is mapped and laid out.
 static void pump(FXApp& app, int milliseconds)
@@ -483,6 +489,191 @@ static void checkExpandTreeRowIdentity(XFileExplorer* window, FXApp& app, const 
     puts("PASS: Expand Tree refuses the second row that carries a directory identity it already expanded (H-41)");
 }
 
+// Bytes in use on the heap, for leak slopes (glibc 2.33 and later provides mallinfo2).
+static long heapInUse()
+{
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
+    struct mallinfo2 info = mallinfo2();
+    return (long)info.uordblks;
+#else
+    return 0;
+#endif
+}
+
+
+// H-38: a stored screen resolution outside the range the Preferences spinner offers used to round to a
+// zero integer scale, and FXMenuRadio/FXMenuCheck divide by that scale while painting (5 / scaleint), so
+// opening a menu such as View terminated the process. The repair makes the derived scale a positive
+// integer, and the painters keep the divisor non-zero even if the global scale were changed elsewhere.
+static void checkMenuPaintingScale(FXApp& app, XFileExplorer* window)
+{
+    assert(xf_repairedscreenres(0) == SCALEMIN);
+    assert(xf_repairedscreenres(SCALEMIN - 1) == SCALEMIN);
+    assert(xf_repairedscreenres(100) == 100);
+    assert(xf_repairedscreenres(SCALEMAX + 500) == SCALEMAX);
+    assert(xf_integerscale(0) == 1);
+    assert(xf_integerscale(SCALEMIN) == 1);
+    assert(xf_integerscale(SCALEMAX) == SCALEMAX / 100);
+    puts("PASS: an out-of-range stored screen resolution is repaired to the supported range (H-38)");
+
+    FXMenuPane menu(window);
+    FXMenuRadio radio(&menu, "24 px");
+    FXMenuCheck check(&menu, "Show hidden files");
+    menu.create();
+    menu.layout();
+    radio.create();
+    check.create();
+    radio.recalc();
+    check.recalc();
+
+    const FXint saved = scaleint;
+    scaleint = 0;                       // the scale a stored resolution below 50 used to produce
+    FXEvent event = {};
+    event.rect = FXRectangle(0, 0, radio.getWidth(), radio.getHeight());
+    radio.onPaint(NULL, FXSEL(SEL_PAINT, 0), &event);
+    event.rect = FXRectangle(0, 0, check.getWidth(), check.getHeight());
+    check.onPaint(NULL, FXSEL(SEL_PAINT, 0), &event);
+    scaleint = saved;
+    app.forceRefresh();
+
+    puts("PASS: painting a radio and a check menu item with a zero global scale stays alive (H-38)");
+}
+
+
+// Unposts every popup the application is showing, as clicking outside it does, and returns how many.
+static int dismissShownPopups(FXApp& app)
+{
+    int dismissed = 0;
+    for (FXWindow* child = app.getRootWindow()->getFirst(); child != NULL; child = child->getNext())
+    {
+        FXPopup* popup = dynamic_cast<FXPopup*>(child);
+        if (popup != NULL && popup->shown())
+        {
+            popup->popdown();
+            ++dismissed;
+        }
+    }
+    return dismissed;
+}
+
+
+// H-39: every right-click on a combo box built a new context menu and overwrote the pointer, so each one
+// kept its menu and X windows for the rest of the session, and an application-wide refresh later walked a
+// menu item whose target had been freed with its owning dialog. The menu is built once, reused, and freed
+// with the combo box. Menu panes are children of the root window, so its window count measures them.
+static void checkComboMenuLifetime(FXApp& app, XFileExplorer* window)
+{
+    const int before = countWindows(app.getRootWindow());
+
+    FXDialogBox* dialog = new FXDialogBox(window, "Combo lifetime", DECOR_TITLE | DECOR_CLOSE);
+    ComboBox* combo = new ComboBox(dialog, 10, false, false, dialog, 0, COMBOBOX_STATIC | LAYOUT_FILL_X);
+    dialog->create();
+    const int withDialog = countWindows(app.getRootWindow());
+    assert(withDialog > before);
+
+    assert(combo->onCmdPopupMenu(NULL, FXSEL(SEL_COMMAND, 0), NULL) == 1);
+    pump(app, 60);
+    assert(dismissShownPopups(app) == 1);
+    const int withMenu = countWindows(app.getRootWindow());
+    assert(withMenu > withDialog);
+
+    for (int round = 0; round < 3; ++round)
+    {
+        assert(combo->onCmdPopupMenu(NULL, FXSEL(SEL_COMMAND, 0), NULL) == 1);
+        pump(app, 60);
+        assert(dismissShownPopups(app) == 1);
+    }
+    const int afterRepeats = countWindows(app.getRootWindow());
+    if (afterRepeats != withMenu)
+    {
+        fprintf(stderr, "root window count grew from %d to %d over three combo menus\n", withMenu, afterRepeats);
+    }
+    assert(afterRepeats == withMenu);
+
+    delete dialog;
+    const int afterDelete = countWindows(app.getRootWindow());
+    if (afterDelete != before)
+    {
+        fprintf(stderr, "deleting the combo box left %d windows behind\n", afterDelete - before);
+    }
+    assert(afterDelete == before);
+
+    app.forceRefresh();     // the crash path: a whole-application refresh after the owning dialog is gone
+    puts("PASS: a combo box reuses one context menu, leaves nothing behind, and survives a forced refresh (H-39)");
+}
+
+
+// H-46: in the Thumbnails view, files without a preview were removed from items[] only, so every
+// directory change left their items, their scaled icons and their X pixmaps behind. The chain is private,
+// so the case measures the heap over repeated directory changes in folders full of files that cannot be
+// previewed, and it first proves that the view really hides them.
+static void checkThumbnailHiddenItemsFreed(FXApp& app, XFileExplorer* window, const FXString& root)
+{
+    const FXString first = root + PATHSEPSTRING "thumbs-a";
+    const FXString second = root + PATHSEPSTRING "thumbs-b";
+    const int files = 400;
+
+    for (const FXString& dir : {first, second})
+    {
+        if (!xf_isdirectory(dir))
+        {
+            assert(mkdir(dir.text(), 0755) == 0);
+        }
+        for (int i = 0; i < files; ++i)
+        {
+            FXString path;
+            path.format("%s/entry-%04d.bin", dir.text(), i);
+            int descriptor = open(path.text(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            assert(descriptor >= 0);
+            assert(write(descriptor, "not a previewable file\n", 23) == 23);
+            close(descriptor);
+        }
+    }
+
+    FileList* list = window->getLeftPanel()->getList();
+    assert(list != NULL);
+    list->setViewMode(FileList::VIEW_THUMBNAILS);
+    for (int round = 0; round < 4; ++round)
+    {
+        list->setDirectory(round % 2 ? second : first);
+        pump(app, 60);
+    }
+    assert(list->getNumItems() > 0);
+    const int hidden = list->getThumbnailHiddenCount();
+    if (hidden == 0)
+    {
+        fprintf(stderr, "the Thumbnails view hid nothing, so this case cannot measure the leak\n");
+    }
+    assert(hidden > 0);
+    puts("PASS: the Thumbnails view hides files that have no preview (H-46 precondition)");
+
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
+    for (int round = 0; round < 4; ++round)         // warm-up, not measured
+    {
+        list->setDirectory(round % 2 ? first : second);
+        pump(app, 30);
+    }
+    const long warmed = heapInUse();
+    const int navigations = 20;
+    for (int round = 0; round < navigations; ++round)
+    {
+        list->setDirectory(round % 2 ? second : first);
+        pump(app, 30);
+    }
+    const long after = heapInUse();
+    const long perNavigation = (after - warmed) / navigations;
+    if (perNavigation > 8192)
+    {
+        fprintf(stderr, "%ld bytes are kept per directory change with %d hidden files\n", perNavigation, hidden);
+    }
+    assert(perNavigation < 8192);
+    puts("PASS: leaving a Thumbnails folder frees the items it hid (H-46)");
+#else
+    puts("SKIP: malloc statistics are unavailable, so the Thumbnails leak could not be measured");
+#endif
+}
+
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -522,6 +713,10 @@ int main(int argc, char** argv)
     checkExpandTreeCycle(window, app, fixture);
     checkExpandTreeRowIdentity(window, app, fixture);
     checkHoverExpansionWithoutRow(window);
+
+    checkMenuPaintingScale(app, window);
+    checkComboMenuLifetime(app, window);
+    checkThumbnailHiddenItemsFreed(app, window, fixture);
 
     // Destructive last for this window: it tears the folder panel down.
     mainWindow = window;

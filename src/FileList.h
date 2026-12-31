@@ -275,6 +275,8 @@ protected:
     // Refresh items [first, first + count) of a search list (count < 0 means all)
     FXbool updateItems(FXbool force, int first = 0, int count = -1);
     void   listItems(FXbool);
+    // Frees items the Thumbnails view removed from items[] but left in the list chain (S3-007, H-46)
+    void   deleteHiddenChainItems();
     void   clearDropHover();
     int    dropScrollStep(int y);
 
