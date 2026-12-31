@@ -165,8 +165,9 @@ manifest), and it produced the local test build he asked for.
    `folder-expansion`'s own 150 ms single-event assertion (**RA-04**: the release build measures 140-148 ms with
    this machine idle and 158-275 ms with any concurrent activity - including the agent's own probing - so that
    check measures machine headroom; the budget stays by the owner's decision, and CI passes it consistently).
-   CI for the label commit: run `53015532622`, `regressions (debug)` completed/success, `regressions (release)`
-   still running when recorded.
+   CI for the label commit: run `53015532622`, **both jobs completed and successful** - `regressions (release)`
+   and `regressions (debug)`. CI's release job ran the same suites, including `folder-expansion`'s timing
+   assertion, and passed them.
 4. **Next, in order:** close the six open Highs - **H-38, H-39, H-46** (WP-10 Stages B and C) and **H-19, H-20,
    H-21** (WP-11 backup and restore) - then cut the **second local test build**, and run the harness stage after
    the owner's test round on this build. `docs/audit/RC2-TEST-CHECKLIST.md` lists the six open Highs so a test

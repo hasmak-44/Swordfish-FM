@@ -28,11 +28,11 @@ release. 130 of 470 addressed, 340 remain.**
   (`build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64-NOTES.md`): what the build is, its checksum, how
   to run it, the six known open Highs with the plain warning that **backup and restore are unreliable in it**, and
   the known-unverified classes. The per-commit manifest is [RC-MANIFEST.md](RC-MANIFEST.md).
-- **CI.** The label commit `aa240627` triggered the *Native regressions* run **`53015532622`**: its
-  **`regressions (debug)` job is `completed` / `success`**, and the `regressions (release)` job was still running
-  when this was written - the local release evidence above (0-warning build, `swordfish --version`, the 24-of-25
-  suite and the Debian 10 bundle) is the stronger record for that configuration. The two documentation commits
-  triggered only `pages build and deployment`, which succeeded.
+- **CI.** The label commit `aa240627` triggered the *Native regressions* run **`53015532622`**, and **both jobs are
+  `completed` / `success`**: `regressions (release)` and `regressions (debug)`. The release CI job therefore ran the
+  same suites on CI hardware, including `folder-expansion`'s timing assertion, and passed them - confirmation that
+  RA-04's failures are this machine's headroom, not the product. The documentation commits triggered only
+  `pages build and deployment`, which succeeded.
 - **Next.** The six open Highs (H-38, H-39, H-46, H-19, H-20, H-21) are the work for the second local build; the
   harness stage follows the owner's test round.
 

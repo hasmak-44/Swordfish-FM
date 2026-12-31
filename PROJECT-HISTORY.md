@@ -9925,8 +9925,9 @@ tester-facing notes file that warns plainly that **backup and restore are unreli
 H-20 and H-21 are open. The debug configuration suite passed 25 of 25; the release configuration suite passed 24 of
 25, the single exception being `folder-expansion`'s own 150 ms single-event assertion, which measures 140-148 ms
 with this machine idle and 158-275 ms with any concurrent activity (**RA-04**; the budget is unchanged by the
-owner's decision, and CI passes it consistently). CI for the label commit: run `53015532622`, with
-`regressions (debug)` completed/success and `regressions (release)` still running at the time of recording.
+owner's decision, and CI passes it consistently). CI for the label commit: run `53015532622`, with **both jobs
+completed and successful** - `regressions (release)` and `regressions (debug)`; CI's release job ran the same
+suites, timing assertion included, and passed them.
 
 This is a **local test build, not a tag and not a release**. [RC-MANIFEST.md](docs/audit/RC-MANIFEST.md) records the
 evidence level of every source commit in the delta (14 at L3/L4, 47 at L2, 8 at L1), that nothing was deferred or
