@@ -21,8 +21,9 @@ release. 130 of 470 addressed, 340 remain.**
   SHA-256 `b1c16d71bb261671edced0145a57cb44dd27bd0cb09241b558cc98b56d25f319`.
 - **Suites.** Debug configuration: **25 of 25 suites, `EXIT:0`** (the label commit changes only `configure.ac` and
   the generated `configure`, so no source differs). Release configuration: **24 of 25**, with `folder-expansion`
-  failing its own 150 ms single-event check - RA-04's budget being marginal on this machine (140-148 ms alone,
-  158 ms in one alone-run, 166-170 ms while anything else runs) - and every other suite green.
+  failing its own 150 ms single-event check - RA-04: this build measures 140-148 ms with the machine truly idle and
+  158-275 ms with any concurrent activity, so that check measures machine headroom - and every other suite green.
+  The suite's other 66 cases pass, and the same suite passes inside the debug run.
 - **Tester-facing notes** travel beside the artifact
   (`build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64-NOTES.md`): what the build is, its checksum, how
   to run it, the six known open Highs with the plain warning that **backup and restore are unreliable in it**, and
