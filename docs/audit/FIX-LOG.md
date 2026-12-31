@@ -5,7 +5,30 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## H-46 re-fixed: the hidden items are owned, not walked (31 December 2026)
+## Second local test build 0.0.5-rc1-fix2.20261231-2337 (31 December 2026)
+
+**Class B/T. Built after the six Highs and the three rendering items. Not a tag and not a release.**
+
+- **Label.** `configure.ac` carries `AC_INIT([swordfish],[0.0.5-rc1-fix2])`, so `swordfish --version` prints
+  `swordfish version 0.0.5-rc1-fix2`, and the date-time identifies the artifact. Regenerated with autoconf 2.71
+  and automake 1.16.5.
+- **Build.** Release configuration `EXIT:0` with **0 warnings**. Portable bundle:
+  `portable/build-portable.sh build/Swordfish-Portable-0.0.5-rc1-fix2.20261231-2337-amd64` returned
+  `PORTABLE_EXIT:0`, built inside Debian GNU/Linux 10 (buster, glibc 2.28), and the bundle's own binary reports
+  `swordfish version 0.0.5-rc1-fix2`. Artifact:
+  `build/Swordfish-Portable-0.0.5-rc1-fix2.20261231-2337-amd64.tar.gz`, 86,931,359 bytes, SHA-256
+  `e9713d9f8f64220961ebd3c76aa82f5e4c02b171909f1593f3c873242a6f06e0`.
+- **Suites at that label.** Debug: 24 of 25, the exception being `custom-actions-ui`, whose thumbnails
+  expectation still encoded the old mapping of a size preset onto a zoom step. That expectation was corrected to
+  the agreed contract (the fourth entry is the 256 px baseline and the zoom scales it: 128 px at the minimum step,
+  256 px after Reset) and the suite now passes on its own, `CAU_EXIT:0`. Release: 23 of 25 - `folder-expansion` on
+  RA-04's marginal 150 ms check and the same pre-fix `custom-actions-ui` expectation. Both remaining failures are
+  test-side; the product source of the artifact is commit `6b46b68f` with only the label change after it.
+- **What the tester gets.** Everything in the first build plus H-38, H-39, H-46, the WP-11 backup and restore
+  rewrite and T-01 to T-03. The warnings in the first build's notes about "Back Up Now" and "Restore" no longer
+  apply; the new thumbnail sizes and the preview pane are what to look at first.
+
+
 
 The first H-46 implementation freed the Thumbnails view's hidden items by walking the list chain. The full debug
 suite then caught a **segmentation fault** in `FileList::deleteHiddenChainItems`: gdb (through the runner's

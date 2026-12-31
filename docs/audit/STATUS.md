@@ -4,6 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **Second local test build `0.0.5-rc1-fix2.20261231-2337` produced** (31 December 2026): the release
+  configuration builds with **0 warnings**, `configure.ac` carries `0.0.5-rc1-fix2` so `swordfish --version`
+  identifies it, and `portable/build-portable.sh` returned `PORTABLE_EXIT:0` inside Debian 10 buster (glibc 2.28).
+  Artifact: `build/Swordfish-Portable-0.0.5-rc1-fix2.20261231-2337-amd64.tar.gz`, 86,931,359 bytes, SHA-256
+  `e9713d9f8f64220961ebd3c76aa82f5e4c02b171909f1593f3c873242a6f06e0`, with tester notes beside it. It contains
+  everything from the first build plus H-38, H-39, H-46, the WP-11 rewrite and T-01 to T-03. Suites at that label:
+  debug 24 of 25 and release 23 of 25, the test-side exceptions being RA-04's marginal timing check and an
+  obsolete `custom-actions-ui` thumbnails expectation, which was corrected afterwards and now passes
+  (`CAU_EXIT:0`). **Not a tag and not a release**; `build/` is preserved as evidence.
+
 - **T-01 to T-03 fixed** (31 December 2026), from the owner's testing of `0.0.5-rc1-fix1.20261231-2009`:
   the Thumbnails view now has its **own baseline size** (96/128/192/256) offered in the View menu and in
   Preferences -> Appearance -> Thumbnails, the zoom scales *that* baseline as a fraction (so the chosen size is
@@ -689,6 +699,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-31 | Local test build | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Cut `0.0.5-rc1-fix1.20261231-2009`: the label in `configure.ac` (so `swordfish --version` identifies it), release build `EXIT:0`/0 warnings, portable bundle built in Debian 10 buster (glibc 2.28) with the tarball (SHA-256 `b1c16d71…`) and tester notes under `build/`; debug suite 25/25, release suite 24/25 (only RA-04's marginal 150 ms check). Not a tag or release. | (this commit) |
 | 2026-12-31 | WP-10 Stage B/C | mx-ryzen (8-core) | claude-sonnet-4.5 | — | H-38, H-39 and H-46 fixed and verified with R1 fail-before evidence (`Floating point exception`/`exit 136`; root window count `1301 -> 1316`; `4646216 bytes per directory change`), three new cases in `tests/lifetime-regression.cpp`, debug suite `SUITE_EXIT:0`. 133 of 470 addressed, 340 remain. | (this commit) |
 | 2026-12-31 | WP-11 | mx-ryzen (8-core) | claude-sonnet-4.5 | — | The settings backup and restore rewritten to the owner's specification: numbered single-sequence backups, verified copies, pruning of our oldest only and only with the stored count, a restore that overwrites under the settings lock with a checked rollback, per-request results. H-19, H-20, H-21 and the coupled Mediums and Lows closed. Six backup cases in the profile-guard suite; 36 cases + 24 Python tests `SUITE_EXIT:0`. 147 of 470 addressed. | (this commit) |
+| 2026-12-31 | Second local test build | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Cut `0.0.5-rc1-fix2.20261231-2337`: release build 0 warnings, bundle built in Debian 10 buster (glibc 2.28), artifact 86,931,359 bytes, SHA-256 `e9713d9f…`, the bundle's binary reports `swordfish version 0.0.5-rc1-fix2`. Debug 24/25 and release 23/25 at the label, both remaining failures test-side: RA-04's marginal 150 ms check and an obsolete `custom-actions-ui` thumbnails expectation, corrected afterwards and passing (`CAU_EXIT:0`). The full suite also caught a segfault in the first H-46 fix, which was reworked to own the hidden items. Not a tag or release. | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

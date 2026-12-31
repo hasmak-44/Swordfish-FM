@@ -142,7 +142,36 @@ an untracked build artifact unless the user asks to store it elsewhere.
 **Branch:** `portable-layout` (the RC audit and the local test builds happen here; the earlier
 render-engine overhaul work remains documented below).
 
-**Session checkpoint (31 December 2026 — WP-00R Stage 1 closed, local test build cut):**
+**Session checkpoint (31 December 2026 — the six Highs closed, second local build pending):**
+All six open Highs are fixed, verified and pushed, plus the three rendering items the owner reported from
+testing the first build.
+
+1. **WP-10 Stage B/C — H-38, H-39, H-46** (commit `a40f067c`): the stored screen resolution is repaired at
+   startup and the menu painters cannot divide by zero (fail-before `Floating point exception`, `exit 136`); a
+   combo box builds one context menu, reuses it and frees it with itself (fail-before: root window count
+   `1301 -> 1316` over three right-clicks); the Thumbnails view frees the hidden chain items before the item
+   array is cleared (fail-before: `4646216 bytes kept per directory change` with 400 hidden files). Three new
+   cases in `tests/lifetime-regression.cpp`.
+2. **WP-11 — the settings backup and restore rewritten** (commit `43ed2232`) to the owner's four steps: copy the
+   settings folder, give the copy a number, prune the oldest backup of ours, restore the chosen backup over the
+   settings. H-19, H-20, H-21 and the coupled Mediums and Lows (M-111, M-112, M-115 to M-120, M-200, L-080,
+   L-081) close with it. Six backup cases in `portable-profile-guard-regression`; 36 cases and the 24 Python
+   profile tests pass.
+3. **T-01 to T-03 — the Thumbnails view and the preview pane** (commit `3f09f1cd`), from the owner's testing:
+   the Thumbnails view has its own baseline (96/128/192/256) in the View menu and in Preferences -> Appearance,
+   the zoom scales that baseline as a fraction, the icon size and DPI no longer change it, small images are
+   scaled to fill their cells, and the pane preview fills the image label up to 512 px and follows the pane on
+   every resize. `T-03` needs the owner's visual confirmation on build 2.
+4. **The second local test build is cut:** `0.0.5-rc1-fix2.20261231-2337` - release configuration 0 warnings,
+   portable bundle built in Debian 10 buster (glibc 2.28), artifact
+   `build/Swordfish-Portable-0.0.5-rc1-fix2.20261231-2337-amd64.tar.gz` (86,931,359 bytes, SHA-256
+   `e9713d9f…`) with tester notes beside it. The owner is testing it. The full suite also caught a segfault in
+   the first H-46 fix (reworked so the list owns the hidden items) and an obsolete `custom-actions-ui`
+   thumbnails expectation (corrected; that suite passes on its own).
+5. **Next:** the remaining Mediums and Lows in the audit's package order, with `TODO.md` as the live list of what
+   is open and unverified.
+
+
 The reduced RC audit the owner asked for is complete through Stage 1 (Tier-1 items 6 to 9 plus the evidence
 manifest), and it produced the local test build he asked for.
 

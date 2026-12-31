@@ -9933,3 +9933,7 @@ This is a **local test build, not a tag and not a release**. [RC-MANIFEST.md](do
 evidence level of every source commit in the delta (14 at L3/L4, 47 at L2, 8 at L1), that nothing was deferred or
 reverted, and the known-unverified classes.
 
+
+## 24. The six Highs closed and the second local test build (31 December 2026)
+
+WP-10 Stage B/C (H-38, H-39, H-46), WP-11 (the settings backup and restore rewritten to the owner's four steps: copy, number, prune the oldest of ours, restore over the settings) and T-01 to T-03 (the Thumbnails view's own size setting with the zoom scaling it, thumbnails filling their cells, and the preview pane following the pane) are fixed, verified and pushed. The full suite caught a segfault in the first H-46 fix, which was reworked so the list owns its hidden items, and an obsolete custom-actions-ui thumbnails expectation, which was corrected and now passes. The second local test build `0.0.5-rc1-fix2.20261231-2337` was cut from that state: release build 0 warnings, Debian 10 buster (glibc 2.28) bundle, 86,931,359 bytes, SHA-256 `e9713d9f...`, not a tag and not a release.

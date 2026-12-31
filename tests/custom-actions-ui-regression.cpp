@@ -1510,13 +1510,16 @@ static void checkFineFilePanelZoom(FXApp& app, XFileExplorer* window, const FXSt
 
     icons->setViewMode(FileList::VIEW_THUMBNAILS);
     FXMenuPane presets(window);
-    FXMenuRadio size160(&presets, "160 px", icons, FileList::ID_THUMB_SIZE_160);
+    // The fourth menu entry is the 256 px baseline, and the zoom in use scales that baseline (here the
+    // minimum step, half of the default), so the reset position is the full 256 px (T-01, T-02)
+    FXMenuRadio size256(&presets, "256 px", icons, FileList::ID_THUMB_SIZE_160);
     zoom(FileList::ID_THUMB_SIZE_160);
-    assert(icons->getViewIconSize() == 120);
-    assert(icons->handle(&size160, FXSEL(SEL_UPDATE, FileList::ID_THUMB_SIZE_160), NULL));
-    assert(size160.getCheck());
+    assert(FileList::offeredThumbnailSize(FileList::ID_THUMB_SIZE_160 - FileList::ID_THUMB_SIZE_64) == 256);
+    assert(icons->getViewIconSize() == 128);
+    assert(icons->handle(&size256, FXSEL(SEL_UPDATE, FileList::ID_THUMB_SIZE_160), NULL));
+    assert(size256.getCheck());
     zoom(FileList::ID_ZOOM_RESET);
-    assert(icons->getViewIconSize() == 48 && details->getDetailIconSize() == 24);
+    assert(icons->getViewIconSize() == 256 && details->getDetailIconSize() == 24);
     puts("PASS: legacy zoom is preserved; finer wheel steps synchronize views, save, and retain zoom limits and Reset");
 
     if (getenv("SWORDFISH_TEST_CUSTOM_ACTIONS_SCREENSHOTS"))
