@@ -14,7 +14,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   `checkExpandTreeCycle` in `tests/lifetime-regression.cpp` runs the walk on a cyclic fixture under a
   20 s alarm and a 512 MB address-space limit. R1: the pre-fix tree at `11b323d5` segfaults (exit
   139); the fixed debug tree returns in 1 ms and passes all eight cases (`EXIT:0`, 0 warnings).
-  `94d9719e`. WP-10 still has Stage B (H-38, H-39) and Stage C (H-46, M-020, M-033, M-194).
+  `94d9719e`; *Native regressions* run `52951891181` completed successfully. WP-10 still has Stage B
+  (H-38, H-39) and Stage C (H-46, M-020, M-033, M-194).
 
 - **WP-10 Stage A complete** (31 December 2026): M-190 addressed and verified, and with it the
   whole tree/sidebar group (H-37, M-051, M-053, M-057, M-190);

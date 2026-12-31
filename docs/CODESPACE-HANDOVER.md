@@ -613,7 +613,8 @@ expands to its leaves and symlinked folders stay expandable. New `checkExpandTre
 `tests/lifetime-regression.cpp` runs the walk on the cyclic and the normal fixture inside the suite's
 own directory under a 20 s alarm and a 512 MB address-space limit. R1: the pre-fix tree at `11b323d5`
 segfaults on the cyclic directory (exit 139); the fixed debug tree returns in 1 ms and passes all
-eight cases (`EXIT:0`, 0 warnings after a clean rebuild). `94d9719e` is pushed. **130 of 470
+eight cases (`EXIT:0`, 0 warnings after a clean rebuild). `94d9719e` is pushed and *Native
+regressions* run `52951891181` completed successfully. **130 of 470
 addressed, 340 remain.** WP-10 still has Stage B (H-38, H-39) and Stage C (H-46, M-020, M-033,
 M-194), then WP-11, before the rc2 cut.
 

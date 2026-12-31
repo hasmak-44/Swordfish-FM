@@ -37,7 +37,11 @@ T = behavioural test, B = build/static check, R = review only.
   **Segmentation fault, exit 139** — the walk exhausted the address-space limit instead of
   returning. Fixed in-tree debug build: the walk returns in 1 ms, `EXIT:0`, all eight cases PASS,
   0 warnings after a clean `make -C src clean` rebuild.
-- **Checkpoint.** `94d9719e`.
+- **Checkpoint.** `94d9719e`, with the documentation commit `1234609f`; pushed to
+  `origin/portable-layout` with the remote head verified, and the *Native regressions* run
+  `52951891181` for that head completed successfully (the workflow badge for the branch reads
+  `passing`; the per-job breakdown could not be re-read because the unauthenticated GitHub API was
+  rate-limited at the time, and the run page shows no job still queued or in progress).
 
 
 ## WP-10 Stage A M-190: a sidebar rebuild drops the scaled icons of the rows it replaced (31 December 2026)
