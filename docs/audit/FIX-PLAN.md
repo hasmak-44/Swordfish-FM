@@ -74,16 +74,16 @@ unaddressed project defects generally.
 | High | **8 issues remain**, all in WP-10 and WP-11 | WP-10 and WP-11 are the last High packages; each is fixed together with its tightly coupled Mediums |
 | Medium / Low / Info | **340 issues deferred** until `0.0.5-rc2` is released (decision 6) | Classified in [DEFERRED.md](DEFERRED.md) with class, reachability and cost; promotion candidates are decided by the user before the rc2 cut |
 
-As of 22 December, 71/470 issues had been addressed. As of 30 December, **122 of 470
-are addressed** (all 11 Critical, 38 High, about 54 Medium and 18 Low): WP-01 to
-WP-08 are closed and WP-09 Stages A and B are checkpointed. The remaining High work
-is WP-10 (H-37, H-38, H-39, H-41, H-46) and WP-11 (H-19, H-20, H-21); every other
-remaining issue is Medium, Low or Info and is deferred by decision 6 until rc2 is
-released. The user has specifically prioritized completing WP-03 before the remaining
-High packages, and on 30 December set the High-first rule above. The former deferral
-of seven WP-03 findings is superseded; determine the appropriate fix or re-audit for
-each, and consult the user before any redesign requiring a new functional or visual
-decision.
+As of 22 December, 71/470 issues had been addressed. As of 31 December, **125 of 470
+are addressed** (all 11 Critical, 38 High, about 54 Medium and 18 Low): WP-01 to WP-08 are
+closed, WP-09 is complete (Stages A, B and C) and WP-10 Stage A is in progress (H-37 fixed,
+M-051, M-053, M-057 and M-190 next). The remaining High work is WP-10 (H-38, H-39, H-41,
+H-46) and WP-11 (H-19, H-20, H-21); every other remaining issue is Medium, Low or Info and
+is deferred by decision 6 until rc2 is released. The user has specifically prioritized
+completing WP-03 before the remaining High packages, and on 30 December set the High-first
+rule above. The former deferral of seven WP-03 findings is superseded; determine the
+appropriate fix or re-audit for each, and consult the user before any redesign requiring a
+new functional or visual decision.
 
 Dependencies and sequencing:
 
@@ -488,7 +488,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-07 | Closed: [H-07, H-08 fixed](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026); clean builds, full suite 20/20 in the container, CI run `52563151549` passed |
 | WP-08 | Closed: [all six issues fixed](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026); clean builds, full suite 21/21 in the container on both configurations |
 | WP-09 | Stages A and B checkpointed (H-29, H-25, H-45, H-27, H-28); **Stage C (M-043, M-201) is next** |
-| WP-10 | Not started; the High package H-37, H-38, H-39, H-41, H-46 with its coupled Mediums (M-020, M-033, M-051, M-053, M-057, M-190, M-194); rc2 scope |
+| WP-10 | **Stage A started** (tree/sidebar group: H-37, M-051, M-053, M-057, M-190): H-37 fixed in `cacc2b0c`; then Stage B (H-38, H-39), Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41); rc2 scope |
 | WP-11 | Not started; the High package H-19, H-20, H-21 with its coupled Mediums and Lows (M-111, M-112, M-115–M-120, M-200, L-080, L-081); rc2 scope |
 | WP-12 to WP-23 | Deferred until rc2 is released (decision 6); every remaining Medium is classified in [DEFERRED.md](DEFERRED.md), Lows and Info as a group |
 

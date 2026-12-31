@@ -5,6 +5,53 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-10 Stage A H-37: a pending hover expansion cancels when its row has gone (31 December 2026)
+
+**Class T. WP-10 issue H-37. 125 of 470 addressed, 345 remain.** WP-10 ("Lifetime and
+crash fixes": H-37 H-38 H-39 H-41 H-46 with M-020 M-033 M-051 M-053 M-057 M-190 M-194) is
+the first of the two remaining rc2 packages; Stage A is its tree/sidebar group.
+
+- **Defect.** `DirList::onDNDMotion` arms `ID_EXPAND_TIMER` (500 ms) while a folder row is
+  under the drop position, and `DirList::onExpandTimer` re-arms it after each expansion.
+  The callback took `item = (DirItem*)getItemAt(xx, yy)` and dereferenced `item->state`
+  with no null check, so a pending expansion whose row had gone (a refresh, a collapsed
+  branch, a navigate away) crashed instead of cancelling.
+- **Fix.** `src/DirList.cpp` (`onExpandTimer`): return 0 — and therefore do not re-arm —
+  when the hit test finds no row or the row is not a directory; `item->isDirectory()`
+  replaces the raw `item->state & DirItem::FOLDER` test.
+- **R2 pattern sweep.** Every `getItemAt` result in the tree code was traced:
+  `DirList.cpp:285` (fixed), `:570` (`onDNDMotion`, guarded by `item && isItemDirectory(item)`),
+  `:599` (comparison only), `:718` (`onDNDDrop` menu; the row is used only under `if (item)`,
+  and `dropdirectory` comes from the motion handler), `:2904` (`onQueryTip`, `if (item)`),
+  `DirPanel.cpp:1212` (`onSidebarPopup`, `if (!sidebarContext) return 1`), `:2976`
+  (`onCmdPopupMenuDirList`, `if (item)`), `:3083`/`:3146`/`:3221` (Places, Mounts and
+  Bookmarks return an index and test `item > -1`). No other caller dereferences the
+  callback's hit-test result. Timer entry points: armed at `DirList.cpp:579`, re-armed at
+  `:297`; cancelled at `:524` (`onDNDEnter`), `:547` (`onDNDMotion`), `:666` (`onDNDDrop`)
+  and `:2688` (`~DirList`).
+- **Test.** `tests/lifetime-regression.cpp` (+ `tests/run-lifetime-regression.sh`, wired into
+  `tests/run-all.sh`), case `checkHoverExpansionWithoutRow`. `dirpanel_mode` 2 makes the
+  folder tree the visible side panel; the real pointer is warped into a visible directory row
+  (`FXWindow::setCursorPosition`) so the callback's own `getCursorPosition`/`getItemAt` pair
+  finds it, exactly as during a drag hover; the callback expands that row and re-arms the
+  timer; the row is then removed (`clearItems`) and the pending expansion is dispatched
+  through the real timeout path (`FXApp::handleTimeouts`) rather than by calling the handler
+  directly, so FOX's own timeout bookkeeping (it unlinks an expired entry before dispatch) is
+  part of the check. The row address is re-probed after the call because the handler's own
+  scan can rebuild the rows. A skipped check: none.
+- **R1.** Frozen tree `32e7c5b3` (clean `/tmp/swf-frozen` worktree, `--enable-debug`, 0
+  warnings): the positive case passes, then `Segmentation fault`, exit 139. Fixed in-tree
+  debug build: `tests/run-lifetime-regression.sh` `EXIT:0`, both cases PASS, 0 compiler
+  warnings.
+- **Checkpoint.** `cacc2b0c`; pushed to `origin/portable-layout` with the remote head verified.
+- **New finding recorded (outside the 470, not fixed).** `Makefile.am` `EXTRA_DIST` still lists
+  only the suites that existed at `0d511ec3` (WP-02): `file-containment`, `launch-error`,
+  `buffer-safety`, `clipboard`, `filename-identity`, `properties`, `owned-children` and this new
+  `lifetime` suite are missing, so `make dist` ships a test tree whose `run-all.sh` references
+  absent files. Correcting it needs an `automake` regeneration of the tracked `Makefile.in`; a
+  user decision is pending. Suggested id S20-002.
+
+
 ## S20-001: icon theme choice on a new machine (30 December 2026)
 
 **New defect, outside the 470, fixed with the user's approval (30 December 2026).**

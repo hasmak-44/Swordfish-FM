@@ -9557,3 +9557,38 @@ rc2 scope is WP-10 and WP-11. Audit totals: **124 of 470 addressed, 346 remain**
 commit `25c411c3` are pushed to `origin/portable-layout` with the remote head verified;
 *Native regressions* run `52830600432` completed with the `regressions (debug)` and
 `regressions (release)` jobs both `success`.
+
+## 16. WP-10 Stage A: the tree hover expansion cancels without a row (31 December 2026)
+
+WP-10 ("Lifetime and crash fixes": H-37 H-38 H-39 H-41 H-46 with M-020 M-033 M-051 M-053
+M-057 M-190 M-194) is the first of the two remaining rc2 packages. It is worked in four
+sprints: **Stage A** the tree/sidebar lifetime and crash group (H-37, M-051, M-053, M-057,
+M-190), Stage B the FOX override crash pair (H-38, H-39), Stage C the file-list/panel
+lifetime group (H-46, M-020, M-033, M-194) and Stage D the Expand Tree symlink cycle (H-41).
+
+H-37 is fixed. `DirList::onDNDMotion` arms `ID_EXPAND_TIMER` (500 ms) while a folder row is
+under the drop position, and `DirList::onExpandTimer` re-armed it after each expansion. The
+callback took `item = (DirItem*)getItemAt(xx, yy)` and read `item->state` with no null
+check, so a pending expansion whose row had gone (a refresh, a collapsed branch, a navigate
+away) crashed instead of cancelling. The callback now returns 0 — and therefore leaves no
+timer — when the hit test finds no row or the row is not a directory.
+
+Verification: new `tests/lifetime-regression.cpp` (+ `tests/run-lifetime-regression.sh`,
+wired into `tests/run-all.sh`) makes the folder tree the visible side panel
+(`dirpanel_mode` 2), warps the real pointer into a visible directory row with
+`FXWindow::setCursorPosition` so the callback's own `getCursorPosition`/`getItemAt` pair
+finds it, lets the callback expand that row and re-arm the pending timer, removes the row
+and dispatches the pending expansion through the real timeout path
+(`FXApp::handleTimeouts`). The R2 sweep traced every other `getItemAt` result in the tree
+code (all guarded) and all four timer entry points. R1: frozen `32e7c5b3` segfaults (exit
+139) after the positive case passes; the fixed debug tree passes with 0 warnings. Audit
+totals: **125 of 470 addressed, 345 remain**. `cacc2b0c` is pushed to
+`origin/portable-layout` with the remote head verified.
+
+Also recorded, not fixed (outside the 470): `Makefile.am` `EXTRA_DIST` omits every test
+suite added since WP-02 (`file-containment`, `launch-error`, `buffer-safety`, `clipboard`,
+`filename-identity`, `properties`, `owned-children` and `lifetime`), so `make dist` ships a
+test tree whose `run-all.sh` references absent files; correcting it needs an `automake`
+regeneration of the tracked `Makefile.in`, so it waits for a user decision (suggested id
+S20-002).
+

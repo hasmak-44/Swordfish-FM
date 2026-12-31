@@ -4,6 +4,17 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-10 Stage A H-37 checkpoint** (31 December 2026): H-37 addressed and verified;
+  **125 of 470 addressed, 345 remain**. `DirList::onExpandTimer` dereferenced the row
+  returned by `getItemAt` with no null check, so a pending drag-hover expansion whose row
+  had gone crashed instead of cancelling; it now returns 0 and leaves no timer when no
+  directory row is under the pointer. New `tests/lifetime-regression.cpp` (+ runner, wired
+  into `run-all.sh`) warps the real pointer onto a visible directory row, lets the callback
+  expand it and re-arm the timer, removes the row and dispatches the pending expansion
+  through `FXApp::handleTimeouts`. R1: frozen `32e7c5b3` segfaults (exit 139); the fixed
+  debug tree passes (`EXIT:0`, 0 warnings). `cacc2b0c` is pushed to `origin/portable-layout`.
+  WP-10 Stage A continues with M-051, M-053, M-057 and M-190.
+
 - **WP-09 Stage C M-201 checkpoint** (30 December 2026): M-201 addressed and verified;
   **124 of 470 addressed, 346 remain**. `removeOwnCache` removes the archive cache only
   when the calling process created it (`cacheOwner == getpid()`), and the internal

@@ -516,10 +516,26 @@ remain.** `c6c9fe78` is pushed with the remote head verified, and *Native regres
 run `52830600432` completed with the `regressions (debug)` and `regressions (release)`
 jobs both `success`.
 
-**Next session target:** **WP-10** (H-37, H-38, H-39, H-41, H-46 with the seven coupled
-Mediums M-020, M-033, M-051, M-053, M-057, M-190, M-194), then WP-11. One issue or
-coupled group per sprint with commit/push/document at every verified fix, and the
-promotion tiers are confirmed before the rc2 cut.
+**Session checkpoint (31 December 2026 — WP-10 Stage A, H-37):** WP-10 ("Lifetime and crash
+fixes") started with Stage A, its tree/sidebar group (H-37, M-051, M-053, M-057, M-190).
+H-37: `DirList::onExpandTimer` read the row found by `getItemAt` with no null check, so a
+pending drag-hover expansion whose row had gone crashed instead of cancelling; it now returns
+0 and leaves no timer when no directory row is under the pointer. New
+`tests/lifetime-regression.cpp` (+ `tests/run-lifetime-regression.sh`, wired into
+`tests/run-all.sh`) drives the pending expansion through the real timeout dispatch; R1:
+frozen `32e7c5b3` segfaults (exit 139), the fixed debug tree passes (`EXIT:0`, 0 warnings).
+`cacc2b0c` is pushed with the remote head verified. **125 of 470 addressed, 345 remain.**
+Stage A continues with M-051, M-053, M-057 and M-190. A new finding outside the 470 is
+recorded in the fix log: `Makefile.am` `EXTRA_DIST` omits every test suite added since WP-02,
+so `make dist` ships a test tree that cannot run; the fix needs an `automake` regeneration of
+the tracked `Makefile.in` and a user decision (suggested id S20-002).
+
+**Next session target:** finish WP-10 Stage A (M-051, M-053, M-057, M-190), then Stage B
+(H-38, H-39), Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41 Expand Tree symlink
+cycles, where the minimal bounded fix — a visited `st_dev`/`st_ino` set plus a depth cap — is
+the default unless the incremental/cancellable walk is chosen), then WP-11. One issue or
+coupled group per sprint with commit/push/document at every verified fix, and the promotion
+tiers are confirmed before the rc2 cut.
 
 **Session checkpoint (30 December 2026 — WP-09 Stage C, M-043):** The SIGCHLD harvester
 no longer reaps with `waitpid(-1)`. A bounded registry of owned PIDs in `src/xfeutils.h`
@@ -571,12 +587,13 @@ continue, and the promotion tiers are confirmed before the rc2 cut.
 **Process update (29 December 2026):** The user set a standing standard operating procedure (short focused sprints; commit/push/document at every verified fix; verify the end-of-sprint GitHub push and any CI runs, correcting failures until clean; every new task starts with `resume`). It is recorded in `.clinerules`, `AGENTS.md`, `.github/copilot-instructions.md`, this file and `PROJECT-HISTORY.md` section 3.280 (commit `0fbbd970`; *Native regressions* run `52496136009` passed debug and release).
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09 is
-complete** (Stages A, B and C: H-29, H-25, H-45, H-27, H-28, M-043, M-201). Under the
+complete** (Stages A, B and C: H-29, H-25, H-45, H-27, H-28, M-043, M-201) and **WP-10
+Stage A is in progress** (H-37 fixed; M-051, M-053, M-057 and M-190 next). Under the
 High-first rule (FIX-PLAN decision 6) the remaining rc2 scope is WP-10 (H-37, H-38,
 H-39, H-41, H-46 with seven coupled Mediums) and WP-11 (H-19, H-20, H-21 with nine
 Mediums and two Lows); every other Medium, Low and Info issue is deferred to
 `docs/audit/DEFERRED.md` until rc2 is released.
-Total audit progress: **124 of 470 addressed, 346 remain** (8 High, 338 Medium/Low/Info).
+Total audit progress: **125 of 470 addressed, 345 remain** (8 High, 337 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),
