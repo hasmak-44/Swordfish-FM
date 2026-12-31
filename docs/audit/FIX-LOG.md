@@ -43,6 +43,15 @@ T = behavioural test, B = build/static check, R = review only.
   (`./configure --enable-release`, `-O3 -Wall -fno-strict-aliasing -DNDEBUG`): `EXIT:0` with 0 warnings and
   the lifetime suite 9 cases PASS, `EXIT:0`. The working tree is left configured for release; switch back
   with `./configure --enable-debug && make -C src`.
+- **A release-suite run that failed and was re-verified.** The first release `tests/run-all.sh` reported
+  24 suites passed and `folder-expansion` failed: one UI event took **170 ms** against that suite's own
+  150 ms single-event budget (`tests/folder-expansion-regression.cpp:662`), which it asserts as a stall
+  check. The machine was busy at the time (I was polling the GitHub API and running commands in
+  parallel). Re-running the suite alone on the release build: **67 cases PASS, `EXIT:0`**. So this run was
+  a load artefact, not a defect in the correction - but the suite's 150 ms single-event budget is
+  load-sensitive and can fail a clean tree. **Raised with the project owner**: loosening a stall check is
+  a decision (it is a real check, and raising its limit weakens what it detects), so nothing was changed.
+  Recorded here and in [RC2-TEST-CHECKLIST.md](RC2-TEST-CHECKLIST.md) instead.
 - **Spot check 1, external archive staging (`66ae7404`).** `finishExtractionStage` returned `false` when
   only the temporary staging folder could not be removed, which rewrote a **successful** extraction into
   a failure and showed an "Error" box. It now keeps the extraction's own result, logs the cleanup

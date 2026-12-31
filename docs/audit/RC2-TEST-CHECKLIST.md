@@ -75,6 +75,12 @@ unreachable in CI or impossible to fabricate here. Treat them as untested.
 | A single row with more than 20,000 folders under it | The work budget stops the walk and reports it in the status bar; no fixture that large is kept |
 | Anything reachable only from a second window, a session-restore edge case, or a second X screen | Not driven by the suite |
 
+One known test limitation, not a product defect: `tests/folder-expansion-regression.sh` fails a case
+when a *single* UI event takes longer than 150 ms. On a busy machine a clean tree can trip it (observed
+once at 170 ms while the machine was also running other work; the suite passes 67/67 when run alone).
+If you run the suites yourself, run them on an otherwise idle machine, or re-run a failure there before
+reporting it.
+
 ## Part 3 - how to report
 
 Write down what you did, what you expected, what happened instead, and whether the application stayed
