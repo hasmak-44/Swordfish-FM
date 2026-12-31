@@ -9837,3 +9837,32 @@ failed twice, on two of its own load-sensitive checks (a single UI event taking 
 is `EXIT:0` when run alone on a quiet machine with a longest measured event of 140 ms. Neither check can be
 affected by this stage's change; the 150 ms budget stays by the owner's decision of the same day, and the
 pixel equality is test precision, recommended for a small tolerance. Recorded as **RA-04**.
+
+## 21. WP-00R stage 1, item 3: the owned-child registry re-verified, and RA-06 fixed (31 December 2026)
+
+M-043 (`963ceb0b`, 27 December) replaced the application's blanket `waitpid(-1)` harvester with a registry of
+owned children, so that a child another owner waits for keeps its exit status. Its blast radius was the widest
+of the delta - eleven files - so it was the third Tier-1 item.
+
+The design holds. `xf_reapowned` probes **only registered** pids, clears the slot it reaps itself, and drops a
+slot whose child its owner reaped first (`ECHILD`), which is what makes the ownership property hold in the
+long run; the two workarounds that the old blanket reaper had forced - the `ChildSignalGuard` that removed and
+re-added the SIGCHLD handler around `popen`/`pclose` in `File::mount`, and the `sigprocmask` masking in the
+FilePanel network helper - are correctly gone. All fourteen `waitpid` sites in the tree were re-checked for the
+`EINTR`/`errno`/uninitialised-status pattern; none reads a status after a failed wait.
+
+One real gap was found and fixed (**RA-06**): three paths reaped a *registered* child themselves and never
+released its registry entry - `PropertiesBox::stopSizeWorker`, `PropertiesBox::onWatchProcess` (the size-worker
+chore) and `PreviewQueue::stop`. The next harvest clears such an entry via `ECHILD`, so the exposure is the
+window until then, and in that window a reused pid could be reaped by the harvester instead of its real owner,
+dropping its status. Each site now calls `xf_disownchild(pid)` when its own wait returned the child; the fix is
+verified by inspection, because those paths need the Properties dialog or the preview queue to be driven and no
+fixture does that. Two further observations are recorded rather than changed: the registry refuses **silently**
+at its 64 entries (only a producer relying on the harvester alone could be affected, and that needs more than
+64 concurrent owned children - **RA-05**), and the Properties size chore discards the worker's exit status, so a
+worker that died early can be presented as a completed scan (**RA-07**, pre-existing).
+
+`tests/owned-children-regression.cpp` gains a sixth case that pins the registry's capacity: a registration
+beyond it is refused instead of overwriting a live entry, and a freed slot becomes reusable. The suite reports
+six cases PASS with `EXIT:0`. Audit totals are unchanged: **130 of 470 addressed, 340 remain**, with the `RA-`
+findings counted outside them.

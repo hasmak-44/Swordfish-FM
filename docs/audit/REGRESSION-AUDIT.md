@@ -105,3 +105,56 @@ commit. **Verdict: one real defect found and fixed, the rest clean.**
   `ExtractProgress.h` so the suite can call it: test-enabling only, no behaviour change.
 - Everything else in the two commits was checked by reading the current code. Where no fixture could be
   built, that is written down above instead of being reported as verified.
+
+## Tier 1 item 3 - `963ceb0b` (M-043, owned children and the SIGCHLD harvester, 27 December 2026)
+
+Files: `CommandWindow.cpp`, `DirPanel.cpp`, `ExtractProgress.cpp`, `File.cpp`, `FilePanel.cpp`, `Preview.cpp`,
+`Properties.cpp`, `RemoteDirectory.cpp`, `XFileExplorer.cpp`, `startupnotification.cpp`, `xfeutils.h`, plus the
+new `tests/owned-children-regression.cpp`. This commit **does** ship a suite. **Verdict: the design holds; two
+owner-reap paths leaked registry entries (RA-06, fixed); two notes recorded (RA-05, RA-07).**
+
+Why the design is sound: `xf_reapowned` (an inline function in `xfeutils.h` whose function-local static table
+is shared by every translation unit) probes **only registered pids** with `waitpid(pid, WNOHANG)`, clears the
+slot it reaps itself, and clears a slot whose child its owner reaped first (`ECHILD`). The harvester can
+therefore not consume a child another owner waits for - the property the commit set out to establish - and the
+old blanket `waitpid(-1)` is gone.
+
+| Input class / question | Verdict |
+|---|---|
+| A child whose owner waits for it itself (`popen`/`pclose`, direct `waitpid`) | keeps its exit status; the harvester never touches it (suite case 1) |
+| A registered child that exits | reaped exactly once, and `xf_reapowned` clears the slot itself (suite case 2) |
+| A registered child that its **owner** reaped first | the stale slot is dropped on the next harvest and is not reported twice (suite case 3) |
+| Several children exiting between two harvests | the `while` loop keeps reaping until none is left (suite case 4 covers a mixed pair) |
+| `EINTR`, `errno` and uninitialised `status` | every site loops only on `EINTR`, captures `errno` before any other call, and reads `status` only when the wait returned the child - checked across all 14 `waitpid` sites in the tree |
+| A child that exits **before** its parent registers it | its owner's own poll reaps it, and `xf_reapowned` clears the slot via `ECHILD` if the signal arrives first |
+| Registry capacity (64) | refused instead of overwriting a live entry, and a freed slot is reusable - now pinned by the new suite case |
+| The mount path (`popen` + `pclose` in `File::mount`) | the `ChildSignalGuard` that removed and re-added the SIGCHLD handler is correctly gone: `pclose` runs with the event loop blocked, so nothing can steal its status |
+| The FilePanel network helper's `sigprocmask` masking | also correctly removed: its child is deliberately unregistered, so the mask was no longer needed |
+| Teardown paths that kill a worker (`DirPanel::stopNetworkDiscovery`, the `CommandWindow` kill path) | kill without reaping, which is correct: the still-registered child is reaped by the harvester, which clears the slot |
+
+**RA-06 (fixed, Low).** Three paths reaped a **registered** child with their own `waitpid` and never released
+the registry entry: `PropertiesBox::stopSizeWorker`, `PropertiesBox::onWatchProcess` (the size-worker chore) and
+`PreviewQueue::stop`. The stale entry is cleaned by the next harvest via `ECHILD`, so the exposure is the window
+until then: if the kernel reuses that pid for an unrelated child, the harvester would reap **that** child and
+drop its status, and its real owner would see `ECHILD` - the very failure M-043 exists to prevent. Each site now
+calls `xf_disownchild(pid)` when its own wait returned the child (a no-op if the harvester got there first).
+Verified by inspection: those paths need the Properties dialog or the preview queue to be driven and no fixture
+does that; the registry half of the invariant is covered by suite case 3.
+
+**RA-05 (recorded).** The registry refuses silently at 64 entries and every caller ignores the return value.
+Owners that poll their own children are unaffected; only a producer that relies on the harvester alone
+(`launchCommand`, for start-up notification) would leave a child unreaped - and that needs more than 64
+concurrent owned children. Recorded rather than changed; the suite now pins the capacity behaviour.
+
+**RA-07 (recorded, pre-existing).** `PropertiesBox::onWatchProcess` waits with a `NULL` status and never
+inspects the worker's exit code, so a worker that died early is treated as a completed size scan and the dialog
+can present partial data as final. M-043 did not introduce this, and changing it means deciding what the dialog
+should say - raised rather than fixed here.
+
+### Evidence of this item
+
+- `tests/owned-children-regression.sh`: **6 cases PASS, `EXIT:0`** with the new case 6 pinning the capacity and
+  the freed-slot reuse; the earlier five cases pin the ownership property, double-report protection, stale-entry
+  cleanup, mixed harvests and idempotence.
+- Both configurations' full suites after the fix are recorded in the fix log; the suites that exercise these
+  paths are `properties`, `preview`, `owned-children`, `custom-actions-ui` and `folder-expansion`.

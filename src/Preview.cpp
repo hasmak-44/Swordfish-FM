@@ -64,6 +64,9 @@ void PreviewQueue::stop()
         kill(-child, SIGKILL);
         kill(child, SIGKILL);
         while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
+        // This path reaps the registered preview child itself, so release its registry entry (M-043);
+        // if the harvester got there first the entry is already gone and this is a no-op.
+        xf_disownchild(child);
         child = -1;
         unlink(active.temporary.text());
         unlink(active.diagnostic.text());

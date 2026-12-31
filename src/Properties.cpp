@@ -1880,6 +1880,9 @@ void PropertiesBox::stopSizeWorker()
         int status;
         pid_t result;
         do { result = waitpid(pid, &status, WNOHANG); } while (result < 0 && errno == EINTR);
+        // This path reaps the registered worker itself, so its registry entry has to be released here
+        // (M-043); disowning a child the harvester already reaped is a no-op.
+        if (result == pid) xf_disownchild(pid);
         if (result == 0 && kill(pid, SIGTERM) != 0 && errno != ESRCH)
             appLog(APP_LOG_ERRORS, "properties-worker-stop-failed", strerror(errno));
         else if (result < 0 && errno != ECHILD)
@@ -2185,6 +2188,8 @@ long PropertiesBox::onWatchProcess(FXObject*, FXSelector, void*)
             return 1;
         }
         if (pid > 0) propertiesChildren.erase(pid);
+        // The wait above reaped the registered worker itself when it returned its pid (M-043)
+        if (result == pid) xf_disownchild(pid);
         pid = -1;
         childFinished = false;
         // Child has finished.

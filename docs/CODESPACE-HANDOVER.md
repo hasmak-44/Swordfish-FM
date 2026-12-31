@@ -937,6 +937,15 @@ signal/env change. rc2 carries that delta.
   had already been superseded, so a diff-reading audit would have reported a UI stall that no longer exists.
   Findings live in [docs/audit/REGRESSION-AUDIT.md](audit/REGRESSION-AUDIT.md); the package is WP-00R in the
   fix plan.
+- **WP-00R stage 1, item 3:** `963ceb0b` (M-043) verified against the current code - the owned-child registry
+  design holds (only registered pids are probed; the slot is cleared by the reaper and a slot whose child its
+  owner reaped first is dropped), all 14 `waitpid` sites are clean, and the two workarounds the old blanket
+  reaper required are correctly gone. **RA-06 was found and fixed:** three owner-reap paths
+  (`PropertiesBox::stopSizeWorker`, `PropertiesBox::onWatchProcess`, `PreviewQueue::stop`) reaped a registered
+  child without releasing its registry entry, and a reused pid could then have its status stolen. RA-05
+  (silent 64-entry capacity) and RA-07 (the Properties size worker's exit status is discarded) are recorded.
+  Next in Tier 1: `1afd63cc` + `3aa9088b` (H-27 credentials), then `c9ff98e3`, `c6c9fe78`, `a45edf20` and the
+  five transfer/containment refusal commits.
 - **Estimate:** ~10-14 sprints for the whole audit programme, ~5 sprints for the rc2 minimum. The owner
   chose to ship the corrected candidate first: testers cover routine work, so the non-routine paths (MTP,
   credentials, mounts, archives, permissions) belong to the audit.

@@ -5,7 +5,39 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-00R stage 1: RC verification of the shipped delta, items 1 and 2 (31 December 2026)
+## WP-00R stage 1, item 3: M-043 owned-children RC verification (31 December 2026)
+
+**Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
+
+- **Item 3, `963ceb0b` (M-043, owned children and the SIGCHLD harvester, 11 files): the design holds.**
+  `xf_reapowned` probes **only registered** pids, clears the slot it reaps itself, and clears a slot whose child
+  its owner reaped first (`ECHILD`), so the harvester cannot consume a child that another owner waits for; the
+  old blanket `waitpid(-1)` is gone, and the two workarounds that existed because of it - the
+  `ChildSignalGuard` in `File::mount` and the `sigprocmask` masking in the FilePanel network helper - are
+  correctly removed. All 14 `waitpid` sites in the tree were checked for the `EINTR`/`errno`/uninitialised
+  status pattern: none reads a status after a failed wait. The input-class table is in
+  [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+- **RA-06 found and fixed (Low).** Three paths reaped a **registered** child themselves and never released the
+  registry entry: `PropertiesBox::stopSizeWorker`, `PropertiesBox::onWatchProcess` (the size-worker chore) and
+  `PreviewQueue::stop`. The next harvest cleans such an entry via `ECHILD`, so the exposure is the window until
+  then - long enough for the kernel to reuse that pid, in which case the harvester would reap an unrelated
+  child and drop its status while its real owner saw `ECHILD`: exactly the failure M-043 exists to prevent.
+  Each site now calls `xf_disownchild(pid)` when its own wait returned the child. Verified by inspection; those
+  paths need the Properties dialog or the preview queue to be driven and no fixture does that, while the
+  registry half of the invariant is covered by the suite's case 3.
+- **RA-05 and RA-07 recorded.** The registry refuses **silently** at its 64 entries and every caller ignores the
+  return value; only a producer that relies on the harvester alone (`launchCommand`, for start-up notification)
+  would leave a child unreaped, and that needs more than 64 concurrent owned children.
+  `PropertiesBox::onWatchProcess` also waits with a `NULL` status and never inspects the worker's exit code, so
+  a worker that died early can be presented as a completed size scan - pre-existing, raised rather than fixed
+  because changing it means deciding what the dialog should say.
+- **Test added.** `tests/owned-children-regression.cpp` gains case 6, which pins the registry's capacity: a
+  registration beyond it is refused instead of overwriting a live entry, and a freed slot becomes reusable.
+  Suite: **6 cases PASS, `EXIT:0`**.
+- **Verification.** Debug rebuild after the change: `EXIT:0`, 0 warnings; the full suites of both
+  configurations and the CI run are recorded below.
+
+
 
 **Class T/B. New package WP-00R (see the fix plan). Findings are `RA-` ids, not part of the 470.
 130 of 470 addressed, 340 remain.**

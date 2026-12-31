@@ -4,6 +4,19 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-00R stage 1, item 3 — M-043 owned children** (31 December 2026): **130 of 470 addressed, 340 remain**.
+  The owned-child registry design holds: `xf_reapowned` probes only registered pids, clears the slot it reaps
+  itself and drops a slot whose child its owner reaped first, so the harvester cannot consume a child another
+  owner waits for; the blanket `waitpid(-1)` and its two workarounds (`ChildSignalGuard`, the network helper's
+  `sigprocmask`) are correctly gone, and all 14 `waitpid` sites in the tree were checked for the
+  `EINTR`/`errno`/uninitialised-status pattern. **RA-06 was found and fixed:** three owner-reap paths
+  (`PropertiesBox::stopSizeWorker`, `PropertiesBox::onWatchProcess`, `PreviewQueue::stop`) reaped a registered
+  child without releasing its registry entry, leaving a stale slot whose pid reuse could steal an unrelated
+  child's status. **RA-05 and RA-07 are recorded** (the registry refuses silently at 64 entries; the Properties
+  size worker's exit status is discarded, so a worker that died early can look like a completed scan). A new
+  suite case pins the registry capacity: `owned-children` 6 cases PASS, `EXIT:0`. Details in
+  [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+
 - **WP-00R stage 1 — RC verification of the shipped delta, items 1 and 2** (31 December 2026):
   **130 of 470 addressed, 340 remain** (WP-00R findings carry `RA-` ids and are outside the frozen
   inventory). The two commits of the delta that add refusals or error branches with no test in the commit
@@ -568,6 +581,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-15 | Retire `swfw` | Codespace | — | — | Removed the editor from source, build, portable launch, icons, desktop/man metadata and keybindings UI; migrated saved `swfw`/`xfw` commands. Clean build, theme migration, custom-actions UI, portable launcher, staged install and source-distribution checks passed. Supplemental narrow-dialog finding S19-FU-001 deferred. No commit or push. | (uncommitted) |
 | 2026-12-31 | RC2 packaging | mx-ryzen (8-core) | claude-sonnet-4.5 | 10:20–13:20 | WP-10 H-41 corrected: the walk takes the directory identity from the tree row, adds a row and a time budget to the depth cap and reports a reached bound; diagnosis of my own earlier overstatement (the `smb://`/`dlna://` tree-row scenario is not reachable); the archive staging cleanup spot check (a cleanup failure no longer rewrites a successful extraction as a failure); the symlinked-theme refusal raised with the owner and left unchanged; RC2 tester checklist and known-unverified list written; delta since `swordfish-0.0.5-rc1` measured by shape (302 commits, 72 source, 11 with no test). Clean debug rebuild `EXIT:0`, 0 warnings; `lifetime` 9 cases PASS `EXIT:0`; R1 fail-before `EXIT:134`. Follow-up: release configuration (`./configure --enable-release`) `EXIT:0` with 0 warnings, lifetime 9 PASS; the release `run-all.sh` passed 24/25 suites — `folder-expansion` tripped its own 150 ms single-event stall check at 170 ms while the machine was busy, and passes 67/67 when re-run alone (raised with the owner as a test limitation, not changed). *Native regressions* run `52972245394` for `21b64a9f` completed successfully, both jobs `success`. | `21b64a9f`, `129b4da2`, (this commit) |
 | 2026-12-31 | WP-00R stage 1 | mx-ryzen (8-core) | claude-sonnet-4.5 | — | RC verification of `66ae7404` and `923bcb9a` at L3 against the current code: one defect found and fixed (RA-01, the tab-separated `OK` marker in `itemName`), RA-02 and RA-03 recorded, `checkExtractionProgressNames` added to the archive suite (33 cases PASS, `EXIT:0`; R1 `EXIT:134`), method correction recorded (the commit diff is a map, not the target). Confirmed after the checkpoint: debug full suite **25/25 suites, `EXIT:0`** (575 PASS, `folder-expansion` passing inside it at 147 ms), and *Native regressions* run `52981989204` `completed`/`success` on both jobs. | `5ef513c1`, `398f30c4` |
+| 2026-12-31 | WP-00R stage 1 (item 3) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | M-043 RC verification against the current code: registry design holds, all 14 `waitpid` sites clean, **RA-06 fixed** in three owner-reap paths, **RA-05/RA-07 recorded**, `owned-children` case 6 added (6 cases PASS, `EXIT:0`). | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

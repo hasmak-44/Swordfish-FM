@@ -10,6 +10,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <vector>
 #include "xfeutils.h"
 #include "icons.h"
 #include "XFileExplorer.h"
@@ -141,6 +142,27 @@ int main(int argc, char** argv)
         assert(!xf_disownchild(child));
         assert(waitpid(child, NULL, 0) == child);
         puts("PASS: the owned-child registry rejects invalid PIDs and is idempotent");
+    }
+
+    // 6. The registry is bounded: a registration beyond XF_MAX_OWNED_CHILDREN is refused instead of
+    //    overwriting a live entry, and a released slot becomes reusable (M-043, RA-05).
+    {
+        // Placeholder pids we can never be the parent of: waitpid on them answers ECHILD, which is the
+        // registry's own stale-entry path, so filling the table with them is safe.
+        std::vector<pid_t> filled;
+        for (int i = 0; i < XF_MAX_OWNED_CHILDREN; ++i)
+        {
+            const pid_t placeholder = (pid_t)(400000 + i);
+            if (!xf_ownchild(placeholder)) break;
+            filled.push_back(placeholder);
+        }
+        assert(!filled.empty());
+        assert(!xf_ownchild((pid_t)499999));
+        assert(xf_disownchild(filled.front()));
+        assert(xf_ownchild((pid_t)499998));
+        assert(xf_disownchild((pid_t)499998));
+        for (pid_t placeholder : filled) xf_disownchild(placeholder);
+        puts("PASS: the owned-child registry refuses a registration beyond its capacity and reuses a freed slot");
     }
 #else
     puts("SKIP: the owned-child registry is not present in this build (baseline)");
