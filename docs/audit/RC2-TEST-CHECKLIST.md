@@ -19,8 +19,15 @@ recent work, and the first three touch backup and restore:
 | **H-20** | backup | housekeeping exclusions applied inside installed scripts can lose files on restore |
 | **H-21** | backup | Back Up Now prunes to a retention count that was never applied |
 
-**Treat Back Up Now and Restore as unreliable in this build** - do not rely on them for anything you cannot afford
-to lose. The other three:
+Those three are the **Preferences -> Backup** page ("Back Up Now", "Restore...", "Number of backups to keep:"),
+which copies the settings folder (`portable-data/config/swordfish`, or `~/.config/swordfish` when installed) to the
+backups folder and restores it back. "Back Up Now" can prune older recovery points to a count the spinner was never
+set to, an incomplete snapshot can displace the last real one, and an installed script such as `scripts/xferc_report`
+inside the settings folder is skipped by the working-file rule. The unrelated "Restore System Defaults...",
+"Restore default key bindings..." and "Restore tabs on startup" controls are **not** affected.
+
+**Treat Back Up Now and Restore as unreliable in this build** - keep your own copy of the settings folder before
+testing that page, and do not rely on it for anything you cannot afford to lose. The other three:
 
 | ID | Area | What it means |
 |---|---|---|
