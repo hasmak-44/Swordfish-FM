@@ -160,3 +160,36 @@ should say - raised rather than fixed here.
   cleanup, mixed harvests and idempotence.
 - Both configurations' full suites after the fix are recorded in the fix log; the suites that exercise these
   paths are `properties`, `preview`, `owned-children`, `custom-actions-ui` and `folder-expansion`.
+
+## Tier 1 item 4 - `1afd63cc` + `3aa9088b` (H-27: credentials never reach a process argument)
+
+Files: `FilePanel.cpp`, `xfeutils.cpp`, `xfeutils.h`, plus test additions to
+`tests/folder-expansion-regression.cpp` and `tests/fake-remote-directory.py`. **Verdict: the property holds, and
+it is asserted end to end by a purpose-built test - the first item in this pass whose security claim is directly
+covered.**
+
+| Question | Verdict |
+|---|---|
+| Is a password ever an argv element? | **No.** Every network command became an argv vector (`networkRunArgv` -> `xf_runargvoutput`) and the credential travels on **stdin**; `networkMountUri(addr, withuser)` embeds only the **user and domain**, never the password, so the URI that appears in the argv is safe |
+| Is the secret visible in the parent's own command line? | **No.** The commit's fake helper logs its own argv, its parent's `/proc/<pid>/cmdline` and its stdin, and the suite asserts that `mount` is present, that `password` is absent from **both** the argv and the parent's cmdline, and that stdin is exactly `password` |
+| `secret-tool store` (the old code put the password inside a shell command text, visible in `sh -c` argv) | replaced by an argv call with the password on stdin |
+| Does removing the shell change behaviour silently? | the timeout protocol is reproduced exactly - `timeout -k 2 N`, and the localized "The server did not respond in time." appended when the status is 124/137, which is the **same** gettext string the callers search for to detect a stalled server. Checked deliberately: a different string would have silently broken the guest-login fallback |
+| Stdin writing when the helper exits early | `SIGPIPE` is blocked while the input is written, a pending one is consumed and the mask restored, so a helper that exits without reading the pipe cannot terminate the application |
+| Bounded wait | an outer `seconds + 5` deadline kills the whole process group if `timeout` itself does not return; the child is `setpgid`'d (in child and parent), so the kill reaches its descendants |
+| `3aa9088b`: does the host environment still reach the network helper, and only it? | yes: `xf_hostenvironment()` builds an `env -u SWORDFISH_* VAR=hostvalue ...` prefix for the argv child, and the general `xf_restorehostenv()` is back to library path + PATH only, so the bundle's XDG/GIO variables are no longer spread to unrelated children |
+| Cross-fix check against M-043 | `1afd63cc` blocked SIGCHLD around the helper because the then-blanket reaper could steal its status; M-043 removed that masking with the reason "its child is not registered". Verified correct: `xf_runargvoutput`'s child is never registered and is reaped by its own blocking `waitpid`, so the harvester cannot touch it |
+| The remaining shell-based mount path (`File::mount` via `xf_hostcommand`) | builds `env ... timeout -k 2 30 gio mount -u <URI>` from a **mount URI derived from the path** (`xf_gvfsmounturi`); no credential is involved |
+
+**RA-08 (recorded, pre-existing, not a regression).** Both environment builders act on a variable only when its
+`SWORDFISH_HOST_*` companion exists. If the portable application is started without its launcher, so those
+companions are entirely absent, the bundle's own `GIO_MODULE_DIR` and `XDG_*` values pass through to the host
+tool. The pre-H-27 code behaved the same way, so this is recorded rather than changed; a guard would belong with
+the portable launcher's profile handling.
+
+### Evidence of this item
+
+- The credential assertions live in `tests/folder-expansion-regression.cpp`
+  (`argvText.find("password") == npos`, `parentText.find("password") == npos`, `stdinText == "password"`) and ran
+  in the `folder-expansion` suite of both full runs recorded in the fix log.
+- No new fixture was needed: unlike the earlier items, this claim was already asserted end to end, and the audit
+  confirms it by reading the assertions rather than trusting the commit message.

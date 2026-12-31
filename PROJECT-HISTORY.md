@@ -9866,3 +9866,34 @@ worker that died early can be presented as a completed scan (**RA-07**, pre-exis
 beyond it is refused instead of overwriting a live entry, and a freed slot becomes reusable. The suite reports
 six cases PASS with `EXIT:0`. Audit totals are unchanged: **130 of 470 addressed, 340 remain**, with the `RA-`
 findings counted outside them.
+
+## 22. WP-00R stage 1, item 4: H-27 credentials re-verified (31 December 2026)
+
+The fourth Tier-1 item was the pair `1afd63cc` + `3aa9088b`, which stopped SMB and keyring credentials from
+reaching a process argument. It is the one item of this pass whose claim is asserted end to end: the commit's fake
+network helper logs its own arguments, its parent's `/proc/<pid>/cmdline` and its standard input, and the suite
+asserts that `password` appears in neither argument list while stdin is exactly the password.
+
+The audit confirms that property in the current code. Every network command was converted to an explicit argument
+vector through the new `xf_runargvoutput`; the credential is written to the child's stdin; and
+`networkMountUri(addr, withuser)` embeds only the user and domain - never the password - so the URI that does
+appear in the arguments is safe. `secret-tool store`, which used to carry the password inside a shell command
+text (and therefore in the argv of `sh -c`), now passes it on stdin as well.
+
+The regression hypothesis worth testing was that dropping the shell would silently change behaviour: the callers
+decide that a server has stalled by searching the helper's output for the localized string "The server did not
+respond in time.", which the old shell wrapper appended for exit status 124/137. `xf_runargvoutput` appends that
+same gettext string for the same statuses, so the guest-login fallback still detects a stalled server; it also
+blocks SIGPIPE while feeding stdin (a helper that exits without reading cannot kill the application) and bounds
+the wait with an outer `seconds + 5` deadline that kills the process group. The second commit gives the host
+environment to the network helper alone, through an `env -u SWORDFISH_* VAR=hostvalue` prefix, with
+`xf_restorehostenv()` back to library path and PATH.
+
+One cross-fix check: the SIGCHLD masking that `1afd63cc` wrapped around the helper was removed by M-043 with the
+reason "its child is not registered", which is correct because `xf_runargvoutput` reaps its own child with a
+blocking `waitpid` and never registers it. One observation is recorded rather than changed (**RA-08**): both
+environment builders act only on variables that have a `SWORDFISH_HOST_*` companion, so an application started
+from the bundle without its launcher would pass the bundle's own `GIO_MODULE_DIR`/`XDG_*` values to host tools -
+the pre-H-27 code behaved identically, and a guard belongs with the portable launcher's profile handling.
+
+Audit totals are unchanged: **130 of 470 addressed, 340 remain**, with the `RA-` findings counted outside them.

@@ -946,6 +946,16 @@ signal/env change. rc2 carries that delta.
   (silent 64-entry capacity) and RA-07 (the Properties size worker's exit status is discarded) are recorded.
   Next in Tier 1: `1afd63cc` + `3aa9088b` (H-27 credentials), then `c9ff98e3`, `c6c9fe78`, `a45edf20` and the
   five transfer/containment refusal commits.
+- **WP-00R stage 1, item 4:** `1afd63cc` + `3aa9088b` (H-27) verified - the one item of this pass whose security
+  claim is asserted end to end. Every network command is an argv vector with the credential on **stdin**,
+  `networkMountUri` carries only user and domain, and the commit's fake helper test asserts that `password`
+  appears in neither the helper's argv nor its parent's `/proc/<pid>/cmdline` while stdin is exactly the password.
+  The regression hypothesis (that dropping the shell broke the callers' stalled-server detection, which searches
+  for the localized "The server did not respond in time." text) was checked and is preserved for status 124/137.
+  RA-08 recorded (the environment builders act only on variables with a `SWORDFISH_HOST_*` companion - pre-existing
+  and a launcher-side matter). Next in Tier 1: `c9ff98e3` (WP-04 archive/package actions), `c6c9fe78` (M-201),
+  `a45edf20` (its recursion-identity guard must agree with the H-41 correction) and the five
+  transfer/containment refusal commits.
 - **Estimate:** ~10-14 sprints for the whole audit programme, ~5 sprints for the rc2 minimum. The owner
   chose to ship the corrected candidate first: testers cover routine work, so the non-routine paths (MTP,
   credentials, mounts, archives, permissions) belong to the audit.

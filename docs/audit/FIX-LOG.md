@@ -5,7 +5,40 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-00R stage 1, item 3: M-043 owned-children RC verification (31 December 2026)
+## WP-00R stage 1, item 4: H-27 credential RC verification (31 December 2026)
+
+**Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
+
+- **Item 4, `1afd63cc` + `3aa9088b` (H-27, credentials never reach a process argument): the property holds.**
+  This is the one item of the pass whose security claim is asserted end to end. Every network command became an
+  argv vector (`networkRunArgv` -> the new `xf_runargvoutput`) and the credential travels on **stdin**;
+  `networkMountUri(addr, withuser)` embeds only the user and domain, never the password, so the URI that appears
+  in the argv is safe; and `secret-tool store`, which used to carry the password inside a shell command text
+  (visible in `sh -c` argv), now passes it on stdin too. The commit's fake helper logs its own argv, its parent's
+  `/proc/<pid>/cmdline` and its stdin, and the suite asserts that `password` appears in **neither** the argv nor
+  the parent's cmdline while stdin is exactly the password.
+- **The regression hypothesis was checked, not assumed.** Removing the shell had to reproduce the timeout
+  protocol exactly, because the callers decide that a server has stalled by searching the output for the
+  localized string "The server did not respond in time.": `xf_runargvoutput` appends that same gettext string when
+  the status is 124/137, so the guest-login fallback still detects a stalled server. It also blocks SIGPIPE while
+  feeding stdin (a helper that exits without reading cannot kill the application) and bounds the wait with an
+  outer `seconds + 5` deadline that kills the process group.
+- **`3aa9088b` gives the host environment to the network helper and to nothing else:** `xf_hostenvironment()`
+  builds an `env -u SWORDFISH_* VAR=hostvalue ...` prefix for the argv child, while the general
+  `xf_restorehostenv()` returns to library path + PATH, so the bundle's XDG/GIO values are no longer spread to
+  unrelated children.
+- **Cross-fix check.** `1afd63cc` blocked SIGCHLD around the helper because the then-blanket reaper could steal
+  its status; M-043 later removed that masking with the reason "its child is not registered" - verified correct,
+  since `xf_runargvoutput` reaps its own child with a blocking `waitpid` and never registers it.
+- **RA-08 (recorded, pre-existing).** Both environment builders act only on variables that have a
+  `SWORDFISH_HOST_*` companion, so an application started from the bundle **without** its launcher would pass the
+  bundle's own `GIO_MODULE_DIR`/`XDG_*` to host tools. The pre-H-27 code behaved identically; a guard belongs
+  with the portable launcher's profile handling rather than with this commit.
+- **Verdict and evidence:** no defect, and no new fixture was needed - the credential assertions in
+  `tests/folder-expansion-regression.cpp` ran inside the `folder-expansion` suite of both full runs. The full
+  input-class table is in [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+
+
 
 **Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
 
@@ -36,8 +69,10 @@ T = behavioural test, B = build/static check, R = review only.
 - **Test added.** `tests/owned-children-regression.cpp` gains case 6, which pins the registry's capacity: a
   registration beyond it is refused instead of overwriting a live entry, and a freed slot becomes reusable.
   Suite: **6 cases PASS, `EXIT:0`**.
-- **Verification.** Debug rebuild after the change: `EXIT:0`, 0 warnings; the full suites of both
-  configurations and the CI run are recorded below.
+- **Verification.** Debug rebuild after the change: `EXIT:0`, 0 warnings. **Debug full suite: 25 of 25 suites
+  passed, `SUITE_EXIT:0`** (576 PASS; `folder-expansion` passed inside it at 142 ms), and the *Native
+  regressions* run **`52995532790`** on `cb5e4c06` reported `completed` with `conclusion: success` for **both**
+  jobs. The release configuration's run for this stage is recorded in the follow-up commit.
 
 
 
