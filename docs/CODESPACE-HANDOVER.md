@@ -914,8 +914,9 @@ signal/env change. rc2 carries that delta.
 - **Verified on both configurations and in CI:** debug `run-all.sh` reports 25/25 suites `EXIT:0`; the
   release configuration builds with 0 warnings, its lifetime suite passes 9/9 and its `run-all.sh` passed
   24/25. The exception is the `folder-expansion` suite's own 150 ms single-event stall check tripping at
-  170 ms on a loaded machine (67/67 when re-run alone) - a limitation of the test, raised with the owner and
-  not changed, because that check catches real UI stalls. *Native regressions* run `52972245394` on
+  170 ms on a loaded machine (67/67 when re-run alone) - a limitation of the test, **kept by the owner's
+  decision (31 December 2026)** because that check is the only automated guarantee that a single GUI event
+  cannot block longer than 150 ms. *Native regressions* run `52972245394` on
   `21b64a9f` reported `completed` with `success` for both jobs.
 - **Audit programme agreed for the next sessions.** Tier 1, in this order: `66ae7404` and `923bcb9a` (new
   refusals and error branches with no test in the commit), `963ceb0b` (M-043, process ownership across 11

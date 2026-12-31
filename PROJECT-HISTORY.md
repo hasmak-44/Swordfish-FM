@@ -9791,6 +9791,6 @@ Release verification and CI: `./configure --enable-release` builds with 0 warnin
 passes 9/9. The release `tests/run-all.sh` passed 24 of 25 suites; the exception was `folder-expansion`,
 which trips its own 150 ms single-event stall check on a loaded machine (170 ms observed while this
 machine was also being polled; the suite passes 67/67 when re-run alone). That is a limitation of the test,
-not of the product, and it was **raised with the owner rather than changed**, because the check exists to
+not of the product, and it was **kept by the owner's decision on 31 December 2026**, because the check exists to
 catch real UI stalls. The pushed commit `21b64a9f` passed the *Native regressions* run `52972245394` with
 both jobs `success`.

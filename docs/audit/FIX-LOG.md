@@ -51,10 +51,11 @@ T = behavioural test, B = build/static check, R = review only.
   150 ms single-event budget (`tests/folder-expansion-regression.cpp:662`), which it asserts as a stall
   check. The machine was busy at the time (I was polling the GitHub API and running commands in
   parallel). Re-running the suite alone on the release build: **67 cases PASS, `EXIT:0`**. So this run was
-  a load artefact, not a defect in the correction - but the suite's 150 ms single-event budget is
-  load-sensitive and can fail a clean tree. **Raised with the project owner**: loosening a stall check is
-  a decision (it is a real check, and raising its limit weakens what it detects), so nothing was changed.
-  Recorded here and in [RC2-TEST-CHECKLIST.md](RC2-TEST-CHECKLIST.md) instead.
+  a load artefact, not a defect in the correction. **Owner decision, 31 December 2026: keep the 150 ms
+  budget.** It is the only automated guarantee that no single GUI event blocks longer than that - the
+  class that produced H-41 and that WP-12 tracks - CI has never tripped it, and the standing rule against
+  hiding errors by raising timeouts rules out a larger constant. If local noise recurs, the agreed plan is
+  a busy-machine guard that reports `UNAVAILABLE` instead of moving the number.
 - **Spot check 1, external archive staging (`66ae7404`).** `finishExtractionStage` returned `false` when
   only the temporary staging folder could not be removed, which rewrote a **successful** extraction into
   a failure and showed an "Error" box. It now keeps the extraction's own result, logs the cleanup

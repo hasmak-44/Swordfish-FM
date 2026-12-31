@@ -78,8 +78,9 @@ unreachable in CI or impossible to fabricate here. Treat them as untested.
 One known test limitation, not a product defect: `tests/folder-expansion-regression.sh` fails a case
 when a *single* UI event takes longer than 150 ms. On a busy machine a clean tree can trip it (observed
 once at 170 ms while the machine was also running other work; the suite passes 67/67 when run alone).
-If you run the suites yourself, run them on an otherwise idle machine, or re-run a failure there before
-reporting it.
+**Owner decision, 31 December 2026: this budget stays** - it is the only automated guarantee that no
+single GUI event blocks longer than 150 ms, and CI has never tripped it. If you run the suites yourself,
+run them on an otherwise idle machine and re-run a failure there before reporting it.
 
 ## Part 3 - how to report
 
