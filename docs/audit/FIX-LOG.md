@@ -5,7 +5,28 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-00R stage 1, items 6 and 7: M-201 and the recursion-identity guard (31 December 2026)
+## WP-00R stage 1 closure and the build manifest (31 December 2026)
+
+**Class T/B. WP-00R complete through Stage 1. 130 of 470 addressed, 340 remain.**
+
+- **Item 9, `b63a02f2` (M-057): clean.** No `TreeItem` reference survives that is not an `FXTreeItem` (the only
+  matches are the unrelated `ActionTreeItem` in `CustomActionsUI.cpp`), and the real class carries both FOX macros
+  - `FXDECLARE(DirItem)` and `FXIMPLEMENT(DirItem, FXTreeItem, NULL, 0)` - which is exactly the type information
+  the removed phantom class lacked. `createItem` returns a real `DirItem`, so the tree's casts are sound rather
+  than relying on a shared layout.
+- **Tier 2** - the remaining source commits of the delta - is covered by the behaviour-delta triage, the suites and
+  the harness stage that follows the rc2 test round; the limitation is stated in the audit document rather than
+  hidden.
+- **Stage 1 is complete.** Nine Tier-1 items each have a verdict and an input-class table, and the pass produced
+  twelve findings: two real defects found and fixed with regression tests (**RA-01** in the archive status parser,
+  **RA-06** in the owned-children registry) and ten recorded observations (RA-02 to RA-05, RA-07 to RA-12).
+- **[RC-MANIFEST.md](RC-MANIFEST.md)** records the evidence level of every source commit (14 at L3/L4, 47 at L2,
+  8 at L1), the fact that **nothing was deferred or reverted** because no commit in the delta was shown to be
+  defective, the six known open Highs this build does **not** fix - with the plain warning that backup and restore
+  are unreliable in it - and the known-unverified classes. The local test build labelled
+  `0.0.5-rc1-fix1.<date>-<time>` follows this checkpoint.
+
+
 
 **Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
 

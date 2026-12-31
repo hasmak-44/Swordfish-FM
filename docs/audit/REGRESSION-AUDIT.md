@@ -269,3 +269,54 @@ asked for.**
 | Fixtures | `file-containment-regression` and `search-window` cover the refusal paths ("moving onto the source or into its own child is refused without data loss") |
 
 **No findings for either item.**
+
+## Tier 1 item 8 - the five transfer and containment refusal commits
+
+`36eade30` (prevent replacing directories containing transfer sources), `9eb0e7c0` (guard copies against special
+destination files), `3d5f8f82` (protect GIO staged names from collisions), `10d59468` (preserve archive
+destinations, honour cancellation and saved names) and `023aae26` (block non-file theme loads). The triage
+classified their hunks as loud or benign; this pass confirms that against the current code.
+**Verdict: all five clean; one note (RA-12).**
+
+| Commit | What it does and why it is safe |
+|---|---|
+| `36eade30` | adds `directoryContainsSource`, which walks the **actual** parent directories with `openat(fd, "..")` and compares `(st_dev, st_ino)`, backed by a mount-id check (`statx` `STAT_MNT_ID`, with the `/proc/self/fd` readlink fallback) so bind-mount aliases are recognised too - the same identity pairing as the H-41 correction, and the walk terminates at the real root because the root's `..` is itself. The overwrite path then refuses loudly when the destination folder contains the source ("Destination folder %s contains the source and cannot be replaced"), treats a vanished destination as "no conflict", and reports any other `lstat` failure loudly |
+| `9eb0e7c0` | any non-regular destination (symlink, FIFO, device, socket) now goes through a staged `.part` file, so its contents are never opened for writing; the destination is opened `O_NOFOLLOW`, created with `O_CREAT|O_EXCL` first, and the resulting descriptor is re-checked with `fstat` (`!S_ISREG` is a loud refusal); `O_NONBLOCK` prevents a FIFO from blocking the copy; every new failure message is loud and distinguishes a newly created file ("The newly created file may have been left in place.") from an existing one |
+| `3d5f8f82` | the staged-name observation now requires `S_ISREG` before it marks a partial file pending, and an unanswered GIO overwrite prompt (which GIO otherwise reports as success) is turned into a refusal with "The intermediate path has been left untouched." |
+| `10d59468` | archive copy and extraction failures are loud ("Unable to copy %s", "Extraction cancelled", the progress message); the only behavioural change in the panel is which folder gets refreshed (`xf_isdirectory(target) ? target : FXPath::directory(target)`) - a display choice, not a refusal; most of the commit is test code (215 lines in `archive-folder`, 143 in `search-window`) |
+| `023aae26` | the theme-load gate the owner decided to keep: `O_PATH|O_NOFOLLOW` pins the path, `fstat` requires a regular file, the object is reopened through `/proc/self/fd`, and the descriptor is re-checked; every failure is loud, every descriptor is closed on each path, and the fallback for non-`O_PATH` platforms uses `lstat` plus `O_NOFOLLOW`. The symlink refusal is the recorded decision, not a finding |
+
+**RA-12 (recorded).** In `3d5f8f82`, `unconfirmed = usePart && copied && !ret.empty()` treats **any** output from
+`gio copy -i` as an unanswered overwrite prompt. A successful copy that prints a warning would therefore be
+reported as a failure with "The intermediate path has been left untouched." That is loud, conservative and loses
+no data - the copy has already finished - but it is a false failure, so it is recorded rather than changed.
+
+### Evidence of this item
+
+- The refusal paths are covered by `file-containment`, `archive-folder`, `search-window` and `folder-expansion`,
+  all of which passed in the full runs.
+- Verdicts come from reading the current code; the triage's classification (loud vs silent) is confirmed rather
+  than assumed, and no silent refusal exists in any of the five commits.
+
+## Tier 1 item 9 - the M-057 mechanical read, and the Tier-2 triage
+
+**`b63a02f2` (M-057, the tree uses its real item class).** The audit question for a type-only refactor is whether
+it stayed mechanical and whether the defect it removed is actually gone:
+
+| Question | Verdict |
+|---|---|
+| Any leftover reference to the phantom `TreeItem` class? | none: a word-boundary sweep of `src/*.h` and `src/*.cpp` finds no `TreeItem` that is not an `FXTreeItem` (the only matches are `ActionTreeItem` in `CustomActionsUI.cpp`, an unrelated class of its own) |
+| Was the original defect (a `FXDECLARE`d class with no `FXIMPLEMENT`, hence no type information) actually removed? | yes, and the real class carries both: `FXDECLARE(DirItem)` at `DirList.h:13` and `FXIMPLEMENT(DirItem, FXTreeItem, NULL, 0)` at `DirList.cpp:56`, so FOX's type information for tree items is complete |
+| Are the casts still valid? | `DirList::createItem` returns a real `DirItem`, and every `(DirItem*)getItemAt(...)` in the tree operates on items the tree created, so the casts are sound rather than relying on a shared layout |
+| Any semantic change hidden in the rename? | none found: the remaining diff is the type substitution itself, and the behaviour of the tree is covered by `folder-expansion`, `lifetime` and the tree cases of `custom-actions-ui` |
+
+**Tier 2 (the remaining source commits of the delta).** These are covered by the behaviour-delta triage rather
+than by reading every patch, and the limitation is stated rather than hidden: the triage classified all 72 source
+commits by the shape of their changes (new refusals, ownership, signals, header signatures, early returns),
+61 of them ship tests, and the 30 with a positive risk score were either reviewed here or are Tier 1. The rest
+touched additive or mechanical code - new UI behind new selectors, renames, comments, tests - so the suites and
+the harness stage are the right instrument for them. Their evidence level is recorded per commit in the manifest.
+
+**Stage 1 of WP-00R is complete: all nine Tier-1 items have a verdict with an input-class table, and the pass
+produced twelve findings - two real defects found and fixed with regression tests (RA-01, RA-06) and ten recorded
+observations (RA-02, RA-03, RA-04, RA-05, RA-07, RA-08, RA-09, RA-10, RA-11, RA-12).**
