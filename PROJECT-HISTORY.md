@@ -9592,3 +9592,24 @@ test tree whose `run-all.sh` references absent files; correcting it needs an `au
 regeneration of the tracked `Makefile.in`, so it waits for a user decision (suggested id
 S20-002).
 
+## 17. WP-10 Stage A: explicit panel destruction frees the status label once (31 December 2026)
+
+M-051 is fixed. `DirPanel::create()` creates the status label as a child of the status bar
+(`status = new FXLabel(statusbar, ...)`) and `DirPanel::~DirPanel` deleted the bar and then
+the label, so an explicit teardown of an initialized panel freed the label twice. FOX
+destroys a composite's children with it, so the destructor now deletes only the bar; the
+objects the panel owns separately (the directory list, the four dialogs, the three lists,
+the splitter, the preview image and the tab book) are still released, and both panel
+timeouts are still removed first. `xf_shadebar` only assigns colours, so the ownership
+assumption was verified rather than assumed. The same shape exists in `FilePanel`, which is
+M-020 in Stage C.
+
+Verification: `tests/lifetime-regression.cpp` gains `checkPanelTeardown`, which locates the
+status label through the panel (its target is the panel and its selector is
+`DirPanel::ID_TITLE`), asserts that the label's parent is a composite inside the panel, and
+then tears the initialized panel down. R1: frozen `cacc2b0c` (H-37 fixed, M-051 not) passes
+the H-37 cases and the ownership case and then segfaults on the teardown (exit 139); the
+fixed debug tree passes with 0 warnings. Audit totals: **126 of 470 addressed, 344 remain**.
+`2ab3e0a5`.
+
+

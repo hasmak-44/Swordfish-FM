@@ -4,6 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-10 Stage A M-051 checkpoint** (31 December 2026): M-051 addressed and verified;
+  **126 of 470 addressed, 344 remain**. The status label is a FOX child of the status bar
+  (`status = new FXLabel(statusbar, ...)`), and `~DirPanel` deleted the bar and then the
+  label, so an explicit teardown of an initialized panel freed the label twice. Only the bar
+  is deleted now; the panel's separately owned objects are still released. New
+  `checkPanelTeardown` case in `tests/lifetime-regression.cpp` finds the label through the
+  panel (`ID_TITLE` target), asserts the bar owns it and tears the panel down. R1: frozen
+  `cacc2b0c` segfaults on the teardown (exit 139); the fixed debug tree passes (`EXIT:0`,
+  0 warnings). `2ab3e0a5`. Stage A continues with M-053, M-057 and M-190.
+
 - **WP-10 Stage A H-37 checkpoint** (31 December 2026): H-37 addressed and verified;
   **125 of 470 addressed, 345 remain**. `DirList::onExpandTimer` dereferenced the row
   returned by `getItemAt` with no null check, so a pending drag-hover expansion whose row

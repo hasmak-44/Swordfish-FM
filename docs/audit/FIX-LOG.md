@@ -5,6 +5,42 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-10 Stage A M-051: explicit panel destruction frees the status label once (31 December 2026)
+
+**Class T. WP-10 issue M-051. 126 of 470 addressed, 344 remain.**
+
+- **Defect.** `DirPanel::create()` builds the status label as a child of the status bar
+  (`status = new FXLabel(statusbar, ...)`, `src/DirPanel.cpp:1497`), and `DirPanel::~DirPanel`
+  deleted the bar and then the label. FOX destroys a composite's children with it, so an
+  explicit teardown of an initialized panel freed the label twice — the reproduction
+  segfaults inside the second `delete`.
+- **Fix.** `src/DirPanel.cpp` (`~DirPanel`): only the status bar is deleted, because it owns
+  its FOX children (the label, the hidden-folders toggle and its own frame). The destructor
+  still releases the objects the panel owns separately (`dirlist`, the dialogs, the lists,
+  the splitter, the preview image and the tab book), and both panel timeouts
+  (`ID_DIRSIZE_REFRESH`, `ID_SIDEBAR_REFRESH`) are still removed first. `xf_shadebar`
+  (`src/xfeutils.cpp:4406`) only assigns colours and never reparents the label, so the
+  ownership assumption was checked, not assumed.
+- **R2 pattern sweep.** The rest of `~DirPanel` was checked for the same double-delete
+  pattern: `dirlist`, `statusbar`, `paneltitle`, the four dialog pointers, `placeslist`,
+  `mountslist`, `bookmarkslist`, `splitter` and `tabbook` are each deleted exactly once (in
+  mode 0 `dirlist` is a child of a frame inside `tabbook`, and deleting it first is what
+  keeps the later `delete tabbook` safe); `previewImageLabel->setIcon(NULL)` drops the
+  label's reference before `previewImage` is deleted. The same shape does exist in
+  `FilePanel` (`src/FilePanel.cpp:1739` deletes `statuslabel`, `filterlabel` and
+  `closefilter`, children of frames under its own bar) and is M-020 in Stage C, not M-051.
+- **Test.** `tests/lifetime-regression.cpp`, case `checkPanelTeardown`: the status label is
+  found through the panel (its `target` is the panel and its selector is
+  `DirPanel::ID_TITLE`), the case asserts that the label's parent is a composite inside the
+  panel (so FOX frees the label with it), and then tears the initialized panel down. The
+  case runs last because it destroys the panel.
+- **R1.** Frozen tree `cacc2b0c` (H-37 fixed, M-051 not; clean `/tmp/swf-frozen` build,
+  0 warnings): the H-37 cases and the ownership case pass, then the teardown
+  `Segmentation fault`, exit 139. Fixed in-tree debug build: `EXIT:0`, all four cases PASS,
+  0 compiler warnings.
+- **Checkpoint.** `2ab3e0a5`.
+
+
 ## WP-10 Stage A H-37: a pending hover expansion cancels when its row has gone (31 December 2026)
 
 **Class T. WP-10 issue H-37. 125 of 470 addressed, 345 remain.** WP-10 ("Lifetime and

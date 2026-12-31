@@ -530,7 +530,17 @@ recorded in the fix log: `Makefile.am` `EXTRA_DIST` omits every test suite added
 so `make dist` ships a test tree that cannot run; the fix needs an `automake` regeneration of
 the tracked `Makefile.in` and a user decision (suggested id S20-002).
 
-**Next session target:** finish WP-10 Stage A (M-051, M-053, M-057, M-190), then Stage B
+**Session checkpoint (31 December 2026 — WP-10 Stage A, M-051):** M-051 is fixed. The status
+label is created as a FOX child of the status bar and `~DirPanel` deleted the bar and then the
+label, so an explicit teardown of an initialized panel freed the label twice; only the bar is
+deleted now, while the panel's separately owned objects are still released. The new
+`checkPanelTeardown` case in `tests/lifetime-regression.cpp` locates the label through the
+panel (its target is `DirPanel::ID_TITLE`), asserts the bar owns it and tears the panel down;
+R1: frozen `cacc2b0c` segfaults on the teardown (exit 139) and the fixed debug tree passes
+(`EXIT:0`, 0 warnings). `2ab3e0a5` is pushed. **126 of 470 addressed, 344 remain.** Stage A
+continues with M-053, M-057 and M-190.
+
+**Next session target:** finish WP-10 Stage A (M-053, M-057, M-190), then Stage B
 (H-38, H-39), Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41 Expand Tree symlink
 cycles, where the minimal bounded fix — a visited `st_dev`/`st_ino` set plus a depth cap — is
 the default unless the incremental/cancellable walk is chosen), then WP-11. One issue or
@@ -588,12 +598,12 @@ continue, and the promotion tiers are confirmed before the rc2 cut.
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09 is
 complete** (Stages A, B and C: H-29, H-25, H-45, H-27, H-28, M-043, M-201) and **WP-10
-Stage A is in progress** (H-37 fixed; M-051, M-053, M-057 and M-190 next). Under the
+Stage A is in progress** (H-37 and M-051 fixed; M-053, M-057 and M-190 next). Under the
 High-first rule (FIX-PLAN decision 6) the remaining rc2 scope is WP-10 (H-37, H-38,
 H-39, H-41, H-46 with seven coupled Mediums) and WP-11 (H-19, H-20, H-21 with nine
 Mediums and two Lows); every other Medium, Low and Info issue is deferred to
 `docs/audit/DEFERRED.md` until rc2 is released.
-Total audit progress: **125 of 470 addressed, 345 remain** (8 High, 337 Medium/Low/Info).
+Total audit progress: **126 of 470 addressed, 344 remain** (8 High, 336 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),
