@@ -4,6 +4,20 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **S20-002 fixed** (31 December 2026, outside the 470, taken into WP-10 Stage A with the
+  user's approval): the distribution tarball now ships every regression suite.
+  `Makefile.am`'s `EXTRA_DIST` had not been extended since WP-02 (`0d511ec3`), so `clipboard`,
+  `filename-identity`, `properties`, `buffer-safety`, `file-containment`, `owned-children` and
+  the new `lifetime` suite (14 files with their runners) were missing from `make dist` and the
+  tarball's `tests/run-all.sh` referenced absent files. `Makefile.in` was regenerated with
+  `./autogen.sh` (local automake 1.16.5 / autoconf 2.71 match the committed headers, so
+  `configure` and `aclocal.m4` are byte-identical and the change is the seven `EXTRA_DIST`
+  lines). Verified: the missing-file sweep is empty, `make dist` yields a tarball with 59
+  `tests/` entries, and the extracted tarball builds in a clean `/tmp` tree (`./configure
+  --enable-debug && make`: `EXIT:0`, 0 warnings — also re-proving M-211) and runs
+  `tests/run-lifetime-regression.sh` there (`EXIT:0`, four cases PASS). `7e9978d4`.
+  The 470 totals are unchanged: **126 of 470 addressed, 344 remain**.
+
 - **WP-10 Stage A M-051 checkpoint** (31 December 2026): M-051 addressed and verified;
   **126 of 470 addressed, 344 remain**. The status label is a FOX child of the status bar
   (`status = new FXLabel(statusbar, ...)`), and `~DirPanel` deleted the bar and then the

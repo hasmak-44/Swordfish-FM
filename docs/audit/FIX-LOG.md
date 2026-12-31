@@ -5,6 +5,35 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## S20-002: the distribution tarball ships every regression suite (31 December 2026)
+
+**New defect, outside the 470, taken into WP-10 Stage A with the user's approval
+(31 December 2026). Class B (packaging and build check).**
+
+- **Defect.** `Makefile.am`'s `EXTRA_DIST` was last extended at `0d511ec3` (WP-02). Every
+  suite added afterwards was missing from it — `clipboard`, `filename-identity`, `properties`,
+  `buffer-safety`, `file-containment`, `owned-children` and the new `lifetime` suite, 14 files
+  counting the runners — so `make dist` produced a source tarball whose `tests/run-all.sh`
+  references absent files and whose newer suites can neither be built nor run.
+- **Fix.** `Makefile.am` now lists all 14 files, and `Makefile.in` was regenerated with
+  `./autogen.sh`. The local toolchain matches the committed generated headers (automake 1.16.5,
+  autoconf 2.71), so the regeneration is exactly the seven added `EXTRA_DIST` lines;
+  `configure` and `aclocal.m4` came back byte-identical (`git diff --stat -- ':!po'`:
+  `Makefile.am` +7, `Makefile.in` +7).
+- **Verification (R1-equivalent, before/after on the same sweep).**
+  - Before: the sweep of `tests/*` against `Makefile.am` listed all 14 files as missing; after
+    it is empty.
+  - `make dist` produced `swordfish-0.0.5-rc1.tar.gz` (24,726,687 bytes) whose listing has 59
+    `tests/` entries, including every previously missing suite.
+  - The tarball was extracted to a clean `/tmp/swf-dist-check` tree and built with
+    `./configure --enable-debug && make`: `EXIT:0`, **0 warnings** — which also re-proves that
+    the tracked `configure` works directly from a fresh checkout (M-211, R9 clean-tree build).
+  - `tests/run-lifetime-regression.sh` inside that distributed tree: `SUITE_EXIT:0`, all four
+    cases PASS, so the "a tarball cannot run its own suite" state is gone.
+- **Checkpoint.** `7e9978d4` (plus the documentation commit that follows it). The distributable
+  tarball itself is a build artifact and is not committed; it is kept in `/tmp/wp10-dist/`.
+
+
 ## WP-10 Stage A M-051: explicit panel destruction frees the status label once (31 December 2026)
 
 **Class T. WP-10 issue M-051. 126 of 470 addressed, 344 remain.**
@@ -83,12 +112,13 @@ the first of the two remaining rc2 packages; Stage A is its tree/sidebar group.
   `origin/portable-layout` with the remote head verified, and *Native regressions* run
   `52931519492` completed with the `regressions (debug)` and `regressions (release)` jobs
   both `success`.
-- **New finding recorded (outside the 470, not fixed).** `Makefile.am` `EXTRA_DIST` still lists
-  only the suites that existed at `0d511ec3` (WP-02): `file-containment`, `launch-error`,
-  `buffer-safety`, `clipboard`, `filename-identity`, `properties`, `owned-children` and this new
-  `lifetime` suite are missing, so `make dist` ships a test tree whose `run-all.sh` references
-  absent files. Correcting it needs an `automake` regeneration of the tracked `Makefile.in`; a
-  user decision is pending. Suggested id S20-002.
+- **New finding recorded (outside the 470) and fixed in the same sprint.** `Makefile.am`
+  `EXTRA_DIST` still listed only the suites that existed at `0d511ec3` (WP-02):
+  `file-containment`, `launch-error`, `buffer-safety`, `clipboard`, `filename-identity`,
+  `properties`, `owned-children` and the new `lifetime` suite were missing, so `make dist`
+  shipped a test tree whose `run-all.sh` references absent files. It was taken into scope on
+  31 December with the user's approval and is recorded as [S20-002](#s20-002-the-distribution-tarball-ships-every-regression-suite-31-december-2026)
+  above (fix, regeneration evidence and the distributed-tree build and suite run).
 
 
 ## S20-001: icon theme choice on a new machine (30 December 2026)

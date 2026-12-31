@@ -542,6 +542,18 @@ R1: frozen `cacc2b0c` segfaults on the teardown (exit 139) and the fixed debug t
 (`EXIT:0`, 0 warnings). `2ab3e0a5` is pushed. **126 of 470 addressed, 344 remain.** Stage A
 continues with M-053, M-057 and M-190.
 
+**Session checkpoint (31 December 2026 — S20-002, distribution tarball completeness):** a
+defect outside the 470, taken into this sprint with the user's approval. `Makefile.am`'s
+`EXTRA_DIST` had not been extended since WP-02, so `make dist` shipped a `tests/run-all.sh`
+referencing suites the tarball did not contain (`clipboard`, `filename-identity`, `properties`,
+`buffer-safety`, `file-containment`, `owned-children`, `lifetime`; 14 files with their
+runners). All 14 are listed now and `Makefile.in` is the `./autogen.sh` regeneration with the
+matching toolchain (automake 1.16.5, autoconf 2.71), which leaves `configure` and `aclocal.m4`
+byte-identical. Verified: empty missing-file sweep, a tarball with 59 `tests/` entries, a clean
+`/tmp` build of the extracted tarball (`./configure --enable-debug && make`: `EXIT:0`,
+0 warnings) and `tests/run-lifetime-regression.sh` running inside it (`EXIT:0`, four cases
+PASS). `7e9978d4`. The 470 totals are unchanged (**126 of 470 addressed, 344 remain**).
+
 **Next session target:** finish WP-10 Stage A (M-053, M-057, M-190), then Stage B
 (H-38, H-39), Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41 Expand Tree symlink
 cycles, where the minimal bounded fix — a visited `st_dev`/`st_ino` set plus a depth cap — is
