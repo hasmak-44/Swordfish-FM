@@ -674,6 +674,56 @@ static void checkThumbnailHiddenItemsFreed(FXApp& app, XFileExplorer* window, co
 }
 
 
+// T-01/T-02: the Thumbnails view is sized from its own setting (96/128/192/256), independently of the icon
+// size, and the zoom scales that baseline while keeping its factor (owner's specification).
+static void checkThumbnailBaseline(FXApp& app, XFileExplorer* window, const FXString& root)
+{
+    FileList* list = window->getLeftPanel()->getList();
+    assert(list != NULL);
+    list->setDirectory(root);
+    pump(app, 60);
+    list->setViewMode(FileList::VIEW_THUMBNAILS);
+    pump(app, 60);
+
+    assert(FileList::offeredThumbnailCount() == 4);
+    assert(FileList::offeredThumbnailSize(0) == 96 && FileList::offeredThumbnailSize(1) == 128);
+    assert(FileList::offeredThumbnailSize(2) == 192 && FileList::offeredThumbnailSize(3) == 256);
+
+    // The zoom step starts at the reset position, so the chosen size is exactly what the view uses
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 0);
+    list->setThumbnailSize(128);
+    pump(app, 60);
+    assert(list->thumbnailSize() == 128 && list->getViewIconSize() == 128);
+
+    // The base icon size no longer changes the Thumbnails view: that was the reported regression
+    app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", 16);
+    app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", 16);
+    FileList::refreshIconSizes(&app);
+    pump(app, 60);
+    assert(list->getViewIconSize() == 128);
+
+    // The zoom scales the baseline, and a new baseline keeps the factor that is in use
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 4);
+    FileList::refreshIconSizes(&app);
+    pump(app, 60);
+    const FXint zoomed = list->getViewIconSize();
+    assert(zoomed > 128);
+    list->setThumbnailSize(256);
+    pump(app, 60);
+    assert(list->thumbnailSize() == 256 && list->getViewIconSize() > zoomed);
+
+    // Back to the reset position for the cases that follow
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 0);
+    app.reg().writeIntEntry("SETTINGS", "filepaneliconsize", 24);
+    app.reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", 24);
+    list->setThumbnailSize(128);
+    list->setViewMode(FileList::VIEW_ICONS);
+    FileList::refreshIconSizes(&app);
+    pump(app, 60);
+    puts("PASS: the Thumbnails view follows its own size setting, and the zoom scales that baseline (T-01, T-02)");
+}
+
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -717,6 +767,7 @@ int main(int argc, char** argv)
     checkMenuPaintingScale(app, window);
     checkComboMenuLifetime(app, window);
     checkThumbnailHiddenItemsFreed(app, window, fixture);
+    checkThumbnailBaseline(app, window, fixture);
 
     // Destructive last for this window: it tears the folder panel down.
     mainWindow = window;

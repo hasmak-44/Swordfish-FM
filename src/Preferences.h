@@ -140,6 +140,9 @@ private:
     FXList* backuplist = NULL;
     FXLabel* backupstatus = NULL;
     FXuint backupRequest = 0;                       // request id of the backup this page started
+    FXint thumbnailsize = 128;                      // the Thumbnails view baseline this page shows
+    FXDataTarget thumbnailsizetarget;
+    FXRadioButton* thumbnailsizebuttons[4] = {};    // one per size offered by FileList
     FXCheckButton* iconthumbnails = NULL;
     FXCheckButton* integrationDesktop = NULL;
     FXCheckButton* integrationMenu = NULL;

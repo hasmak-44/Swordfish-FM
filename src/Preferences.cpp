@@ -2137,6 +2137,25 @@ PreferencesBox::PreferencesBox(FXWindow* win, FXColor listbackcolor, FXColor lis
     new FXLabel(filepanelmatrix, _("Both panes; zoom remains relative to this size.") , NULL,
                 JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
 
+    FXGroupBox* thumbnails = new FXGroupBox(toolbarPage, _("Thumbnails"),
+                                            GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
+    FXMatrix* thumbnailmatrix = new FXMatrix(thumbnails, 2, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP);
+    new FXLabel(thumbnailmatrix, _("Thumbnail size:") + FXString(" "), NULL,
+                JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
+    FXHorizontalFrame* thumbnailrow = new FXHorizontalFrame(thumbnailmatrix, FRAME_NONE | LAYOUT_FILL_ROW,
+                                                            0, 0, 0, 0, 0, 0, 0, 0);
+    thumbnailsize = static_cast<XFileExplorer*>(mainWindow)->getCurrentPanel()->getList()->thumbnailSize();
+    thumbnailsizetarget.connect(thumbnailsize);
+    for (FXint i = 0; i < FileList::offeredThumbnailCount(); ++i)
+    {
+        const FXString label = FXStringVal(FileList::offeredThumbnailSize(i)) + _(" px");
+        thumbnailsizebuttons[i] = new FXRadioButton(thumbnailrow, label, &thumbnailsizetarget,
+                                                    FXDataTarget::ID_OPTION + FileList::offeredThumbnailSize(i));
+        thumbnailsizebuttons[i]->setCheck(thumbnailsize == FileList::offeredThumbnailSize(i));
+    }
+    new FXLabel(thumbnailmatrix, _("Thumbnails view only; zoom remains relative to this size."), NULL,
+                JUSTIFY_LEFT | LAYOUT_FILL_COLUMN | LAYOUT_FILL_ROW);
+
     FXGroupBox* treeicons = new FXGroupBox(toolbarPage, _("Tree and Places"),
                                            GROUPBOX_TITLE_LEFT | FRAME_GROOVE | LAYOUT_FILL_X);
     FXMatrix* treematrix = new FXMatrix(treeicons, 2, MATRIX_BY_COLUMNS | LAYOUT_SIDE_TOP);
@@ -4968,6 +4987,9 @@ long PreferencesBox::onCmdAccept(FXObject* sender, FXSelector sel, void* ptr)
         getApp()->reg().writeIntEntry("SETTINGS", "filepaneldetailiconsize", filepaneliconsize);
         FileList::refreshIconSizes(getApp());
     }
+    // The Thumbnails view has its own size setting, independent of the icon size, and it applies to every
+    // pane's list (owner's specification)
+    static_cast<XFileExplorer*>(mainWindow)->getCurrentPanel()->getList()->setThumbnailSize(thumbnailsize);
     if (treepaniconsize != xf_toolbariconsize(getApp(), "treepaniconsize"))
     {
         getApp()->reg().writeIntEntry("SETTINGS", "treepaniconsize", treepaniconsize);
@@ -5210,6 +5232,12 @@ FXuint PreferencesBox::execute(FXuint placement)
         maintoolbariconsizebuttons[i]->setCheck(maintoolbariconsize == 16 + i * 8);
         filepaneliconsizebuttons[i]->setCheck(filepaneliconsize == 16 + i * 8);
         treepaniconsizebuttons[i]->setCheck(treepaniconsize == 16 + i * 8);
+    }
+    // The Thumbnails view size, and the radios that show it (a cancelled session discards the choice)
+    thumbnailsize = static_cast<XFileExplorer*>(mainWindow)->getCurrentPanel()->getList()->thumbnailSize();
+    for (FXint i = 0; i < FileList::offeredThumbnailCount(); ++i)
+    {
+        thumbnailsizebuttons[i]->setCheck(thumbnailsize == FileList::offeredThumbnailSize(i));
     }
     // Show the saved toolbar icon size (also discards a choice from a cancelled session)
     customtoolbariconsize = xf_toolbariconsize(getApp(), "customtoolbariconsize");

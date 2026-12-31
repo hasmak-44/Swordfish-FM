@@ -4,6 +4,15 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **T-01 to T-03 fixed** (31 December 2026), from the owner's testing of `0.0.5-rc1-fix1.20261231-2009`:
+  the Thumbnails view now has its **own baseline size** (96/128/192/256) offered in the View menu and in
+  Preferences -> Appearance -> Thumbnails, the zoom scales *that* baseline as a fraction (so the chosen size is
+  the 100% position and a new size keeps the factor), the icon size and DPI setting no longer change it, the
+  cached render is scaled to the cell in both directions so small images fill it, and the pane preview is no
+  longer capped at 130 px - it fits the image label up to 512 px and re-fits on every resize, with the worker
+  rendering in 64 px steps. 0 warnings; the lifetime suite passes with the new `checkThumbnailBaseline` case.
+  T-03 needs the owner's visual confirmation once he has build 2.
+
 - **WP-11 closed** (31 December 2026): the settings backup and restore were rewritten to the owner's four steps
   (copy, number, prune the oldest of ours, restore over the settings) and the whole finding cluster closed with
   it - **H-19** (a missing or empty source yields `NothingToBackUp`, and the copy is verified before it is

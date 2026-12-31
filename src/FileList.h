@@ -255,6 +255,12 @@ public:
     enum ViewMode { VIEW_DETAILS, VIEW_ICONS, VIEW_THUMBNAILS };
     ViewMode getViewMode() const;
     void setViewMode(ViewMode mode);
+    // The Thumbnails view baseline (owner's specification): the chosen size drives the cell and the request,
+    // and the zoom scales it as a fraction. Independent of the icon size and the DPI setting.
+    static int offeredThumbnailCount();
+    static int offeredThumbnailSize(int index);
+    int thumbnailSize() const;
+    void setThumbnailSize(int size);
     void setListStyle(FXuint style);
     virtual void sortItems();
     int getZoomStep() const;

@@ -326,9 +326,36 @@ const ZoomLevel& legacyZoomLevel(FXRegistry& registry)
     return zoomAnchors[nearest];
 }
 
+// The thumbnail sizes the View menu and Preferences offer (owner's specification). The chosen one is the
+// baseline the zoom scales, and it is independent of the icon size and the DPI setting.
+const int thumbnailSizes[] = {96, 128, 192, 256};
+const int thumbnailSizeCount = ARRAYNUMBER(thumbnailSizes);
+const char thumbnailSizeKey[] = "thumbnail_size";
+
+// The size a View menu entry stands for
 int thumbnailPresetSize(FXSelector selector)
 {
-    return 64 + 32 * (FXSELID(selector) - FileList::ID_THUMB_SIZE_64);
+    const int index = FXCLAMP(0, FXSELID(selector) - FileList::ID_THUMB_SIZE_64, thumbnailSizeCount - 1);
+    return thumbnailSizes[index];
+}
+
+// Quantise a computed size to 8 px so the cell, the request and the cached render always agree
+int quantisedThumbnailSize(double size)
+{
+    const int quantised = ((int)(size + 0.5) + 4) / 8 * 8;
+    return FXCLAMP(32, quantised, 512);
+}
+
+// The chosen thumbnail baseline, clamped to the sizes that are offered
+int thumbnailSizePreference(FXApp* app)
+{
+    const int stored = app->reg().readIntEntry("SETTINGS", thumbnailSizeKey, thumbnailSizes[1]);
+    int best = thumbnailSizes[0];
+    for (int index = 0; index < thumbnailSizeCount; ++index)
+    {
+        if (std::abs(thumbnailSizes[index] - stored) < std::abs(best - stored)) best = thumbnailSizes[index];
+    }
+    return best;
 }
 
 FXint filePanelIconSize(FXApp* app)
@@ -417,6 +444,29 @@ FXStringDict* updevices = NULL; // Responding devices
 
 
 // Initialize static variables
+// The thumbnail sizes the View menu and the Preferences page offer (owner's specification)
+int FileList::offeredThumbnailCount()
+{
+    return thumbnailSizeCount;
+}
+
+int FileList::offeredThumbnailSize(int index)
+{
+    return thumbnailSizes[FXCLAMP(0, index, thumbnailSizeCount - 1)];
+}
+
+// The baseline this list uses, and the way the Preferences page changes it for every pane
+int FileList::thumbnailSize() const
+{
+    return thumbnailSizePreference(getApp());
+}
+
+void FileList::setThumbnailSize(int size)
+{
+    getApp()->reg().writeIntEntry("SETTINGS", thumbnailSizeKey, size);
+    refreshIconSizes(getApp());
+}
+
 int FileList::name_index = -1;
 int FileList::size_index = -1;
 int FileList::type_index = -1;
@@ -2692,27 +2742,18 @@ long FileList::onUpdToggleThumbnailView(FXObject* sender, FXSelector, void*)
 }
 
 
+// Choosing a size makes it the zoom baseline, and the zoom factor in use is kept (owner's specification)
 long FileList::onCmdThumbnailSize(FXObject*, FXSelector sel, void*)
 {
-    const int size = thumbnailPresetSize(sel);
-    int step = 0;
-    for (int candidate = 1; candidate <= maxZoomStep; ++candidate)
-    {
-        if (std::abs(2 * zoomLevel(candidate).iconSize - size) < std::abs(2 * zoomLevel(step).iconSize - size))
-        {
-            step = candidate;
-        }
-    }
-    getApp()->reg().writeIntEntry("SETTINGS", zoomLevelKey, step);
-    refreshIconSizes(getApp());
+    setThumbnailSize(thumbnailPresetSize(sel));
     return 1;
 }
 
 
 long FileList::onUpdThumbnailSize(FXObject* sender, FXSelector sel, void*)
 {
-    const double size = 2 * zoomLevel(getZoomStep()).iconSize;
-    sender->handle(this, FXSEL(SEL_COMMAND, size == thumbnailPresetSize(sel) ? ID_CHECK : ID_UNCHECK), NULL);
+    const FXbool checked = thumbnailSize() == thumbnailPresetSize(sel);
+    sender->handle(this, FXSEL(SEL_COMMAND, checked ? ID_CHECK : ID_UNCHECK), NULL);
     return 1;
 }
 
@@ -6232,18 +6273,19 @@ FXbool FileList::loadPreviewIcons(FileItem* item, const FXString& pathname, FXbo
     FXuint max_bigthumb_size = getViewIconSize();
     FXuint max_minithumb_size = getDetailIconSize();
 
-    // Possibly scale the big icon (best quality)
+    // Scale in both directions: a small source image fills its cell exactly as a large one is shrunk to it
+    // (owner's specification)
     FXuint w = bigthumb->getWidth();
     FXuint h = bigthumb->getHeight();
-    if ((w > max_bigthumb_size) || (h > max_bigthumb_size))
+    if (w != max_bigthumb_size || h != max_bigthumb_size)
     {
-        if (w > h)
+        if (w >= h)
         {
-            bigthumb->scale(max_bigthumb_size, (max_bigthumb_size * h) / w, 1);
+            bigthumb->scale(max_bigthumb_size, FXMAX(1u, (max_bigthumb_size * h) / FXMAX(1u, w)), 1);
         }
         else
         {
-            bigthumb->scale((max_bigthumb_size * w) / h, max_bigthumb_size, 1);
+            bigthumb->scale(FXMAX(1u, (max_bigthumb_size * w) / FXMAX(1u, h)), max_bigthumb_size, 1);
         }
         w = bigthumb->getWidth();
         h = bigthumb->getHeight();
@@ -6399,11 +6441,24 @@ void FileList::applyZoom()
     const double baseScale = filePanelIconSize(getApp()) / 32.0;
     const double bigIconSize = level.iconSize * baseScale;
     const double detailIconSize = level.detailSize * filePanelDetailIconSize(getApp()) / 16.0;
-    int bigSize = (int)(bigIconSize * scalefrac * (displaythumbnails ? 2 : 1) + 0.5);
+    const int detailSize = (int)(detailIconSize * scalefrac + 0.5);
+    getApp()->reg().writeUnsignedEntry("SETTINGS", "minithumb_size", (FXuint)(detailIconSize + 0.5));
+
+    if (displaythumbnails)
+    {
+        // The Thumbnails view is sized from its own baseline, and the zoom scales that baseline: the icon
+        // size and the DPI setting do not change it (owner's specification). The step is a fraction of the
+        // default step, so step 0 is 100% of the chosen size.
+        const double factor = double(level.iconSize) / double(zoomLevel(0).iconSize);
+        const int size = quantisedThumbnailSize(thumbnailSizePreference(getApp()) * factor);
+        getApp()->reg().writeUnsignedEntry("SETTINGS", "bigthumb_size", (FXuint)size);
+        setViewMetrics(size, detailSize, true);
+        return;
+    }
+
+    const int bigSize = (int)(bigIconSize * scalefrac + 0.5);
     getApp()->reg().writeUnsignedEntry("SETTINGS", "bigthumb_size", (FXuint)(bigIconSize * 2 + 0.5));
-    getApp()->reg().writeUnsignedEntry("SETTINGS", "minithumb_size",
-                                      (FXuint)(detailIconSize + 0.5));
-    setViewMetrics(bigSize, (int)(detailIconSize * scalefrac + 0.5), displaythumbnails);
+    setViewMetrics(bigSize, detailSize, false);
 }
 
 

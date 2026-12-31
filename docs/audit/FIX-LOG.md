@@ -5,7 +5,33 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-11: the settings backup and restore rewritten to the owner's specification (31 December 2026)
+## T-01 to T-03: the Thumbnails view and the preview pane sized as agreed (31 December 2026)
+
+**Class T/B. Reported by the owner while testing `0.0.5-rc1-fix1.20261231-2009`; the three items are recorded in
+`TODO.md`.**
+
+- **T-02, the independent size.** The Thumbnails view has its own baseline - the four sizes the owner chose
+  (96, 128, 192 and 256 px) - offered in View -> Thumbnail Size and in Preferences -> Appearance -> Thumbnails.
+  `FileList::applyZoom` no longer derives the thumbnail size from the icon size: the baseline drives the view and
+  the thumbnail request, and the zoom step scales *that* baseline as a fraction of the default step, so the
+  chosen size is the 100% position ("Reset zoom") and choosing a new size keeps the zoom factor in use. The icon
+  size and the DPI setting no longer change the Thumbnails view at all.
+- **T-01, filling the cell.** `loadThumbnail` now scales the cached render to the view size in *both* directions,
+  so a small source image fills its cell instead of floating in it. Computed sizes are quantised to 8 px, and the
+  same value drives the cell, the worker request and the cache entry.
+- **T-03, the preview.** The pane preview is no longer capped at about 130 px: the limit is the largest square
+  that fits the image label, up to 512 px, and the image is re-fitted on every configure event of the preview
+  frame, so dragging the divider follows continuously. The worker is asked for a render in 64 px steps, which
+  keeps the cache bounded while the drawing stays continuous.
+- **Evidence.** The library and the application build with **0 warnings**, and the new case
+  `checkThumbnailBaseline` in `tests/lifetime-regression.cpp` proves that the baseline drives the view (a 128 px
+  baseline gives `getViewIconSize() == 128`), that a 16 px icon size no longer changes it (the reported
+  regression), and that a zoom step scales it while a new baseline keeps the factor. The lifetime suite is
+  `SUITE_EXIT:0`.
+- The owner's `current thumbs.png` / `old thumbs.png` pair is the defect evidence for T-01: the cells were the
+  same size while the images inside them were much smaller, which is what the baseline change removes.
+
+
 
 **Class T/B. 147 of 470 addressed, 340 remain** (the three Highs and the coupled Mediums and Lows of WP-11
 close together; the `RA-` findings stay outside the 470).

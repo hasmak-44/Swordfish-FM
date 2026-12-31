@@ -2836,8 +2836,16 @@ void DirPanel::showImagePreview(const FXString& pathname)
         onCmdClosePreview(NULL, 0, NULL);
         return;
     }
-    FXint limit = FXMAX(1, FXMIN(FXMIN(130, previewFrame->getWidth() - 24),
-                                FXMIN(190, previewFrame->getHeight() / 2) - 45));
+    // The preview fills the area it is given, in both directions: the largest square that fits the image
+    // label, falling back to the frame before the label has been laid out (owner's specification)
+    FXint width = previewImageLabel->getWidth();
+    FXint height = previewImageLabel->getHeight();
+    if (width <= 0 || height <= 0)
+    {
+        width = previewFrame->getWidth() - 24;
+        height = previewFrame->getHeight() / 2;
+    }
+    const FXint limit = FXCLAMP(48, FXMIN(width - 8, height - 8), 512);
     if (previewSelection == pathname && previewStamp == info.modified() && previewSize == info.size() &&
         previewLimit == limit && previewRevision == Preview::revision())
     {
@@ -2885,7 +2893,10 @@ void DirPanel::showImagePreview(const FXString& pathname)
     }
     else if (mime.left(6) == "image/" || mime.left(6) == "video/" || mime == "application/pdf")
     {
-        FXString cached = Preview::request(getApp(), sourcePath, limit, true);
+        // The worker renders in 64 px steps, so a resize reuses one cached render until the next step, while
+        // the drawing itself follows the pane exactly
+        const FXint fetched = FXCLAMP(64, ((limit + 63) / 64) * 64, 512);
+        FXString cached = Preview::request(getApp(), sourcePath, fetched, true);
         if (cached.empty())
         {
             onCmdClosePreview(NULL, 0, NULL);
@@ -2943,6 +2954,9 @@ long DirPanel::onCmdPreviewLayout(FXObject*, FXSelector, void*)
     if (previewOverlay && previewOverlay->shown())
     {
         previewFrame->layout();
+        // Follow the pane when it is resized: the image is re-fitted to the area it is given, and the guard
+        // in showImagePreview stops this from repeating unless the size really changed
+        if (!previewPath.empty()) showImagePreview(previewPath);
     }
     return 1;
 }
