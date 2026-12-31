@@ -4,6 +4,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **Local test build `0.0.5-rc1-fix1.20261231-2009` produced** (31 December 2026): the WP-00R-closed candidate,
+  cut for the owner's own testing. The label lives in `configure.ac` (`aa240627`), so `swordfish --version`
+  prints `swordfish version 0.0.5-rc1-fix1`; the release build is `EXIT:0` with 0 warnings; the portable bundle
+  was built inside Debian 10 (buster, glibc 2.28) as
+  **`build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64.tar.gz`** (86,927,682 bytes, SHA-256
+  `b1c16d71bb261671edced0145a57cb44dd27bd0cb09241b558cc98b56d25f319`) beside its bundle directory. Debug
+  configuration suite **25 of 25**; release configuration **24 of 25**, the one exception being RA-04's marginal
+  150 ms single-event check on this machine. Tester-facing notes sit beside the artifact and state plainly that
+  **backup and restore are unreliable in this build** (H-19, H-20, H-21 still open). **Not a tag, not a release**;
+  `build/` is preserved as evidence. Details in [RC-MANIFEST.md](RC-MANIFEST.md) and
+  [FIX-LOG.md](FIX-LOG.md).
+
 - **WP-00R Stage 1 closed** (31 December 2026): **130 of 470 addressed, 340 remain**. All nine Tier-1 items have a
   verdict with an input-class table, and the pass produced **twelve findings**: two real defects found and fixed
   with regression tests (**RA-01** in the archive status parser, **RA-06** in the owned-children registry) and ten
@@ -644,6 +656,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-31 | WP-00R stage 1 (item 5) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | `c9ff98e3` (WP-04 archive/package, the largest commit in the delta) verified: no defects; every new refusal loud, both new timers removed in `~FilePanel` which also reaps the verification/lookup children, the FOX child-delete idiom and the owner-first dismiss confirmed; RA-09 (warning dialog lifetime assumption) and RA-10 (post-save verification abandoned on teardown, by design) recorded. | (this commit) |
 | 2026-12-31 | WP-00R stage 1 (items 6-7) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | M-201 and the directory-recursion identity guard verified: both clean. RA-11 recorded (single-pid cache guard; no fork-without-exec child creates a cache). The recursion guard is loud, reached by every entry point including the transfer worker, and matches on `(st_dev, st_ino)` - agreeing with the H-41 correction and removing an old inode-only false positive. | (this commit) |
 | 2026-12-31 | WP-00R Stage 1 closed | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Stage 1 closed: nine Tier-1 items verified, twelve findings (RA-01 and RA-06 fixed with regression tests, ten recorded), item 9 confirming M-057's class now carries both `FXDECLARE` and `FXIMPLEMENT`. `RC-MANIFEST.md` records per-commit evidence levels (14 L3/L4, 47 L2, 8 L1), that nothing was deferred or reverted, the six open Highs this build does not fix and the known-unverified classes. | (this commit) |
+| 2026-12-31 | Local test build | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Cut `0.0.5-rc1-fix1.20261231-2009`: the label in `configure.ac` (so `swordfish --version` identifies it), release build `EXIT:0`/0 warnings, portable bundle built in Debian 10 buster (glibc 2.28) with the tarball (SHA-256 `b1c16d71…`) and tester notes under `build/`; debug suite 25/25, release suite 24/25 (only RA-04's marginal 150 ms check). Not a tag or release. | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

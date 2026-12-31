@@ -5,7 +5,32 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-00R stage 1 closure and the build manifest (31 December 2026)
+## Local test build 0.0.5-rc1-fix1.20261231-2009 (31 December 2026)
+
+**Class B/T. The WP-00R-closed candidate, cut as a local test build for the project owner. Not a tag, not a
+release. 130 of 470 addressed, 340 remain.**
+
+- **Label.** `configure.ac` carries `AC_INIT([swordfish],[0.0.5-rc1-fix1])` (commit `aa240627`, regenerated with
+  autoconf 2.71 and automake 1.16.5), so `swordfish --version` prints `swordfish version 0.0.5-rc1-fix1` and the
+  date-time identifies the artifact. The plan record for the reduced audit and the two local builds is
+  `3f0aef3e`.
+- **Build.** Release configuration: `EXIT:0`, **0 warnings**, and the built binary reports the label. Portable
+  bundle: `portable/build-portable.sh build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64`,
+  `PORTABLE_EXIT:0`, built inside **Debian GNU/Linux 10 (buster, glibc 2.28)**; the bundle's own binary reports
+  the label. Artifact: `build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64.tar.gz`, 86,927,682 bytes,
+  SHA-256 `b1c16d71bb261671edced0145a57cb44dd27bd0cb09241b558cc98b56d25f319`.
+- **Suites.** Debug configuration: **25 of 25 suites, `EXIT:0`** (the label commit changes only `configure.ac` and
+  the generated `configure`, so no source differs). Release configuration: **24 of 25**, with `folder-expansion`
+  failing its own 150 ms single-event check - RA-04's budget being marginal on this machine (140-148 ms alone,
+  158 ms in one alone-run, 166-170 ms while anything else runs) - and every other suite green.
+- **Tester-facing notes** travel beside the artifact
+  (`build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64-NOTES.md`): what the build is, its checksum, how
+  to run it, the six known open Highs with the plain warning that **backup and restore are unreliable in it**, and
+  the known-unverified classes. The per-commit manifest is [RC-MANIFEST.md](RC-MANIFEST.md).
+- **Next.** The six open Highs (H-38, H-39, H-46, H-19, H-20, H-21) are the work for the second local build; the
+  harness stage follows the owner's test round.
+
+
 
 **Class T/B. WP-00R complete through Stage 1. 130 of 470 addressed, 340 remain.**
 

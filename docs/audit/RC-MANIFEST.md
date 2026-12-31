@@ -40,6 +40,14 @@ of them.
 
 ## Verification recorded for the build
 
-Both configurations built clean with the label set; the full suites run; `swordfish --version` reports the label;
-the commit that cuts the build is pushed and its CI run recorded. The evidence lives in
-[FIX-LOG.md](FIX-LOG.md) under the build's date, and `build/` keeps the artifact and its bundle.
+| Check | Result |
+|---|---|
+| Label commit | `aa240627` ("0.0.5-rc1-fix1: label the local test build"), plan record `3f0aef3e` - both pushed to `origin/portable-layout` and verified against the remote |
+| Release build of the labelled source | `./configure --enable-release && make`: **`EXIT:0`, 0 warnings**; `src/swordfish --version` -> `swordfish version 0.0.5-rc1-fix1`, exit 0 without a display |
+| Portable bundle | `portable/build-portable.sh build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64`: `PORTABLE_EXIT:0`, built inside Debian GNU/Linux 10 (buster, glibc 2.28); the bundle's binary reports `swordfish version 0.0.5-rc1-fix1` |
+| Artifact | `build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64.tar.gz`, 86,927,682 bytes, SHA-256 `b1c16d71bb261671edced0145a57cb44dd27bd0cb09241b558cc98b56d25f319`, containing the bundle directory with `portable-data/` |
+| Debug configuration | full suite **25 of 25, `EXIT:0`** at the immediately preceding code state; the label commit changes only `configure.ac` and the generated `configure`, so no source differs |
+| Release configuration | full suite **24 of 25**: `folder-expansion` fails its own 150 ms single-event check (RA-04 - marginal on this machine: 158 ms in one alone-run, 166-170 ms under load, 140-148 ms in others). Every other suite passes, and that suite's other 66 cases pass |
+| CI | the label commit's *Native regressions* run is recorded in the fix log once complete; the documentation commits triggered only `pages build and deployment` (success) |
+| Tester-facing notes | `build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64-NOTES.md` - what the build is, its checksum, how to run it, the six known open Highs with the plain warning that backup and restore are unreliable in it, and the unverified classes |
+| Not a tag or release | no tag or release was created; `build/` is preserved as evidence |
