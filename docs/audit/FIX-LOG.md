@@ -57,6 +57,13 @@ T = behavioural test, B = build/static check, R = review only.
 - **Not verified, recorded rather than assumed:** real rpm/dpkg removal with a leading-dash name, a forced
   `readdir` failure, a request larger than 64 MB, the progress output of every supported archive tool, and
   package install/removal end to end. The list is in [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+- **Confirmed after the checkpoint.** The **debug** configuration's full suite: `BUILD_EXIT:0`,
+  **25 of 25 suites passed**, `SUITE_EXIT:0` (575 PASS), with `folder-expansion` passing *inside* it at a
+  longest measured GUI event of **147 ms** against the 150 ms budget - the 3 ms margin behind RA-04. The
+  release suite's one failure was that same flake, which passes alone. *Native regressions* run
+  **`52981989204`** on `5ef513c1`: `status: completed`, `conclusion: success` for **both** jobs
+  (`regressions (debug)`, `regressions (release)`). Commits: `5ef513c1` (fix and audit documents),
+  `398f30c4` (debug-run evidence and the package-lookup coverage note).
 
 
 
