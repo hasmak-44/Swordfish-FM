@@ -555,3 +555,14 @@ package. The effort letters are the report's; no time estimates are given.
    carry new refusals or error branches and no test in the commit. Findings use `RA-` ids, are recorded in
    [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md), and are not part of the frozen 470. A defect found here is
    fixed when the fix is trivial and clear, or logged and raised with the user.
+8. **31 December 2026 — reduced audit and local test builds.** WP-00R runs in its reduced form: Stage 1
+   finishes the Tier-1 items (read-only where the triage already classifies the hunks as loud or benign),
+   then the Stage 3 candidate manifest; the **harness stage waits for the rc2 test round** instead of
+   running before it. When the audit closes, a **local test build** is produced for the user, labelled
+   `0.0.5-rc1-fix1.<date>-<time>`: the version string in `configure.ac` carries the label so
+   `swordfish --version` identifies the build, and the artifact is
+   `build/Swordfish-Portable-<label>-<arch>.tar.gz` beside its bundle directory (built with
+   `portable/build-portable.sh`, whose `swordfish-portable-builder:debian-buster-slim-amd64` image is
+   already present locally). The user tests that build until the open High issues (H-38, H-39, H-46, H-19,
+   H-20, H-21) are resolved, then a second local build follows. A local test build is **not** a tag or a
+   release, and `build/` is preserved as evidence.

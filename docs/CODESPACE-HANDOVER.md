@@ -956,6 +956,13 @@ signal/env change. rc2 carries that delta.
   and a launcher-side matter). Next in Tier 1: `c9ff98e3` (WP-04 archive/package actions), `c6c9fe78` (M-201),
   `a45edf20` (its recursion-identity guard must agree with the H-41 correction) and the five
   transfer/containment refusal commits.
+- **Plan set (31 December 2026): the audit runs in its reduced form** - the Tier-1 remainder plus the Stage 3
+  candidate manifest, with the harness stage waiting for the rc2 test round. On closure a **local test build
+  labelled `0.0.5-rc1-fix1.<date>-<time>`** is produced with `portable/build-portable.sh` (the builder image is
+  already present locally; the version string is set at cut time so `swordfish --version` identifies the build;
+  the artifact and its bundle land under `build/`, which stays as evidence) and handed to the user, who tests it
+  until the six open Highs (H-38, H-39, H-46, H-19, H-20, H-21) are closed; a second local build follows. A local
+  test build is **not** a tag or a release.
 - **Estimate:** ~10-14 sprints for the whole audit programme, ~5 sprints for the rc2 minimum. The owner
   chose to ship the corrected candidate first: testers cover routine work, so the non-routine paths (MTP,
   credentials, mounts, archives, permissions) belong to the audit.
