@@ -22,7 +22,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   into `run-all.sh`) warps the real pointer onto a visible directory row, lets the callback
   expand it and re-arm the timer, removes the row and dispatches the pending expansion
   through `FXApp::handleTimeouts`. R1: frozen `32e7c5b3` segfaults (exit 139); the fixed
-  debug tree passes (`EXIT:0`, 0 warnings). `cacc2b0c` is pushed to `origin/portable-layout`.
+  debug tree passes (`EXIT:0`, 0 warnings). `cacc2b0c` is pushed to `origin/portable-layout`
+  with the remote head verified, and *Native regressions* run `52931519492` completed with
+  the `regressions (debug)` and `regressions (release)` jobs both `success`.
   WP-10 Stage A continues with M-051, M-053, M-057 and M-190.
 
 - **WP-09 Stage C M-201 checkpoint** (30 December 2026): M-201 addressed and verified;

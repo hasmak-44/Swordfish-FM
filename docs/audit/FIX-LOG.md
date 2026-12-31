@@ -79,7 +79,10 @@ the first of the two remaining rc2 packages; Stage A is its tree/sidebar group.
   warnings): the positive case passes, then `Segmentation fault`, exit 139. Fixed in-tree
   debug build: `tests/run-lifetime-regression.sh` `EXIT:0`, both cases PASS, 0 compiler
   warnings.
-- **Checkpoint.** `cacc2b0c`; pushed to `origin/portable-layout` with the remote head verified.
+- **Checkpoint.** `cacc2b0c` and the documentation commit `9379968a`; pushed to
+  `origin/portable-layout` with the remote head verified, and *Native regressions* run
+  `52931519492` completed with the `regressions (debug)` and `regressions (release)` jobs
+  both `success`.
 - **New finding recorded (outside the 470, not fixed).** `Makefile.am` `EXTRA_DIST` still lists
   only the suites that existed at `0d511ec3` (WP-02): `file-containment`, `launch-error`,
   `buffer-safety`, `clipboard`, `filename-identity`, `properties`, `owned-children` and this new

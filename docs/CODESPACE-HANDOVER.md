@@ -524,7 +524,9 @@ pending drag-hover expansion whose row had gone crashed instead of cancelling; i
 `tests/lifetime-regression.cpp` (+ `tests/run-lifetime-regression.sh`, wired into
 `tests/run-all.sh`) drives the pending expansion through the real timeout dispatch; R1:
 frozen `32e7c5b3` segfaults (exit 139), the fixed debug tree passes (`EXIT:0`, 0 warnings).
-`cacc2b0c` is pushed with the remote head verified. **125 of 470 addressed, 345 remain.**
+`cacc2b0c` is pushed with the remote head verified, and *Native regressions* run
+`52931519492` completed with the `regressions (debug)` and `regressions (release)` jobs both
+`success`. **125 of 470 addressed, 345 remain.**
 Stage A continues with M-051, M-053, M-057 and M-190. A new finding outside the 470 is
 recorded in the fix log: `Makefile.am` `EXTRA_DIST` omits every test suite added since WP-02,
 so `make dist` ships a test tree that cannot run; the fix needs an `automake` regeneration of

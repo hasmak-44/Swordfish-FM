@@ -9583,7 +9583,9 @@ and dispatches the pending expansion through the real timeout path
 code (all guarded) and all four timer entry points. R1: frozen `32e7c5b3` segfaults (exit
 139) after the positive case passes; the fixed debug tree passes with 0 warnings. Audit
 totals: **125 of 470 addressed, 345 remain**. `cacc2b0c` is pushed to
-`origin/portable-layout` with the remote head verified.
+`origin/portable-layout` with the remote head verified, and *Native regressions* run
+`52931519492` completed with the `regressions (debug)` and `regressions (release)` jobs
+both `success`.
 
 Also recorded, not fixed (outside the 470): `Makefile.am` `EXTRA_DIST` omits every test
 suite added since WP-02 (`file-containment`, `launch-error`, `buffer-safety`, `clipboard`,
