@@ -8,6 +8,29 @@ listed in Part 2 only come to light when someone works there deliberately.
 **Silence is not safety.** If a tester does not meet a problem on a path listed in Part 2, that path is
 still unverified, and it is recorded as such.
 
+## Known open High issues in the build you are testing
+
+Six High findings are **still open** in this build. They are pre-existing audit findings, not regressions from the
+recent work, and the first three touch backup and restore:
+
+| ID | Area | What it means |
+|---|---|---|
+| **H-19** | backup | a missing or incompletely read source can be published as a complete backup |
+| **H-20** | backup | housekeeping exclusions applied inside installed scripts can lose files on restore |
+| **H-21** | backup | Back Up Now prunes to a retention count that was never applied |
+
+**Treat Back Up Now and Restore as unreliable in this build** - do not rely on them for anything you cannot afford
+to lose. The other three:
+
+| ID | Area | What it means |
+|---|---|---|
+| **H-38** | menu painting | an out-of-range stored scale can leave a zero divisor (crash class) |
+| **H-39** | combo-box menus | a context menu can outlive its combo box (lifetime) |
+| **H-46** | thumbnails view | the view leaks the FileItems it hides |
+
+They are scheduled to be closed before the next local test build.
+
+
 ## Part 1 - please exercise these (the areas the shipping delta touched)
 
 Work on copies for the bulk operations marked (!), not on originals.

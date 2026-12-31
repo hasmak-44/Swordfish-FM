@@ -139,7 +139,38 @@ an untracked build artifact unless the user asks to store it elsewhere.
 
 ## Current work context
 
-**Branch:** `render-engine-overhaul` (stable baseline preserved on `portable-layout`).
+**Branch:** `portable-layout` (the RC audit and the local test builds happen here; the earlier
+render-engine overhaul work remains documented below).
+
+**Session checkpoint (31 December 2026 — WP-00R Stage 1 closed, local test build cut):**
+The reduced RC audit the owner asked for is complete through Stage 1 (Tier-1 items 6 to 9 plus the evidence
+manifest), and it produced the local test build he asked for.
+
+1. **Verified by reading the current code, not the diffs:** item 6 (`c6c9fe78`, M-201 - the archive cache is
+   removed only by the process that created it, and `xf_runst`'s child leaves with `_exit`; **RA-11** records that
+   the guard is a single pid and no fork-without-exec child creates a cache); item 7 (`a45edf20` - the
+   target-inside-source refusal is loud, reached by every entry point including the transfer worker, and matches on
+   `(st_dev, st_ino)`, the pairing the H-41 correction adopted); item 8 (the five transfer and containment
+   refusals - loud and leak-free; **RA-12** records that `3d5f8f82`'s "unconfirmed" heuristic can report a
+   completed copy as failed); item 9 (`b63a02f2`, M-057 - mechanical, `DirItem` carries both `FXDECLARE` and
+   `FXIMPLEMENT`). **Twelve findings in the pass: RA-01 and RA-06 fixed with regression tests, RA-02 to RA-05 and
+   RA-07 to RA-12 recorded.**
+2. **Local test build `0.0.5-rc1-fix1.20261231-2009`**: `configure.ac` carries
+   `AC_INIT([swordfish],[0.0.5-rc1-fix1])` (commit `aa240627`) so `swordfish --version` identifies the build; the
+   release configuration built with **0 warnings**, and `portable/build-portable.sh` produced
+   `build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64.tar.gz` inside Debian 10 buster (glibc 2.28),
+   86,927,682 bytes, SHA-256 `b1c16d71bb261671edced0145a57cb44dd27bd0cb09241b558cc98b56d25f319`, with tester notes
+   beside it. **Not a tag and not a release.**
+3. **Suites:** debug configuration **25 of 25**; release configuration **24 of 25**, the single exception being
+   `folder-expansion`'s own 150 ms single-event assertion (**RA-04**: the release build measures 140-148 ms with
+   this machine idle and 158-275 ms with any concurrent activity - including the agent's own probing - so that
+   check measures machine headroom; the budget stays by the owner's decision, and CI passes it consistently).
+   CI for the label commit: run `53015532622`, `regressions (debug)` completed/success, `regressions (release)`
+   still running when recorded.
+4. **Next, in order:** close the six open Highs - **H-38, H-39, H-46** (WP-10 Stages B and C) and **H-19, H-20,
+   H-21** (WP-11 backup and restore) - then cut the **second local test build**, and run the harness stage after
+   the owner's test round on this build. `docs/audit/RC2-TEST-CHECKLIST.md` lists the six open Highs so a test
+   round is honest about them; `docs/audit/RC-MANIFEST.md` holds the per-commit evidence levels.
 
 **Session checkpoint (27 December 2026):**
 The render engine overhaul and layout bug fixes are committed:

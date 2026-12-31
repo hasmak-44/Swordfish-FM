@@ -9897,3 +9897,38 @@ from the bundle without its launcher would pass the bundle's own `GIO_MODULE_DIR
 the pre-H-27 code behaved identically, and a guard belongs with the portable launcher's profile handling.
 
 Audit totals are unchanged: **130 of 470 addressed, 340 remain**, with the `RA-` findings counted outside them.
+
+## 23. WP-00R Stage 1 closed and the local test build 0.0.5-rc1-fix1.20261231-2009 (31 December 2026)
+
+The reduced RC audit the owner asked for is complete through Stage 1. Items 6 to 9 were verified by reading the
+current code, not the diffs. **Item 6** (`c6c9fe78`, M-201) removes the archive cache only in the process that
+created it - the pid is recorded as the cache root is created, immediately before `atexit` - and `xf_runst`'s child
+now leaves with `_exit`, so a terminal child can no longer delete the live cache of its parent (**RA-11**: the
+guard is a single pid, and no fork-without-exec child creates a cache today). **Item 7** (`a45edf20`) refuses a copy
+or move that would put a directory inside itself, loudly, and every entry point reaches it - panel menu, drag and
+drop, command line and the transfer worker all end in `File::copy`/`File::fmove` - matching on `(st_dev, st_ino)`,
+the same pairing the H-41 correction adopted; that change also removes an old inode-only false positive across
+filesystems. **Item 8** (the five transfer and containment refusals) was confirmed loud and leak-free, with
+**RA-12** recording that `3d5f8f82`'s "unconfirmed" heuristic treats any GIO output as an unanswered overwrite
+prompt, which is conservative but can report an already completed copy as failed. **Item 9** (`b63a02f2`, M-057)
+was confirmed mechanical, with no `TreeItem` left that is not an `FXTreeItem` and `DirItem` carrying both
+`FXDECLARE` and `FXIMPLEMENT`, which is the type information the removed phantom class lacked. Stage 1 produced
+twelve findings in total: **RA-01** and **RA-06** fixed with regression tests, and RA-02 to RA-05 and RA-07 to
+RA-12 recorded.
+
+**The local test build.** `configure.ac` carries `AC_INIT([swordfish],[0.0.5-rc1-fix1])`, so `swordfish --version`
+prints `swordfish version 0.0.5-rc1-fix1` (commit `aa240627`, regenerated with autoconf 2.71 / automake 1.16.5).
+The release configuration built with **0 warnings**, and `portable/build-portable.sh` produced
+**`build/Swordfish-Portable-0.0.5-rc1-fix1.20261231-2009-amd64.tar.gz`** inside Debian GNU/Linux 10 (buster, glibc
+2.28), 86,927,682 bytes, SHA-256 `b1c16d71bb261671edced0145a57cb44dd27bd0cb09241b558cc98b56d25f319`, beside a
+tester-facing notes file that warns plainly that **backup and restore are unreliable in this build** while H-19,
+H-20 and H-21 are open. The debug configuration suite passed 25 of 25; the release configuration suite passed 24 of
+25, the single exception being `folder-expansion`'s own 150 ms single-event assertion, which measures 140-148 ms
+with this machine idle and 158-275 ms with any concurrent activity (**RA-04**; the budget is unchanged by the
+owner's decision, and CI passes it consistently). CI for the label commit: run `53015532622`, with
+`regressions (debug)` completed/success and `regressions (release)` still running at the time of recording.
+
+This is a **local test build, not a tag and not a release**. [RC-MANIFEST.md](docs/audit/RC-MANIFEST.md) records the
+evidence level of every source commit in the delta (14 at L3/L4, 47 at L2, 8 at L1), that nothing was deferred or
+reverted, and the known-unverified classes.
+
