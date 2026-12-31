@@ -5,6 +5,9 @@
 // Rows can disappear before it fires (a refresh, a collapsed branch, a navigate away),
 // and the callback dereferenced the row it found without a null check, so a still
 // pending expansion crashed instead of cancelling.
+//
+// M-051: DirPanel::~DirPanel deleted the status bar and then the status label that the bar
+// owns, so an explicit panel teardown freed the label twice.
 #include "config.h"
 #include "i18n.h"
 #include <fx.h>
@@ -111,6 +114,47 @@ static void checkHoverExpansionWithoutRow(XFileExplorer* window)
     puts("PASS: a pending hover expansion cancels when its row has gone (H-37)");
 }
 
+// Finds the panel's status label (it updates the panel's own ID_TITLE).
+static FXLabel* findStatusLabel(FXWindow* parent, FXObject* panel)
+{
+    if (FXLabel* label = dynamic_cast<FXLabel*>(parent))
+    {
+        if (label->getTarget() == panel && FXSELID(label->getSelector()) == DirPanel::ID_TITLE)
+        {
+            return label;
+        }
+    }
+    for (FXWindow* child = parent->getFirst(); child != NULL; child = child->getNext())
+    {
+        if (FXLabel* found = findStatusLabel(child, panel))
+        {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+// M-051: explicit destruction of an initialized panel must free the status label once.
+// The label is a FOX child of the status bar, so the bar's destruction already frees it.
+static void checkPanelTeardown(XFileExplorer* window)
+{
+    DirPanel* panel = window->getDirPanel();
+    assert(panel != NULL);
+
+    FXLabel* label = findStatusLabel(panel, panel);
+    assert(label != NULL);
+    FXWindow* bar = label->getParent();
+    assert(bar != NULL);
+    assert(bar != panel);
+    assert(bar->getParent() != NULL);
+    puts("PASS: the status label belongs to the status bar inside the folder panel (M-051)");
+
+    // Explicit teardown of the initialized panel. On the frozen tree the panel deletes the
+    // bar and then the label the bar owned, which frees the label twice.
+    delete panel;
+    puts("PASS: explicit panel destruction frees the status label once (M-051)");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -144,6 +188,9 @@ int main(int argc, char** argv)
     app.forceRefresh();
 
     checkHoverExpansionWithoutRow(window);
+
+    // Destructive last: it tears the folder panel down.
+    checkPanelTeardown(window);
 
     puts("OK");
     std::fflush(stdout);

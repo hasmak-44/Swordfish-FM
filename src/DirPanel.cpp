@@ -1531,8 +1531,9 @@ DirPanel::~DirPanel()
     getApp()->removeTimeout(this, ID_SIDEBAR_REFRESH);
     stopNetworkDiscovery();
     delete dirlist;
+    // The status bar owns its FOX children (the status label, the hidden-folders toggle and
+    // its own frame), so deleting them again here would free them twice (M-051).
     delete statusbar;
-    delete status;
     delete newdirdialog;
     delete archdialog;
     delete operationdialog;
