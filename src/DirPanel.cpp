@@ -18,6 +18,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <algorithm>
+#include <vector>
 #if defined(linux)
 #include <mntent.h>
 #endif
@@ -44,6 +45,32 @@
 #include "DirPanel.h"
 #include "TabButtons.h"
 #include "ArchiveDirectory.h"
+
+// Frees cascaded context-menu panes after the pane that holds their cascade has been
+// destroyed. A cascade's destructor clears its popup reference, so freeing the cascaded pane
+// first would leave the still-live cascade pointing at freed memory (M-053).
+class MenuPaneReaper
+{
+    std::vector<FXMenuPane*> panes;
+
+public:
+    MenuPaneReaper() = default;
+    MenuPaneReaper(const MenuPaneReaper&) = delete;
+    MenuPaneReaper& operator=(const MenuPaneReaper&) = delete;
+
+    ~MenuPaneReaper()
+    {
+        for (FXMenuPane* pane : panes)
+        {
+            delete pane;
+        }
+    }
+
+    void own(FXMenuPane* pane)
+    {
+        panes.push_back(pane);
+    }
+};
 
 static FXbool confirmRemoveMissingBookmark(FXWindow* owner, const FXString& name, const FXString& path)
 {
@@ -1227,6 +1254,7 @@ long DirPanel::onSidebarPopup(FXObject*, FXSelector, void* ptr)
     {
         mountslist->setMount(sidebarContext->key);
     }
+    MenuPaneReaper cascadedPanes;
     FXMenuPane menu(this);
     const FXbool unmountedDrive = sidebarContext->kind == SidebarItem::DEVICE &&
                                   (sidebarContext->path.left(5) == "/dev/" || mountslist->disconnected(sidebarContext->path));
@@ -1291,7 +1319,7 @@ long DirPanel::onSidebarPopup(FXObject*, FXSelector, void* ptr)
     {
         new FXMenuCommand(&menu, networkRefresh->getText(), minireloadicon, this, ID_REFRESH_NETWORK);
     }
-    appendTreeIconSizeMenu(&menu);
+    cascadedPanes.own(appendTreeIconSizeMenu(&menu));
     xf_windowcolors(&menu);
     menu.create();
     sidebarPopupOpen = true;
@@ -2993,6 +3021,7 @@ long DirPanel::onCmdPopupMenuDirList(FXObject* sender, FXSelector sel, void* ptr
 
     // Popup menu pane
     FXMenuPane* menu = new FXMenuPane(this);
+    MenuPaneReaper cascadedPanes;
 
     // Menu
 
@@ -3012,12 +3041,13 @@ long DirPanel::onCmdPopupMenuDirList(FXObject* sender, FXSelector sel, void* ptr
         new FXMenuCheck(menu, _("&Reverse Order"), dirlist, DirList::ID_SORT_REVERSE);
         new FXMenuCommand(menu, _("E&xpand Tree"), miniexptreeicon, this, DirPanel::ID_EXPANDTREE);
         new FXMenuCommand(menu, _("Collap&se Tree"), minicolltreeicon, this, DirPanel::ID_COLLAPSETREE);
-        appendTreeIconSizeMenu(menu);
+        cascadedPanes.own(appendTreeIconSizeMenu(menu));
     }
     else
     {
         // Panel submenu items
         FXMenuPane* submenu = new FXMenuPane(this);
+        cascadedPanes.own(submenu);
 
         new FXMenuCommand(submenu, _("New &Folder..."), minifoldernewicon, this, DirPanel::ID_NEW_DIR);
         new FXMenuCommand(submenu, _("&Add Bookmark..."), miniaddbookicon, this, DirPanel::ID_ADD_BOOKMARK);
@@ -3028,7 +3058,7 @@ long DirPanel::onCmdPopupMenuDirList(FXObject* sender, FXSelector sel, void* ptr
         new FXMenuCheck(submenu, _("&Reverse Order"), dirlist, DirList::ID_SORT_REVERSE);
         new FXMenuCommand(submenu, _("E&xpand Tree"), miniexptreeicon, this, DirPanel::ID_EXPANDTREE);
         new FXMenuCommand(submenu, _("Collap&se Tree"), minicolltreeicon, this, DirPanel::ID_COLLAPSETREE);
-        appendTreeIconSizeMenu(submenu);
+        cascadedPanes.own(appendTreeIconSizeMenu(submenu));
 
         new FXMenuCascade(menu, _("Pane&l"), NULL, submenu);
         new FXMenuSeparator(menu);
@@ -3067,6 +3097,7 @@ long DirPanel::onCmdPopupMenuDirList(FXObject* sender, FXSelector sel, void* ptr
     menu->create();
     menu->popup(NULL, x, y);
     getApp()->runModalWhileShown(menu);
+    delete menu;
     return 1;
 }
 
@@ -3129,6 +3160,7 @@ long DirPanel::onCmdPopupMenuPlaces(FXObject* sender, FXSelector sel, void* ptr)
     menu->create();
     menu->popup(NULL, x, y);
     getApp()->runModalWhileShown(menu);
+    delete menu;
 
     return 1;
 }
@@ -3192,6 +3224,7 @@ long DirPanel::onCmdPopupMenuMounts(FXObject* sender, FXSelector sel, void* ptr)
     menu->create();
     menu->popup(NULL, x, y);
     getApp()->runModalWhileShown(menu);
+    delete menu;
 
     return 1;
 }
@@ -3239,6 +3272,7 @@ long DirPanel::onCmdPopupMenuBookmarks(FXObject* sender, FXSelector sel, void* p
             menu->create();
             menu->popup(NULL, x, y);
             getApp()->runModalWhileShown(menu);
+            delete menu;
 
             return 1;
         }
@@ -3290,6 +3324,7 @@ long DirPanel::onCmdPopupMenuBookmarks(FXObject* sender, FXSelector sel, void* p
     menu->create();
     menu->popup(NULL, x, y);
     getApp()->runModalWhileShown(menu);
+    delete menu;
 
     return 1;
 }
@@ -5669,13 +5704,16 @@ FXbool DirPanel::disconnectedDevice(const FXString& path) const
 }
 
 
-void DirPanel::appendTreeIconSizeMenu(FXMenuPane* parent)
+FXMenuPane* DirPanel::appendTreeIconSizeMenu(FXMenuPane* parent)
 {
+    // The caller owns the returned pane: it must outlive the cascade created here and be freed
+    // only after the pane that holds that cascade (M-053).
     FXMenuPane* sizes = new FXMenuPane(this);
     new FXMenuRadio(sizes, _("16 px"), this, ID_TREE_ICON_SIZE_16);
     new FXMenuRadio(sizes, _("24 px"), this, ID_TREE_ICON_SIZE_24);
     new FXMenuRadio(sizes, _("32 px"), this, ID_TREE_ICON_SIZE_32);
     new FXMenuCascade(parent, _("Tree and Places Icon Size"), minitreeicon, sizes);
+    return sizes;
 }
 
 

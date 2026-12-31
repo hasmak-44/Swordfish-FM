@@ -255,7 +255,7 @@ public:
     long onSidebarTabGroup(FXObject*, FXSelector, void*);
     long onUpdToggleHidden(FXObject*, FXSelector, void*);
     long onCmdPopupMenuDirList(FXObject*, FXSelector, void*);
-    void appendTreeIconSizeMenu(FXMenuPane*);
+    FXMenuPane* appendTreeIconSizeMenu(FXMenuPane*);
     long onCmdTreeIconSize(FXObject*, FXSelector, void*);
     long onUpdTreeIconSize(FXObject*, FXSelector, void*);
     long onCmdTreeZoom(FXObject*, FXSelector, void*);

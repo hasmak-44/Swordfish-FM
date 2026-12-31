@@ -8,6 +8,9 @@
 //
 // M-051: DirPanel::~DirPanel deleted the status bar and then the status label that the bar
 // owns, so an explicit panel teardown freed the label twice.
+//
+// M-053: the folder panel's context menus allocated their menu panes with new and never freed
+// them, so every reopened Tree, Places, Mounts, Bookmarks or sidebar menu retained its panes.
 #include "config.h"
 #include "i18n.h"
 #include <fx.h>
@@ -155,6 +158,81 @@ static void checkPanelTeardown(XFileExplorer* window)
     puts("PASS: explicit panel destruction frees the status label once (M-051)");
 }
 
+// Counts every window in the tree below the given one.
+static int countWindows(FXWindow* window)
+{
+    int count = 1;
+    for (FXWindow* child = window->getFirst(); child != NULL; child = child->getNext())
+    {
+        count += countWindows(child);
+    }
+    return count;
+}
+
+// Unposts the popup a context menu is showing, as clicking outside it does.
+class PopupDismisser : public FXObject
+{
+    FXApp* app;
+    int dismissals = 0;
+
+public:
+    explicit PopupDismisser(FXApp* application) : app(application)
+    {
+    }
+
+    int count() const
+    {
+        return dismissals;
+    }
+
+    long handle(FXObject*, FXSelector, void*) override
+    {
+        FXPopup* popup = dynamic_cast<FXPopup*>(app->getModalWindow());
+        if (popup == NULL)
+        {
+            app->addTimeout(this, 0, 20);
+            return 1;
+        }
+        popup->handle(this, FXSEL(SEL_COMMAND, FXWindow::ID_UNPOST), NULL);
+        if (app->getModalWindow() != NULL)
+        {
+            app->stopModal();
+        }
+        ++dismissals;
+        return 1;
+    }
+};
+
+// M-053: a repeated context menu must not accumulate menu panes. The menu and its cascaded
+// panes are FOX children of the root window, so the window count of the application is a
+// direct measure of what a popup left behind. This runs before the hover case, which removes
+// the tree rows.
+static void checkContextMenuPanes(XFileExplorer* window, FXApp& app)
+{
+    DirPanel* panel = window->getDirPanel();
+    assert(panel != NULL);
+
+    const int before = countWindows(app.getRootWindow());
+
+    for (int round = 0; round < 3; ++round)
+    {
+        assert(movePointerToFolderRow(panel->getList()) != NULL);
+        PopupDismisser dismisser(&app);
+        app.addTimeout(&dismisser, 0, 30);
+        FXEvent event = {};
+        panel->onCmdPopupMenuDirList(NULL, FXSEL(SEL_RIGHTBUTTONRELEASE, DirPanel::ID_FILELIST), &event);
+        assert(dismisser.count() == 1);
+    }
+
+    const int after = countWindows(app.getRootWindow());
+    if (after != before)
+    {
+        fprintf(stderr, "window count grew from %d to %d over three directory-list menus\n", before, after);
+    }
+    assert(after == before);
+    puts("PASS: repeating a context menu does not accumulate menu panes (M-053)");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -187,6 +265,9 @@ int main(int argc, char** argv)
     pump(app, 300);
     app.forceRefresh();
 
+    // The context-menu case needs the startup rows, which the hover case removes, so it runs
+    // first.
+    checkContextMenuPanes(window, app);
     checkHoverExpansionWithoutRow(window);
 
     // Destructive last: it tears the folder panel down.
