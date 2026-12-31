@@ -12,7 +12,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   everything from the first build plus H-38, H-39, H-46, the WP-11 rewrite and T-01 to T-03. Suites at that label:
   debug 24 of 25 and release 23 of 25, the test-side exceptions being RA-04's marginal timing check and an
   obsolete `custom-actions-ui` thumbnails expectation, which was corrected afterwards and now passes
-  (`CAU_EXIT:0`). **Not a tag and not a release**; `build/` is preserved as evidence.
+  (`CAU_EXIT:0`). CI for that label is `completed` / `success` in both jobs (run `53046919229`). **Not a tag and not
+  a release**; `build/` is preserved as evidence.
 
 - **T-01 to T-03 fixed** (31 December 2026), from the owner's testing of `0.0.5-rc1-fix1.20261231-2009`:
   the Thumbnails view now has its **own baseline size** (96/128/192/256) offered in the View menu and in

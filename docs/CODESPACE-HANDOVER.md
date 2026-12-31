@@ -170,9 +170,8 @@ testing the first build.
    thumbnails expectation (corrected; that suite passes on its own).
 5. **At the start of the next task, ask the owner for his test result on build 2** (`0.0.5-rc1-fix2.20261231-2337`):
    he is testing it and will report. His findings for the Thumbnails view (T-01/T-02), the preview pane (T-03) and
-   the rewritten Backup page are the input for the next package. Also confirm that CI run `53046919229` (the label
-   commit `71294558`) is clean: the run before it failed only on the obsolete `custom-actions-ui` expectation that
-   the label commit corrects.
+   the rewritten Backup page are the input for the next package. CI is confirmed for that label: run `53046919229`
+   (commit `71294558`) is `completed` / `success` in both jobs, so nothing is left to verify on CI.
 6. **Then:** the remaining Mediums and Lows in the audit's package order, with `TODO.md` as the live list of what
    is open and unverified.
 

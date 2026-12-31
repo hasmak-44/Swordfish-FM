@@ -27,12 +27,11 @@ T = behavioural test, B = build/static check, R = review only.
 - **What the tester gets.** Everything in the first build plus H-38, H-39, H-46, the WP-11 backup and restore
   rewrite and T-01 to T-03. The warnings in the first build's notes about "Back Up Now" and "Restore" no longer
   apply; the new thumbnail sizes and the preview pane are what to look at first.
-- **CI.** The label commit `71294558` triggered the *Native regressions* run **`53046919229`**, still
-  `in_progress` for both jobs when this was recorded. The run for the preceding commit `6b46b68f`
-  (**`53042492388`**) had `completed` with `failure`, and both of its jobs stopped on the obsolete
-  `custom-actions-ui` thumbnails expectation that the label commit corrects - a test-side failure, not a product
-  one. The corrected suite passes locally (`CAU_EXIT:0`), so `53046919229` must be confirmed clean before the
-  sprint's CI gate is treated as met.
+- **CI.** The label commit `71294558` passed the *Native regressions* run **`53046919229`**: `status: completed`,
+  `conclusion: success`, with **both jobs green** - `regressions (release)` and `regressions (debug)`, and no
+  failed step. That validates the corrected `custom-actions-ui` expectation on CI hardware as well. The earlier run
+  for `6b46b68f` (`53042492388`) had `completed`/`failure` on the obsolete expectation only, which was test-side,
+  not a product failure. With that, the sprint's CI gate is met.
 
 
 
