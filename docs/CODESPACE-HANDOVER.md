@@ -910,6 +910,12 @@ signal/env change. rc2 carries that delta.
 - **Also in this sprint:** `finishExtractionStage` no longer turns a successful archive extraction into a
   failure when only its temporary staging folder cannot be removed (warning instead of error, the
   extraction's own result kept); verified by inspection only, and recorded as such.
+- **Verified on both configurations and in CI:** debug `run-all.sh` reports 25/25 suites `EXIT:0`; the
+  release configuration builds with 0 warnings, its lifetime suite passes 9/9 and its `run-all.sh` passed
+  24/25. The exception is the `folder-expansion` suite's own 150 ms single-event stall check tripping at
+  170 ms on a loaded machine (67/67 when re-run alone) - a limitation of the test, raised with the owner and
+  not changed, because that check catches real UI stalls. *Native regressions* run `52972245394` on
+  `21b64a9f` reported `completed` with `success` for both jobs.
 - **Audit programme agreed for the next sessions.** Tier 1, in this order: `66ae7404` and `923bcb9a` (new
   refusals and error branches with no test in the commit), `963ceb0b` (M-043, process ownership across 11
   files), `1afd63cc` + `3aa9088b` (H-27 credentials), `c9ff98e3` (WP-04 archive and package actions),

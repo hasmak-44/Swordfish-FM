@@ -9785,3 +9785,11 @@ checklist for the delta since `swordfish-0.0.5-rc1` (302 commits, 72 touching `s
 known-unverified list - MTP, `smb://`/`dlna://`, keyring, root-owned and read-only targets, filesystem
 error paths and inode-0 filesystems - so that silence from a test round is not read as safety.
 Audit totals are unchanged: **130 of 470 addressed, 340 remain**.
+
+Release verification and CI: `./configure --enable-release` builds with 0 warnings and its lifetime suite
+passes 9/9. The release `tests/run-all.sh` passed 24 of 25 suites; the exception was `folder-expansion`,
+which trips its own 150 ms single-event stall check on a loaded machine (170 ms observed while this
+machine was also being polled; the suite passes 67/67 when re-run alone). That is a limitation of the test,
+not of the product, and it was **raised with the owner rather than changed**, because the check exists to
+catch real UI stalls. The pushed commit `21b64a9f` passed the *Native regressions* run `52972245394` with
+both jobs `success`.

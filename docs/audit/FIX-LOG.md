@@ -43,6 +43,9 @@ T = behavioural test, B = build/static check, R = review only.
   (`./configure --enable-release`, `-O3 -Wall -fno-strict-aliasing -DNDEBUG`): `EXIT:0` with 0 warnings and
   the lifetime suite 9 cases PASS, `EXIT:0`. The working tree is left configured for release; switch back
   with `./configure --enable-debug && make -C src`.
+- **CI.** The pushed commit `21b64a9f` on `origin/portable-layout`: the *Native regressions* run
+  `52972245394` reported `status: completed` with `conclusion: success` for **both** jobs
+  (`regressions (debug)` and `regressions (release)`). Documentation follow-up: `129b4da2`.
 - **A release-suite run that failed and was re-verified.** The first release `tests/run-all.sh` reported
   24 suites passed and `folder-expansion` failed: one UI event took **170 ms** against that suite's own
   150 ms single-event budget (`tests/folder-expansion-regression.cpp:662`), which it asserts as a stall
