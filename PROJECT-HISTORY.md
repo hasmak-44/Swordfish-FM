@@ -9611,8 +9611,34 @@ status label through the panel (its target is the panel and its selector is
 `DirPanel::ID_TITLE`), asserts that the label's parent is a composite inside the panel, and
 then tears the initialized panel down. R1: frozen `cacc2b0c` (H-37 fixed, M-051 not) passes
 the H-37 cases and the ownership case and then segfaults on the teardown (exit 139); the
-fixed debug tree passes with 0 warnings. Audit totals: **126 of 470 addressed, 344 remain**.
-`2ab3e0a5`.
+fixed debug tree passes with 0 warnings. `2ab3e0a5` is pushed with the remote head verified,
+and *Native regressions* run `52933212168` completed with the `regressions (debug)` and
+`regressions (release)` jobs both `success`. Audit totals: **126 of 470 addressed, 344 remain**
+at that checkpoint.
+
+## 19. WP-10 Stage A: context menus free their menu panes (31 December 2026)
+
+M-053 is fixed. The folder panel's Tree (`onCmdPopupMenuDirList`), Places, Mounts and Bookmarks
+context menus created their `FXMenuPane`s with `new`, ran the modal popup and never freed them,
+and `appendTreeIconSizeMenu` created the icon-size pane with the panel as owner and returned
+`void`, so nobody could free it either: every reopened menu (including the sidebar's) retained
+its pane, its items and their X windows until the application exited.
+
+`appendTreeIconSizeMenu` now returns the pane it creates. The four list popups delete their menu
+after `runModalWhileShown`, and a file-scope `MenuPaneReaper` in `src/DirPanel.cpp` frees the
+cascaded panes once the pane holding their cascade has gone — a cascade's destructor clears its
+popup reference, so freeing the cascaded pane first would leave the live cascade pointing at
+freed memory. The sidebar popup's menu became a heap pane so the reaper runs after it.
+
+Verification: `tests/lifetime-regression.cpp` gains `checkContextMenuPanes`, which warps the
+pointer onto a visible directory row, opens and dismisses the directory-list menu three times
+and asserts the application's window count is unchanged (the panes are FOX children of the root
+window). R1: frozen `cacc2b0c` reports `window count grew from 1286 to 1385 over three
+directory-list menus` and aborts (exit 134); the fixed debug tree passes with all five cases and
+0 warnings after a clean `make -C src clean` rebuild. The whole-tree sweep of `new FXMenuPane`
+also recorded the same pattern in files owned by deferred packages as **S20-003** (`Preferences`
+WP-16, `RenameDialog` WP-19, `TabButtons` WP-14, `XFileExplorer` WP-15) for the user's decision.
+Audit totals: **127 of 470 addressed, 343 remain**. `04d847e1`.
 
 ## 18. S20-002: the distribution tarball ships every regression suite (31 December 2026)
 

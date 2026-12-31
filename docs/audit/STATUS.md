@@ -4,6 +4,20 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-10 Stage A M-053 checkpoint** (31 December 2026): M-053 addressed and verified;
+  **127 of 470 addressed, 343 remain**. The folder panel's Tree, Places, Mounts, Bookmarks and
+  sidebar context menus allocated their `FXMenuPane`s with `new` and never freed them, and
+  `appendTreeIconSizeMenu` returned `void`, so every reopened menu retained its pane, items and
+  X windows for the session. The helper now returns the pane, the four list popups delete their
+  menu after the modal loop, and a `MenuPaneReaper` frees cascaded panes after the pane holding
+  their cascade. New `checkContextMenuPanes` case in `tests/lifetime-regression.cpp` opens and
+  dismisses the directory-list menu three times and asserts the application's window count is
+  unchanged. R1: frozen `cacc2b0c` grows from 1286 to 1385 windows over three menus (exit 134);
+  the fixed debug tree passes (`EXIT:0`, five cases, 0 warnings after a clean rebuild).
+  `04d847e1`. The sweep recorded **S20-003** (the same pattern in `Preferences`, `RenameDialog`,
+  `TabButtons` and `XFileExplorer`, deferred packages) for a user decision. Stage A continues
+  with M-057 and M-190.
+
 - **S20-002 fixed** (31 December 2026, outside the 470, taken into WP-10 Stage A with the
   user's approval): the distribution tarball now ships every regression suite.
   `Makefile.am`'s `EXTRA_DIST` had not been extended since WP-02 (`0d511ec3`), so `clipboard`,
@@ -26,7 +40,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   `checkPanelTeardown` case in `tests/lifetime-regression.cpp` finds the label through the
   panel (`ID_TITLE` target), asserts the bar owns it and tears the panel down. R1: frozen
   `cacc2b0c` segfaults on the teardown (exit 139); the fixed debug tree passes (`EXIT:0`,
-  0 warnings). `2ab3e0a5`. Stage A continues with M-053, M-057 and M-190.
+  0 warnings). `2ab3e0a5`; *Native regressions* run `52933212168` completed with both jobs
+  `success`. Stage A continued with M-053.
 
 - **WP-10 Stage A H-37 checkpoint** (31 December 2026): H-37 addressed and verified;
   **125 of 470 addressed, 345 remain**. `DirList::onExpandTimer` dereferenced the row

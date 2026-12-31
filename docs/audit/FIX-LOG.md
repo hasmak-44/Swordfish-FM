@@ -5,6 +5,64 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-10 Stage A M-053: context menus free their menu panes (31 December 2026)
+
+**Class T. WP-10 issue M-053. 127 of 470 addressed, 343 remain.**
+
+- **Defect.** `DirPanel`'s Tree (`onCmdPopupMenuDirList`), Places, Mounts and Bookmarks context
+  menus allocated their `FXMenuPane`s with `new`, ran the modal popup and never freed them, and
+  `appendTreeIconSizeMenu` allocated its icon-size pane with the panel as owner and returned
+  `void`, so the pane was not reachable by the caller either. Reopening any of those menus (or
+  the sidebar's) retained the pane, its items and their X windows for the rest of the session.
+- **Fix.** `src/DirPanel.{h,cpp}`:
+  - `appendTreeIconSizeMenu` now returns the pane it creates, so its caller owns it.
+  - The four list popups delete the menu they created after `runModalWhileShown`.
+  - A file-scope `MenuPaneReaper` frees the cascaded panes after the pane that holds their
+    cascade has gone: a cascade's destructor clears its popup reference, so the pane holding the
+    cascade must be freed before the pane it opens (the tree popup registers `submenu` before
+    the size pane; the sidebar popup converts its menu to a heap pane so the reaper runs after
+    it, instead of freeing the cascaded pane while the stack menu still points at it).
+- **R2 pattern sweep (whole tree, `new FXMenuPane`).** Fixed here: the seven `DirPanel` sites.
+  Already correct: `FilePanel.cpp:7638/7661` (owns its panes), `FileSearch.cpp:1955-2048`
+  (owns its panes), `ComboBox.cpp:905` (H-39, Stage B), `CustomActionsUI.cpp:1211` (panes
+  registered by `FilePanel`) and `:1569` (deleted at `:1597`), `XFileExplorer.cpp` menu members
+  (deleted in the destructor). **Same defect, other packages — recorded as S20-003 below and
+  *not* fixed here:** `Preferences.cpp:2665` and `:2684`, `RenameDialog.cpp:1920` and
+  `TabButtons.cpp:1282` (one pane per popup, deferred packages WP-16, WP-19 and WP-14), plus
+  the one-time startup panes `XFileExplorer.cpp:2247/2248/2253/2258` and the unregistered
+  script submenus in its `readScriptDir` (`:7665`, deferred package WP-15). `FileList.cpp:1536`
+  (`appendFolderSizeMenu`, which also returns `void`) is M-033 in Stage C of this package.
+- **Test.** `tests/lifetime-regression.cpp`, case `checkContextMenuPanes`: it warps the pointer
+  onto a visible directory row, opens and dismisses the directory-list menu three times (a
+  timeout handler unposts the popup, which the real modal loop then returns from) and asserts
+  that the application's window count — the menu panes are FOX children of the root window — is
+  unchanged. The case runs before the hover case, which removes the tree's rows.
+- **R1.** Frozen tree `cacc2b0c` (H-37 fixed, M-053 not): `window count grew from 1286 to 1385
+  over three directory-list menus`, then the assertion aborts, exit 134. Fixed in-tree debug
+  build: `tests/run-lifetime-regression.sh` `EXIT:0`, all five cases PASS, 0 compiler warnings
+  (clean `make -C src clean` rebuild after the header change).
+- **Checkpoint.** `04d847e1`.
+
+## S20-003: context-menu panes are still not freed outside the folder panel (31 December 2026)
+
+**New finding, outside the 470, recorded during the M-053 sweep; not fixed — a user decision is
+pending.** The same defect class as M-053 (an `FXMenuPane` created with `new` for a popup that
+is never deleted) exists in files owned by other packages:
+
+| Location | Effect | Owner |
+|---|---|---|
+| `src/Preferences.cpp:2665`, `:2684` | one pane retained per context menu | WP-16 |
+| `src/RenameDialog.cpp:1920` | one pane retained per context menu | WP-19 |
+| `src/TabButtons.cpp:1282` | one pane retained per tab-context menu | WP-14 |
+| `src/XFileExplorer.cpp:2247/2248/2253/2258` | four zoom submenus retained for the session | WP-15 |
+| `src/XFileExplorer.cpp:7665` (`readScriptDir`) | script submenus retained (the `FilePanel` overload registers them; this one has no owner list) | WP-15 |
+
+Each is the same small fix as M-053 (delete the pane after the modal loop; return the cascaded
+pane so its owner can free it in the right order). They are deferred packages (decision 6), so
+they were recorded instead of fixed inside Stage A; the `lifetime` suite's popup case can cover
+them when they are taken.
+
+
 ## S20-002: the distribution tarball ships every regression suite (31 December 2026)
 
 **New defect, outside the 470, taken into WP-10 Stage A with the user's approval
@@ -67,7 +125,9 @@ T = behavioural test, B = build/static check, R = review only.
   0 warnings): the H-37 cases and the ownership case pass, then the teardown
   `Segmentation fault`, exit 139. Fixed in-tree debug build: `EXIT:0`, all four cases PASS,
   0 compiler warnings.
-- **Checkpoint.** `2ab3e0a5`.
+- **Checkpoint.** `2ab3e0a5` (with the documentation commit `ec6c68a7`); *Native regressions* run
+  `52933212168` completed with the `regressions (debug)` and `regressions (release)` jobs both
+  `success`.
 
 
 ## WP-10 Stage A H-37: a pending hover expansion cancels when its row has gone (31 December 2026)

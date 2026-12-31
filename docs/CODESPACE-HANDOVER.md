@@ -539,8 +539,22 @@ deleted now, while the panel's separately owned objects are still released. The 
 `checkPanelTeardown` case in `tests/lifetime-regression.cpp` locates the label through the
 panel (its target is `DirPanel::ID_TITLE`), asserts the bar owns it and tears the panel down;
 R1: frozen `cacc2b0c` segfaults on the teardown (exit 139) and the fixed debug tree passes
-(`EXIT:0`, 0 warnings). `2ab3e0a5` is pushed. **126 of 470 addressed, 344 remain.** Stage A
-continues with M-053, M-057 and M-190.
+(`EXIT:0`, 0 warnings). `2ab3e0a5` is pushed. *Native regressions* run `52933212168` completed
+with both jobs `success`. **126 of 470 addressed, 344 remain** at that checkpoint.
+
+**Session checkpoint (31 December 2026 — WP-10 Stage A, M-053):** M-053 is fixed. The folder
+panel's Tree, Places, Mounts, Bookmarks and sidebar context menus created their `FXMenuPane`s
+with `new` and never freed them, and `appendTreeIconSizeMenu` returned `void`, so each reopened
+menu retained its pane, its items and their X windows for the session. The helper now returns
+the pane it creates, the four list popups delete their menu after the modal loop, and a
+file-scope `MenuPaneReaper` frees the cascaded panes after the pane that holds their cascade (a
+cascade's destructor clears its popup reference). New `checkContextMenuPanes` in
+`tests/lifetime-regression.cpp` opens and dismisses the directory-list menu three times and
+asserts the application's window count is unchanged; R1: frozen `cacc2b0c` grew from 1286 to
+1385 windows (exit 134) while the fixed debug tree passes (`EXIT:0`, five cases, 0 warnings after
+a clean rebuild). `04d847e1` is pushed. **127 of 470 addressed, 343 remain.** The whole-tree
+sweep recorded **S20-003** (the same pattern in `Preferences` WP-16, `RenameDialog` WP-19,
+`TabButtons` WP-14 and `XFileExplorer` WP-15), which waits for a user decision.
 
 **Session checkpoint (31 December 2026 — S20-002, distribution tarball completeness):** a
 defect outside the 470, taken into this sprint with the user's approval. `Makefile.am`'s
@@ -554,7 +568,7 @@ byte-identical. Verified: empty missing-file sweep, a tarball with 59 `tests/` e
 0 warnings) and `tests/run-lifetime-regression.sh` running inside it (`EXIT:0`, four cases
 PASS). `7e9978d4`. The 470 totals are unchanged (**126 of 470 addressed, 344 remain**).
 
-**Next session target:** finish WP-10 Stage A (M-053, M-057, M-190), then Stage B
+**Next session target:** finish WP-10 Stage A (M-057, M-190), then Stage B
 (H-38, H-39), Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41 Expand Tree symlink
 cycles, where the minimal bounded fix — a visited `st_dev`/`st_ino` set plus a depth cap — is
 the default unless the incremental/cancellable walk is chosen), then WP-11. One issue or
@@ -612,12 +626,12 @@ continue, and the promotion tiers are confirmed before the rc2 cut.
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09 is
 complete** (Stages A, B and C: H-29, H-25, H-45, H-27, H-28, M-043, M-201) and **WP-10
-Stage A is in progress** (H-37 and M-051 fixed; M-053, M-057 and M-190 next). Under the
+Stage A is in progress** (H-37, M-051 and M-053 fixed; M-057 and M-190 next). Under the
 High-first rule (FIX-PLAN decision 6) the remaining rc2 scope is WP-10 (H-37, H-38,
 H-39, H-41, H-46 with seven coupled Mediums) and WP-11 (H-19, H-20, H-21 with nine
 Mediums and two Lows); every other Medium, Low and Info issue is deferred to
 `docs/audit/DEFERRED.md` until rc2 is released.
-Total audit progress: **126 of 470 addressed, 344 remain** (8 High, 336 Medium/Low/Info).
+Total audit progress: **127 of 470 addressed, 343 remain** (8 High, 335 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),
