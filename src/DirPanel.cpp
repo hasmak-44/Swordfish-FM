@@ -833,6 +833,9 @@ void DirPanel::syncSidebar()
                 }
             }
         }
+        // The rows below are about to be replaced, and with them the custom icons a bookmark
+        // owns, so the scaled copies cached for those source icons go with them (M-190).
+        SidebarTree::clearIconCache();
         while (root->getFirst())
         {
             SidebarItem* removed = static_cast<SidebarItem*>(root->getFirst());

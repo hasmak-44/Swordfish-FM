@@ -132,6 +132,12 @@ void SidebarTree::clearIconCache()
 }
 
 
+FXint SidebarTree::scaledIconCacheSize()
+{
+    return (FXint)sidebarScaledIcons.size();
+}
+
+
 static FXint sidebarIconWidth(const SidebarItem& item, const FXTreeList* list)
 {
     const FXIcon* open = sidebarIcon(item, list, true);

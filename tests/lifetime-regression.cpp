@@ -11,6 +11,10 @@
 //
 // M-053: the folder panel's context menus allocated their menu panes with new and never freed
 // them, so every reopened Tree, Places, Mounts, Bookmarks or sidebar menu retained its panes.
+//
+// M-190: the sidebar's scaled-icon cache was keyed by the row's source icon pointers and was only
+// emptied when the icon size changed, so replacing those rows left scaled copies of icons that no
+// longer exist.
 #include "config.h"
 #include "i18n.h"
 #include <fx.h>
@@ -23,6 +27,7 @@
 #include "icons.h"
 #include "XFileExplorer.h"
 #include "DirPanel.h"
+#include "Places.h"
 #include "DirList.h"
 #include "xfedefs.h"
 
@@ -233,6 +238,77 @@ static void checkContextMenuPanes(XFileExplorer* window, FXApp& app)
     puts("PASS: repeating a context menu does not accumulate menu panes (M-053)");
 }
 
+// Finds the sidebar (the Places hierarchy tree) below the given widget.
+static SidebarTree* findSidebarTree(FXWindow* parent)
+{
+    if (SidebarTree* tree = dynamic_cast<SidebarTree*>(parent))
+    {
+        return tree;
+    }
+    for (FXWindow* child = parent->getFirst(); child != NULL; child = child->getNext())
+    {
+        if (SidebarTree* found = findSidebarTree(child))
+        {
+            return found;
+        }
+    }
+    return NULL;
+}
+
+// Asks every sidebar row for its geometry, the production layout path that fills the shared
+// scaled-icon cache, including the children of a folded group.
+static void measureSidebarRows(FXTreeItem* item, SidebarTree* sidebar)
+{
+    for (; item != NULL; item = item->getNext())
+    {
+        item->getWidth(sidebar);
+        item->getHeight(sidebar);
+        if (FXTreeItem* child = item->getFirst())
+        {
+            measureSidebarRows(child, sidebar);
+        }
+    }
+}
+
+// M-190: the sidebar's scaled icons are cached by the source icons its rows hold. A rebuild
+// replaces those rows, and with them the custom icon a bookmark owns, so the cache must not keep
+// the scaled copies of icons that are gone: when the allocator reuses such an address the sidebar
+// draws another row's icon, and the retained pixmaps live for the whole session.
+static void checkSidebarIconCache(XFileExplorer* window, FXApp& app)
+{
+    DirPanel* panel = window->getDirPanel();
+    assert(panel != NULL);
+
+    // The tree panel mode hides the Places view the sidebar lives in, so its rows are not drawn
+    // here; asking each row for its geometry is the production layout path
+    // (SidebarItem::getWidth/getHeight) that fills the shared scaled-icon cache. The cache is only
+    // used above the 16 px threshold, which is the registry default.
+    SidebarTree* sidebar = findSidebarTree(panel);
+    assert(sidebar != NULL);
+    app.reg().writeIntEntry("SETTINGS", "treepaniconsize", 24);
+    panel->setIconSize(24);
+    measureSidebarRows(sidebar->getFirstItem(), sidebar);
+    const FXint populated = SidebarTree::scaledIconCacheSize();
+    fprintf(stderr, "sidebar scaled-icon cache: %d entries\n", populated);
+    if (populated <= 0)
+    {
+        puts("SKIP: the sidebar rows did not use the shared scaled-icon cache (M-190)");
+        return;
+    }
+
+    // The panel refreshes the sidebar every 250 ms in normal use; a new bookmark gives that
+    // rebuild a changed row set.
+    BookmarksList* bookmarks = panel->getBookmarksList();
+    assert(bookmarks != NULL);
+    FXString name = "wp10-m190";
+    FXString path = FXSystem::getHomeDirectory();
+    FXString icon;
+    bookmarks->appendItem(name, path, icon);
+    panel->onSidebarRefresh(NULL, 0, NULL);
+    assert(SidebarTree::scaledIconCacheSize() == 0);
+    puts("PASS: a sidebar rebuild drops the scaled icons of the rows it replaced (M-190)");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -265,12 +341,14 @@ int main(int argc, char** argv)
     pump(app, 300);
     app.forceRefresh();
 
-    // The context-menu case needs the startup rows, which the hover case removes, so it runs
-    // first.
+    // The sidebar and context-menu cases need the tree rows, which the hover case removes, so they
+    // run first.
+    checkSidebarIconCache(window, app);
     checkContextMenuPanes(window, app);
     checkHoverExpansionWithoutRow(window);
 
-    // Destructive last: it tears the folder panel down.
+    // Destructive last for this window: it tears the folder panel down.
+    mainWindow = window;
     checkPanelTeardown(window);
 
     puts("OK");

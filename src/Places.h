@@ -83,6 +83,9 @@ public:
     SidebarItem::DeviceAction deviceActionAt(FXint x, FXint y) const;
     FXSelector deviceActionSelector = 0;
     static void clearIconCache();
+
+    // Diagnostics and regression use: how many scaled icon copies the sidebar shares
+    static FXint scaledIconCacheSize();
     enum { ID_REMOTE_CHANGED = FXTreeList::ID_LAST };
     ~SidebarTree();
     long onDNDEnter(FXObject*, FXSelector, void*);
