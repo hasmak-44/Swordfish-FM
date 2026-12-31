@@ -10,6 +10,8 @@
 
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <set>
+#include <utility>
 #include <vector>
 
 
@@ -231,8 +233,14 @@ public:
         ID_TREE_ZOOM_IN,
         ID_LAST,
     };
-    long exploreUp(DirItem* item, const DirItem* rootitem, const int task);
-    long exploreDown(DirItem* item, const DirItem* rootitem, const int task);
+    // Expand Tree walk bound (H-41): a directory whose identity (device and inode) was already
+    // visited in this walk is not expanded again, and the walk stops at a depth cap, so a symlink
+    // cycle cannot grow the tree without end.
+    FXbool exploreDirectory(DirItem* item, std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth);
+    long exploreUp(DirItem* item, const DirItem* rootitem, const int task,
+                   std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth);
+    long exploreDown(DirItem* item, const DirItem* rootitem, const int task,
+                     std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth);
 
 public:
     long onClipboardGained(FXObject*, FXSelector, void*);

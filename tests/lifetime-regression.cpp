@@ -15,6 +15,9 @@
 // M-190: the sidebar's scaled-icon cache was keyed by the row's source icon pointers and was only
 // emptied when the icon size changed, so replacing those rows left scaled copies of icons that no
 // longer exist.
+//
+// H-41: Expand Tree walked every child of the clicked row with no visited set and no depth limit, so
+// a directory whose symlinks point back into it grew the tree without end.
 #include "config.h"
 #include "i18n.h"
 #include <fx.h>
@@ -22,6 +25,9 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "xfeutils.h"
 #include "icons.h"
@@ -309,6 +315,113 @@ static void checkSidebarIconCache(XFileExplorer* window, FXApp& app)
     puts("PASS: a sidebar rebuild drops the scaled icons of the rows it replaced (M-190)");
 }
 
+// Finds the tree row that shows the given directory, or NULL when it is not listed.
+static DirItem* findTreeRow(DirList* tree, const FXString& directory)
+{
+    for (FXTreeItem* item = tree->getFirstItem(); item != NULL; item = item->getBelow())
+    {
+        DirItem* candidate = (DirItem*)item;
+        if (tree->isItemDirectory(candidate) && tree->getItemPathname(candidate) == directory)
+        {
+            return candidate;
+        }
+    }
+    return NULL;
+}
+
+// H-41: Expand Tree on a directory whose subtree loops back through symlinks must terminate. An
+// alarm handler ends the suite with a distinctive status if the walk is still running, and an
+// address-space limit stops the walk from exhausting the machine first, so an unbounded walk fails
+// this case instead of hanging it.
+static void expandTreeAlarmHandler(int)
+{
+    static const char message[] = "Expand Tree did not return on a symlink cycle (H-41)\n";
+    const ssize_t ignored = write(STDERR_FILENO, message, sizeof(message) - 1);
+    (void)ignored;
+    _exit(99);
+}
+
+// Runs Expand Tree on the given row under a deadline and an address-space limit and reports how
+// long the walk took.
+static void runExpandTree(DirPanel* panel, DirItem* row, DirList* tree)
+{
+    struct sigaction action = {};
+    action.sa_handler = expandTreeAlarmHandler;
+    sigemptyset(&action.sa_mask);
+    assert(sigaction(SIGALRM, &action, NULL) == 0);
+
+    struct rlimit previous;
+    assert(getrlimit(RLIMIT_AS, &previous) == 0);
+    struct rlimit limit = previous;
+    limit.rlim_cur = 512 * 1024 * 1024;
+    if (previous.rlim_max != RLIM_INFINITY && limit.rlim_cur > previous.rlim_max)
+    {
+        limit.rlim_cur = previous.rlim_max;
+    }
+    assert(setrlimit(RLIMIT_AS, &limit) == 0);
+
+    tree->setCurrentItem(row, true);
+    alarm(20);
+    const FXlong started = FXThread::time();
+    panel->onExpandTree(NULL, 0, NULL);
+    alarm(0);
+    assert(setrlimit(RLIMIT_AS, &previous) == 0);
+    const FXlong elapsed = (FXThread::time() - started) / 1000000;
+    fprintf(stderr, "Expand Tree on %s returned in %lld ms\n", tree->getItemPathname(row).text(),
+            (long long)elapsed);
+}
+
+static void checkExpandTreeCycle(XFileExplorer* window, FXApp& app, const FXString& fixture)
+{
+    DirPanel* panel = window->getDirPanel();
+    assert(panel != NULL);
+    DirList* tree = panel->getList();
+    assert(tree != NULL);
+
+    // Work inside the suite's own fixture directory, which the runner creates and removes
+    panel->setDirectory(fixture, true);
+    pump(app, 200);
+    app.forceRefresh();
+
+    // The row the panel selected shows the fixture directory; the fixtures live inside it.
+    DirItem* row = (DirItem*)tree->getCurrentItem();
+    assert(row != NULL);
+    assert(tree->isItemDirectory(row));
+    const FXString basedir = tree->getItemPathname(row);
+    assert(basedir == fixture);
+
+    // Two links that point back at their own directory: every expansion of one lists the same
+    // directory again, so the walk used to double its work at each level for ever. The plain subtree
+    // next to it proves the same walk still expands a normal hierarchy.
+    const FXString loopdir = basedir + "/h41loop";
+    const FXString normaldir = basedir + "/h41normal";
+    assert(mkdir(loopdir.text(), 0700) == 0);
+    assert(mkdir((loopdir + "/inside").text(), 0700) == 0);
+    assert(symlink(".", (loopdir + "/a").text()) == 0);
+    assert(symlink(".", (loopdir + "/b").text()) == 0);
+    assert(mkdir(normaldir.text(), 0700) == 0);
+    assert(mkdir((normaldir + "/one").text(), 0700) == 0);
+    assert(mkdir((normaldir + "/one/two").text(), 0700) == 0);
+
+    // List the base directory so both fixture rows exist
+    assert(tree->expandDirTree(row, true));
+    DirItem* looprow = findTreeRow(tree, loopdir);
+    assert(looprow != NULL);
+    DirItem* normalrow = findTreeRow(tree, normaldir);
+    assert(normalrow != NULL);
+
+    // The cycle terminates ...
+    runExpandTree(panel, looprow, tree);
+    puts("PASS: Expand Tree returns on a directory whose symlinks loop back to it (H-41)");
+
+    // ... and the same walk still expands a normal subtree to its leaves
+    runExpandTree(panel, normalrow, tree);
+    DirItem* deep = findTreeRow(tree, normaldir + "/one/two");
+    assert(deep != NULL);
+    assert(tree->isItemExpanded(deep));
+    puts("PASS: Expand Tree still expands a normal subtree to its leaves (H-41)");
+}
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -345,6 +458,7 @@ int main(int argc, char** argv)
     // run first.
     checkSidebarIconCache(window, app);
     checkContextMenuPanes(window, app);
+    checkExpandTreeCycle(window, app, fixture);
     checkHoverExpansionWithoutRow(window);
 
     // Destructive last for this window: it tears the folder panel down.
