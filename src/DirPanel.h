@@ -404,7 +404,7 @@ public:
     // Get current path name
     FXString getItemPathname(const DirItem* item) const
     {
-        return dirlist->getItemPathname((TreeItem*)item);
+        return dirlist->getItemPathname((DirItem*)item);
     }
 
     // Hidden files shown?

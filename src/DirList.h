@@ -7,23 +7,6 @@ struct FileAssoc;
 class FileDict;
 class DirList;
 
-// Tree item
-class FXAPI TreeItem : public FXTreeItem
-{
-    FXDECLARE(TreeItem)
-    friend class DirList;
-protected:
-    TreeItem()
-    {
-    }
-public:
-    // Constructor
-    TreeItem(const FXString& text, FXIcon* oi = NULL, FXIcon* ci = NULL, void* ptr = NULL) :
-        FXTreeItem(text, oi, ci, ptr)
-    {
-    }
-};
-
 // Directory item
 class FXAPI DirItem : public FXTreeItem
 {
@@ -140,7 +123,7 @@ protected:
     FXbool remoteBusy = false;
     FXString remoteError;
     FXint previewClearance = 0;
-    TreeItem* prevSelItem = NULL;
+    DirItem* prevSelItem = NULL;
     DirItem* list = NULL;                                       // Root item list
     FileDict* associations = NULL;                              // Association table
     FXString dropdirectory;                                     // Drop directory
@@ -162,8 +145,8 @@ protected:
     DirList()
     {
     }
-    virtual TreeItem* createItem(const FXString& text, FXIcon* oi, FXIcon* ci, void* ptr);
-    TreeItem* getitem(char* pathname);
+    virtual DirItem* createItem(const FXString& text, FXIcon* oi, FXIcon* ci, void* ptr);
+    DirItem* getitem(char* pathname);
     void listRootItems();
     void listChildItems(DirItem* par);
     void setItemIcons(DirItem*, FXIcon*, FXIcon*);
@@ -278,19 +261,19 @@ public:
     void scan(FXbool force = true);
 
     // Return true if item is a directory
-    FXbool isItemDirectory(const TreeItem* item) const;
+    FXbool isItemDirectory(const DirItem* item) const;
 
     // Return true if item is a file
-    FXbool isItemFile(const TreeItem* item) const;
+    FXbool isItemFile(const DirItem* item) const;
 
     // Return true if item is executable
-    FXbool isItemExecutable(const TreeItem* item) const;
+    FXbool isItemExecutable(const DirItem* item) const;
 
     // Collapse directory tree
-    virtual FXbool collapseDirTree(TreeItem* tree, FXbool notify = false);
+    virtual FXbool collapseDirTree(DirItem* tree, FXbool notify = false);
 
     // Expand directory tree
-    virtual FXbool expandDirTree(TreeItem* tree, FXbool notify = false);
+    virtual FXbool expandDirTree(DirItem* tree, FXbool notify = false);
 
     // Set current file
     void setCurrentFile(const FXString& file, FXbool notify = false);
@@ -305,13 +288,13 @@ public:
     FXString getDirectory() const;
 
     // Return name of item
-    FXString getItemFilename(const TreeItem* item) const;
+    FXString getItemFilename(const DirItem* item) const;
 
     // Return absolute pathname of item
-    FXString getItemPathname(const TreeItem* item) const;
+    FXString getItemPathname(const DirItem* item) const;
 
     // Return the item from the absolute pathname
-    TreeItem* getPathnameItem(const FXString& path);
+    DirItem* getPathnameItem(const FXString& path);
 
     // Change wildcard matching pattern
     void setPattern(const FXString& ptrn);
@@ -353,7 +336,7 @@ public:
     }
 
     // Remove items
-    void removeItems(TreeItem*, TreeItem*, FXbool);
+    void removeItems(DirItem*, DirItem*, FXbool);
 
     // Display tooltip
     long onQueryTip(FXObject*, FXSelector, void*);

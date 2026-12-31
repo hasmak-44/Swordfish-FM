@@ -293,7 +293,7 @@ long DirList::onExpandTimer(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Expand tree item
-    expandDirTree((TreeItem*)item, true);
+    expandDirTree((DirItem*)item, true);
     scan(true);
 
     // Set open timer
@@ -304,9 +304,9 @@ long DirList::onExpandTimer(FXObject* sender, FXSelector sel, void* ptr)
 
 
 // Create item
-TreeItem* DirList::createItem(const FXString& text, FXIcon* oi, FXIcon* ci, void* ptr)
+DirItem* DirList::createItem(const FXString& text, FXIcon* oi, FXIcon* ci, void* ptr)
 {
-    return (TreeItem*)new DirItem(text, oi, ci, ptr);
+    return new DirItem(text, oi, ci, ptr);
 }
 
 
@@ -544,7 +544,7 @@ long DirList::onDNDLeave(FXObject* sender, FXSelector sel, void* ptr)
 long DirList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
 {
     FXEvent* event = (FXEvent*)ptr;
-    TreeItem* item;
+    DirItem* item;
 
     // Cancel open up timer
     getApp()->removeTimeout(this, ID_EXPAND_TIMER);
@@ -567,7 +567,7 @@ long DirList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
         offeredDNDType(FROM_DRAGNDROP, xf_xdsdragtype(getApp())))
     {
         // Locate drop place
-        item = (TreeItem*)getItemAt(event->win_x, event->win_y);
+        item = (DirItem*)getItemAt(event->win_x, event->win_y);
 
         // We can drop in a directory
         if (item && isItemDirectory(item))
@@ -596,7 +596,7 @@ long DirList::onDNDMotion(FXObject* sender, FXSelector sel, void* ptr)
                 int x, y;
                 FXuint state;
                 getCursorPosition(x, y, state);
-                TreeItem* item = (TreeItem*)getItemAt(x, y);
+                DirItem* item = (DirItem*)getItemAt(x, y);
 
                 if (prevSelItem && (prevSelItem != item))
                 {
@@ -1121,7 +1121,7 @@ long DirList::onDNDRequest(FXObject* sender, FXSelector sel, void* ptr)
 // Start a drag operation
 long DirList::onBeginDrag(FXObject* sender, FXSelector sel, void* ptr)
 {
-    TreeItem* item;
+    DirItem* item;
 
     if (FXTreeList::onBeginDrag(sender, sel, ptr))
     {
@@ -1131,7 +1131,7 @@ long DirList::onBeginDrag(FXObject* sender, FXSelector sel, void* ptr)
     {
         xf_keepdraggrab(this);
         dragfiles = FXString::null;
-        item = (TreeItem*)firstitem;
+        item = (DirItem*)firstitem;
         while (item)
         {
             if (item->isSelected())
@@ -1144,15 +1144,15 @@ long DirList::onBeginDrag(FXObject* sender, FXSelector sel, void* ptr)
             }
             if (item->first)
             {
-                item = (TreeItem*)item->first;
+                item = (DirItem*)item->first;
             }
             else
             {
                 while (!item->next && item->parent)
                 {
-                    item = (TreeItem*)item->parent;
+                    item = (DirItem*)item->parent;
                 }
-                item = (TreeItem*)item->next;
+                item = (DirItem*)item->next;
             }
         }
         return 1;
@@ -1496,11 +1496,11 @@ long DirList::onExpanded(FXObject* sender, FXSelector sel, void* ptr)
 
     xf_setwaitcursor(getApp(), BEGIN_CURSOR);
     // Expand tree item
-    expandDirTree((TreeItem*)item, true);
+    expandDirTree((DirItem*)item, true);
     listChildItems(item);
 
     // Now we know for sure whether we really have subitems or not
-    if (!item->first && !RemoteDirectory::loading(getItemPathname((TreeItem*)item)))
+    if (!item->first && !RemoteDirectory::loading(getItemPathname((DirItem*)item)))
     {
         item->state &= ~DirItem::HASITEMS;
     }
@@ -1526,8 +1526,8 @@ long DirList::onCollapsed(FXObject* sender, FXSelector sel, void* ptr)
     }
 
     // Collapse tree item
-    collapseDirTree((TreeItem*)item, true);
-    RemoteDirectory::release(this, getItemPathname((TreeItem*)item));
+    collapseDirTree((DirItem*)item, true);
+    RemoteDirectory::release(this, getItemPathname((DirItem*)item));
     remoteTarget.clear();
     if (remoteBusy && !RemoteDirectory::loading(this))
     {
@@ -1540,7 +1540,7 @@ long DirList::onCollapsed(FXObject* sender, FXSelector sel, void* ptr)
 
 
 // Expand directory tree
-FXbool DirList::expandDirTree(TreeItem* tree, FXbool notify)
+FXbool DirList::expandDirTree(DirItem* tree, FXbool notify)
 {
     if (FXTreeList::expandTree(tree, notify))
     {
@@ -1556,7 +1556,7 @@ FXbool DirList::expandDirTree(TreeItem* tree, FXbool notify)
 
 
 // Collapse directory tree
-FXbool DirList::collapseDirTree(TreeItem* tree, FXbool notify)
+FXbool DirList::collapseDirTree(DirItem* tree, FXbool notify)
 {
     if (FXTreeList::collapseTree(tree, notify))
     {
@@ -1732,7 +1732,7 @@ long DirList::onCmdRefreshTimer(FXObject*, FXSelector, void*)
 long DirList::onCmdRefresh(FXObject*, FXSelector, void*)
 {
     for (FXTreeItem* node = getFirstItem(); node; node = node->getBelow())
-        if (node->isExpanded()) RemoteDirectory::refresh(getItemPathname((TreeItem*)node));
+        if (node->isExpanded()) RemoteDirectory::refresh(getItemPathname((DirItem*)node));
     scan(true);
     return 0;
 }
@@ -1743,7 +1743,7 @@ long DirList::onRemoteChanged(FXObject*, FXSelector, void*)
     FXString failure;
     for (FXTreeItem* node = getFirstItem(); node; node = node->getBelow())
     {
-        FXString path = getItemPathname((TreeItem*)node);
+        FXString path = getItemPathname((DirItem*)node);
         if (RemoteDirectory::handles(path) &&
             (node->isExpanded() || (!remoteTarget.empty() &&
              (remoteTarget == path || remoteTarget.left(path.length() + 1) == path + "/"))))
@@ -1756,7 +1756,7 @@ long DirList::onRemoteChanged(FXObject*, FXSelector, void*)
     }
     if (!remoteTarget.empty())
     {
-        TreeItem* item = getPathnameItem(remoteTarget);
+        DirItem* item = getPathnameItem(remoteTarget);
         if (item && getItemPathname(item) == remoteTarget)
         {
             makeItemVisible(item);
@@ -1802,7 +1802,7 @@ void DirList::scan(FXbool force)
         if (item->isDirectory() && item->isExpanded())
         {
             // Get the full path of the item
-            pathname = getItemPathname((TreeItem*)item);
+            pathname = getItemPathname((DirItem*)item);
 
             // Stat this directory
             if (RemoteDirectory::handles(pathname))
@@ -1981,7 +1981,7 @@ void DirList::listChildItems(DirItem* par)
     FXlong deldate;
 
     // Path to parent node
-    directory = getItemPathname((TreeItem*)par);
+    directory = getItemPathname((DirItem*)par);
 
     // Read time format
     timeformat = getApp()->reg().readStringEntry("SETTINGS", "time_format", DEFAULT_TIME_FORMAT);
@@ -2354,7 +2354,7 @@ fnd:
 
 
 // Is directory
-FXbool DirList::isItemDirectory(const TreeItem* item) const
+FXbool DirList::isItemDirectory(const DirItem* item) const
 {
     if (item == NULL)
     {
@@ -2366,7 +2366,7 @@ FXbool DirList::isItemDirectory(const TreeItem* item) const
 
 
 // Is file
-FXbool DirList::isItemFile(const TreeItem* item) const
+FXbool DirList::isItemFile(const DirItem* item) const
 {
     if (item == NULL)
     {
@@ -2379,7 +2379,7 @@ FXbool DirList::isItemFile(const TreeItem* item) const
 
 
 // Is executable
-FXbool DirList::isItemExecutable(const TreeItem* item) const
+FXbool DirList::isItemExecutable(const DirItem* item) const
 {
     if (item == NULL)
     {
@@ -2391,7 +2391,7 @@ FXbool DirList::isItemExecutable(const TreeItem* item) const
 
 
 // Return absolute pathname of item
-FXString DirList::getItemPathname(const TreeItem* item) const
+FXString DirList::getItemPathname(const DirItem* item) const
 {
     FXString pathname;
 
@@ -2400,7 +2400,7 @@ FXString DirList::getItemPathname(const TreeItem* item) const
         while (1)
         {
             pathname.prepend(item->getText());
-            item = (TreeItem*)item->parent;
+            item = (DirItem*)item->parent;
             if (!item)
             {
                 break;
@@ -2416,9 +2416,9 @@ FXString DirList::getItemPathname(const TreeItem* item) const
 
 
 // Return the item from the absolute pathname
-TreeItem* DirList::getPathnameItem(const FXString& path)
+DirItem* DirList::getPathnameItem(const FXString& path)
 {
-    TreeItem* item, * it;
+    DirItem* item, * it;
     int beg = 0, end = 0;
     FXString name;
 
@@ -2431,7 +2431,7 @@ TreeItem* DirList::getPathnameItem(const FXString& path)
         if (beg < end)
         {
             name = path.mid(beg, end - beg);
-            for (it = (TreeItem*)firstitem; it; it = (TreeItem*)it->next)
+            for (it = (DirItem*)firstitem; it; it = (DirItem*)it->next)
             {
                 if (compare(name, it->getText()) == 0)
                 {
@@ -2440,7 +2440,7 @@ TreeItem* DirList::getPathnameItem(const FXString& path)
             }
             listRootItems();
             sortRootItems();
-            for (it = (TreeItem*)firstitem; it; it = (TreeItem*)it->next)
+            for (it = (DirItem*)firstitem; it; it = (DirItem*)it->next)
             {
                 if (compare(name, it->getText()) == 0)
                 {
@@ -2460,7 +2460,7 @@ x:
                     end++;
                 }
                 name = path.mid(beg, end - beg);
-                for (it = (TreeItem*)item->first; it; it = (TreeItem*)it->next)
+                for (it = (DirItem*)item->first; it; it = (DirItem*)it->next)
                 {
                     if (compare(name, it->getText()) == 0)
                     {
@@ -2469,7 +2469,7 @@ x:
                 }
                 listChildItems((DirItem*)item);
                 sortChildItems(item);
-                for (it = (TreeItem*)item->first; it; it = (TreeItem*)it->next)
+                for (it = (DirItem*)item->first; it; it = (DirItem*)it->next)
                 {
                     if (compare(name, it->getText()) == 0)
                     {
@@ -2495,7 +2495,7 @@ y:
 
 
 // Obtain item's file name only
-FXString DirList::getItemFilename(const TreeItem* item) const
+FXString DirList::getItemFilename(const DirItem* item) const
 {
     if (item == NULL)
     {
@@ -2512,7 +2512,7 @@ void DirList::setDirectory(const FXString& pathname, FXbool notify)
     const FXlong started = FXThread::time();
     if (!pathname.empty())
     {
-        FXString path = FXPath::absolute(getItemPathname((TreeItem*)currentitem), pathname);
+        FXString path = FXPath::absolute(getItemPathname((DirItem*)currentitem), pathname);
         // Archive files are not tree folders, so the tree shows the folder that holds the archive
         if (ArchiveDirectory::handles(path))
         {
@@ -2525,7 +2525,7 @@ void DirList::setDirectory(const FXString& pathname, FXbool notify)
             path = FXPath::upLevel(path);
         }
 
-        TreeItem* item = getPathnameItem(path);
+        DirItem* item = getPathnameItem(path);
         if (id())
         {
             layout();
@@ -2545,7 +2545,7 @@ void DirList::setDirectory(const FXString& pathname, FXbool notify)
 // Return directory part of path to current item
 FXString DirList::getDirectory() const
 {
-    const TreeItem* item = (TreeItem*)currentitem;
+    const DirItem* item = (DirItem*)currentitem;
 
     while (item)
     {
@@ -2553,7 +2553,7 @@ FXString DirList::getDirectory() const
         {
             return getItemPathname(item);
         }
-        item = (TreeItem*)item->parent;
+        item = (DirItem*)item->parent;
     }
     return "";
 }
@@ -2564,12 +2564,12 @@ void DirList::setCurrentFile(const FXString& pathname, FXbool notify)
 {
     if (!pathname.empty())
     {
-        FXString path = FXPath::absolute(getItemPathname((TreeItem*)currentitem), pathname);
+        FXString path = FXPath::absolute(getItemPathname((DirItem*)currentitem), pathname);
         while (!FXPath::isTopDirectory(path) && !xf_existfile(path))
         {
             path = FXPath::upLevel(path);
         }
-        TreeItem* item = getPathnameItem(path);
+        DirItem* item = getPathnameItem(path);
         if (id())
         {
             layout();
@@ -2583,7 +2583,7 @@ void DirList::setCurrentFile(const FXString& pathname, FXbool notify)
 // Get current (dir/file) name path
 FXString DirList::getCurrentFile() const
 {
-    return getItemPathname((TreeItem*)currentitem);
+    return getItemPathname((DirItem*)currentitem);
 }
 
 
@@ -2732,12 +2732,12 @@ long DirList::onUpdRefreshTimers(FXObject*, FXSelector, void*)
 
 
 // Remove all siblings from [fm,to]
-void DirList::removeItems(TreeItem* fm, TreeItem* to, FXbool notify)
+void DirList::removeItems(DirItem* fm, DirItem* to, FXbool notify)
 {
-    TreeItem* olditem = (TreeItem*)currentitem;
-    TreeItem* prv;
-    TreeItem* nxt;
-    TreeItem* par;
+    DirItem* olditem = (DirItem*)currentitem;
+    DirItem* prv;
+    DirItem* nxt;
+    DirItem* par;
 
     if (fm && to)
     {
@@ -2752,7 +2752,7 @@ void DirList::removeItems(TreeItem* fm, TreeItem* to, FXbool notify)
             // Scan till end
             while (to->last)
             {
-                to = (TreeItem*)to->last;
+                to = (DirItem*)to->last;
             }
             do
             {
@@ -2763,9 +2763,9 @@ void DirList::removeItems(TreeItem* fm, TreeItem* to, FXbool notify)
                 }
 
                 // Remember hookups
-                nxt = (TreeItem*)to->next;
-                prv = (TreeItem*)to->prev;
-                par = (TreeItem*)to->parent;
+                nxt = (DirItem*)to->next;
+                prv = (DirItem*)to->prev;
+                par = (DirItem*)to->parent;
 
                 // Adjust pointers; suggested by Alan Ott <ott@acusoft.com>
                 if (anchoritem == to)

@@ -1655,7 +1655,7 @@ long DirPanel::onExpand(FXObject*, FXSelector, void* ptr)
 // Change the directory when clicking on the tree list
 long DirPanel::onCmdDirectory(FXObject*, FXSelector, void* ptr)
 {
-    TreeItem* item = (TreeItem*)ptr;
+    DirItem* item = (DirItem*)ptr;
 
     if (item)
     {
@@ -3009,7 +3009,7 @@ long DirPanel::onCmdPopupMenuDirList(FXObject* sender, FXSelector sel, void* ptr
     if (item)
     {
         dirlist->setCurrentItem(item, true);
-        dir = dirlist->getItemPathname((TreeItem*)item);
+        dir = dirlist->getItemPathname((DirItem*)item);
         dirlist->setDirectory(dir, true);
         ((XFileExplorer*)mainWindow)->getCurrentPanel()->setDirectory(dir, true);
         ((XFileExplorer*)mainWindow)->getCurrentPanel()->updatePath();
@@ -3337,11 +3337,11 @@ long DirPanel::exploreUp(DirItem* item, const DirItem* rootitem, const int task)
 
     if (task == ID_EXPANDTREE)
     {
-        dirlist->expandTree((TreeItem*)item, true);
+        dirlist->expandTree((DirItem*)item, true);
     }
     else
     {
-        dirlist->collapseTree((TreeItem*)item, true);
+        dirlist->collapseTree((DirItem*)item, true);
     }
 
     item = (DirItem*)item->getFirst();
@@ -3369,11 +3369,11 @@ long DirPanel::exploreDown(DirItem* item, const DirItem* rootitem, const int tas
 
     if (task == ID_EXPANDTREE)
     {
-        dirlist->expandTree((TreeItem*)item, true);
+        dirlist->expandTree((DirItem*)item, true);
     }
     else
     {
-        dirlist->collapseTree((TreeItem*)item, true);
+        dirlist->collapseTree((DirItem*)item, true);
     }
     item = (DirItem*)item->getNext();
 
@@ -3385,11 +3385,11 @@ long DirPanel::exploreDown(DirItem* item, const DirItem* rootitem, const int tas
     {
         if (task == ID_EXPANDTREE)
         {
-            dirlist->expandTree((TreeItem*)item, true);
+            dirlist->expandTree((DirItem*)item, true);
         }
         else
         {
-            dirlist->collapseTree((TreeItem*)item, true);
+            dirlist->collapseTree((DirItem*)item, true);
         }
         if (!dirlist->isItemLeaf(item))
         {
@@ -3435,7 +3435,7 @@ long DirPanel::onCmdProperties(FXObject* sender, FXSelector, void*)
 {
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    FXString pathname = dirlist->getItemPathname((DirItem*)item);
 
     // Properties dialog
     PropertiesBox* attrdlg = new PropertiesBox(this, FXPath::name(pathname), FXPath::directory(pathname));
@@ -3458,7 +3458,7 @@ long DirPanel::onCmdAddToArch(FXObject* sender, FXSelector, void*)
     // Name and path of the current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
     FXString name = dirlist->getItemText(item);
-    FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    FXString pathname = dirlist->getItemPathname((DirItem*)item);
     FXString parentdir = FXPath::directory(pathname);
 
     // Initial archive name with full path and default extension
@@ -3785,7 +3785,7 @@ long DirPanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
 
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    FXString pathname = dirlist->getItemPathname((DirItem*)item);
     clipboard += ::xf_filetouri(pathname);
 
     // Acquire the clipboard
@@ -3812,7 +3812,7 @@ long DirPanel::onCmdCopyName(FXObject*, FXSelector sel, void*)
 
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    FXString pathname = dirlist->getItemPathname((DirItem*)item);
     clipboard = pathname;
 
     // Acquire the clipboard
@@ -4100,7 +4100,7 @@ long DirPanel::onCmdDirMan(FXObject* sender, FXSelector sel, void* ptr)
         }
 
         // Source directory
-        source = dirlist->getItemPathname((TreeItem*)item);
+        source = dirlist->getItemPathname((DirItem*)item);
         sourcePaths.push_back(source);
 
         // Target directory
@@ -4793,7 +4793,7 @@ long DirPanel::onCmdDirDelete(FXObject*, FXSelector, void*)
 {
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    FXString pathname = dirlist->getItemPathname((DirItem*)item);
     return deleteDirectory(pathname, false);
 }
 
@@ -4913,7 +4913,7 @@ long DirPanel::onCmdDirTrash(FXObject*, FXSelector, void*)
 {
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    FXString pathname = dirlist->getItemPathname((DirItem*)item);
     const vector_FXString paths = {pathname};
     TrashSelection selection = xf_trashselection(paths);
     if (selection != TrashSelection::Available)
@@ -5061,7 +5061,7 @@ long DirPanel::onCmdDirRestore(FXObject*, FXSelector, void*)
 {
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString pathname = dirlist->getItemPathname((TreeItem*)item);
+    FXString pathname = dirlist->getItemPathname((DirItem*)item);
     FXString parentdir = FXPath::directory(pathname);
     FXbool confirm_trash = getApp()->reg().readUnsignedEntry("OPTIONS", "confirm_trash", true);
 
@@ -5183,7 +5183,7 @@ long DirPanel::onCmdNewDir(FXObject*, FXSelector, void*)
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
 
-    FXString dirpath = dirlist->getItemPathname((TreeItem*)item);
+    FXString dirpath = dirlist->getItemPathname((DirItem*)item);
 
     if (dirpath != ROOTDIR)
     {
@@ -5267,7 +5267,7 @@ long DirPanel::onCmdXTerm(FXObject*, FXSelector, void*)
     {
         return 0;
     }
-    FXString buf = dirlist->getItemPathname((TreeItem*)item);
+    FXString buf = dirlist->getItemPathname((DirItem*)item);
     FXString cmd = xf_terminalcommand(terminal, buf);
     getApp()->beginWaitCursor();
 #ifdef STARTUP_NOTIFICATION
@@ -5298,7 +5298,7 @@ long DirPanel::onCmdMount(FXObject*, FXSelector sel, void*)
 
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString dir = dirlist->getItemPathname((TreeItem*)item);
+    FXString dir = dirlist->getItemPathname((DirItem*)item);
     if (sidebarContext && sidebarContext->kind == SidebarItem::DEVICE)
     {
         dir = sidebarContext->path;
@@ -5643,7 +5643,7 @@ long DirPanel::onUpdMount(FXObject* sender, FXSelector sel, void*)
 {
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString dir = dirlist->getItemPathname((TreeItem*)item);
+    FXString dir = dirlist->getItemPathname((DirItem*)item);
     if (sidebarContext && sidebarContext->kind == SidebarItem::DEVICE)
     {
         dir = sidebarContext->path;
@@ -5668,7 +5668,7 @@ long DirPanel::onUpdUnmount(FXObject* sender, FXSelector sel, void*)
 {
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
-    FXString dir = dirlist->getItemPathname((TreeItem*)item);
+    FXString dir = dirlist->getItemPathname((DirItem*)item);
     if (sidebarContext && sidebarContext->kind == SidebarItem::DEVICE)
     {
         dir = sidebarContext->path;
@@ -6328,7 +6328,7 @@ long DirPanel::onCmdEject(FXObject*, FXSelector, void*)
 {
     FXString path = sidebarContext && sidebarContext->kind == SidebarItem::DEVICE ?
                     sidebarContext->path : focusedDevice();
-    if (path.empty()) path = dirlist->getItemPathname(static_cast<TreeItem*>(dirlist->getCurrentItem()));
+    if (path.empty()) path = dirlist->getItemPathname(static_cast<DirItem*>(dirlist->getCurrentItem()));
     FXString mountedUri = xf_gvfsmounturi(path);
     FXString mountedType = FXPath::name(xf_gvfsmount(path)).before(':');
     if (mountedType == "afc")
@@ -6370,7 +6370,7 @@ long DirPanel::onUpdEject(FXObject* sender, FXSelector, void*)
     FXbool enable = false;
     FXString path = sidebarContext && sidebarContext->kind == SidebarItem::DEVICE ?
                     sidebarContext->path : focusedDevice();
-    if (path.empty()) path = dirlist->getItemPathname(static_cast<TreeItem*>(dirlist->getCurrentItem()));
+    if (path.empty()) path = dirlist->getItemPathname(static_cast<DirItem*>(dirlist->getCurrentItem()));
     if (!xf_protectedmount(path))
     {
         FXString mountType = FXPath::name(xf_gvfsmount(path)).before(':');
@@ -6506,7 +6506,7 @@ long DirPanel::onUpdPaste(FXObject* sender, FXSelector, void*)
 long DirPanel::onUpdMenu(FXObject* sender, FXSelector, void*)
 {
     // Name of the current selected item
-    TreeItem* item = (TreeItem*)dirlist->getCurrentItem();
+    DirItem* item = (DirItem*)dirlist->getCurrentItem();
 
     // There is no selected item
     if (item == NULL)
@@ -6524,7 +6524,7 @@ long DirPanel::onUpdMenu(FXObject* sender, FXSelector, void*)
 long DirPanel::onUpdDirDelete(FXObject* sender, FXSelector, void*)
 {
     // Name of the current selected item
-    TreeItem* item = (TreeItem*)dirlist->getCurrentItem();
+    DirItem* item = (DirItem*)dirlist->getCurrentItem();
 
     // There is no selected item
     if (item == NULL)
@@ -6554,7 +6554,7 @@ long DirPanel::onUpdDirDelete(FXObject* sender, FXSelector, void*)
 long DirPanel::onUpdDirTrash(FXObject* sender, FXSelector, void*)
 {
     // Name of the current selected item
-    TreeItem* item = (TreeItem*)dirlist->getCurrentItem();
+    DirItem* item = (DirItem*)dirlist->getCurrentItem();
 
     // There is no selected item
     if (item == NULL)
@@ -6597,7 +6597,7 @@ long DirPanel::onUpdDirTrash(FXObject* sender, FXSelector, void*)
 long DirPanel::onUpdDirRestore(FXObject* sender, FXSelector, void*)
 {
     // Name of the current selected item
-    TreeItem* item = (TreeItem*)dirlist->getCurrentItem();
+    DirItem* item = (DirItem*)dirlist->getCurrentItem();
 
     // There is no selected item
     if (item == NULL)
@@ -6654,7 +6654,7 @@ long DirPanel::onCmdDirsizeRefresh(FXObject* sender, FXSelector, void*)
     FXString hsize;
 
     // Name of the current selected item
-    TreeItem* item = (TreeItem*)dirlist->getCurrentItem();
+    DirItem* item = (DirItem*)dirlist->getCurrentItem();
 
     // There is no selected item
     if (item == NULL)
@@ -6716,7 +6716,7 @@ long DirPanel::onCmdDirsizeRefresh(FXObject* sender, FXSelector, void*)
 long DirPanel::onUpdTitle(FXObject* sender, FXSelector, void*)
 {
     // Name of the current selected item
-    TreeItem* item = (TreeItem*)dirlist->getCurrentItem();
+    DirItem* item = (DirItem*)dirlist->getCurrentItem();
 
     // There is no selected item
     if (item == NULL)

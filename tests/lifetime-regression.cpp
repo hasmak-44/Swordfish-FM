@@ -54,7 +54,7 @@ static FXTreeItem* movePointerToFolderRow(DirList* tree)
         for (FXint x = 4; x < width; x += 4)
         {
             FXTreeItem* row = tree->getItemAt(x, y);
-            if (row == NULL || !tree->isItemDirectory((TreeItem*)row))
+            if (row == NULL || !tree->isItemDirectory((DirItem*)row))
             {
                 continue;
             }
