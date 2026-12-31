@@ -81,7 +81,7 @@ commit. **Verdict: one real defect found and fixed, the rest clean.**
 
 | Class | Why |
 |---|---|
-| Real `rpm`/`dpkg` removal behaviour with a leading-dash name, and `--` acceptance by rpm | Needs a disposable system with those tools; the argument cannot be reached from the panel (absolute path, validated name) |
+| Real `rpm`/`dpkg` removal behaviour with a leading-dash name, and `--` acceptance by rpm | Needs a disposable system with those tools; the argument cannot be reached from the panel (absolute path, validated name). Note: the existing `search-window-regression` suite already covers the **package lookup** path ("package lookup stays responsive, rejects invalid identities, times out and stops on panel teardown"); which helper it exercises exactly has not been mapped yet, and mapping it is a task for the next stage |
 | A forced `readdir` failure (I/O error, `EOVERFLOW`) in `File::remove`, `rchmod`, `rchown` | No fault-injecting filesystem available |
 | A transfer request larger than 64 MB | Would need hundreds of thousands of items in one selection |
 | Extraction progress output from every supported tool (`unrar`, `lha`, `unace`, `arj`, `7z`) | Only the forms seen in the field are pinned; a tool that prints the marker differently will show it in the label until a fixture exists |
@@ -92,9 +92,11 @@ commit. **Verdict: one real defect found and fixed, the rest clean.**
 - `tests/archive-folder-regression.sh` with the new `checkExtractionProgressNames`: **33 cases PASS,
   `EXIT:0`** on the release build, and the suite is green in the full runs below.
 - Full suites: on the release build **24 of 25 pass** - `folder-expansion` failed on the two load-sensitive
-  checks of RA-04 and passes `EXIT:0` when run alone on a quiet machine; the debug build's run is recorded
-  in the fix log. Both configurations have the two standard unavailable checks (root-window check without
-  `SWORDFISH_TEST_ROOT=1`, portable Debian install without `SWORDFISH_TEST_DEB`).
+  checks of RA-04 and passes `EXIT:0` when run alone on a quiet machine. In the **debug** build's full run the
+  same suite **passed**, with a longest measured GUI event of **147 ms** against the 150 ms budget - a 3 ms
+  margin, which is exactly why that check is the flaky one on a busy machine. Both configurations carry the
+  two standard unavailable checks (root-window check without `SWORDFISH_TEST_ROOT=1`, portable Debian
+  install without `SWORDFISH_TEST_DEB`).
 - **R1 for RA-01**: with the pre-L-004 condition (`line.right(2) == "OK"`) temporarily restored, the suite
   fails on `itemName("inflating: folder/READMEOK") == "folder/READMEOK"` (`EXIT:134`); with the fix it
   passes. The tab assertion of the same case fails against the shipped L-004 code - that is how RA-01 was
