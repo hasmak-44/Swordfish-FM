@@ -5,7 +5,45 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-10 Stage B/C: H-38, H-39 and H-46 fixed and verified (31 December 2026)
+## WP-11: the settings backup and restore rewritten to the owner's specification (31 December 2026)
+
+**Class T/B. 147 of 470 addressed, 340 remain** (the three Highs and the coupled Mediums and Lows of WP-11
+close together; the `RA-` findings stay outside the 470).
+
+The feature is now the four steps the owner described: copy the settings folder, give the copy a number, prune
+the oldest backup of ours, and restore the chosen backup over the settings.
+
+- **Numbering.** A backup is named `<number> <date> <time>` (plus a label such as "before restore"). Numbers are
+  monotonic and never reused, so manual and automatic backups form one sequence, the newest backup is always the
+  highest number, and a new backup can neither collide with nor delete itself (S9-039, M-111).
+- **Copy and verify.** The copy is written into `.partial-<name>`, its top-level members are compared with the
+  source, and only then is it renamed into place. A missing settings folder, or an empty one, yields
+  `NothingToBackUp` and publishes nothing, so an empty snapshot can never displace the last real backup
+  (S9-042, H-19); the copy now fails hard on a vanished entry or a `readdir` error instead of counting them as
+  success. The marker is only a signature: a folder is a backup when it holds the settings file **or** the
+  marker, so a copy made by hand is listed and can be restored.
+- **Pruning.** Only backups this application made are counted and removed, the newest is never removed, the count
+  comes from the stored setting and never from the unsaved spinner (S9-048, H-21), and a failed removal is
+  reported and logged instead of disappearing (S9-052). Nothing is swept by name any more: the `.partial-` sweep
+  that could delete unrelated content is gone (S9-041, L-080), and a destination inside its own source is refused
+  (S9-054).
+- **Restore.** The settings are committed first, the settings lock is held across the whole replacement (S9-051),
+  a failed rollback checks every step and keeps the recovery tree with its path in the message (S9-045), and the
+  folder's layout no longer decides whether a backup may be restored (S9-040).
+- **Result reporting.** Every request has its own id and its own result: the trigger that asked for a backup is
+  the only consumer, success is never inferred from "not busy" (S9-046, M-115), a name is published only when a
+  backup exists (S9-049, M-117), a worker that cannot start is reported separately from "busy" (S9-053), and the
+  quit path waits up to two seconds for an accepted backup (S9-053, M-120).
+- **Tests.** `tests/portable-profile-guard-regression.cpp` carries six backup cases: the round trip, pruning
+  (a hand-made copy and abandoned staging survive), the installed layout, a missing or empty source, the installed
+  action scripts (`scripts/xferc_report`), and the numbering. **36 cases and the 24 Python profile tests pass**
+  (`SUITE_EXIT:0`).
+- **Pre-fix evidence** for the two rules above comes from the audit's own probes, since the tests' API changed
+  with the rewrite: `missing-root create=1 old=0 marker=1 has-settings=0` (S9-042, an empty backup published) and
+  `installed scripts live=1 safety-regular=1 safety-prefixed=0` (S9-043, `scripts/xferc_report` missing from the
+  backup). The new cases assert the contrary behaviour and pass.
+
+
 
 **Class T/B. 133 of 470 addressed, 340 remain** (three Highs closed; the `RA-` findings stay outside the 470).
 

@@ -123,6 +123,7 @@ protected:
     FXString trashinfolocation;
     FXString startlocation;
     FXuint liststyle = 0;
+    FXuint backupRequest = 0;                       // request id of the startup backup, for its own result
     FXColor listbackcolor = FXRGB(0, 0, 0);
     FXColor listforecolor = FXRGB(0, 0, 0);
     FXColor highlightcolor = FXRGB(0, 0, 0);

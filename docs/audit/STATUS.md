@@ -4,6 +4,17 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-11 closed** (31 December 2026): the settings backup and restore were rewritten to the owner's four steps
+  (copy, number, prune the oldest of ours, restore over the settings) and the whole finding cluster closed with
+  it - **H-19** (a missing or empty source yields `NothingToBackUp`, and the copy is verified before it is
+  published), **H-20** (the working-file rule is `xferc_<digits>` at the top level only, so `scripts/xferc_report`
+  is copied and restored), **H-21** (pruning uses the stored count, never the unsaved spinner), plus M-111,
+  M-112, M-115 to M-120, M-200, L-080 and L-081. Results are tracked per request id, the settings lock spans the
+  replacement, a failed rollback keeps its recovery tree, and the quit path waits two seconds for an accepted
+  backup. Six backup cases in `portable-profile-guard-regression`; **36 cases and the 24 Python profile tests
+  pass**. **147 of 470 addressed, 340 remain.** Next: T-01 to T-03 (thumbnail and preview sizing), then the
+  second local test build.
+
 - **WP-10 Stage B/C closed** (31 December 2026): three Highs fixed and verified with fail-before evidence.
   **H-38** repairs the stored screen resolution to the spinner's range and the menu painters can no longer divide
   by zero (`Floating point exception`, `exit 136` before; clean after, via the shared `xf_repairedscreenres` /
@@ -668,6 +679,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-31 | WP-00R Stage 1 closed | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Stage 1 closed: nine Tier-1 items verified, twelve findings (RA-01 and RA-06 fixed with regression tests, ten recorded), item 9 confirming M-057's class now carries both `FXDECLARE` and `FXIMPLEMENT`. `RC-MANIFEST.md` records per-commit evidence levels (14 L3/L4, 47 L2, 8 L1), that nothing was deferred or reverted, the six open Highs this build does not fix and the known-unverified classes. | (this commit) |
 | 2026-12-31 | Local test build | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Cut `0.0.5-rc1-fix1.20261231-2009`: the label in `configure.ac` (so `swordfish --version` identifies it), release build `EXIT:0`/0 warnings, portable bundle built in Debian 10 buster (glibc 2.28) with the tarball (SHA-256 `b1c16d71…`) and tester notes under `build/`; debug suite 25/25, release suite 24/25 (only RA-04's marginal 150 ms check). Not a tag or release. | (this commit) |
 | 2026-12-31 | WP-10 Stage B/C | mx-ryzen (8-core) | claude-sonnet-4.5 | — | H-38, H-39 and H-46 fixed and verified with R1 fail-before evidence (`Floating point exception`/`exit 136`; root window count `1301 -> 1316`; `4646216 bytes per directory change`), three new cases in `tests/lifetime-regression.cpp`, debug suite `SUITE_EXIT:0`. 133 of 470 addressed, 340 remain. | (this commit) |
+| 2026-12-31 | WP-11 | mx-ryzen (8-core) | claude-sonnet-4.5 | — | The settings backup and restore rewritten to the owner's specification: numbered single-sequence backups, verified copies, pruning of our oldest only and only with the stored count, a restore that overwrites under the settings lock with a checked rollback, per-request results. H-19, H-20, H-21 and the coupled Mediums and Lows closed. Six backup cases in the profile-guard suite; 36 cases + 24 Python tests `SUITE_EXIT:0`. 147 of 470 addressed. | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

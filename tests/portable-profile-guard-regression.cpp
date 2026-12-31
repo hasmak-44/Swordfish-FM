@@ -672,7 +672,9 @@ static void profileBackupRoundTrip(const FXString& work)
     put(data + "/themes/old.png", "old");
 
     FXString name, error;
-    assert(ProfileBackup::create(5, name, error) && error.empty());
+    assert(ProfileBackup::create(5, name, error) == ProfileBackup::Outcome::Created && error.empty());
+    // The name is a number, then the date and time, so manual and automatic backups share one sequence
+    assert(name.find(' ') > 0 && atoi(name.left(name.find(' ')).text()) == 1);
     FXString saved = ProfileBackup::folder() + "/" + name;
     assert(ProfileBackup::folder() == data + "/Backup" && ProfileBackup::list().size() == 1);
     // The backup mirrors config/swordfish so it can be copied back by hand
@@ -704,23 +706,35 @@ static void profileBackupRoundTrip(const FXString& work)
 
 static void profileBackupPruning(const FXString& work)
 {
-    setup(work, "backup-prune");
+    const FXString path = setup(work, "backup-prune");
+    put(path, original);
     FXString base = ProfileBackup::folder();
-    pid_t finished = fork();
-    if (finished == 0) _exit(0);
-    assert(waitpid(finished, NULL, 0) == finished);
     makeTree(base);
-    FXString stale = base + "/.partial-" + FXStringVal((FXint)finished) + "-old";
-    makeTree(stale);
+    // Staging left behind by an interrupted run of our own, and a folder that is not a backup at all
+    makeTree(base + "/.partial-4242-old");
     makeTree(base + "/not a backup");
+    // A copy made by hand in the file manager: listed, restorable, and never pruned
+    FXString handmade = base + "/my own copy";
+    makeTree(handmade);
+    put(handmade + "/xferc", original);
 
     FXString names[3], error;
-    for (FXString& name : names) assert(ProfileBackup::create(2, name, error));
+    for (FXString& name : names) assert(ProfileBackup::create(2, name, error) == ProfileBackup::Outcome::Created);
     std::vector<FXString> kept = ProfileBackup::list();
-    assert(kept.size() == 2 && kept[0] == names[2] && kept[1] == names[1]);
-    assert(!exists(base + "/" + names[0]) && !exists(stale) && exists(base + "/not a backup"));
+    assert(kept.size() == 3 && kept[0] == names[2] && kept[1] == names[1] && kept[2] == "my own copy");
+    // The oldest backup of ours is gone; the staging folder, the foreign folder and the hand-made copy stay
+    // (S9-041, S9-040)
+    assert(!exists(base + "/" + names[0]) && exists(base + "/.partial-4242-old"));
+    assert(exists(base + "/not a backup") && exists(handmade));
 
     assert(!ProfileBackup::restore("not a backup", error) && !error.empty());
+    assert(ProfileBackup::restore("my own copy", error));
+
+    // The newest backup is never the one that is pruned, even with keep=1 inside the same second (S9-039)
+    FXString newest, other;
+    assert(ProfileBackup::create(1, newest, error) == ProfileBackup::Outcome::Created);
+    assert(ProfileBackup::create(1, other, error) == ProfileBackup::Outcome::Created);
+    assert(other != newest && exists(base + "/" + other) && !exists(base + "/" + newest));
 }
 
 static void profileBackupInstalled(const FXString& work)
@@ -731,7 +745,7 @@ static void profileBackupInstalled(const FXString& work)
     put(path, original);
 
     FXString name, error;
-    assert(ProfileBackup::create(5, name, error));
+    assert(ProfileBackup::create(5, name, error) == ProfileBackup::Outcome::Created);
     FXString saved = xdgdatahome + "/swordfish/Backup/" + name;
     assert(contents(saved + "/xferc") == original);
 
@@ -741,8 +755,84 @@ static void profileBackupInstalled(const FXString& work)
     assert(setenv("SWORDFISH_PORTABLE_DATA", (work + "/backup-installed").text(), 1) == 0);
     makeTree(work + "/backup-installed/Backup");
     assert(rename(saved.text(), (work + "/backup-installed/Backup/" + name).text()) == 0);
-    assert(!ProfileBackup::restore(name, error) && error.find("installed") >= 0);
+    // A backup is a folder of settings files: being made in the other layout neither hides it from the list
+    // nor refuses the restore (S9-040)
+    std::vector<FXString> moved = ProfileBackup::list();
+    assert(moved.size() == 1 && moved[0] == name);
+    put(path, copied);
+    assert(ProfileBackup::restore(name, error) && contents(path) == original);
 }
+
+// A missing or empty settings folder is not a backup: nothing is published, and the newest real backup stays
+// in place (S9-042, H-19)
+static void profileBackupNothingToBackUp(const FXString& work)
+{
+    const FXString path = setup(work, "backup-empty");
+    const FXString config = work + "/backup-empty/config/swordfish";
+    put(path, original);
+
+    FXString good, name, error;
+    assert(ProfileBackup::create(5, good, error) == ProfileBackup::Outcome::Created);
+
+    // The settings folder disappears: no empty snapshot may take the place of the real backup
+    assert(rename(config.text(), (config + "-away").text()) == 0);
+    assert(ProfileBackup::create(5, name, error) == ProfileBackup::Outcome::NothingToBackUp && name.empty());
+    std::vector<FXString> kept = ProfileBackup::list();
+    assert(kept.size() == 1 && kept[0] == good);
+    assert(contents(ProfileBackup::folder() + "/" + good + "/xferc") == original);
+
+    // An empty settings folder is the same
+    makeTree(config);
+    assert(ProfileBackup::create(5, name, error) == ProfileBackup::Outcome::NothingToBackUp);
+    assert(ProfileBackup::list().size() == 1);
+}
+
+
+// The installed action scripts live inside the settings folder and are named xferc_<name>: they are copied
+// and restored like any other settings file (S9-043, H-20)
+static void profileBackupKeepsScripts(const FXString& work)
+{
+    const FXString path = setup(work, "backup-scripts");
+    const FXString config = work + "/backup-scripts/config/swordfish";
+    put(path, original);
+    makeTree(config + "/scripts");
+    put(config + "/scripts/xferc_report", "report script");
+    put(config + "/scripts/helper.sh", "helper");
+
+    FXString name, error;
+    assert(ProfileBackup::create(5, name, error) == ProfileBackup::Outcome::Created);
+    const FXString saved = ProfileBackup::folder() + "/" + name;
+    assert(contents(saved + "/scripts/xferc_report") == "report script");
+    assert(contents(saved + "/scripts/helper.sh") == "helper");
+
+    // The changed script comes back from the backup; the working file is not part of the settings, so the
+    // restore leaves it where it is rather than deleting a live lock or save record
+    put(config + "/scripts/xferc_report", "changed");
+    put(config + "/xferc_7", "working file");
+    assert(ProfileBackup::restore(name, error));
+    assert(contents(config + "/scripts/xferc_report") == "report script");
+    assert(exists(config + "/xferc_7"));
+}
+
+
+// Backups are numbered in one sequence that manual and automatic backups share, and the newest backup is the
+// highest number (the owner's specification; S9-039)
+static void profileBackupNumbering(const FXString& work)
+{
+    const FXString path = setup(work, "backup-numbering");
+    put(path, original);
+    FXString first, second, manual, error;
+    assert(ProfileBackup::create(5, first, error) == ProfileBackup::Outcome::Created);
+    assert(ProfileBackup::create(5, second, error) == ProfileBackup::Outcome::Created);
+    assert(ProfileBackup::create(5, manual, error, "before restore") == ProfileBackup::Outcome::Created);
+    assert(ProfileBackup::list()[0] == manual);
+    assert(manual.find("before restore") > 0);
+    const FXint number1 = atoi(first.left(first.find(' ')).text());
+    const FXint number2 = atoi(second.left(second.find(' ')).text());
+    const FXint number3 = atoi(manual.left(manual.find(' ')).text());
+    assert(number1 == 1 && number2 == 2 && number3 == 3);
+}
+
 
 static void run(const FXString& root, const char* name, void (*test)(const FXString&))
 {
@@ -757,7 +847,8 @@ static void run(const FXString& root, const char* name, void (*test)(const FXStr
     assert(waitpid(child, &status, 0) == child);
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
     {
-        fprintf(stderr, "FAIL: %s\n", name);
+        if (WIFSIGNALED(status)) fprintf(stderr, "FAIL: %s (killed by signal %d)\n", name, WTERMSIG(status));
+        else fprintf(stderr, "FAIL: %s (exit %d)\n", name, WEXITSTATUS(status));
         exit(EXIT_FAILURE);
     }
     printf("PASS: %s\n", name);
@@ -800,7 +891,10 @@ int main(int argc, char** argv)
     run(root, "unsupported atomic primitives are reported without data loss", noSafePrimitive);
     run(root, "installed-mode settings behavior is unchanged", installedMode);
     run(root, "settings backup mirrors config/swordfish and restore replaces only it", profileBackupRoundTrip);
-    run(root, "profile backups keep the newest and remove abandoned partial copies", profileBackupPruning);
-    run(root, "installed profile backup and restore; portable restore refuses it", profileBackupInstalled);
+    run(root, "backups prune the oldest of ours and keep hand-made copies and abandoned staging", profileBackupPruning);
+    run(root, "installed backup restores; a copy from the other layout still restores", profileBackupInstalled);
+    run(root, "a missing or empty settings folder is never published as a backup", profileBackupNothingToBackUp);
+    run(root, "installed action scripts survive backup and restore", profileBackupKeepsScripts);
+    run(root, "backups are numbered in one sequence for manual and automatic copies", profileBackupNumbering);
     return 0;
 }

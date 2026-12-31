@@ -4137,9 +4137,15 @@ void XFileExplorer::create()
     FXbool skipBackup = getenv("SWORDFISH_SKIP_BACKUP") != NULL;
     unsetenv("SWORDFISH_SKIP_BACKUP");
     if (!restoreSession && !skipBackup && getuid() != 0 &&
-        getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false) &&
-        ProfileBackup::startBackground(ProfileBackup::keepCount(getApp())))
-        getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
+        getApp()->reg().readUnsignedEntry("OPTIONS", "backup_on_start", false))
+    {
+        // The result of this request is collected by onBackupCheck alone (S9-046, S9-053)
+        FXString backupError;
+        if (ProfileBackup::startBackground(ProfileBackup::keepCount(getApp()), backupRequest, backupError))
+            getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
+        else if (!backupError.empty())
+            appLog(APP_LOG_ERRORS, "profile-backup-failed", backupError);
+    }
 }
 
 // Runs once pending startup events are handled, i.e. when the window can respond to input
@@ -4218,15 +4224,18 @@ void XFileExplorer::startAutomounter()
 
 long XFileExplorer::onBackupCheck(FXObject*, FXSelector, void*)
 {
-    FXbool success = false;
+    ProfileBackup::Outcome outcome = ProfileBackup::Outcome::Failed;
     FXString name, error;
-    if (!ProfileBackup::finished(success, name, error))
+    if (!ProfileBackup::finished(backupRequest, outcome, name, error))
     {
         // Preferences collects the result of a backup it started
         if (ProfileBackup::busy()) getApp()->addTimeout(this, ID_BACKUP_CHECK, 500);
         return 1;
     }
-    if (success) appLog(APP_LOG_SETTINGS, "profile-backup-created", "name=\"" + name + "\"");
+    if (outcome == ProfileBackup::Outcome::Created)
+        appLog(APP_LOG_SETTINGS, "profile-backup-created", "name=\"" + name + "\"");
+    else if (outcome == ProfileBackup::Outcome::NothingToBackUp)
+        appLog(APP_LOG_SETTINGS, "profile-backup-skipped", "the settings folder is empty");
     else appLog(APP_LOG_ERRORS, "profile-backup-failed", error);
     return 1;
 }
@@ -4646,6 +4655,9 @@ long XFileExplorer::onQuit(FXObject*, FXSelector, void*)
     {
         Preview::shutdown();
         saveConfig();
+        // A backup accepted at startup is allowed to finish before the process leaves; bounded so quitting
+        // is never delayed for long (S9-053)
+        ProfileBackup::waitForPending(2000);
         getApp()->exit(EXIT_SUCCESS);
         return 1;
     }
@@ -4655,6 +4667,9 @@ long XFileExplorer::onQuit(FXObject*, FXSelector, void*)
     if (xf_portablesettingschanged(problem)) { return handlePortableSettingsConflict(problem); }
 
     Preview::shutdown();
+    // A backup accepted at startup is allowed to finish before the process leaves; bounded so quitting is
+    // never delayed for long (S9-053)
+    ProfileBackup::waitForPending(2000);
     getApp()->exit(EXIT_SUCCESS);
     return 1;
 }

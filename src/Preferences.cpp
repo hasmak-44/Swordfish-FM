@@ -2331,11 +2331,19 @@ void PreferencesBox::fillBackupList()
 
 long PreferencesBox::onCmdBackupNow(FXObject*, FXSelector, void*)
 {
-    // Include settings changed since they were last saved
-    getApp()->reg().write();
-    if (!ProfileBackup::startBackground(FXMAX((FXuint)backupkeep->getValue(), 1u)))
+    // Include settings changed since they were last saved, and refuse to make a backup that could not
+    // contain them (S9-047)
+    if (!getApp()->reg().write())
     {
-        MessageBox::error(this, BOX_OK, _("Backup"), _("A backup is already being made. Try again when it has finished."));
+        MessageBox::error(this, BOX_OK, _("Backup"), _("The settings could not be saved, so no backup was made."));
+        return 1;
+    }
+    // The stored count decides what is pruned: the spinner is a draft until this page is accepted
+    // (S9-048, H-21)
+    FXString backupError;
+    if (!ProfileBackup::startBackground(ProfileBackup::keepCount(getApp()), backupRequest, backupError))
+    {
+        MessageBox::error(this, BOX_OK, _("Backup"), "%s", backupError.text());
         return 1;
     }
     backupstatus->setText(_("Making a backup..."));
@@ -2351,28 +2359,30 @@ long PreferencesBox::onUpdBackupNow(FXObject* sender, FXSelector, void*)
 
 long PreferencesBox::onBackupCheck(FXObject*, FXSelector, void*)
 {
-    FXbool success = false;
+    ProfileBackup::Outcome outcome = ProfileBackup::Outcome::Failed;
     FXString name, error;
-    if (!ProfileBackup::finished(success, name, error))
+    if (!ProfileBackup::finished(backupRequest, outcome, name, error))
     {
-        // The main window may have collected the result already
+        // Wait for this page's own request; success is never inferred from "not busy" (S9-046)
         if (ProfileBackup::busy())
         {
             getApp()->addTimeout(this, ID_BACKUP_CHECK, 300);
             return 1;
         }
-        success = true;
+        error = _("The backup did not report a result.");
     }
     fillBackupList();
-    if (success)
+    if (outcome == ProfileBackup::Outcome::Created)
     {
-        if (!name.empty())
-        {
-            appLog(APP_LOG_SETTINGS, "profile-backup-created", "name=\"" + name + "\"");
-            backuplist->setCurrentItem(0);
-            backuplist->selectItem(0);
-        }
+        appLog(APP_LOG_SETTINGS, "profile-backup-created", "name=\"" + name + "\"");
+        backuplist->setCurrentItem(0);
+        backuplist->selectItem(0);
         backupstatus->setText(_("Backup created."));
+    }
+    else if (outcome == ProfileBackup::Outcome::NothingToBackUp)
+    {
+        // An empty snapshot is not a backup, and saying "created" would be a lie (S9-042)
+        backupstatus->setText(_("Nothing to back up yet."));
     }
     else
     {
@@ -2402,9 +2412,26 @@ long PreferencesBox::onCmdBackupRestore(FXObject*, FXSelector, void*)
     backupstatus->setText(_("Restoring..."));
     backupstatus->repaint();
     getApp()->flush();
-    // Keep every backup until the chosen one has been restored
-    FXbool ok = ProfileBackup::create(~0u, previous, error, _("before restore"));
-    if (ok) ok = ProfileBackup::restore(name, error);
+    // Commit the settings first, then keep every backup until the chosen one has been restored (S9-047)
+    if (!getApp()->reg().write())
+    {
+        getApp()->endWaitCursor();
+        MessageBox::error(this, BOX_OK, _("Restore Backup"),
+                          _("The settings could not be saved, so nothing was restored."));
+        return 1;
+    }
+    const ProfileBackup::Outcome safety = ProfileBackup::create(~0u, previous, error, _("before restore"));
+    if (safety == ProfileBackup::Outcome::Failed)
+    {
+        getApp()->endWaitCursor();
+        backupstatus->setText(_("Restore failed."));
+        MessageBox::error(this, BOX_OK, _("Restore Backup"),
+                          _("Your current settings could not be backed up, so nothing was restored.\n\n%s"),
+                          error.text());
+        return 1;
+    }
+    if (safety == ProfileBackup::Outcome::NothingToBackUp) previous = FXString::null;   // only name a real copy
+    FXbool ok = ProfileBackup::restore(name, error);
     getApp()->endWaitCursor();
     if (!ok)
     {

@@ -139,6 +139,7 @@ private:
     FXSpinner* backupkeep = NULL;
     FXList* backuplist = NULL;
     FXLabel* backupstatus = NULL;
+    FXuint backupRequest = 0;                       // request id of the backup this page started
     FXCheckButton* iconthumbnails = NULL;
     FXCheckButton* integrationDesktop = NULL;
     FXCheckButton* integrationMenu = NULL;
