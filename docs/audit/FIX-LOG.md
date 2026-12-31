@@ -5,6 +5,33 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-10 Stage A M-057: the tree uses its real item class (31 December 2026)
+
+**Class B (build and static check). WP-10 issue M-057. 128 of 470 addressed, 342 remain.**
+
+- **Defect.** `src/DirList.h` declared `class FXAPI TreeItem : public FXTreeItem` with
+  `FXDECLARE(TreeItem)` but no `FXIMPLEMENT` and no construction anywhere. `DirList::createItem`
+  built a `DirItem` and cast it to `TreeItem*`, and the whole tree API (`createItem`, `getitem`,
+  `getPathnameItem`, `expandDirTree`, `collapseDirTree`, `removeItems`, `isItemDirectory`,
+  `isItemFile`, `isItemExecutable`, `getItemFilename`, `getItemPathname`, `prevSelItem`, and
+  `DirPanel`'s handlers) then passed items around as `TreeItem*`. `TreeItem` and `DirItem` are
+  unrelated siblings, so every one of those was an invalid downcast that "worked" only because
+  both begin with the same `FXTreeItem` layout, and the S0 vptr-sanitizer link failed on the
+  missing type information.
+- **Fix.** The phantom class is removed and the tree API uses `DirItem`, the class it constructs
+  and traverses: `TreeItem*`/`(TreeItem*)` became `DirItem*`/`(DirItem*)` in `src/DirList.{h,cpp}`,
+  `src/DirPanel.{h,cpp}` and the lifetime test (95 uses), and `createItem` returns the `DirItem`
+  directly. No behaviour change: the item objects and their layout are unchanged.
+- **R2 sweep.** All 95 word-boundary uses were in those four files plus the test; the `docs/`
+  references are historical records of the frozen baseline and are deliberately unchanged.
+- **Verification (B, R4).** `grep -rw TreeItem src tests` is empty (it named 95 uses before the
+  fix); a clean `make -C src clean` debug rebuild is `EXIT:0` with **0 warnings and 0 errors**;
+  `tests/run-lifetime-regression.sh` passes all five cases (`EXIT:0`) and
+  `SWORDFISH_TEST_WM=1 tests/run-custom-actions-ui-regression.sh` passes (`CAUI_EXIT:0`), which
+  drives the tree zoom and the panel's item casts.
+- **Checkpoint.** `b63a02f2`.
+
+
 ## WP-10 Stage A M-053: context menus free their menu panes (31 December 2026)
 
 **Class T. WP-10 issue M-053. 127 of 470 addressed, 343 remain.**

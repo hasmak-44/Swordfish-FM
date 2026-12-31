@@ -4,6 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-10 Stage A M-057 checkpoint** (31 December 2026): M-057 addressed and verified;
+  **128 of 470 addressed, 342 remain**. `src/DirList.h` declared a phantom
+  `class TreeItem : public FXTreeItem` with `FXDECLARE` but no `FXIMPLEMENT` and no construction;
+  `createItem` built a `DirItem` and cast it to `TreeItem*`, and the whole tree API then passed
+  items around as that unrelated sibling type (95 uses). The class is removed and the API uses
+  `DirItem`, so the invalid downcasts and the missing type information are gone with no behaviour
+  change. Verified: the word-boundary sweep is empty, a clean debug rebuild is `EXIT:0` with
+  0 warnings and 0 errors, `lifetime` passes all five cases and `custom-actions-ui` (WM mode)
+  passes. `b63a02f2`. Stage A has M-190 left.
+
 - **WP-10 Stage A M-053 checkpoint** (31 December 2026): M-053 addressed and verified;
   **127 of 470 addressed, 343 remain**. The folder panel's Tree, Places, Mounts, Bookmarks and
   sidebar context menus allocated their `FXMenuPane`s with `new` and never freed them, and

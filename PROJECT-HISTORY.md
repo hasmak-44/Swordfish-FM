@@ -9640,6 +9640,27 @@ also recorded the same pattern in files owned by deferred packages as **S20-003*
 WP-16, `RenameDialog` WP-19, `TabButtons` WP-14, `XFileExplorer` WP-15) for the user's decision.
 Audit totals: **127 of 470 addressed, 343 remain**. `04d847e1`.
 
+## 20. WP-10 Stage A: the tree stops casting its items to a phantom class (31 December 2026)
+
+M-057 is fixed. `src/DirList.h` declared a second tree-item class, `class TreeItem : public
+FXTreeItem`, with `FXDECLARE` but no `FXIMPLEMENT` and no construction anywhere. `createItem`
+built a `DirItem` and cast it to `TreeItem*`, and the whole tree API then passed items around as
+that unrelated sibling: traversal, expansion, removal, the path/name helpers, `prevSelItem` and
+`DirPanel`'s handlers — 95 uses. Because both classes begin with the same `FXTreeItem` layout the
+casts appeared to work, and the audit's S0 attempt at vptr-sanitized linking failed on the
+missing type information.
+
+The phantom class is gone and the tree API uses `DirItem`, the class it actually constructs and
+traverses; `createItem` now returns the `DirItem` directly. No behaviour change: the item objects
+and their layout are unchanged.
+
+Verification (class B): `grep -rw TreeItem src tests` names nothing now (95 uses before); a clean
+`make -C src clean` debug rebuild is `EXIT:0` with 0 warnings and 0 errors;
+`tests/run-lifetime-regression.sh` passes all five cases and
+`SWORDFISH_TEST_WM=1 tests/run-custom-actions-ui-regression.sh` passes (`CAUI_EXIT:0`), covering
+the tree zoom and the panel's item casts. Audit totals: **128 of 470 addressed, 342 remain**.
+`b63a02f2`.
+
 ## 18. S20-002: the distribution tarball ships every regression suite (31 December 2026)
 
 A defect outside the 470, found while documenting the WP-10 H-37 checkpoint and taken into
