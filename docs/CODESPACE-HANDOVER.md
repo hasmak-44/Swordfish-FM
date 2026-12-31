@@ -602,6 +602,21 @@ recorded as a transient flake with nothing to correct. Lesson for future reprodu
 use a fresh `git worktree` directory — a stale `/tmp/swf-rel` made the first attempt test an older
 tree.
 
+**Session checkpoint (31 December 2026 — WP-10 Stage D complete, H-41):** H-41 is fixed. Expand Tree
+walked the subtree under the clicked row with two mutually recursive helpers, with no visited set,
+no depth limit and no cancellation, while `DirList::listChildItems` lists a symlinked directory as a
+folder — so a directory whose links point back into it (`a -> .`, `b -> .`) doubled its subtree at
+every level and never returned. The walk now carries a visited `(st_dev, st_ino)` set and a depth;
+`exploreDirectory` refuses a directory the walk has already expanded, the clicked row is seeded and
+always expanded, and `EXPLORE_MAX_DEPTH` (128) bounds a pathological hierarchy. A normal subtree still
+expands to its leaves and symlinked folders stay expandable. New `checkExpandTreeCycle` in
+`tests/lifetime-regression.cpp` runs the walk on the cyclic and the normal fixture inside the suite's
+own directory under a 20 s alarm and a 512 MB address-space limit. R1: the pre-fix tree at `11b323d5`
+segfaults on the cyclic directory (exit 139); the fixed debug tree returns in 1 ms and passes all
+eight cases (`EXIT:0`, 0 warnings after a clean rebuild). `94d9719e` is pushed. **130 of 470
+addressed, 340 remain.** WP-10 still has Stage B (H-38, H-39) and Stage C (H-46, M-020, M-033,
+M-194), then WP-11, before the rc2 cut.
+
 **Session checkpoint (31 December 2026 — S20-002, distribution tarball completeness):** a
 defect outside the 470, taken into this sprint with the user's approval. `Makefile.am`'s
 `EXTRA_DIST` had not been extended since WP-02, so `make dist` shipped a `tests/run-all.sh`
@@ -672,12 +687,13 @@ continue, and the promotion tiers are confirmed before the rc2 cut.
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09 is
 complete** (Stages A, B and C: H-29, H-25, H-45, H-27, H-28, M-043, M-201) and **WP-10
-Stage A is complete** (H-37, M-051, M-053, M-057 and M-190 fixed; Stage B next). Under the
+Stage A is complete** (H-37, M-051, M-053, M-057 and M-190 fixed) and **Stage D (H-41) is complete**
+too; Stage B (H-38, H-39) is next. Under the
 High-first rule (FIX-PLAN decision 6) the remaining rc2 scope is WP-10 (H-37, H-38,
 H-39, H-41, H-46 with seven coupled Mediums) and WP-11 (H-19, H-20, H-21 with nine
 Mediums and two Lows); every other Medium, Low and Info issue is deferred to
 `docs/audit/DEFERRED.md` until rc2 is released.
-Total audit progress: **129 of 470 addressed, 341 remain** (8 High, 333 Medium/Low/Info).
+Total audit progress: **130 of 470 addressed, 340 remain** (8 High, 332 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

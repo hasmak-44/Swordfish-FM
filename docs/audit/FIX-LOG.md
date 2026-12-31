@@ -5,6 +5,41 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-10 Stage D H-41: Expand Tree bounds its walk (31 December 2026)
+
+**Class T. WP-10 issue H-41. 130 of 470 addressed, 340 remain. Stage D is complete.**
+
+- **Defect.** `DirPanel::onExpandTree` walked the subtree under the clicked row with two mutually
+  recursive helpers (`exploreUp`/`exploreDown`) that expanded every child with no visited set, no
+  depth limit and no cancellation, while `DirList::listChildItems` follows a symlinked directory and
+  marks it as a folder. A directory holding links that point back into it (`a -> .`, `b -> .`)
+  therefore doubled its subtree at every level: the walk never returned and grew until memory ran
+  out, freezing the window.
+- **Fix.** `src/DirPanel.{h,cpp}`: `exploreUp`/`exploreDown` now carry a `std::set` of visited
+  `(st_dev, st_ino)` pairs and a depth, and the new `exploreDirectory` resolves a row's pathname,
+  stats it and refuses a directory this walk has already expanded, so a symlink cycle stops at the
+  second visit. The clicked row itself is always expanded and its identity is seeded before the walk
+  starts, so a link back to it is refused while the row still opens; `EXPLORE_MAX_DEPTH` (128)
+  bounds a pathological hierarchy. Nothing else changes: a normal subtree still expands to its
+  leaves, symlinked folders stay expandable, and the Collapse Tree walk is untouched.
+- **R2 pattern sweep.** The two helpers had exactly two callers (the Expand Tree and Collapse Tree
+  handlers) plus their mutual recursion, all updated together; `ID_EXPANDTREE` has two menu entry
+  points (`DirPanel.cpp:3045`, `:3062`) which share the handler.
+- **Test.** `tests/lifetime-regression.cpp`, case `checkExpandTreeCycle`: inside the suite's own
+  fixture it builds `h41loop` (with `a -> .`, `b -> .` and a plain subdirectory) and
+  `h41normal/one/two`, lists the fixture directory so both rows exist, runs Expand Tree on each row
+  under a 20 s `alarm` (whose handler reports the case and exits 99) and a 512 MB `RLIMIT_AS`, and
+  asserts the walk returns and that `h41normal/one/two` is listed and expanded. Two rejected
+  designs are recorded: running the walk in a forked child crashed the suite with an X fatal error
+  (parent and child allocate X resource IDs from the same connection), and a first fixture placed
+  outside the suite's scratch directory collided with an earlier session's leftovers.
+- **R1.** Baseline `/tmp/swf-h41` (commit `11b323d5`, the fix absent): the cyclic directory
+  **Segmentation fault, exit 139** — the walk exhausted the address-space limit instead of
+  returning. Fixed in-tree debug build: the walk returns in 1 ms, `EXIT:0`, all eight cases PASS,
+  0 warnings after a clean `make -C src clean` rebuild.
+- **Checkpoint.** `94d9719e`.
+
+
 ## WP-10 Stage A M-190: a sidebar rebuild drops the scaled icons of the rows it replaced (31 December 2026)
 
 **Class T. WP-10 issue M-190. 129 of 470 addressed, 341 remain. WP-10 Stage A is complete.**

@@ -4,6 +4,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-10 Stage D complete — H-41** (31 December 2026): **130 of 470 addressed, 340 remain**.
+  Expand Tree walked the subtree under the clicked row with two mutually recursive helpers, no
+  visited set, no depth limit and no cancellation, while `DirList::listChildItems` lists a symlinked
+  directory as a folder, so a directory whose links point back into it doubled its subtree at every
+  level and never returned. The walk now carries a visited `(st_dev, st_ino)` set and a depth, the
+  clicked row is seeded and always expanded, and `EXPLORE_MAX_DEPTH` caps a pathological hierarchy;
+  a normal subtree still expands to its leaves and symlinked folders stay expandable. New
+  `checkExpandTreeCycle` in `tests/lifetime-regression.cpp` runs the walk on a cyclic fixture under a
+  20 s alarm and a 512 MB address-space limit. R1: the pre-fix tree at `11b323d5` segfaults (exit
+  139); the fixed debug tree returns in 1 ms and passes all eight cases (`EXIT:0`, 0 warnings).
+  `94d9719e`. WP-10 still has Stage B (H-38, H-39) and Stage C (H-46, M-020, M-033, M-194).
+
 - **WP-10 Stage A complete** (31 December 2026): M-190 addressed and verified, and with it the
   whole tree/sidebar group (H-37, M-051, M-053, M-057, M-190);
   **129 of 470 addressed, 341 remain**. `sidebarScaledIcons` is keyed by the source icons the

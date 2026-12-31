@@ -9689,6 +9689,37 @@ assertion (exit 134); the fixed debug tree passes all six cases with 0 warnings 
 rebuild. `SidebarTree::scaledIconCacheSize()` was added as a documented diagnostics accessor.
 Audit totals: **129 of 470 addressed, 341 remain**. `1fe29ccb`.
 
+## 22. WP-10 Stage D: Expand Tree bounds its walk (31 December 2026)
+
+H-41 is fixed, and with it the last High of the folder-tree group; WP-10 Stage D is complete.
+
+`DirPanel::onExpandTree` walked the subtree under the clicked row with two mutually recursive
+helpers (`exploreUp`/`exploreDown`) that expanded every child with no visited set, no depth limit
+and no cancellation, while `DirList::listChildItems` follows a symlinked directory and marks it as a
+folder. A directory holding links that point back into it — the report's probe used `a -> .` and
+`b -> .` — therefore doubled its subtree at every level (2, 4, 8 … nodes) and never returned; the
+window froze and memory grew until it ran out.
+
+The walk now carries a `std::set` of visited `(st_dev, st_ino)` pairs and a depth. `exploreDirectory`
+resolves a row's pathname, stats it and refuses a directory this walk has already expanded, so a
+cycle stops at the second visit; the clicked row is always expanded and its identity is seeded
+before the walk starts, so a link pointing back at it is refused while the row itself still opens.
+`EXPLORE_MAX_DEPTH` (128) is a second bound for a pathological hierarchy. Nothing else changes: a
+normal subtree still expands to its leaves, symlinked folders stay expandable and the Collapse Tree
+walk is untouched. The two helpers had exactly two callers (the Expand and Collapse handlers) plus
+their mutual recursion, and `ID_EXPANDTREE`'s two menu entry points share the handler.
+
+Verification: `tests/lifetime-regression.cpp` gains `checkExpandTreeCycle`, which builds `h41loop`
+(a directory whose `a` and `b` links point at it) and `h41normal/one/two` inside the suite's own
+fixture, lists the fixture so both rows exist, runs Expand Tree on each row under a 20 s `alarm` and
+a 512 MB `RLIMIT_AS`, and asserts the walk returns and that the plain subtree reaches its leaves. R1:
+the pre-fix tree at `11b323d5` segfaults on the cyclic directory (exit 139, the walk exhausted the
+limit); the fixed debug tree returns in 1 ms and passes all eight cases with 0 warnings after a clean
+rebuild. Two designs were rejected along the way and are recorded in the fix log: a forked child
+crashed the suite with an X fatal error (shared X resource ID space), and the first fixture sat
+outside the suite's scratch directory and collided with earlier leftovers. Audit totals:
+**130 of 470 addressed, 340 remain**. `94d9719e`.
+
 ## 18. S20-002: the distribution tarball ships every regression suite (31 December 2026)
 
 A defect outside the 470, found while documenting the WP-10 H-37 checkpoint and taken into
