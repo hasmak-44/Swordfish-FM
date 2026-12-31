@@ -284,7 +284,10 @@ long DirList::onExpandTimer(FXObject* sender, FXSelector sel, void* ptr)
     getCursorPosition(xx, yy, state);
     item = (DirItem*)getItemAt(xx, yy);
 
-    if (!(item->state & DirItem::FOLDER))
+    // Rows can disappear while the timer is pending (a refresh, a collapsed branch or a
+    // navigate away), so there may be no row left to expand: cancel instead of reading
+    // the absent row, and leave no timer behind (H-37).
+    if (!item || !item->isDirectory())
     {
         return 0;
     }

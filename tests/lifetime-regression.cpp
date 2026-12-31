@@ -1,0 +1,151 @@
+// Focused regressions for the WP-10 lifetime and crash fixes, one case per issue.
+//
+// H-37: the drag-hover expansion is armed while a folder row is under the pointer
+// (DirList::onDNDMotion) and the 500 ms timer reschedules itself after each expansion.
+// Rows can disappear before it fires (a refresh, a collapsed branch, a navigate away),
+// and the callback dereferenced the row it found without a null check, so a still
+// pending expansion crashed instead of cancelling.
+#include "config.h"
+#include "i18n.h"
+#include <fx.h>
+#include <cassert>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <unistd.h>
+#include "xfeutils.h"
+#include "icons.h"
+#include "XFileExplorer.h"
+#include "DirPanel.h"
+#include "DirList.h"
+#include "xfedefs.h"
+
+extern FXString execpath, homedir, xdgdatahome, xdgconfighome;
+extern FXMainWindow* mainWindow;
+
+// Runs the GUI event loop for a bounded time so the window is mapped and laid out.
+static void pump(FXApp& app, int milliseconds)
+{
+    using Clock = std::chrono::steady_clock;
+    const auto until = Clock::now() + std::chrono::milliseconds(milliseconds);
+    while (Clock::now() < until)
+    {
+        app.runOneEvent(false);
+        usleep(1000);
+    }
+}
+
+// Leaves the real pointer inside the first visible folder-tree row that is a directory,
+// so the callback's own getCursorPosition/getItemAt pair finds it exactly as it does
+// during a drag hover over that row. Returns the row the pointer is on.
+static FXTreeItem* movePointerToFolderRow(DirList* tree)
+{
+    const FXint width = tree->getWidth();
+    const FXint height = tree->getHeight();
+
+    for (FXint y = 1; y < height; ++y)
+    {
+        for (FXint x = 4; x < width; x += 4)
+        {
+            FXTreeItem* row = tree->getItemAt(x, y);
+            if (row == NULL || !tree->isItemDirectory((TreeItem*)row))
+            {
+                continue;
+            }
+            FXint sx = 0, sy = 0;
+            tree->translateCoordinatesTo(sx, sy, tree->getRoot(), x, y);
+            tree->setCursorPosition(sx, sy);
+            if (tree->getItemAt(x, y) != row)
+            {
+                continue;
+            }
+            return row;
+        }
+    }
+    return NULL;
+}
+
+// H-37: a pending drag-hover expansion must cancel, and leave no timer, once its row
+// is no longer under the pointer.
+static void checkHoverExpansionWithoutRow(XFileExplorer* window)
+{
+    DirList* tree = window->getDirPanel()->getList();
+    assert(tree != NULL);
+    assert(tree->getFirstItem() != NULL);
+
+    // A folder row under the pointer: the hover expansion expands it and re-arms the
+    // timer. The product arms the same target and selector from DirList::onDNDMotion
+    // while a folder row is under the drop position.
+    assert(movePointerToFolderRow(tree) != NULL);
+    assert(tree->onExpandTimer(NULL, 0, NULL) == 1);
+    assert(tree->getApp()->hasTimeout(tree, DirList::ID_EXPAND_TIMER));
+
+    // The hovered row is expanded now. Re-probe it: the handler's own scan can rebuild
+    // the rows, so the row address from before the call is not a safe reference.
+    FXint hx = 0;
+    FXint hy = 0;
+    FXuint buttons = 0;
+    assert(tree->getCursorPosition(hx, hy, buttons) == 1);
+    FXTreeItem* hovered = tree->getItemAt(hx, hy);
+    assert(hovered != NULL);
+    assert(tree->isItemExpanded(hovered));
+    puts("PASS: the hover expansion expands the row under the pointer and stays pending");
+
+    // Leaving the drop clears the pending expansion, as DirList::onDNDLeave does.
+    tree->getApp()->removeTimeout(tree, DirList::ID_EXPAND_TIMER);
+    assert(!tree->getApp()->hasTimeout(tree, DirList::ID_EXPAND_TIMER));
+
+    // The row is gone when the pending expansion expires: the callback must cancel, leave
+    // no timer behind and not read the absent row (H-37). The product arms this timer with
+    // EXPAND_INTERVAL (500 ms); a shorter delay only shortens the test.
+    tree->clearItems();
+    assert(tree->getFirstItem() == NULL);
+    tree->getApp()->addTimeout(tree, DirList::ID_EXPAND_TIMER, 10);
+    assert(tree->getApp()->hasTimeout(tree, DirList::ID_EXPAND_TIMER));
+    for (int waited = 0; waited < 20 && tree->getApp()->hasTimeout(tree, DirList::ID_EXPAND_TIMER); ++waited)
+    {
+        usleep(10000);
+        tree->getApp()->handleTimeouts();
+    }
+    assert(!tree->getApp()->hasTimeout(tree, DirList::ID_EXPAND_TIMER));
+    puts("PASS: a pending hover expansion cancels when its row has gone (H-37)");
+}
+
+int main(int argc, char** argv)
+{
+    std::setvbuf(stdout, NULL, _IOLBF, 0);
+    assert(argc == 4);
+    const FXString fixture = argv[1];
+    const FXString executable = FXPath::absolute(argv[2]);
+    const FXString icons = argv[3];
+
+    FXApp app("SwordfishLifetimeTest", "SwordfishLifetimeTest");
+    int appArgc = 1;
+    char* appArgv[] = {argv[0], NULL};
+    app.init(appArgc, appArgv);
+    homedir = FXSystem::getHomeDirectory();
+    xdgconfighome = homedir + "/config";
+    xdgdatahome = homedir + "/data";
+    execpath = executable;
+    app.reg().writeStringEntry("SETTINGS", "iconpath", icons.text());
+    // The folder tree has to be the visible side panel: dirpanel_mode 2 shows the tree
+    // instead of the Places tab, where the hover expansion lives.
+    app.reg().writeUnsignedEntry("OPTIONS", "dirpanel_mode", 2);
+    FXuint status = 0;
+    assert(loadAppIcons(&app, &status));
+
+    vector_FXString paths;
+    paths.push_back(fixture);
+    XFileExplorer* window = new XFileExplorer(&app, paths, -1);
+    mainWindow = window;
+    app.create();
+    window->show();
+    pump(app, 300);
+    app.forceRefresh();
+
+    checkHoverExpansionWithoutRow(window);
+
+    puts("OK");
+    std::fflush(stdout);
+    std::_Exit(0);
+}
