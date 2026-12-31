@@ -236,3 +236,36 @@ behaviour explicit rather than to change it.
 - Reading the current code, not the diff, is what produced the verdicts above: the diff for this commit is
   mostly new functions, and the lifetime/pairing questions are answered by `~FilePanel` and the two reaper
   helpers as they stand.
+
+## Tier 1 item 6 - `c6c9fe78` (M-201: a terminal child cannot delete the parent archive cache, 27 December 2026)
+
+Files: `ArchiveDirectory.cpp`, `xfeutils.cpp`, plus suite cases in `archive-folder-regression.cpp` and
+`theme-workflow-regression.cpp`. **Verdict: clean and minimal.**
+
+| Question | Verdict |
+|---|---|
+| Can a forked child that runs the application exit handlers delete the parent's live cache? | no: `removeOwnCache()` removes the cache only when `cacheOwner == getpid()`, and the owner is recorded the moment the cache root is created, immediately before `atexit(removeOwnCache)` is registered |
+| Does such a child run the exit handlers at all? | no: `xf_runst`'s child now leaves with `_exit` instead of `exit`, so no parent `atexit` handler runs in it - belt and braces with the pid guard, and it also covers the case where `st()` returns instead of exec'ing |
+| Does the pid guard change anything for the owner itself? | no: the owner still removes its own cache at exit, which was the only path that ever removed it |
+| Any other remover of the cache? | `removeTree(cacheRoot)` is called only from `removeOwnCache` |
+
+**RA-11 (recorded; no reachable case today).** Because the guard is a single pid, a cache created *inside* a
+forked child would outlive its parent instead of being removed. No such child exists - the only fork without exec
+is `xf_runst`'s, which creates no cache - so the guard is correct as written; a future fork-without-exec path that
+touches `cacheDirectory()` would need the child to clean up its own cache.
+
+## Tier 1 item 7 - `a45edf20` (directory recursion identities, 16 December 2026)
+
+Files: `File.cpp`, `File.h`. **Verdict: clean, and it agrees with the H-41 correction - the cross-check the plan
+asked for.**
+
+| Question | Verdict |
+|---|---|
+| Does the guard refuse the dangerous case? | yes: `File::checkTargetOutsideSource` walks the target's ancestors and refuses with "Target %s is a sub-folder of source" when a copy or move would put a directory inside itself; it runs from `File::copy` and `File::fmove` before any work starts |
+| Can it fire for a legitimate copy? | the only new precondition is `lstat(source)`, and a source that cannot be stat'ed is refused **loudly** and would have failed the copy anyway; a broken symlink source is not a directory, so it proceeds |
+| Does every entry point reach it (R2)? | yes: the panel menu, drag and drop, the command line and the transfer worker all end in `File::copy`/`File::fmove` (the worker calls `progress->copy`/`->fmove` at `Transfer.cpp:934`), and `copyrec` re-checks for each directory during the recursion |
+| Identity source | `(st_dev, st_ino)` in both the destination-ancestor list and the source check - the same pairing the **H-41 correction** adopted, so the two mechanisms agree |
+| What did the identity change fix? | the ancestor list compared the inode number alone, so two directories on different filesystems with the same inode number looked identical and a legitimate copy could be refused; comparing `(dev, ino)` removes that false positive |
+| Fixtures | `file-containment-regression` and `search-window` cover the refusal paths ("moving onto the source or into its own child is refused without data loss") |
+
+**No findings for either item.**

@@ -4,6 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-00R stage 1, items 6 and 7** (31 December 2026): **130 of 470 addressed, 340 remain**. Both **clean**.
+  **M-201** (`c6c9fe78`): the archive cache is removed only by the process that created it - the pid is recorded as
+  the cache root is created, immediately before `atexit(removeOwnCache)` is registered - and `xf_runst`'s child
+  leaves with `_exit` instead of running the parent's exit handlers; **RA-11** recorded (a single-pid guard: a
+  cache created inside a fork-without-exec child would outlive its parent, and no such child exists today).
+  **Directory recursion identities** (`a45edf20`): the target-inside-source refusal is loud and reached by every
+  entry point including the transfer worker (all end in `File::copy`/`File::fmove`), and it now matches on
+  `(st_dev, st_ino)` - the same pairing as the H-41 correction - which also removes the old inode-only false
+  positive across filesystems. Details in [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+
 - **WP-00R stage 1, item 5 — `c9ff98e3` (WP-04 archive and package actions)** (31 December 2026): **130 of 470
   addressed, 340 remain**. **No defects.** The largest commit in the delta (941 changed lines in `FilePanel.cpp`)
   is mostly new functionality - archive-save watching with verification, a package-identity lookup with a timeout,
@@ -621,6 +631,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-31 | WP-00R stage 1 (item 3) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | M-043 RC verification against the current code: registry design holds, all 14 `waitpid` sites clean, **RA-06 fixed** in three owner-reap paths, **RA-05/RA-07 recorded**, `owned-children` case 6 added (6 cases PASS, `EXIT:0`). | (this commit) |
 | 2026-12-31 | WP-00R stage 1 (item 4) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | H-27 RC verification: the credential never reaches an argv or the parent's cmdline (asserted end to end by the commit's fake-helper test), the timeout/stalled-server protocol is preserved by `xf_runargvoutput`, the host environment now goes to the network helper alone, and the SIGCHLD masking was correctly superseded by M-043. RA-08 recorded. No defect, no new fixture. | (this commit) |
 | 2026-12-31 | WP-00R stage 1 (item 5) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | `c9ff98e3` (WP-04 archive/package, the largest commit in the delta) verified: no defects; every new refusal loud, both new timers removed in `~FilePanel` which also reaps the verification/lookup children, the FOX child-delete idiom and the owner-first dismiss confirmed; RA-09 (warning dialog lifetime assumption) and RA-10 (post-save verification abandoned on teardown, by design) recorded. | (this commit) |
+| 2026-12-31 | WP-00R stage 1 (items 6-7) | mx-ryzen (8-core) | claude-sonnet-4.5 | — | M-201 and the directory-recursion identity guard verified: both clean. RA-11 recorded (single-pid cache guard; no fork-without-exec child creates a cache). The recursion guard is loud, reached by every entry point including the transfer worker, and matches on `(st_dev, st_ino)` - agreeing with the H-41 correction and removing an old inode-only false positive. | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

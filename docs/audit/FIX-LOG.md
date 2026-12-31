@@ -5,7 +5,31 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-00R stage 1, item 5: `c9ff98e3` (WP-04 archive and package actions) RC verification (31 December 2026)
+## WP-00R stage 1, items 6 and 7: M-201 and the recursion-identity guard (31 December 2026)
+
+**Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
+
+- **Item 6, `c6c9fe78` (M-201): clean and minimal.** `removeOwnCache()` removes the cache only when
+  `cacheOwner == getpid()`, and the owner is recorded as the cache root is created, immediately before
+  `atexit(removeOwnCache)` is registered - so a forked child that runs the parent's exit handlers can no longer
+  delete the live cache. `xf_runst`'s child additionally leaves with `_exit` instead of `exit`, which also covers
+  the case where `st()` returns rather than exec'ing. **RA-11 recorded:** the guard is a single pid, so a cache
+  created inside a fork-without-exec child would outlive its parent instead of being removed; no such child exists
+  today (`xf_runst`'s child creates no cache), so the guard is correct as written.
+- **Item 7, `a45edf20` (directory recursion identities): clean, and it agrees with the H-41 correction** - the
+  cross-check the plan asked for. `File::checkTargetOutsideSource` refuses a copy or move that would put a
+  directory inside itself, loudly ("Target %s is a sub-folder of source"), before any work starts, and every entry
+  point reaches it: the panel menu, drag and drop, the command line and the transfer worker all end in
+  `File::copy`/`File::fmove` (the worker calls `progress->copy`/`->fmove` at `Transfer.cpp:934`), with `copyrec`
+  re-checking for each directory during the recursion. It matches on `(st_dev, st_ino)` - the same pairing the
+  H-41 correction adopted - and that change also removes the old inode-only false positive where identical inode
+  numbers on two filesystems looked like one directory and a legitimate copy could be refused. The only new
+  precondition, `lstat(source)`, fails loudly.
+- **Evidence.** `search-window`, `file-containment`, `archive-folder` and `theme-workflow` cover these paths and
+  passed in the full runs; both verdicts come from reading the current code, and the input-class tables are in
+  [REGRESSION-AUDIT.md](REGRESSION-AUDIT.md).
+
+
 
 **Class T/B. WP-00R (findings are `RA-` ids, outside the 470). 130 of 470 addressed, 340 remain.**
 
