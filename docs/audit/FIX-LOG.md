@@ -22,9 +22,11 @@ T = behavioural test, B = build/static check, R = review only.
   `PreviewQueue::stop`. The next harvest cleans such an entry via `ECHILD`, so the exposure is the window until
   then - long enough for the kernel to reuse that pid, in which case the harvester would reap an unrelated
   child and drop its status while its real owner saw `ECHILD`: exactly the failure M-043 exists to prevent.
-  Each site now calls `xf_disownchild(pid)` when its own wait returned the child. Verified by inspection; those
-  paths need the Properties dialog or the preview queue to be driven and no fixture does that, while the
-  registry half of the invariant is covered by the suite's case 3.
+  Each site now calls `xf_disownchild(pid)` when its own wait returned the child. Verified by inspection: the
+  theme-workflow suite covers the harvester-reaps-first direction (`global child harvesting clears the
+  Properties worker pid...`, `Properties handles a worker already reaped by the global handler`) and the
+  owned-children suite pins the registry's `ECHILD` cleanup, but the direction this fix changes - the **owner**
+  reaping first - has no fixture.
 - **RA-05 and RA-07 recorded.** The registry refuses **silently** at its 64 entries and every caller ignores the
   return value; only a producer that relies on the harvester alone (`launchCommand`, for start-up notification)
   would leave a child unreaped, and that needs more than 64 concurrent owned children.

@@ -138,8 +138,10 @@ the registry entry: `PropertiesBox::stopSizeWorker`, `PropertiesBox::onWatchProc
 until then: if the kernel reuses that pid for an unrelated child, the harvester would reap **that** child and
 drop its status, and its real owner would see `ECHILD` - the very failure M-043 exists to prevent. Each site now
 calls `xf_disownchild(pid)` when its own wait returned the child (a no-op if the harvester got there first).
-Verified by inspection: those paths need the Properties dialog or the preview queue to be driven and no fixture
-does that; the registry half of the invariant is covered by suite case 3.
+Coverage: the theme-workflow suite exercises the adjacent direction (`global child harvesting clears the
+Properties worker pid before later cleanup`, `Properties handles a worker already reaped by the global
+handler`) and the registry's `ECHILD` cleanup is pinned by the owned-children suite's case 3; the direction
+this fix changes - the **owner** reaping first - still has no fixture, so the fix rests on inspection.
 
 **RA-05 (recorded).** The registry refuses silently at 64 entries and every caller ignores the return value.
 Owners that poll their own children are unaffected; only a producer that relies on the harvester alone
