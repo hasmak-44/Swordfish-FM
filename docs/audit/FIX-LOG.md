@@ -34,7 +34,30 @@ T = behavioural test, B = build/static check, R = review only.
   entries` and aborts on `Assertion 'SidebarTree::scaledIconCacheSize() == 0' failed` (exit 134).
   Fixed in-tree debug build: `EXIT:0`, all six cases PASS, 0 warnings after a clean
   `make -C src clean` rebuild. The critical numbers are 4 entries and 0.
-- **Checkpoint.** `1fe29ccb`.
+- **Checkpoint.** `1fe29ccb`, with the documentation commit `3cd4e2f0`; pushed to
+  `origin/portable-layout` with the remote head verified, and *Native regressions* run
+  `52943405207` completed with the `regressions (debug)` and `regressions (release)` jobs both
+  `success`.
+
+### CI verification of the whole stage and the one red run (31 December 2026)
+
+Every push of WP-10 Stage A was verified from the API: `52931519492` (H-37) **debug and release
+success**, `52933212168` (M-051) **debug and release success**, `52937846545` (M-053, and the
+S20-002 code) **debug and release success**, `52939106702` (M-057) **debug and release success**,
+`52943405207` (M-190) **debug and release success**.
+
+Run `52936367510` (the docs-only S20-002 push) failed its `regressions (release)` job. It was
+examined as the standard procedure requires: its only delta against the previous green run is the
+documentation text, and the same code passed in the two later runs above. A faithful reproduction
+of that exact commit was then built and run in the `swf-ci-deps` container (Ubuntu 24.04 with the
+workflow's packages, unprivileged `runner`, `./configure --enable-release`): **24 suites passed
+and only `command-link` failed, with its documented container-only exit 77** (no Docker daemon
+inside the container). The failure therefore does not reproduce and is recorded as a transient
+environment/timing flake, with nothing to correct. A first reproduction attempt had used a stale
+pre-existing `/tmp/swf-rel` directory (the `git worktree add` had failed with "already exists"),
+which reproduced an *older* tree's `collapseSpaces` assertion; the clean run above replaced it.
+
+
 
 
 ## WP-10 Stage A M-057: the tree uses its real item class (31 December 2026)
@@ -61,7 +84,8 @@ T = behavioural test, B = build/static check, R = review only.
   `tests/run-lifetime-regression.sh` passes all five cases (`EXIT:0`) and
   `SWORDFISH_TEST_WM=1 tests/run-custom-actions-ui-regression.sh` passes (`CAUI_EXIT:0`), which
   drives the tree zoom and the panel's item casts.
-- **Checkpoint.** `b63a02f2`.
+- **Checkpoint.** `b63a02f2`; *Native regressions* run `52939106702` completed with the
+  `regressions (debug)` and `regressions (release)` jobs both `success`.
 
 
 ## WP-10 Stage A M-053: context menus free their menu panes (31 December 2026)

@@ -15,7 +15,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   `checkSidebarIconCache` fill the cache through the row layout path and assert a rebuild leaves
   nothing behind. R1: a tree at `222351ab` with only the accessor added reports 4 entries and
   fails the assertion (exit 134); the fixed debug tree passes all six cases (`EXIT:0`,
-  0 warnings). `1fe29ccb`; Stage B (H-38, H-39) is next.
+  0 warnings). `1fe29ccb`; *Native regressions* run `52943405207` completed with both jobs
+  `success`. Stage B (H-38, H-39) is next.
 
 - **WP-10 Stage A M-057 checkpoint** (31 December 2026): M-057 addressed and verified;
   **128 of 470 addressed, 342 remain**. `src/DirList.h` declared a phantom
@@ -25,7 +26,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   `DirItem`, so the invalid downcasts and the missing type information are gone with no behaviour
   change. Verified: the word-boundary sweep is empty, a clean debug rebuild is `EXIT:0` with
   0 warnings and 0 errors, `lifetime` passes all five cases and `custom-actions-ui` (WM mode)
-  passes. `b63a02f2`. Stage A has M-190 left.
+  passes. `b63a02f2`; *Native regressions* run `52939106702` completed with both jobs `success`.
+  Stage A has M-190 left.
 
 - **WP-10 Stage A M-053 checkpoint** (31 December 2026): M-053 addressed and verified;
   **127 of 470 addressed, 343 remain**. The folder panel's Tree, Places, Mounts, Bookmarks and

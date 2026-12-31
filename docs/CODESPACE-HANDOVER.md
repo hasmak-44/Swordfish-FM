@@ -563,7 +563,8 @@ sibling, which the whole tree API then used (95 casts). The class is removed and
 `DirItem`, so the invalid downcasts and the missing type information are gone with no behaviour
 change. Verified: the word-boundary sweep is empty, a clean `make -C src clean` debug rebuild is
 `EXIT:0` with 0 warnings and 0 errors, `lifetime` passes all five cases and `custom-actions-ui`
-(WM mode) passes. `b63a02f2` is pushed. **128 of 470 addressed, 342 remain.** Stage A has M-190
+(WM mode) passes. `b63a02f2` is pushed; *Native regressions* run `52939106702` completed with both
+jobs `success`. **128 of 470 addressed, 342 remain.** Stage A has M-190
 left, then Stage B (H-38, H-39).
 
 **Session checkpoint (31 December 2026 — WP-10 Stage A complete, M-190):** M-190 is fixed.
@@ -575,11 +576,23 @@ cache when it replaces a group's rows, and `SidebarTree::scaledIconCacheSize()` 
 `checkSidebarIconCache` case fill the cache through the row layout path and assert a rebuild
 leaves nothing behind. R1: a tree at `222351ab` with only the accessor added reports 4 entries and
 fails the assertion (exit 134); the fixed debug tree passes all six cases (`EXIT:0`, 0 warnings
-after a clean rebuild). `1fe29ccb` is pushed. **129 of 470 addressed, 341 remain.** That closes
+after a clean rebuild). `1fe29ccb` is pushed; *Native regressions* run `52943405207` completed with
+both jobs `success`. **129 of 470 addressed, 341 remain.** That closes
 **WP-10 Stage A** (H-37, M-051, M-053, M-057, M-190); Stage B (H-38, H-39) is next, then Stage C,
 Stage D and WP-11. Two findings recorded outside the 470 still need a decision: **S20-003** (the
 M-053 pane pattern in `Preferences`, `RenameDialog`, `TabButtons`, `XFileExplorer`) and the
 minimal-vs-incremental choice for H-41.
+
+**CI verification for the whole package (31 December 2026):** all five Stage A pushes are green
+from the API, debug and release: `52931519492` (H-37), `52933212168` (M-051), `52937846545`
+(M-053 and the S20-002 code), `52939106702` (M-057), `52943405207` (M-190). Run `52936367510`
+(the docs-only S20-002 push) had a red `regressions (release)` job; it was examined and does not
+reproduce — its only delta is documentation, the same code is green in the runs above, and a
+clean `--enable-release` run of that exact commit in the `swf-ci-deps` container passed 24 suites
+with only `command-link` unavailable (exit 77, no Docker daemon inside a container). It is
+recorded as a transient flake with nothing to correct. Lesson for future reproductions: always
+use a fresh `git worktree` directory — a stale `/tmp/swf-rel` made the first attempt test an older
+tree.
 
 **Session checkpoint (31 December 2026 — S20-002, distribution tarball completeness):** a
 defect outside the 470, taken into this sprint with the user's approval. `Makefile.am`'s
