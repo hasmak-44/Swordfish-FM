@@ -191,6 +191,8 @@ protected:
     FXbool displaythumbnails = false;                   // Display thumbnails
     FXbool keepFilesWithoutThumbnails = false;
     int thumbnailHidden = 0;                            // Files not shown by the Thumbnails view
+    // Items the Thumbnails view hid: unlinked from the chain and owned by this list (S3-007, H-46)
+    std::vector<FileItem*> hiddenItems;
     FXulong previewRevision = 0;
     FXbool remoteBusy = false;
     FXbool archiveFolders = false;                      // Show archive files as expandable folders
@@ -281,8 +283,8 @@ protected:
     // Refresh items [first, first + count) of a search list (count < 0 means all)
     FXbool updateItems(FXbool force, int first = 0, int count = -1);
     void   listItems(FXbool);
-    // Frees items the Thumbnails view removed from items[] but left in the list chain (S3-007, H-46)
-    void   deleteHiddenChainItems();
+    // Frees the items the Thumbnails view hid, which are owned by this list (S3-007, H-46)
+    void   freeHiddenItems();
     void   clearDropHover();
     int    dropScrollStep(int y);
 

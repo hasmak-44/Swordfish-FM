@@ -1303,22 +1303,17 @@ void FileList::create()
 }
 
 
-// The Thumbnails view hides files without a preview by removing them from items[] only, so they stay in
-// the list chain for reuse while the folder is open. Anything the chain still holds when the array is
-// cleared or the list is destroyed becomes unreachable, so free it before that happens (S3-007, H-46).
-void FileList::deleteHiddenChainItems()
+// The Thumbnails view hides files without a preview by removing them from the item array. They are unlinked
+// from the list chain as they are hidden, so the chain always matches the array, and they are freed here
+// before the array is cleared or the list is destroyed. Walking the chain instead would meet nodes another
+// path had already freed (S3-007, H-46).
+void FileList::freeHiddenItems()
 {
-    for (FileItem* item = list; item != NULL;)
+    for (FileItem* item : hiddenItems)
     {
-        FileItem* next = item->link;
-        FXbool owned = false;
-        for (FXint index = 0; !owned && index < items.no(); ++index)
-        {
-            owned = items[index] == item;
-        }
-        if (!owned) delete item;
-        item = next;
+        delete item;
     }
+    hiddenItems.clear();
 }
 
 
@@ -1347,7 +1342,7 @@ FileList::~FileList()
     delete forwardhist;
     delete backhist;
 
-    deleteHiddenChainItems();
+    freeHiddenItems();
     associations = (FileDict*)-1;
     list = (FileItem*)-1L;
 }
@@ -6141,7 +6136,7 @@ void FileList::setDirectory(const FXString& pathname, const FXbool histupdate, F
             expandedstamp = 0;
             resetFolderSizes();
             directory = xf_cleanpath(path);
-            deleteHiddenChainItems();
+            freeHiddenItems();
             clearItems();
             list = NULL;
             scan(true);
@@ -8936,6 +8931,7 @@ fnd:
         trace("root-metadata-failed", "path=\"" + diagnosticPath(directory) + "\" errno=" + FXStringVal(rootError));
 
     thumbnailHidden = 0;
+    std::vector<FileItem*> hidden;
     if (displaythumbnails)
     {
         for (int i = items.no() - 1; i >= 0; --i)
@@ -8945,6 +8941,7 @@ fnd:
                 !visible->previewable && !visible->previewPending)
             {
                 items.erase(i);
+                hidden.push_back(visible);
                 thumbnailHidden++;
             }
         }
@@ -8980,6 +8977,24 @@ fnd:
 
     // Remember new list
     list = newlist;
+
+    // The hidden items leave the chain here, where it is still whole, and the list owns them from now on:
+    // freeHiddenItems frees them before the item array is cleared (S3-007, H-46)
+    for (FileItem* hiddenItem : hidden)
+    {
+        FileItem** link = &list;
+        while (*link)
+        {
+            if (*link == hiddenItem)
+            {
+                *link = hiddenItem->link;
+                hiddenItem->link = NULL;
+                break;
+            }
+            link = &(*link)->link;
+        }
+    }
+    hiddenItems.insert(hiddenItems.end(), hidden.begin(), hidden.end());
 
     // Only recalc and trigger repaints if items actually changed or force was requested
     if (itemsChanged || force)

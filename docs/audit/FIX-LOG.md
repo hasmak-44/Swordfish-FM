@@ -5,7 +5,26 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## T-01 to T-03: the Thumbnails view and the preview pane sized as agreed (31 December 2026)
+## H-46 re-fixed: the hidden items are owned, not walked (31 December 2026)
+
+The first H-46 implementation freed the Thumbnails view's hidden items by walking the list chain. The full debug
+suite then caught a **segmentation fault** in `FileList::deleteHiddenChainItems`: gdb (through the runner's
+`SWORDFISH_TEST_DEBUG=1` hook) reported frame #0 at the `delete item`, called from `FileList::setDirectory` and
+`FilePanel::navigatePane`, in the `folder-expansion` suite. The chain can still name items that another path has
+already freed, so walking it is not safe, and `IconList::clearItems` is not virtual either.
+
+The fix removes the walk. When `listItems` hides an item it now unlinks it from the chain **at the moment the
+chain is known to be whole** and hands it to the list's own `hiddenItems`; `freeHiddenItems()` deletes those items
+before the item array is cleared or the list is destroyed. The chain therefore always matches the item array, the
+leak stays closed, and nothing dereferences a freed node. `refreshPreviews()` walks only the item array, so the
+hidden items lose no behaviour (they were never updated while hidden).
+
+**Evidence.** The `folder-expansion` suite that produced the crash was re-run under the gdb hook: **no
+segmentation fault** (the run then stops on the RA-04 timing assertion, which gdb's own overhead always trips).
+A normal run of the same suite shows no crash either, and the lifetime suite is `LT_EXIT:0` with
+`checkThumbnailHiddenItemsFreed` still passing, so the leak fix stands.
+
+
 
 **Class T/B. Reported by the owner while testing `0.0.5-rc1-fix1.20261231-2009`; the three items are recorded in
 `TODO.md`.**
