@@ -566,6 +566,21 @@ change. Verified: the word-boundary sweep is empty, a clean `make -C src clean` 
 (WM mode) passes. `b63a02f2` is pushed. **128 of 470 addressed, 342 remain.** Stage A has M-190
 left, then Stage B (H-38, H-39).
 
+**Session checkpoint (31 December 2026 — WP-10 Stage A complete, M-190):** M-190 is fixed.
+`sidebarScaledIcons` in `Places.cpp` is keyed by the source icons the sidebar rows hold and was
+emptied only when the icon size changed, so a rebuild that replaced those rows (and the custom
+icon a bookmark owns) kept scaled copies of icons that no longer existed — a reused address drew
+another row's icon, and the pixmaps lived for the session. `syncSidebar` now clears the shared
+cache when it replaces a group's rows, and `SidebarTree::scaledIconCacheSize()` lets the new
+`checkSidebarIconCache` case fill the cache through the row layout path and assert a rebuild
+leaves nothing behind. R1: a tree at `222351ab` with only the accessor added reports 4 entries and
+fails the assertion (exit 134); the fixed debug tree passes all six cases (`EXIT:0`, 0 warnings
+after a clean rebuild). `1fe29ccb` is pushed. **129 of 470 addressed, 341 remain.** That closes
+**WP-10 Stage A** (H-37, M-051, M-053, M-057, M-190); Stage B (H-38, H-39) is next, then Stage C,
+Stage D and WP-11. Two findings recorded outside the 470 still need a decision: **S20-003** (the
+M-053 pane pattern in `Preferences`, `RenameDialog`, `TabButtons`, `XFileExplorer`) and the
+minimal-vs-incremental choice for H-41.
+
 **Session checkpoint (31 December 2026 — S20-002, distribution tarball completeness):** a
 defect outside the 470, taken into this sprint with the user's approval. `Makefile.am`'s
 `EXTRA_DIST` had not been extended since WP-02, so `make dist` shipped a `tests/run-all.sh`
@@ -578,7 +593,7 @@ byte-identical. Verified: empty missing-file sweep, a tarball with 59 `tests/` e
 0 warnings) and `tests/run-lifetime-regression.sh` running inside it (`EXIT:0`, four cases
 PASS). `7e9978d4`. The 470 totals are unchanged (**126 of 470 addressed, 344 remain**).
 
-**Next session target:** finish WP-10 Stage A (M-190), then Stage B
+**Next session target:** WP-10 Stage B (H-38, H-39), then Stage C
 (H-38, H-39), Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41 Expand Tree symlink
 cycles, where the minimal bounded fix — a visited `st_dev`/`st_ino` set plus a depth cap — is
 the default unless the incremental/cancellable walk is chosen), then WP-11. One issue or
@@ -636,12 +651,12 @@ continue, and the promotion tiers are confirmed before the rc2 cut.
 
 **Current checkpoint:** WP-03, WP-05, WP-06, WP-07 and WP-08 are closed, **WP-09 is
 complete** (Stages A, B and C: H-29, H-25, H-45, H-27, H-28, M-043, M-201) and **WP-10
-Stage A is in progress** (H-37, M-051, M-053 and M-057 fixed; M-190 next). Under the
+Stage A is complete** (H-37, M-051, M-053, M-057 and M-190 fixed; Stage B next). Under the
 High-first rule (FIX-PLAN decision 6) the remaining rc2 scope is WP-10 (H-37, H-38,
 H-39, H-41, H-46 with seven coupled Mediums) and WP-11 (H-19, H-20, H-21 with nine
 Mediums and two Lows); every other Medium, Low and Info issue is deferred to
 `docs/audit/DEFERRED.md` until rc2 is released.
-Total audit progress: **128 of 470 addressed, 342 remain** (8 High, 334 Medium/Low/Info).
+Total audit progress: **129 of 470 addressed, 341 remain** (8 High, 333 Medium/Low/Info).
 Physical MTP hardware testing limitations are recorded. See the
 [WP-05 closure record](audit/FIX-LOG.md#wp-05-closure-27-december-2026),
 [GIO staged-name evidence](audit/FIX-LOG.md#wp-05-gio-staged-name-collision-checkpoint-25-december-2026),

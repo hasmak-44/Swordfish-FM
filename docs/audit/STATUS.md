@@ -4,6 +4,19 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-10 Stage A complete** (31 December 2026): M-190 addressed and verified, and with it the
+  whole tree/sidebar group (H-37, M-051, M-053, M-057, M-190);
+  **129 of 470 addressed, 341 remain**. `sidebarScaledIcons` is keyed by the source icons the
+  sidebar rows hold and was emptied only when the icon size changed, so a rebuild that replaced
+  those rows (and the custom icon a bookmark owns) left scaled copies of icons that no longer
+  existed: a reused address drew another row's icon and the pixmaps lived for the session.
+  `syncSidebar` now clears the cache when it replaces a group's rows, and
+  `SidebarTree::scaledIconCacheSize()` lets `tests/lifetime-regression.cpp`'s new
+  `checkSidebarIconCache` fill the cache through the row layout path and assert a rebuild leaves
+  nothing behind. R1: a tree at `222351ab` with only the accessor added reports 4 entries and
+  fails the assertion (exit 134); the fixed debug tree passes all six cases (`EXIT:0`,
+  0 warnings). `1fe29ccb`; Stage B (H-38, H-39) is next.
+
 - **WP-10 Stage A M-057 checkpoint** (31 December 2026): M-057 addressed and verified;
   **128 of 470 addressed, 342 remain**. `src/DirList.h` declared a phantom
   `class TreeItem : public FXTreeItem` with `FXDECLARE` but no `FXIMPLEMENT` and no construction;

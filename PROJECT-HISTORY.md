@@ -9661,6 +9661,29 @@ Verification (class B): `grep -rw TreeItem src tests` names nothing now (95 uses
 the tree zoom and the panel's item casts. Audit totals: **128 of 470 addressed, 342 remain**.
 `b63a02f2`.
 
+## 21. WP-10 Stage A complete: the sidebar icon cache follows its rows (31 December 2026)
+
+M-190 is fixed, and with it WP-10 Stage A (H-37, M-051, M-053, M-057, M-190).
+
+`sidebarScaledIcons` in `src/Places.cpp` is a shared map from `(source FXIcon*, size)` to the
+scaled copy the sidebar rows draw, and it was emptied only by `DirPanel::setIconSize`. Every
+sidebar rebuild (`DirPanel::syncSidebar`, driven by the panel's own 250 ms refresh) replaces the
+rows of a changed group — and with them the custom icon a bookmark owns — so the entries keyed
+by the destroyed icons stayed: when the allocator reused such an address the sidebar could draw
+another row's icon, and the scaled copies with their X pixmaps were retained for the session.
+`syncSidebar` now clears the shared cache when it replaces a group's rows, before the removal
+loop, so no entry can outlive the icons it was keyed by; sharing within one row generation is
+unchanged.
+
+Verification: `tests/lifetime-regression.cpp` gains `checkSidebarIconCache`, which sets
+`treepaniconsize` to 24 (the cache is used above the 16 px default), walks every row through
+`SidebarItem::getWidth`/`getHeight` — the layout path that fills the cache — adds a bookmark so
+the panel's own refresh has a changed row set, and asserts the cache is empty afterwards. R1: a
+tree at `222351ab` carrying only the diagnostics accessor reports `4 entries` and aborts on the
+assertion (exit 134); the fixed debug tree passes all six cases with 0 warnings after a clean
+rebuild. `SidebarTree::scaledIconCacheSize()` was added as a documented diagnostics accessor.
+Audit totals: **129 of 470 addressed, 341 remain**. `1fe29ccb`.
+
 ## 18. S20-002: the distribution tarball ships every regression suite (31 December 2026)
 
 A defect outside the 470, found while documenting the WP-10 H-37 checkpoint and taken into

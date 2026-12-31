@@ -5,6 +5,38 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## WP-10 Stage A M-190: a sidebar rebuild drops the scaled icons of the rows it replaced (31 December 2026)
+
+**Class T. WP-10 issue M-190. 129 of 470 addressed, 341 remain. WP-10 Stage A is complete.**
+
+- **Defect.** `sidebarScaledIcons` (`src/Places.cpp`) maps `(source FXIcon*, size)` to a shared
+  scaled copy and was emptied only by `DirPanel::setIconSize`. Every sidebar rebuild
+  (`DirPanel::syncSidebar`, the panel's own 250 ms refresh) removes the rows of a changed group
+  — and with them the custom icon a bookmark owns (`item->setOpenIcon(custom, true)`) — and
+  creates new ones, so the entries keyed by the destroyed icons stayed in the cache: when the
+  allocator reuses such an address the sidebar draws another row's icon, and the scaled copies
+  and their X pixmaps were retained until the icon size changed.
+- **Fix.** `syncSidebar` calls `SidebarTree::clearIconCache()` when it replaces a group's rows,
+  before the removal loop, so no cache entry can outlive the icons it was keyed by. The cache
+  still shares scaled copies between rows that use the same source icon within one generation.
+  `SidebarTree::scaledIconCacheSize()` (a documented diagnostics accessor next to
+  `clearIconCache`) exposes the entry count for the regression suite.
+- **Test.** `tests/lifetime-regression.cpp`, case `checkSidebarIconCache`: it sets
+  `treepaniconsize` to 24 (the shared cache is only used above the 16 px default), walks every
+  sidebar row through `SidebarItem::getWidth`/`getHeight` — the production layout path that
+  fills the cache — adds a bookmark so the panel's own refresh has a changed row set, calls
+  `DirPanel::onSidebarRefresh`, and asserts the cache is empty afterwards. The case runs before
+  the tree cases, which remove the rows the layout walk needs, and the suite keeps to one window
+  (a second `XFileExplorer` in the same process trips FOX's clipboard path with an uncreated
+  window and aborts, which is outside the application's single-window contract).
+- **R1.** Baseline `/tmp/swf-m190` (commit `222351ab`, the fix absent, only the diagnostics
+  accessor added): `tests/run-lifetime-regression.sh` reports `sidebar scaled-icon cache: 4
+  entries` and aborts on `Assertion 'SidebarTree::scaledIconCacheSize() == 0' failed` (exit 134).
+  Fixed in-tree debug build: `EXIT:0`, all six cases PASS, 0 warnings after a clean
+  `make -C src clean` rebuild. The critical numbers are 4 entries and 0.
+- **Checkpoint.** `1fe29ccb`.
+
+
 ## WP-10 Stage A M-057: the tree uses its real item class (31 December 2026)
 
 **Class B (build and static check). WP-10 issue M-057. 128 of 470 addressed, 342 remain.**

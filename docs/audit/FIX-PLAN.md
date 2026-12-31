@@ -488,7 +488,7 @@ package. The effort letters are the report's; no time estimates are given.
 | WP-07 | Closed: [H-07, H-08 fixed](FIX-LOG.md#wp-07-properties-recursive-permission-bits-and-unchanged-multi-accept-29-december-2026); clean builds, full suite 20/20 in the container, CI run `52563151549` passed |
 | WP-08 | Closed: [all six issues fixed](FIX-LOG.md#wp-08-fixed-buffers-and-in-place-c-string-edits-29-december-2026); clean builds, full suite 21/21 in the container on both configurations |
 | WP-09 | Stages A and B checkpointed (H-29, H-25, H-45, H-27, H-28); **Stage C (M-043, M-201) is next** |
-| WP-10 | **Stage A in progress**: H-37 (`cacc2b0c`), M-051 (`2ab3e0a5`), M-053 (`04d847e1`) and M-057 (`b63a02f2`) fixed, plus **S20-002** (`7e9978d4`); M-190 next, then Stage B (H-38, H-39), Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41); rc2 scope. **S20-003** (the M-053 pattern in `Preferences`, `RenameDialog`, `TabButtons`, `XFileExplorer`) is recorded and waits for a user decision |
+| WP-10 | **Stage A complete**: H-37 (`cacc2b0c`), M-051 (`2ab3e0a5`), M-053 (`04d847e1`), M-057 (`b63a02f2`) and M-190 (`1fe29ccb`) fixed, plus **S20-002** (`7e9978d4`); Stage B (H-38, H-39) is next, then Stage C (H-46, M-020, M-033, M-194) and Stage D (H-41); rc2 scope. **S20-003** (the M-053 pattern in `Preferences`, `RenameDialog`, `TabButtons`, `XFileExplorer`) is recorded and waits for a user decision |
 | WP-11 | Not started; the High package H-19, H-20, H-21 with its coupled Mediums and Lows (M-111, M-112, M-115–M-120, M-200, L-080, L-081); rc2 scope |
 | WP-12 to WP-23 | Deferred until rc2 is released (decision 6); every remaining Medium is classified in [DEFERRED.md](DEFERRED.md), Lows and Info as a group |
 
