@@ -23,6 +23,29 @@ started. The first local test build **does not** contain the High fixes below - 
 **Back Up Now and Restore must not be relied on in the first local test build** - keep your own copy of
 the settings folder (`portable-data/config/swordfish`, or `~/.config/swordfish`) before testing that page.
 
+## Reported rendering issues (thumbnails and the preview pane)
+
+Reported while testing build `0.0.5-rc1-fix1.20261231-2009`, with `current thumbs.png` and `old thumbs.png` in
+`/media/Hassanein/Data/MegaSync/sfm/Error-screenshot/` as the comparison:
+
+| ID | Where it shows | What happens | Status |
+|---|---|---|---|
+| **T-01** | file pane, Thumbnails view | thumbnails are much smaller than the cells they sit in since selectable icon sizes were added. `FileList::applyZoom` derives the thumbnail size from the **icon** size (`bigthumb_size = bigIconSize * 2` with `bigIconSize = level.iconSize * filepaneliconsize / 32`) and overwrites the stored value, so the existing View -> Thumbnail Size choice is discarded; separately `loadThumbnail` scales the cached preview **down only**, so a small source image never fills its cell | **diagnosed, in discussion** |
+| **T-02** | Thumbnails view | the agreed independent thumbnail-size setting (96, 128, 192, 256 px) is not implemented; the View -> Thumbnail Size menu still offers 64, 96, 128, 160, ... | **in discussion** |
+| **T-03** | left-pane preview | the preview image is capped at roughly 130x145 px (`src/DirPanel.cpp:2839`), so it cannot cover the preview area and does not grow when the pane grows | **in discussion** |
+
+**Agreed design (31 December 2026, owner-confirmed):**
+
+- The chosen size (96/128/192/256) is the **100% baseline** for the Thumbnails view, for the cell and for the image.
+- **Zoom is a multiplier on that baseline**, and it keeps its factor when the size changes: at 1.25x with 128, picking 192 gives 240. "Reset zoom" returns to 100% of the current baseline.
+- The baseline is its own setting, independent of the file-pane icon size, the DPI setting and the tree/Places icon size.
+- Computed values are quantised to the nearest 8 px, and the **same** value drives the cell, the request and the cache entry, so a cell is never half empty and the cache stays bounded; the baseline itself is exact at 100%.
+- The **preview pane follows the pane size continuously** (the owner's "infinitely variable"): it rescales on each configure event of the preview area, throttled while the divider is being dragged, with one background request for a sharper render when the pane outgrows what was fetched. It has no zoom of its own.
+- The preview worker clamps a request to 32..512 px (`src/Preview.cpp:259`), so 256 at 200% (512) is the present ceiling.
+
+
+
+
 ## Medium and Low defects still open
 
 The audit keeps them by package: [docs/audit/FIX-PLAN.md](docs/audit/FIX-PLAN.md) lists the twelve work
