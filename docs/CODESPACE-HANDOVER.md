@@ -553,8 +553,10 @@ cascade's destructor clears its popup reference). New `checkContextMenuPanes` in
 asserts the application's window count is unchanged; R1: frozen `cacc2b0c` grew from 1286 to
 1385 windows (exit 134) while the fixed debug tree passes (`EXIT:0`, five cases, 0 warnings after
 a clean rebuild). `04d847e1` is pushed. **127 of 470 addressed, 343 remain.** The whole-tree
-sweep recorded **S20-003** (the same pattern in `Preferences` WP-16, `RenameDialog` WP-19,
-`TabButtons` WP-14 and `XFileExplorer` WP-15), which waits for a user decision.
+sweep recorded **S20-003**; that first record was wrong for `Preferences` WP-16, `RenameDialog` WP-19,
+and `TabButtons` WP-14 (all three free their pane with `delete(menu);`) and is corrected: only the
+one-time `XFileExplorer` WP-15 startup panes remain and they are deferred, not in rc2 scope, while
+the accumulating `appendFolderSizeMenu` callers are M-033 in Stage C.
 
 **Session checkpoint (31 December 2026 — WP-10 Stage A, M-057):** M-057 is fixed. `DirList.h`
 declared a phantom second tree-item class (`FXAPI TreeItem : FXTreeItem`, `FXDECLARE` but no
@@ -579,9 +581,15 @@ fails the assertion (exit 134); the fixed debug tree passes all six cases (`EXIT
 after a clean rebuild). `1fe29ccb` is pushed; *Native regressions* run `52943405207` completed with
 both jobs `success`. **129 of 470 addressed, 341 remain.** That closes
 **WP-10 Stage A** (H-37, M-051, M-053, M-057, M-190); Stage B (H-38, H-39) is next, then Stage C,
-Stage D and WP-11. Two findings recorded outside the 470 still need a decision: **S20-003** (the
-M-053 pane pattern in `Preferences`, `RenameDialog`, `TabButtons`, `XFileExplorer`) and the
-minimal-vs-incremental choice for H-41.
+Stage D and WP-11. The user's decisions of 31 December: **S20-003 is corrected and deferred** (only
+the one-time `XFileExplorer` startup panes remain, for WP-15 after rc2; the accumulating callers are
+M-033 in Stage C), and **H-41 must be fixed before the rc2 test build**. Work order from here: **H-41
+as Stage D next** (its files and the tree fixtures are hot from Stage A, and it removes rc2's largest
+remaining unknown earliest), then Stage B (H-38, H-39), then Stage C (H-46, M-020, M-033, M-194).
+H-41's bounded fix is the visited `st_dev`/`st_ino` set plus a depth cap, which keeps symlinked
+folders expandable; a symlink whose target is an archive stays a file row in the tree (archives are
+browsed in the file panes through `ArchiveDirectory`), and making the tree open archives — including
+symlinked ones — would be a new feature to schedule deliberately, not part of H-41.
 
 **CI verification for the whole package (31 December 2026):** all five Stage A pushes are green
 from the API, debug and release: `52931519492` (H-37), `52933212168` (M-051), `52937846545`

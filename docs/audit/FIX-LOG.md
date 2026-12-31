@@ -109,12 +109,13 @@ which reproduced an *older* tree's `collapseSpaces` assertion; the clean run abo
   Already correct: `FilePanel.cpp:7638/7661` (owns its panes), `FileSearch.cpp:1955-2048`
   (owns its panes), `ComboBox.cpp:905` (H-39, Stage B), `CustomActionsUI.cpp:1211` (panes
   registered by `FilePanel`) and `:1569` (deleted at `:1597`), `XFileExplorer.cpp` menu members
-  (deleted in the destructor). **Same defect, other packages — recorded as S20-003 below and
-  *not* fixed here:** `Preferences.cpp:2665` and `:2684`, `RenameDialog.cpp:1920` and
-  `TabButtons.cpp:1282` (one pane per popup, deferred packages WP-16, WP-19 and WP-14), plus
-  the one-time startup panes `XFileExplorer.cpp:2247/2248/2253/2258` and the unregistered
-  script submenus in its `readScriptDir` (`:7665`, deferred package WP-15). `FileList.cpp:1536`
-  (`appendFolderSizeMenu`, which also returns `void`) is M-033 in Stage C of this package.
+  (deleted in the destructor). The same pattern in deferred packages is recorded as **S20-003**
+  below: the one-time startup panes in `XFileExplorer.cpp:2247/2248/2253/2258` and the
+  unregistered script submenus in its `readScriptDir` (`:7665`, deferred package WP-15). The
+  sweep's first pass wrongly reported three of the sites as leaking because it matched
+  `delete menu` but not `delete(menu);`; the correction is recorded in S20-003.
+  `FileList.cpp:1536` (`appendFolderSizeMenu`, which also returns `void`) is M-033 in Stage C of
+  this package.
 - **Test.** `tests/lifetime-regression.cpp`, case `checkContextMenuPanes`: it warps the pointer
   onto a visible directory row, opens and dismisses the directory-list menu three times (a
   timeout handler unposts the popup, which the real modal loop then returns from) and asserts
@@ -126,24 +127,28 @@ which reproduced an *older* tree's `collapseSpaces` assertion; the clean run abo
   (clean `make -C src clean` rebuild after the header change).
 - **Checkpoint.** `04d847e1`.
 
-## S20-003: context-menu panes are still not freed outside the folder panel (31 December 2026)
+## S20-003: XFileExplorer's startup menus keep their cascaded panes (31 December 2026)
 
-**New finding, outside the 470, recorded during the M-053 sweep; not fixed — a user decision is
-pending.** The same defect class as M-053 (an `FXMenuPane` created with `new` for a popup that
-is never deleted) exists in files owned by other packages:
+**New finding, outside the 470; the first version of this record was wrong and is withdrawn.
+Corrected 31 December 2026 and deferred to WP-15; not in rc2 scope.**
 
-| Location | Effect | Owner |
-|---|---|---|
-| `src/Preferences.cpp:2665`, `:2684` | one pane retained per context menu | WP-16 |
-| `src/RenameDialog.cpp:1920` | one pane retained per context menu | WP-19 |
-| `src/TabButtons.cpp:1282` | one pane retained per tab-context menu | WP-14 |
-| `src/XFileExplorer.cpp:2247/2248/2253/2258` | four zoom submenus retained for the session | WP-15 |
-| `src/XFileExplorer.cpp:7665` (`readScriptDir`) | script submenus retained (the `FilePanel` overload registers them; this one has no owner list) | WP-15 |
+The withdrawn version listed the M-053 pattern (an `FXMenuPane` created with `new` and never freed)
+in `Preferences.cpp:2665/2684`, `RenameDialog.cpp:1920` and `TabButtons.cpp:1282`. All three *do*
+free their pane, in the `delete(menu);` style — `Preferences.cpp:2676/2697`,
+`RenameDialog.cpp:1930`, `TabButtons.cpp:1307` — which the sweep that produced the record missed
+because its pattern only matched `delete menu` and not `delete(<name>)`. **Lesson for future
+sweeps: match both styles, and confirm an allocation has no matching free before recording a
+leak.**
 
-Each is the same small fix as M-053 (delete the pane after the modal loop; return the cascaded
-pane so its owner can free it in the right order). They are deferred packages (decision 6), so
-they were recorded instead of fixed inside Stage A; the `lifetime` suite's popup case can cover
-them when they are taken.
+What genuinely remains is bounded and one-time: `XFileExplorer.cpp:2247-2258` creates four zoom
+submenus (`zoommenu`, `fileZoomMenu`, `treeZoomMenu`, `toolbarZoomMenu`) that are cascaded into the
+long-lived `viewmenu` (deleted in the destructor) but never deleted themselves, and its
+`readScriptDir` (`:7665`) creates one submenu per non-empty script subdirectory the same way. They
+are built once at startup, do not accumulate over a session, and their commands target the
+long-lived main window, so — unlike H-39's combo menus — they cannot be left pointing at a freed
+dialog. Deferred to WP-15 (the `XFileExplorer` package) under the ride-along rule. The
+*accumulating* instance of the same pattern is `FileList::appendFolderSizeMenu`'s callers
+(`FilePanel.cpp:7720/7758`), which is **M-033 in Stage C** and stays there.
 
 
 ## S20-002: the distribution tarball ships every regression suite (31 December 2026)

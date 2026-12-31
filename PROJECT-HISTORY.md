@@ -9638,6 +9638,11 @@ directory-list menus` and aborts (exit 134); the fixed debug tree passes with al
 0 warnings after a clean `make -C src clean` rebuild. The whole-tree sweep of `new FXMenuPane`
 also recorded the same pattern in files owned by deferred packages as **S20-003** (`Preferences`
 WP-16, `RenameDialog` WP-19, `TabButtons` WP-14, `XFileExplorer` WP-15) for the user's decision.
+*(Correction, 31 December 2026: that record was wrong for the first three — they free their pane with
+`delete(menu);`, which the sweep's pattern missed. What remains is the one-time `XFileExplorer`
+startup panes, deferred to WP-15 and not in rc2 scope; see the
+[S20-003 correction](docs/audit/FIX-LOG.md#s20-003-xfileexplorers-startup-menus-keep-their-cascaded-panes-31-december-2026)
+in the fix log.)*
 Audit totals: **127 of 470 addressed, 343 remain**. `04d847e1`.
 
 ## 20. WP-10 Stage A: the tree stops casting its items to a phantom class (31 December 2026)

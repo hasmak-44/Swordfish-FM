@@ -39,8 +39,9 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
   dismisses the directory-list menu three times and asserts the application's window count is
   unchanged. R1: frozen `cacc2b0c` grows from 1286 to 1385 windows over three menus (exit 134);
   the fixed debug tree passes (`EXIT:0`, five cases, 0 warnings after a clean rebuild).
-  `04d847e1`. The sweep recorded **S20-003** (the same pattern in `Preferences`, `RenameDialog`,
-  `TabButtons` and `XFileExplorer`, deferred packages) for a user decision. Stage A continues
+  `04d847e1`. The sweep's first pass recorded **S20-003** for the same pattern in `Preferences`, `RenameDialog` and `TabButtons`; that record was **wrong** (those files free their pane with `delete(menu);`) and is corrected: only the one-time
+  `XFileExplorer` startup panes remain, deferred to WP-15 and not in rc2 scope, while the
+  accumulating `appendFolderSizeMenu` callers stay as M-033 in Stage C. Stage A continues
   with M-057 and M-190.
 
 - **S20-002 fixed** (31 December 2026, outside the 470, taken into WP-10 Stage A with the
