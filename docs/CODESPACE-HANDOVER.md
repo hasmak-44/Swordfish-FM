@@ -168,7 +168,12 @@ testing the first build.
    `e9713d9f…`) with tester notes beside it. The owner is testing it. The full suite also caught a segfault in
    the first H-46 fix (reworked so the list owns the hidden items) and an obsolete `custom-actions-ui`
    thumbnails expectation (corrected; that suite passes on its own).
-5. **Next:** the remaining Mediums and Lows in the audit's package order, with `TODO.md` as the live list of what
+5. **At the start of the next task, ask the owner for his test result on build 2** (`0.0.5-rc1-fix2.20261231-2337`):
+   he is testing it and will report. His findings for the Thumbnails view (T-01/T-02), the preview pane (T-03) and
+   the rewritten Backup page are the input for the next package. Also confirm that CI run `53046919229` (the label
+   commit `71294558`) is clean: the run before it failed only on the obsolete `custom-actions-ui` expectation that
+   the label commit corrects.
+6. **Then:** the remaining Mediums and Lows in the audit's package order, with `TODO.md` as the live list of what
    is open and unverified.
 
 

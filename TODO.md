@@ -9,6 +9,9 @@ build `0.0.5-rc1-fix1.20261231-2009`; *in progress* = being fixed in the current
 started. The first local test build **does not** contain the High fixes below - that was the agreed plan
 (cut a build for testing, then close the six Highs, then cut the second build).
 
+**Waiting on the owner:** he is testing the second local test build `0.0.5-rc1-fix2.20261231-2337` - ask for his
+report at the start of the next task, starting with the Thumbnails view, the preview pane and the Backup page.
+
 ## Open High issues
 
 | ID | Where it shows | What happens | Status |
