@@ -94,9 +94,11 @@ static FXbool finishExtractionStage(FXWindow* owner, const FXString& stage, FXbo
     if (removeStageTree(stage)) return result;
     const int failure = errno;
     appLog(APP_LOG_ERRORS, "archive-extraction-stage-cleanup-failed", stage + ": " + strerror(failure));
-    MessageBox::error(owner, BOX_OK, _("Error"), _("Can't remove extraction staging folder %s: %s"),
-                      stage.text(), strerror(failure));
-    return false;
+    // The staging folder is a temporary copy: failing to remove it leaves a folder behind, it does not
+    // undo what was extracted, so the outcome of the extraction is reported unchanged (WP-04 spot check).
+    MessageBox::warning(owner, BOX_OK, _("Warning"), _("The extraction staging folder %s could not be removed: %s"),
+                        stage.text(), strerror(failure));
+    return result;
 }
 
 #if defined(linux)

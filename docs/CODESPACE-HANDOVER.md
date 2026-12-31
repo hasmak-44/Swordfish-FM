@@ -887,6 +887,41 @@ until conflict decisions have been made. Preserve progress and panel
 refresh. Do not run a real package removal. Rebuild clean native
 objects after header edits. Run both full suites before closure.
 
+**RC2 test-build sprint (31 December 2026).** The baseline for the shipping delta is the tag
+`swordfish-0.0.5-rc1` (9 December 2026): 302 commits, 72 of them touching `src/`, 11 of those with no
+test change in the same commit, 10 added `stat`/`lstat`/`access`/`opendir` calls, 15 raw `delete`s and one
+signal/env change. rc2 carries that delta.
+
+- **WP-10 H-41 corrected.** The Expand Tree walk takes the directory identity from the tree row
+  (`DirItem::identityDev/identityIno`, recorded while the row is listed) instead of stat'ing the row path,
+  and adds a row budget and a time budget to the depth cap. A row without an identity - a backend listing
+  that reports no inode - is never refused. The fix log also **corrects my own earlier record**: the
+  "no-op on `smb://`/`dlna://` tree rows" I reported is not reachable, because the folders tree builds its
+  rows from the `/` root downwards and therefore holds filesystem paths only. Evidence: clean rebuild
+  `EXIT:0` with 0 warnings, lifetime suite 9 cases PASS `EXIT:0`, and R1 fail-before (`EXIT:134`) with the
+  stat-based rule restored temporarily.
+- **Ship with the candidate:** [docs/audit/RC2-TEST-CHECKLIST.md](audit/RC2-TEST-CHECKLIST.md) - the tester
+  checklist for the delta plus the known-unverified list (MTP, `smb://`/`dlna://`, keyring, root-owned and
+  read-only targets, filesystem error paths, inode-0 filesystems). Silence from a test round is not
+  verification.
+- **Raised with the owner, deliberately not changed:** `loadThemeFile` refuses a theme reached through a
+  symlink (`O_PATH|O_NOFOLLOW`). Fixing it is a behaviour change in a release candidate, and the
+  theme-library removal path distrusts symlinked theme files on purpose.
+- **Also in this sprint:** `finishExtractionStage` no longer turns a successful archive extraction into a
+  failure when only its temporary staging folder cannot be removed (warning instead of error, the
+  extraction's own result kept); verified by inspection only, and recorded as such.
+- **Audit programme agreed for the next sessions.** Tier 1, in this order: `66ae7404` and `923bcb9a` (new
+  refusals and error branches with no test in the commit), `963ceb0b` (M-043, process ownership across 11
+  files), `1afd63cc` + `3aa9088b` (H-27 credentials), `c9ff98e3` (WP-04 archive and package actions),
+  `c6c9fe78` (M-201 archive cache), `a45edf20` (its directory-recursion identity guard must agree with the
+  new one), the transfer and containment refusal commits (`10d59468`, `36eade30`, `9eb0e7c0`, `3d5f8f82`,
+  `023aae26`) and the rest of the `b63a02f2` (M-057) mechanical read. Then the harness - ASan+UBSan job,
+  Xvfb UI smoke matrix, a fake-remote Expand Tree case and the coverage-of-changed-lines report - during
+  the rc2 test window, and the keep/defer/revert manifest for the candidate before rc3.
+- **Estimate:** ~10-14 sprints for the whole audit programme, ~5 sprints for the rc2 minimum. The owner
+  chose to ship the corrected candidate first: testers cover routine work, so the non-routine paths (MTP,
+  credentials, mounts, archives, permissions) belong to the audit.
+
 **Phase 0 check-in (15 December 2026).** WP-01 closed: `f23ca6e2` retired
 `swfw`, migrated saved editor commands on registry reads and peer updates
 and protected Undo/Redo. WP-02 foundation complete through `f229a7cc`:

@@ -412,6 +412,10 @@ static void checkExpandTreeCycle(XFileExplorer* window, FXApp& app, const FXStri
 
     // The cycle terminates ...
     runExpandTree(panel, looprow, tree);
+    // ... because the walk refused the directory identities it had already expanded, and not because
+    // one of its bounds was reached
+    assert(panel->lastExpandTreeRefusals() >= 1);
+    assert(!panel->lastExpandTreeStopped());
     puts("PASS: Expand Tree returns on a directory whose symlinks loop back to it (H-41)");
 
     // ... and the same walk still expands a normal subtree to its leaves
@@ -420,6 +424,63 @@ static void checkExpandTreeCycle(XFileExplorer* window, FXApp& app, const FXStri
     assert(deep != NULL);
     assert(tree->isItemExpanded(deep));
     puts("PASS: Expand Tree still expands a normal subtree to its leaves (H-41)");
+}
+
+// H-41 correction: the walk decides from the identity the row carries, not from a fresh stat of the
+// row's path. Two directories that are distinct objects on disk, but whose rows carry the same
+// identity, are one directory as far as the walk is concerned: the first is expanded and the second is
+// refused. A stat-based walk would have expanded both, because their inodes differ on disk.
+static void checkExpandTreeRowIdentity(XFileExplorer* window, FXApp& app, const FXString& fixture)
+{
+    DirPanel* panel = window->getDirPanel();
+    assert(panel != NULL);
+    DirList* tree = panel->getList();
+    assert(tree != NULL);
+
+    const FXString basedir = fixture;
+    const FXString first = basedir + "/h41first";
+    const FXString second = basedir + "/h41second";
+    assert(mkdir(first.text(), 0700) == 0);
+    assert(mkdir((first + "/child").text(), 0700) == 0);
+    assert(mkdir(second.text(), 0700) == 0);
+    assert(mkdir((second + "/child").text(), 0700) == 0);
+
+    // Opening a path expands the rows down to it, which lists both fixture directories in the tree
+    panel->setDirectory(first + "/child", true);
+    pump(app, 200);
+    app.forceRefresh();
+    DirItem* firstrow = findTreeRow(tree, first);
+    assert(firstrow != NULL);
+
+    panel->setDirectory(second + "/child", true);
+    pump(app, 200);
+    app.forceRefresh();
+    DirItem* secondrow = findTreeRow(tree, second);
+    assert(secondrow != NULL);
+
+    // Both rows are listed and carry the identity they were listed with
+    assert(firstrow->hasIdentity());
+    assert(secondrow->hasIdentity());
+
+    // Give the second row the identity of the first: one of the two must now be refused, whichever the
+    // walk reaches first, and the other must be expanded. Opening the paths above expanded both rows, so
+    // collapse them first: the walk must then be the only thing that expands a row again.
+    secondrow->setIdentity(firstrow->getIdentityDev(), firstrow->getIdentityIno());
+    tree->collapseTree(firstrow, true);
+    tree->collapseTree(secondrow, true);
+    assert(!tree->isItemExpanded(firstrow));
+    assert(!tree->isItemExpanded(secondrow));
+
+    DirItem* baserow = findTreeRow(tree, basedir);
+    assert(baserow != NULL);
+    runExpandTree(panel, baserow, tree);
+
+    const FXbool firstExpanded = tree->isItemExpanded(firstrow) != 0;
+    const FXbool secondExpanded = tree->isItemExpanded(secondrow) != 0;
+    assert(firstExpanded != secondExpanded);
+    assert(panel->lastExpandTreeRefusals() >= 1);
+    assert(!panel->lastExpandTreeStopped());
+    puts("PASS: Expand Tree refuses the second row that carries a directory identity it already expanded (H-41)");
 }
 
 int main(int argc, char** argv)
@@ -459,6 +520,7 @@ int main(int argc, char** argv)
     checkSidebarIconCache(window, app);
     checkContextMenuPanes(window, app);
     checkExpandTreeCycle(window, app, fixture);
+    checkExpandTreeRowIdentity(window, app, fixture);
     checkHoverExpansionWithoutRow(window);
 
     // Destructive last for this window: it tears the folder panel down.

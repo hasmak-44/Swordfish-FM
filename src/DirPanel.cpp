@@ -3333,42 +3333,61 @@ long DirPanel::onCmdPopupMenuBookmarks(FXObject* sender, FXSelector sel, void* p
 }
 
 
-// Expand Tree walk bound (H-41): a revisit of a directory identity is what a symlink cycle
-// produces, and the depth cap keeps a pathological hierarchy from taking the walk further than any
-// user would want.
-#define EXPLORE_MAX_DEPTH     128
+// Expand Tree walk bounds (H-41): a revisit of a directory identity is what a symlink cycle produces
+// (a bind mount of an ancestor produces the same), the depth cap keeps a pathological hierarchy from
+// taking the walk further than any user would want, and the work budget bounds a tree that is large
+// but perfectly valid, so the walk always gives the event loop back.
+#define EXPLORE_MAX_DEPTH         128
+#define EXPLORE_MAX_ROWS          20000
+#define EXPLORE_MAX_MILLISECONDS  3000
 
 // Helper function used to explore the directory tree and expand or collapse it
-FXbool DirPanel::exploreDirectory(DirItem* item, std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth)
+FXbool DirPanel::exploreDirectory(DirItem* item, DirWalk& walk, const FXint depth)
 {
-    if (item == NULL || depth > EXPLORE_MAX_DEPTH)
+    if (item == NULL)
     {
         return false;
     }
 
-    const FXString pathname = dirlist->getItemPathname(item);
-    struct stat info;
-    if (pathname.empty() || xf_stat(pathname.text(), &info) != 0)
+    ++walk.rows;
+
+    if (depth > EXPLORE_MAX_DEPTH ||
+        walk.rows > EXPLORE_MAX_ROWS ||
+        (FXThread::time() - walk.started) > (FXlong)EXPLORE_MAX_MILLISECONDS * 1000000LL)
     {
-        // An unreadable row, or one that has gone, has nothing to expand
+        walk.stopped = true;
+        ++walk.refused;
         return false;
     }
 
-    // A directory already visited in this walk is not expanded again. Following a symlink back into
+    // Rows carry the identity of the directory they were listed from, so the walk never has to stat a
+    // row path. A row that has gone, is unreadable, or belongs to a remote or backend listing has no
+    // identity and is never refused for that reason: the depth cap and the work budget bound it.
+    if (!item->hasIdentity())
+    {
+        return true;
+    }
+
+    // A directory already expanded in this walk is not expanded again. Following a symlink back into
     // a directory that was expanded earlier is exactly what grows the tree without end.
-    return visited.insert(std::pair<FXulong, FXulong>((FXulong)info.st_dev, (FXulong)info.st_ino)).second;
+    if (!walk.visited.insert(std::pair<FXulong, FXulong>(item->getIdentityDev(), item->getIdentityIno())).second)
+    {
+        ++walk.refused;
+        return false;
+    }
+
+    return true;
 }
 
 
 // Helper function used to explore the directory tree and expand or collapse it
-long DirPanel::exploreUp(DirItem* item, const DirItem* rootitem, const int task,
-                         std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth)
+long DirPanel::exploreUp(DirItem* item, const DirItem* rootitem, const int task, DirWalk& walk, const FXint depth)
 {
     DirItem* parentitem = item;
 
     // The row the user asked to expand is always expanded; everything below it needs an identity
     // that has not been visited yet (H-41).
-    const FXbool descend = (task == ID_EXPANDTREE) && (item == rootitem || exploreDirectory(item, visited, depth));
+    const FXbool descend = (task == ID_EXPANDTREE) && (item == rootitem || exploreDirectory(item, walk, depth));
 
     if (task == ID_EXPANDTREE)
     {
@@ -3385,19 +3404,18 @@ long DirPanel::exploreUp(DirItem* item, const DirItem* rootitem, const int task,
     item = (DirItem*)item->getFirst();
     if (!item || !descend)
     {
-        exploreDown(parentitem, rootitem, task, visited, depth);
+        exploreDown(parentitem, rootitem, task, walk, depth);
     }
     else
     {
-        exploreUp(item, rootitem, task, visited, depth + 1);
+        exploreUp(item, rootitem, task, walk, depth + 1);
     }
     return 1;
 }
 
 
 // Helper function used to explore the directory tree and expand or collapse it
-long DirPanel::exploreDown(DirItem* item, const DirItem* rootitem, const int task,
-                           std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth)
+long DirPanel::exploreDown(DirItem* item, const DirItem* rootitem, const int task, DirWalk& walk, const FXint depth)
 {
     if (item == rootitem)
     {
@@ -3406,7 +3424,7 @@ long DirPanel::exploreDown(DirItem* item, const DirItem* rootitem, const int tas
 
     DirItem* parentitem = (DirItem*)item->getParent();
 
-    const FXbool descend = (task == ID_EXPANDTREE) && exploreDirectory(item, visited, depth);
+    const FXbool descend = (task == ID_EXPANDTREE) && exploreDirectory(item, walk, depth);
 
     if (task == ID_EXPANDTREE)
     {
@@ -3423,13 +3441,13 @@ long DirPanel::exploreDown(DirItem* item, const DirItem* rootitem, const int tas
 
     if (!item)
     {
-        exploreDown(parentitem, rootitem, task, visited, depth);
+        exploreDown(parentitem, rootitem, task, walk, depth);
     }
     else
     {
         // The next sibling needs the same guard: a link back into a directory that this walk has
         // already expanded is left closed, so the walk cannot follow it downwards (H-41).
-        const FXbool nextdescend = (task == ID_EXPANDTREE) && exploreDirectory(item, visited, depth);
+        const FXbool nextdescend = (task == ID_EXPANDTREE) && exploreDirectory(item, walk, depth);
 
         if (task == ID_EXPANDTREE)
         {
@@ -3444,11 +3462,11 @@ long DirPanel::exploreDown(DirItem* item, const DirItem* rootitem, const int tas
         }
         if (!nextdescend || dirlist->isItemLeaf(item))
         {
-            exploreDown(item, rootitem, task, visited, depth);
+            exploreDown(item, rootitem, task, walk, depth);
         }
         else
         {
-            exploreUp(item, rootitem, task, visited, depth + 1);
+            exploreUp(item, rootitem, task, walk, depth + 1);
         }
     }
     return 1;
@@ -3462,12 +3480,25 @@ long DirPanel::onExpandTree(FXObject* sender, FXSelector sel, void*)
 
     // The row under the cursor counts as visited before the walk starts, so a link that points back
     // to the directory being expanded is not expanded again (H-41).
-    std::set<std::pair<FXulong, FXulong>> visited;
-    exploreDirectory(rootitem, visited, 0);
+    DirWalk walk;
+    walk.started = FXThread::time();
+    exploreDirectory(rootitem, walk, 0);
 
     getApp()->beginWaitCursor();
-    exploreUp(rootitem, rootitem, ID_EXPANDTREE, visited, 0);
+    exploreUp(rootitem, rootitem, ID_EXPANDTREE, walk, 0);
     getApp()->endWaitCursor();
+
+    walkRows = walk.rows;
+    walkRefusals = walk.refused;
+    walkStopped = walk.stopped;
+
+    // A walk that reached one of its bounds says so, instead of leaving the user to wonder why part of
+    // the tree stayed closed (H-41).
+    if (walk.stopped && status)
+    {
+        status->setText(FXStringFormat(_("Tree expansion stopped early: the folder tree is too large to "
+                                         "expand at once (%d folders)."), walk.rows));
+    }
 
     return 1;
 }
@@ -3478,10 +3509,16 @@ long DirPanel::onCollapseTree(FXObject* sender, FXSelector sel, void*)
 {
     DirItem* rootitem = (DirItem*)dirlist->getCurrentItem();
 
-    std::set<std::pair<FXulong, FXulong>> visited;
+    // Collapsing only closes rows that are already there, so it needs no bounds; the diagnostics of
+    // the last Expand Tree walk are cleared because this action is not an expansion (H-41).
+    DirWalk walk;
+    walk.started = FXThread::time();
+    walkRows = 0;
+    walkRefusals = 0;
+    walkStopped = false;
 
     getApp()->beginWaitCursor();
-    exploreUp(rootitem, rootitem, ID_COLLAPSETREE, visited, 0);
+    exploreUp(rootitem, rootitem, ID_COLLAPSETREE, walk, 0);
     getApp()->endWaitCursor();
 
     return 1;

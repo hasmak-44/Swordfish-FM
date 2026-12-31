@@ -20,6 +20,10 @@ class DirPanel : public FXVerticalFrame
     FXDECLARE(DirPanel)
 protected:
     DirList* dirlist = NULL;
+    // Outcome of the last Expand Tree walk, for the diagnostics accessors and the regression suite (H-41)
+    FXint walkRows = 0;
+    FXint walkRefusals = 0;
+    FXbool walkStopped = false;
     PlacesList* placeslist = NULL;
     MountsList* mountslist = NULL;
     BookmarksList* bookmarkslist = NULL;
@@ -233,14 +237,38 @@ public:
         ID_TREE_ZOOM_IN,
         ID_LAST,
     };
-    // Expand Tree walk bound (H-41): a directory whose identity (device and inode) was already
-    // visited in this walk is not expanded again, and the walk stops at a depth cap, so a symlink
-    // cycle cannot grow the tree without end.
-    FXbool exploreDirectory(DirItem* item, std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth);
-    long exploreUp(DirItem* item, const DirItem* rootitem, const int task,
-                   std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth);
-    long exploreDown(DirItem* item, const DirItem* rootitem, const int task,
-                     std::set<std::pair<FXulong, FXulong>>& visited, const FXint depth);
+    // One Expand Tree or Collapse Tree walk (H-41). The walk remembers the identity of every
+    // directory it has expanded, so following a symlink or a bind mount back into a directory that
+    // was already expanded cannot grow the tree without end. It also counts the rows it considered
+    // and refused, and the time it spent, so that a tree too large to expand at once ends in a
+    // reported bound instead of an unresponsive window.
+    struct DirWalk
+    {
+        std::set<std::pair<FXulong, FXulong>> visited;      // Directory identities already expanded
+        FXint rows = 0;                                     // Rows the walk has considered
+        FXint refused = 0;                                  // Rows the walk did not expand
+        FXlong started = 0;                                 // Walk start, as FXThread::time()
+        FXbool stopped = false;                             // A bound was reached, so the walk ended early
+    };
+    FXbool exploreDirectory(DirItem* item, DirWalk& walk, const FXint depth);
+    long exploreUp(DirItem* item, const DirItem* rootitem, const int task, DirWalk& walk, const FXint depth);
+    long exploreDown(DirItem* item, const DirItem* rootitem, const int task, DirWalk& walk, const FXint depth);
+
+    // Diagnostics and regression use: how the last Expand Tree walk ended (H-41)
+    FXint lastExpandTreeRows() const
+    {
+        return walkRows;
+    }
+
+    FXint lastExpandTreeRefusals() const
+    {
+        return walkRefusals;
+    }
+
+    FXbool lastExpandTreeStopped() const
+    {
+        return walkStopped;
+    }
 
 public:
     long onClipboardGained(FXObject*, FXSelector, void*);

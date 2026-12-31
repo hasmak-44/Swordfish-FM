@@ -5,7 +5,63 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
-## WP-10 Stage D H-41: Expand Tree bounds its walk (31 December 2026)
+## WP-10 H-41 correction: the walk takes a directory identity from the row (31 December 2026)
+
+**Class T. WP-10 issue H-41, correcting `94d9719e`. 130 of 470 addressed, 340 remain.**
+
+- **What the first fix got wrong.** The guard added in `94d9719e` resolved the row's pathname and called
+  `xf_stat` on it before the identity test, so it gave itself a precondition that does not always hold.
+  Two consequences: a row whose path cannot be stat'ed was refused **silently** (no message, no log
+  line), and on a filesystem that reports inode 0 for its directories every row shares the identity
+  `(0,0)`, so the walk would refuse the second such directory.
+- **Correction to my own record.** I described the first consequence as "Expand Tree is a no-op on
+  `smb://`/`dlna://` tree rows". That is **not reachable**: the folders tree creates rows only from the
+  `/` root downwards (`DirList.cpp:1876`, and `listChildItems`' `appendItem` for every child), so its
+  rows are always filesystem paths - including GVfs FUSE paths, which stat fine - and `getPathnameItem`
+  cannot match a URL path. The severity I reported was overstated; the defect was a latent misuse of a
+  precondition (plus the inode-0 case), not a live regression on a network location.
+- **Fix.** The identity now travels with the row instead of being re-read from the filesystem.
+  `DirItem` gains `identityDev`/`identityIno` with `setIdentity`/`hasIdentity`/`getIdentityDev`/
+  `getIdentityIno`, recorded in `DirList::listChildItems` from the `info` it already holds (the link
+  target's, for a link) and in `DirList::listRootItems` for the `/` row. `DirPanel::exploreDirectory`
+  stats nothing: it refuses only a directory identity this walk has already expanded, and a row without
+  an identity (a backend listing that reports no inode, or `st_ino == 0`) is **never refused**. Two new
+  bounds ride on the new `DirPanel::DirWalk`, alongside the existing depth cap: `EXPLORE_MAX_ROWS`
+  (20000) and `EXPLORE_MAX_MILLISECONDS` (3000), and a walk that reaches one says so in the status bar.
+  The walk no longer builds a pathname (O(depth) per row) or stats per row.
+  `lastExpandTreeRows()`, `lastExpandTreeRefusals()` and `lastExpandTreeStopped()` are the diagnostics
+  the suite reads.
+- **Verification.** Clean `make -C src clean && make -C src -j8` after the header change: `EXIT:0`,
+  0 warnings. `tests/run-lifetime-regression.sh`: 9 cases PASS, `EXIT:0`. The cycle case now also
+  asserts the walk was stopped by the identity guard (`refusals >= 1`) and not by a bound, and the new
+  `checkExpandTreeRowIdentity` gives two distinct directories' rows the same identity and asserts exactly
+  one of them is expanded. **R1: with the stat-based rule temporarily restored, that case fails**
+  (`Assertion 'firstExpanded != secondExpanded' failed`, `EXIT:134`); with the correction it passes.
+- **Both configurations.** Debug build: `tests/run-all.sh` reports **25 suites passed, 0 failed**
+  (`EXIT:0`); the two unavailable checks are the standard ones (root-window check without
+  `SWORDFISH_TEST_ROOT=1`, portable Debian install without `SWORDFISH_TEST_DEB`). Release build
+  (`./configure --enable-release`, `-O3 -Wall -fno-strict-aliasing -DNDEBUG`): `EXIT:0` with 0 warnings and
+  the lifetime suite 9 cases PASS, `EXIT:0`. The working tree is left configured for release; switch back
+  with `./configure --enable-debug && make -C src`.
+- **Spot check 1, external archive staging (`66ae7404`).** `finishExtractionStage` returned `false` when
+  only the temporary staging folder could not be removed, which rewrote a **successful** extraction into
+  a failure and showed an "Error" box. It now keeps the extraction's own result, logs the cleanup
+  failure and reports it as a warning that names the staging folder. Verified by inspection: no
+  unprivileged fixture can make the staging folder unremovable, so this path is recorded as
+  unverified-by-test in [RC2-TEST-CHECKLIST.md](RC2-TEST-CHECKLIST.md).
+- **Spot check 2, symlinked theme files (`023aae26`).** `loadThemeFile` opens with `O_PATH|O_NOFOLLOW`,
+  so a theme reached through a symlink is refused as "not a regular file" while the same file loads by
+  its real path. This is a behaviour question, not a defect in itself - the theme-library removal path
+  deliberately distrusts symlinked theme files (`Preferences.cpp:5482`) - so it was **raised with the
+  project owner** and deliberately left unchanged in a release candidate. It is listed in the RC2
+  checklist instead of being silently changed.
+- **rc2 packaging.** [RC2-TEST-CHECKLIST.md](RC2-TEST-CHECKLIST.md) adds the tester checklist for the
+  delta since `swordfish-0.0.5-rc1` and, more importantly, the known-unverified list: the paths testers
+  will not reach (MTP, `smb://`/`dlna://`, keyring, root-owned and read-only targets, filesystem error
+  paths, inode-0 filesystems) are named as unverified so that silence in a test round is never read as
+  safety.
+
+
 
 **Class T. WP-10 issue H-41. 130 of 470 addressed, 340 remain. Stage D is complete.**
 

@@ -23,6 +23,11 @@ protected:
     FXIcon* baseClosedIcon = NULL;
     FXIcon* scaledOpenIcon = NULL;
     FXIcon* scaledClosedIcon = NULL;
+    // Identity the filesystem reported for the directory this row stands for, recorded while the row
+    // was listed. Zero means the entry has no identity (a remote or backend listing reports no
+    // inode), which a tree walk treats as "cannot be compared" instead of as an error (H-41).
+    FXulong identityDev = 0;
+    FXulong identityIno = 0;
 protected:
     DirItem()
     {
@@ -53,6 +58,29 @@ public:
     FXbool isDirectory() const
     {
         return (state & FOLDER) != 0;
+    }
+
+    // Identity of the directory this row stands for, as it was recorded when the row was listed
+    // (H-41). A row without an identity is never refused by a tree walk.
+    void setIdentity(FXulong dev, FXulong ino)
+    {
+        identityDev = dev;
+        identityIno = ino;
+    }
+
+    FXbool hasIdentity() const
+    {
+        return identityIno != 0;
+    }
+
+    FXulong getIdentityDev() const
+    {
+        return identityDev;
+    }
+
+    FXulong getIdentityIno() const
+    {
+        return identityIno;
     }
 
     FXbool isExecutable() const

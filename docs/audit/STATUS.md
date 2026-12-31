@@ -4,6 +4,21 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **WP-10 H-41 correction — the walk takes the directory identity from the row** (31 December 2026):
+  **130 of 470 addressed, 340 remain**. The guard added with `94d9719e` stat'ed the row's path before the
+  identity test, so a row whose path cannot be stat'ed was refused silently, and on a filesystem that
+  reports inode 0 for its directories every row shared the identity `(0,0)`, so the second such directory
+  was refused. The identity now travels with the row (`DirItem::identityDev`/`identityIno`, recorded in
+  `listChildItems` and for the `/` row in `listRootItems`), a row without an identity is never refused, and
+  `EXPLORE_MAX_ROWS` (20000) and `EXPLORE_MAX_MILLISECONDS` (3000) join the depth cap, with the reached
+  bound reported in the status bar. Evidence: clean rebuild `EXIT:0` with 0 warnings; `lifetime` 9 cases
+  PASS `EXIT:0`; the new `checkExpandTreeRowIdentity` fails (`EXIT:134`) against the stat-based rule
+  restored temporarily. The fix log **corrects my earlier claim** that this made Expand Tree a no-op on
+  `smb://`/`dlna://` tree rows: the folders tree builds rows from the `/` root downwards and holds
+  filesystem paths only, so that scenario is not reachable and the severity I reported was overstated.
+  Ship [RC2-TEST-CHECKLIST.md](RC2-TEST-CHECKLIST.md) - tester checklist plus known-unverified list - with
+  the candidate.
+
 - **WP-10 Stage D complete — H-41** (31 December 2026): **130 of 470 addressed, 340 remain**.
   Expand Tree walked the subtree under the clicked row with two mutually recursive helpers, no
   visited set, no depth limit and no cancellation, while `DirList::listChildItems` lists a symlinked
@@ -532,3 +547,7 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-15 | S19 | Codespace | — | 13:33–13:50 | Parsed all 501 findings (every required field present) and merged 55 into 24 groups using the S17 comparison and S18 handoff; screened cross-stage location overlaps. Result: 470 issues (11 Critical, 46 High, 213 Medium, 195 Low, 5 Info). Independent reviews confirmed S1-011/012/019 as High (verdicts had not been recorded) and settled ten rating conflicts, keeping the higher rating in each; reviewer model identifiers unavailable. Wrote [REPORT.md](REPORT.md). Documentation only; generated changes preserved unstaged. | `3d483e94`, `db961d9b`, `cc294deb`, `bceabff4` |
 | 2026-12-15 | S19 follow-up | Codespace | — | — | On a fresh RC1 install, the project owner confirmed that the file remained root-owned after saves with FeatherPad, Pluma, Mousepad and Geany. Pluma and Mousepad both offered to reload after Geany saved edit 6. Recorded in [S19-root-edit-test.md](S19-root-edit-test.md). Documentation only. | `8da08a35`, `2923c9bb`, `6fece236`, `7291ea63`, `ac52210a`, (this commit) |
 | 2026-12-15 | Retire `swfw` | Codespace | — | — | Removed the editor from source, build, portable launch, icons, desktop/man metadata and keybindings UI; migrated saved `swfw`/`xfw` commands. Clean build, theme migration, custom-actions UI, portable launcher, staged install and source-distribution checks passed. Supplemental narrow-dialog finding S19-FU-001 deferred. No commit or push. | (uncommitted) |
+| 2026-12-31 | RC2 packaging | mx-ryzen (8-core) | claude-sonnet-4.5 | 10:20–13:20 | WP-10 H-41 corrected: the walk takes the directory identity from the tree row, adds a row and a time budget to the depth cap and reports a reached bound; diagnosis of my own earlier overstatement (the `smb://`/`dlna://` tree-row scenario is not reachable); the archive staging cleanup spot check (a cleanup failure no longer rewrites a successful extraction as a failure); the symlinked-theme refusal raised with the owner and left unchanged; RC2 tester checklist and known-unverified list written; delta since `swordfish-0.0.5-rc1` measured by shape (302 commits, 72 source, 11 with no test). Clean debug rebuild `EXIT:0`, 0 warnings; `lifetime` 9 cases PASS `EXIT:0`; R1 fail-before `EXIT:134`. | (this commit) |
+
+Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
+[FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.

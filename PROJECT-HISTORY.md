@@ -9745,5 +9745,43 @@ suite; the extracted tarball configures and builds in a clean `/tmp/swf-dist-che
 PASS). The tarball is a build artifact and is not committed. Fixed in `7e9978d4`; the 470
 totals are unchanged (**126 of 470 addressed, 344 remain**).
 
+## 19. WP-10 H-41 correction: the walk takes a directory identity from the row (31 December 2026)
 
+The H-41 fix in `94d9719e` gave itself an unstated precondition: it resolved each row's pathname and
+called `xf_stat` on it before deciding whether that directory had already been expanded. A row whose
+path cannot be stat'ed was then refused **silently**, and on a filesystem that reports inode 0 for its
+directories every row carries the identity `(0,0)`, so the walk would refuse the second such directory.
 
+I first reported this to the project owner as "Expand Tree is a no-op on `smb://`/`dlna://` tree rows on
+a remote location". Checking reachability before writing this correction shows that is not reachable:
+the folders tree builds rows only from the `/` root (`DirList.cpp:1876`) and from the children
+`listChildItems` appends to those rows, so every row is a filesystem path - GVfs FUSE paths included,
+and those stat normally - and `getPathnameItem` cannot match a URL. **The severity I reported was
+overstated.** The fix log records the correction beside the defect. What remains true is why the design
+was wrong: a guard that must stat a path in order to decide whether to walk a row can refuse work it
+should do, and it silently did.
+
+The identity now travels with the row. `DirItem` carries `identityDev`/`identityIno`, filled by
+`DirList::listChildItems` from the `info` it already holds (a link contributes its target's identity)
+and by `listRootItems` for the `/` row. `DirPanel::exploreDirectory` stats nothing; a row without an
+identity is never refused, and two new bounds join the depth cap - `EXPLORE_MAX_ROWS` (20000) and
+`EXPLORE_MAX_MILLISECONDS` (3000) - so an enormous but valid tree ends in a status-bar message rather
+than an unresponsive window. The walk also stops building a pathname and calling a syscall per row.
+
+Verification: clean `make -C src clean && make -C src -j8` (`EXIT:0`, 0 warnings);
+`tests/run-lifetime-regression.sh` 9 cases PASS, `EXIT:0`; the cycle case now asserts the identity guard
+is what stopped the walk; the new `checkExpandTreeRowIdentity` gives two distinct directories' rows one
+identity and asserts exactly one is expanded, and **fails** (`EXIT:134`) when the stat-based rule is
+restored temporarily - the fail-before/pass-after evidence for this correction.
+
+Two spot checks from the same review: `finishExtractionStage` no longer turns a successful extraction
+into a failure when only its temporary staging folder cannot be removed (warning instead of error, with
+the extraction's own result kept, verified by inspection only), and the theme loader's refusal of
+symlinked theme files was raised with the owner and deliberately left alone, since the theme-library
+removal path distrusts symlinked theme files by design.
+
+rc2 packaging: [docs/audit/RC2-TEST-CHECKLIST.md](docs/audit/RC2-TEST-CHECKLIST.md) carries the tester
+checklist for the delta since `swordfish-0.0.5-rc1` (302 commits, 72 touching `src/`) plus the
+known-unverified list - MTP, `smb://`/`dlna://`, keyring, root-owned and read-only targets, filesystem
+error paths and inode-0 filesystems - so that silence from a test round is not read as safety.
+Audit totals are unchanged: **130 of 470 addressed, 340 remain**.

@@ -1881,6 +1881,14 @@ void DirList::listRootItems()
     item->state &= ~(DirItem::CHARDEV | DirItem::BLOCKDEV | DirItem::FIFO | DirItem::SOCK | DirItem::SYMLINK |
                      DirItem::EXECUTABLE);
 
+    // The root row stands for "/", so record what the filesystem reports for it: a walk that reaches
+    // this directory again through a link recognizes it instead of expanding it a second time (H-41).
+    struct stat rootinfo;
+    if (xf_stat(PATHSEPSTRING, &rootinfo) == 0)
+    {
+        item->setIdentity((FXulong)rootinfo.st_dev, (FXulong)rootinfo.st_ino);
+    }
+
     // Determine associations, icons and type
     fileassoc = NULL;
     openicon = miniharddriveicon;
@@ -2140,6 +2148,11 @@ fnd:
             {
                 item->state &= ~DirItem::SYMLINK;
             }
+
+            // Remember the identity of the directory this row stands for, so that a tree walk can
+            // recognize a directory it has already expanded without asking the filesystem again. A
+            // remote or backend row reports no inode and simply stays without an identity (H-41).
+            item->setIdentity((FXulong)info.st_dev, (FXulong)info.st_ino);
 
             // We can drag items
             item->state |= DirItem::DRAGGABLE;
