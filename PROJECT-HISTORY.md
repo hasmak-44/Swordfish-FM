@@ -9966,4 +9966,4 @@ The owner's test report for `0.0.5-rc1-fix2.20261231-2337` (`build/feedback on 0
 
 Root causes identified while recording: the preview is pinned to ~150-190 px because `SidebarFrame::layout` caps the overlay at 190 px (`src/Places.cpp:806`), which defeats the T-03 change; and the startup cost is dominated by `custom-actions-built` (`CustomActionsUI` constructor, `src/XFileExplorer.cpp:2413`) and `tabs-restored` (`TabButtons::restoreTabs`, `src/TabButtons.cpp:1664`), with the owner's `startup.log` recording a worst run of `tabs-restored +40,727 ms` and `ready-for-input 47,644 ms`. The Copy Path cause is not confirmed and needs a live reproduction; candidate hypotheses are recorded in the fix log.
 
-All four are recorded in `TODO.md`, `docs/audit/FIX-LOG.md` and `docs/audit/STATUS.md`. **No fix has been started** - the owner will set the order. Committed as `ce9beda0`.
+All four are recorded in `TODO.md`, `docs/audit/FIX-LOG.md` and `docs/audit/STATUS.md`. **No fix has been started** - the owner will set the order. Committed as `ce9beda0`; *Native regressions* run `99` on that commit is `completed`/`success` in both jobs.
