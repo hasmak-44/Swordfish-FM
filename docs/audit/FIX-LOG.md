@@ -159,7 +159,7 @@ what changed").
    fail-before test of its own.
 
 **New rules:** R11 (fail-before applies to the fix), R12 (repeat-state) and R13 (pin the
-framework contract) - `.clinerules` section 2, `AGENTS.md`, and `FIX-PLAN.md` section 2.
+framework contract) - `.clinerules` section 2, `AGENTS.md`, and `FIX-PLAN.md` section 2. Committed as `779af5cc`; *Native regressions* run `102` on that commit is `completed`/`success` in both jobs.
 
 ## T-03 correction: the preview-pane fix is defeated by the overlay height cap (1 January 2027)
 
