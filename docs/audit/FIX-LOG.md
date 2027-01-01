@@ -69,16 +69,37 @@ History: `onCmdCopyName` is unchanged since the XFE 1.45 import (`f019b0fd`); th
 (`add07b8f`). The audit's clipboard work (H-11, H-30, M-021, M-025, M-046) also
 touches this area.
 
-The root cause is **not confirmed**. Candidate hypotheses, to be checked by a live
-reproduction - not acted on:
-- `acquireClipboard` is offered only `utf8Type`, so a target that requests only
-  `TEXT`/`STRING` may find nothing to paste.
-- The handler returns `0` when `acquireClipboard` succeeds (FOX returns `1` on
-  success) and `1` when it fails - a suspicious inversion.
-- The item is reachable with an item under the cursor that is not selected, in
-  which case `getNumSelectedItems()` is 0 and nothing is copied.
+**Root cause (confirmed).** The defect is not a code change between builds - it is
+in both fix versions. `clipboard_type` is a single global, and every clipboard
+handler set it **before** `acquireClipboard()`. FOX's
+`FXWindow::acquireClipboard()` first calls `onClipboardLost()` on the window that
+currently owns the clipboard, which on the **second** operation in a session is
+the **same panel**; `FilePanel::onClipboardLost` and `DirPanel::onClipboardLost`
+reset `clipboard_type = NO_CLIPBOARD` (the M-025 fix), wiping the type that had
+just been set. `onClipboardRequest` then no longer served the Copy Path branch, so
+every copy after the first returned no data until the application restarted. The
+first copy worked because there was no previous clipboard owner. The owner's
+report - "first copy path works, then failed on next copy path" - matches exactly.
+The three earlier hypotheses were not the cause (the clipboard offered
+`UTF8_STRING` and pluma pasted the path on the first copy).
 
-Reproduction and a regression test are required before any fix.
+**Fix.** Assign `clipboard_type` **after** `acquireClipboard()` succeeds, in all
+six sites: `FilePanel::onCmdCopyName`, `FilePanel::onCmdCopyCut`,
+`FilePanel::onCmdMediaCopyAddress`, `DirPanel::onCmdCopyName`,
+`DirPanel::onCmdCopyCut` and `RenameDialog::onCmdCopyName` (the sixth site found
+by the pattern sweep; `TextLabel::onCmdCopySel` was already correct). The Copy/Cut
+handlers compute the operation kind before the call, so the M-049 additive rule
+and the `copy\n`/`cut\n` header are unchanged; a no-selection copy now leaves the
+previous type rather than a stale one. `onClipboardLost` keeps its M-025 reset
+(still correct when another application takes the clipboard).
+
+**Evidence (R1).** Runtime reproduction under Xvfb with the owner's profile:
+before the fix the first Copy Path served the path and the second offered
+`UTF8_STRING` but returned no data; after the fix both serve the path. The
+search-window suite aborts on the pre-fix tree at its new assertion
+`search-window-regression.cpp:5676` (`Assertion 'clipboard == folder &&
+clipboard_type == COPYNAME_CLIPBOARD' failed`, `Aborted`) and passes with the
+fix. Release build 0 warnings. Committed as `fb712115`.
 
 ## T-03 correction: the preview-pane fix is defeated by the overlay height cap (1 January 2027)
 

@@ -4,6 +4,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **T-05 fixed** (1 January 2027): Copy Path worked only **once per session** -
+  every copy after the first served nothing until the application restarted.
+  `clipboard_type` was set **before** `acquireClipboard()`, and FOX's
+  `acquireClipboard()` calls `onClipboardLost()` on the current clipboard owner
+  (the same panel on a second copy), which resets the type to `NO_CLIPBOARD`
+  (M-025). The type is now set **after** the acquire in all six handlers
+  (`FilePanel`/`DirPanel` Copy, Cut and Copy Path, plus `RenameDialog`). R1: the
+  search-window suite aborts at `search-window-regression.cpp:5676` on the pre-fix
+  tree and passes with the fix; the runtime reproduction (first Copy Path served
+  the path, the second did not) is fixed. Commit `fb712115`. Details in
+  [FIX-LOG.md](FIX-LOG.md).
+
 - **Build-2 feedback recorded** (1 January 2027): the owner's test report
   (`build/feedback on 0.0.5-rc1-fix 2.txt`) raised four items. **T-04** (the
   Thumbnail Size choice missing from the View and context menus) was already

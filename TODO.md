@@ -57,7 +57,7 @@ Reported in `build/feedback on 0.0.5-rc1-fix 2.txt`. Not yet fixed; the order is
 
 | ID | Where it shows | What happens | Status |
 |---|---|---|---|
-| **T-05** | file pane, context menu -> "Copy Path" | copying the full path of files or folders to the clipboard does not work | **open** - needs a live reproduction to confirm the cause (candidate causes are recorded in `docs/audit/FIX-LOG.md`) |
+| **T-05** | file pane, context menu -> "Copy Path" | Copy Path worked only **once per session**: every copy after the first served nothing until the app was restarted. Root cause: `clipboard_type` was set **before** `acquireClipboard()`, and FOX calls `onClipboardLost()` on the current clipboard owner (the same panel on a second copy), which reset it to `NO_CLIPBOARD` | **fixed and verified**: the type is set after the acquire in all six handlers; fail-before was the second Copy Path serving nothing (the regression test aborts at `search-window-regression.cpp:5676`); commit `fb712115` |
 | **T-06** | startup and restart | startup is very slow and erratic, up to 47+ seconds to be ready for input, and getting progressively worse. The logs show two dominant stages: building the Custom Actions tree (`custom-actions-built`, 1.1-4.5 s) and restoring saved tabs (`tabs-restored`, 0.18-40.7 s; the worst run was 40.7 s). Expected: ready for input in milliseconds | **open** - needs a systematic root-cause investigation and a complete fix, not a patch of symptoms |
 
 ## Medium and Low defects still open
