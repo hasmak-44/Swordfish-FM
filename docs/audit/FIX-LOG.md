@@ -81,7 +81,10 @@ run `105` `in_progress` and waited under its deadline, then the API became unrea
 For `f34a4a45` it found run `106` `in_progress`, waited, and ended with exit `77` when the
 rate limit was reached. In both cases the script retried **once**, reported the tool
 failure with its log path and stopped - the counter stayed at `2`. Both runs must be
-checked again in the next session, ideally with `GITHUB_TOKEN` set. No loop was entered,
+checked again in the next session with `GITHUB_TOKEN` set. The limit was confirmed
+exhausted from this machine at the end of the session - `GET /rate_limit` reports
+`remaining 0 of 60`, there is no `GITHUB_TOKEN` or `GH_TOKEN` in the environment and no
+`gh` CLI - so no further check was possible and none was attempted. No loop was entered,
 which is the behaviour this change exists to produce.
 
 `tests/ci-wait.sh` is documented in `tests/README.md`, listed in `Makefile.am`
