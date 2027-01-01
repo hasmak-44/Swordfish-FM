@@ -83,9 +83,11 @@
 - **CI checks are made through `tests/ci-wait.sh` only.** It owns the counter, the
   cap and the early exit, so the cap cannot be skipped by forgetting to count.
   Invoke it detached and make **one** bounded wait for its `EXIT:` line:
-  `setsid nohup tests/ci-wait.sh <sha> > /tmp/ci.log 2>&1 </dev/null &`
-  `timeout 900 bash -c 'until grep -q "^EXIT:" /tmp/ci.log; do sleep 15; done'; tail -20 /tmp/ci.log`
-  One invocation is one bounded check. Exit codes: `0` verified, `1` completed but
+  `CI_WAIT_WAIT=900 setsid nohup tests/ci-wait.sh <sha> > /tmp/ci.log 2>&1 </dev/null &`
+  `timeout 960 bash -c 'until grep -q "^EXIT:" /tmp/ci.log; do sleep 15; done'; tail -20 /tmp/ci.log`
+  One invocation is one bounded check: `CI_WAIT_WAIT` is the deadline the script
+  itself waits under, so a fresh run is waited for *inside* one check and the check
+  is never repeated across turns. Exit codes: `0` verified, `1` completed but
   a job failed, `2` usage, `3` cap reached, `4` no run for the commit, `5` still
   queued or in progress, `77` prerequisite missing or the API was unreachable.
 - **The cap (mandatory, not advisory).** At most **10 checks per target** (build,

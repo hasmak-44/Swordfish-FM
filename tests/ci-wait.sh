@@ -3,15 +3,21 @@
 # ci-wait.sh - verify one GitHub Actions run for one commit, under the bounded
 # wait rule (.clinerules section 6). One invocation is one bounded check:
 #
-#   * it makes at most one API call, and retries that call only once when the
-#     result is unobservable (a retry is not a poll and does not count twice);
-#   * it counts the check in a per-target counter file before the call, so the
-#     cap cannot be skipped by forgetting to count;
-#   * it refuses to run once the cap is reached, and reports the state and the
-#     log paths instead of continuing.
+#   * it counts the check in a per-target counter file **before** the first call,
+#     so the cap cannot be skipped by forgetting to count, and it refuses to run
+#     once the cap is reached - reporting the state and the log paths instead;
+#   * within that one check it waits for the run under its own deadline
+#     (CI_WAIT_WAIT), polling internally until the run completes or the deadline
+#     passes, then reports once. The deadline ends the loop by construction, so
+#     the check cannot spin;
+#   * it retries an unobservable API answer **once** (a retry is not a poll and
+#     does not consume a second count) and reports a second failure instead of
+#     re-issuing it again.
 #
 # Usage: tests/ci-wait.sh <commit-sha> [target] [workflow-name]
 #
+# The sha may be abbreviated: it is resolved with `git rev-parse` before the
+# call, because the API matches head_sha exactly and a short sha finds nothing.
 # The default workflow is "Native regressions"; the default target is that
 # workflow with spaces replaced by dashes. A GitHub run counts as verified only
 # when the API reports status "completed" and every job's conclusion is
@@ -28,6 +34,9 @@
 #
 # Environment:
 #   CI_WAIT_MAX_CHECKS  checks allowed per target            (default 10)
+#   CI_WAIT_WAIT        seconds one check waits for the run  (default 0 = a single
+#                       look; set it to wait for a fresh run to finish)
+#   CI_WAIT_INTERVAL    seconds between internal polls       (default 20)
 #   CI_WAIT_TIMEOUT     seconds allowed per API call         (default 25)
 #   CI_WAIT_REPO        owner/repo     (default: parsed from the origin remote)
 #   CI_WAIT_COUNT_DIR   counter and API logs                 (default /tmp)
@@ -43,6 +52,8 @@ max_checks=${CI_WAIT_MAX_CHECKS:-10}
 timeout_s=${CI_WAIT_TIMEOUT:-25}
 count_dir=${CI_WAIT_COUNT_DIR:-/tmp}
 api_base=${CI_WAIT_API_BASE:-https://api.github.com}
+wait_s=${CI_WAIT_WAIT:-0}
+interval=${CI_WAIT_INTERVAL:-20}
 
 usage()
 {
@@ -95,6 +106,15 @@ fi
 if [[ ! $sha =~ ^[0-9a-fA-F]{7,40}$ ]]; then
     die_usage "not a commit sha: $sha"
 fi
+# The API matches head_sha exactly, so an abbreviated sha finds nothing. Resolve
+# it against the local repository first.
+resolved=$(git rev-parse --verify --quiet "${sha}^{commit}" 2>/dev/null) || resolved=
+if [[ -n $resolved ]]; then
+    sha=$resolved
+fi
+if [[ ! $sha =~ ^[0-9a-fA-F]{40}$ ]]; then
+    die_usage "the API needs a full 40-character sha (got '$sha')"
+fi
 if [[ -z $target ]]; then
     target=${workflow// /-}
 fi
@@ -103,6 +123,12 @@ if [[ ! $target =~ ^[A-Za-z0-9._-]+$ ]]; then
 fi
 if [[ ! $max_checks =~ ^[0-9]+$ ]] || ((max_checks < 1)); then
     die_usage 'CI_WAIT_MAX_CHECKS must be a positive integer'
+fi
+if [[ ! $wait_s =~ ^[0-9]+$ ]]; then
+    die_usage 'CI_WAIT_WAIT must be a non-negative integer'
+fi
+if [[ ! $interval =~ ^[1-9][0-9]*$ ]]; then
+    die_usage 'CI_WAIT_INTERVAL must be a positive integer'
 fi
 
 repo=${CI_WAIT_REPO:-}
@@ -146,32 +172,41 @@ fi
 printf 'check %d of %d for %s (%s at %s)\n' \
     "$count" "$max_checks" "$target" "$sha" "$repo"
 
-# --- one bounded API call, retried once only when unobservable ---------------
+# --- one bounded wait with its own deadline (rule 6) -------------------------
 #
-# A retry answers "the last check produced no usable result"; it is not a poll
-# for a changed target, so it does not consume a second count (rule 6).
+# One invocation is one check, and one check is one bounded wait: the script
+# polls internally until the run completes or the deadline set by CI_WAIT_WAIT
+# passes, then reports once. The deadline is what makes it safe - the loop ends
+# by construction, so it cannot spin. An unobservable API answer is retried once
+# and is not a poll for a changed target, so it does not consume a second count.
 
 runs_log=$count_dir/ci-wait-$target-$count-runs.json
 runs_err=$runs_log.err
-attempt=0
-while :; do
-    attempt=$((attempt + 1))
-    : > "$runs_log"
-    if timeout "$timeout_s" curl -sS -o "$runs_log" \
-            "$api_base/repos/$repo/actions/runs?head_sha=$sha&per_page=20" \
-            2>"$runs_err" && [[ -s $runs_log ]]; then
-        break
-    fi
-    if ((attempt >= 2)); then
-        printf 'ci-wait: the API did not answer after %d attempts\n' "$attempt" >&2
-        printf 'ci-wait: response %s; error log %s\n' "$runs_log" "$runs_err" >&2
-        finish 77 "API unreachable for $sha (log $runs_log)"
-    fi
-    printf 'ci-wait: no observable result, retrying once\n' >&2
-    sleep 2
-done
+deadline=$((SECONDS + wait_s))
 
-runs_parsed=$(python3 - "$workflow" "$runs_log" <<'PY'
+# fetch_runs: one API call, retried once only when the result is unobservable.
+# Sets runs_parsed; reports and exits when the response cannot be used.
+fetch_runs()
+{
+    local attempt=0
+    while :; do
+        attempt=$((attempt + 1))
+        : > "$runs_log"
+        if timeout "$timeout_s" curl -sS -o "$runs_log" \
+                "$api_base/repos/$repo/actions/runs?head_sha=$sha&per_page=20" \
+                2>"$runs_err" && [[ -s $runs_log ]]; then
+            break
+        fi
+        if ((attempt >= 2)); then
+            printf 'ci-wait: the API did not answer after %d attempts\n' "$attempt" >&2
+            printf 'ci-wait: response %s; error log %s\n' "$runs_log" "$runs_err" >&2
+            finish 77 "API unreachable for $sha (log $runs_log)"
+        fi
+        printf 'ci-wait: no observable result, retrying once\n' >&2
+        sleep 2
+    done
+
+    runs_parsed=$(python3 - "$workflow" "$runs_log" <<'PY'
 import json, sys
 workflow, path = sys.argv[1], sys.argv[2]
 try:
@@ -191,25 +226,38 @@ for run in doc['workflow_runs']:
 PY
 )
 
-case $runs_parsed in
-    PARSE\|*)  finish 77 "cannot parse the API response (log $runs_log)";;
-    APIERR\|*) finish 77 "the API refused the request: ${runs_parsed#APIERR|}";;
-esac
-if [[ -z $runs_parsed ]]; then
-    printf 'ci-wait: no "%s" run exists for %s\n' "$workflow" "$sha" >&2
-    printf 'ci-wait: response %s\n' "$runs_log" >&2
-    finish 4 "no $workflow run for $sha"
-fi
+    case $runs_parsed in
+        PARSE\|*)  finish 77 "cannot parse the API response (log $runs_log)";;
+        APIERR\|*) finish 77 "the API refused the request: ${runs_parsed#APIERR|}";;
+    esac
+}
 
-first_run=${runs_parsed%%$'\n'*}
-IFS='|' read -r _ run_no run_name status conclusion run_id <<<"$first_run"
-printf 'run %s "%s": status %s, conclusion %s\n' \
-    "$run_no" "$run_name" "$status" "${conclusion:-none}"
-
-if [[ $status != completed ]]; then
-    printf 'ci-wait: the run is still %s, so it is not verified\n' "$status" >&2
-    finish 5 "$run_name run $run_no is $status"
-fi
+while :; do
+    fetch_runs
+    if [[ -n $runs_parsed ]]; then
+        first_run=${runs_parsed%%$'\n'*}
+        IFS='|' read -r _ run_no run_name status conclusion run_id <<<"$first_run"
+        printf 'run %s "%s": status %s, conclusion %s\n' \
+            "$run_no" "$run_name" "$status" "${conclusion:-none}"
+        if [[ $status == completed ]]; then
+            break
+        fi
+        if ((SECONDS >= deadline)); then
+            printf 'ci-wait: the run is still %s, so it is not verified\n' "$status" >&2
+            finish 5 "$run_name run $run_no is $status"
+        fi
+        printf 'ci-wait: still %s; this check waits up to %d s in total\n' \
+            "$status" "$wait_s" >&2
+    else
+        if ((SECONDS >= deadline)); then
+            printf 'ci-wait: no "%s" run exists for %s\n' "$workflow" "$sha" >&2
+            printf 'ci-wait: response %s\n' "$runs_log" >&2
+            finish 4 "no $workflow run for $sha"
+        fi
+        printf 'ci-wait: no "%s" run for %s yet; waiting\n' "$workflow" "$sha" >&2
+    fi
+    sleep "$interval"
+done
 
 # --- the job conclusions decide whether the run is verified (rule 6) ---------
 

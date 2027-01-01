@@ -54,6 +54,27 @@ now lives **once** in `.clinerules` section 6, and the other three copies point 
 | Dead API (`CI_WAIT_API_BASE=http://127.0.0.1:9`) | retries **once**, then exits `77`; counter **exactly 1** |
 | Usage errors (no sha, not a sha) | exit `2` with the usage text |
 
+**Two defects found by dogfooding the script on its own commit** (`225bf9e4`):
+
+- *One check = one instant was wrong.* A CI run takes minutes to change state, so a
+  single-look check returned `5` (in progress), and the new "two identical results end
+  the target" rule would then have killed the target after two checks. One invocation is
+  now one **bounded wait**: `CI_WAIT_WAIT` sets a deadline the script polls under
+  internally and reports once, so a fresh run is waited for *inside* one check and the
+  check is never repeated across turns. The counter stays at `1` however many internal
+  polls occur.
+- *An abbreviated sha silently found nothing.* The API matches `head_sha` exactly, so
+  `25651b7e` returned `workflow_runs: []` and the script reported exit `4` ("no run")
+  for a commit that has a green run. The sha is now resolved with `git rev-parse` first,
+  and an unresolvable short sha is a usage error (exit `2`).
+
+**CI state for `225bf9e4` (not verified).** The check found run `105` `in_progress` and
+waited under its deadline; the API then became unreachable (unauthenticated rate limit
+after roughly forty calls in this session), so the script retried **once**, reported
+`EXIT: 77` with its log path and stopped - the counter stayed at `1`. The run must be
+checked again in the next session, ideally with an authenticated token. No loop was
+entered, which is the behaviour the change exists to produce.
+
 `tests/ci-wait.sh` is documented in `tests/README.md`, listed in `Makefile.am`
 `EXTRA_DIST`, and deliberately **not** part of `run-all.sh` because it needs the network.
 
