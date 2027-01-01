@@ -101,6 +101,16 @@ search-window suite aborts on the pre-fix tree at its new assertion
 clipboard_type == COPYNAME_CLIPBOARD' failed`, `Aborted`) and passes with the
 fix. Release build 0 warnings. Committed as `fb712115`.
 
+**Suites (R4, R8).** Release: full `tests/run-all.sh` passed **24 of 25**; the only
+failure was the known RA-04 `folder-expansion` single-event check (`UI event took
+161 ms`, budget 150 ms), which also measured 151 ms when re-run alone on this
+loaded machine. Debug: full suite passed **23 of 25** - the same RA-04 check plus
+`search-window`, which aborted at its other-pane move assertion
+(`search-window-regression.cpp:5754`, a 5 s transfer deadline) and then **passed
+on a re-run alone** (both cases completed), so it is a load-sensitive flake and
+not a product defect - the change does not touch the transfer path. Both the
+debug and release builds are 0 warnings.
+
 ## T-03 correction: the preview-pane fix is defeated by the overlay height cap (1 January 2027)
 
 **Class R. Recorded, not fixed.**
