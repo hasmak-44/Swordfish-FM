@@ -85,6 +85,28 @@ as the question set. This mirrors `.clinerules` §0.2.
 
 Any error, bug, conflict, warning, failing or stale test, or other defect discovered during a session, no matter how small or harmless it seems, and whether or not it predates the session, must be addressed in that session unless the user says otherwise. Do not just note it as "pre-existing" or "unrelated" and move on: fix it, or, if a fix needs a decision from the user, raise it with them.
 
+## Fix-verification rules (R11-R13)
+
+Three rules close the gap that let M-025 (`add07b8f`, 28 December 2026) break Copy Path
+for two test builds. They mirror `.clinerules` section 2.
+
+- **R11 - fail-before applies to the fix too.** Every fix carries its **own** fail-before
+  test. A fix is the highest-risk change in the tree; a fix touching shared or global
+  state, ownership, or a framework callback is never accepted on review alone. Record the
+  premise the fix relies on in the fix log.
+- **R12 - repeat-state.** A regression test for state that survives an operation must
+  perform the action **at least twice in one session** (and once after a restart where the
+  state is persisted). "Works once, then stops" bugs are invisible to single-shot tests.
+- **R13 - pin the framework contract.** When a fix relies on a framework callback, the
+  test pins its actual firing conditions (when, how often, on which object) and the
+  assumption is recorded in the fix log; if it cannot be pinned, the fix must not depend on
+  the callback firing only in the assumed case.
+
+**Counter-example:** M-025 added `clipboard_type = NO_CLIPBOARD;` to `onClipboardLost`
+assuming the callback fires only for an external owner. FOX also fires it on a self
+re-acquire, so every clipboard operation after the first served nothing until restart
+(T-05).
+
 ## Project overview
 
 Swordfish FM is a fork of the XFE/X11 file manager, with the main application code in `src/` and packaging/resources in the repo root, `icons/`, and `portable/`. Most of the project is built with autotools and a FOX/X11 toolchain.

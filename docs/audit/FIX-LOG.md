@@ -112,6 +112,55 @@ not a product defect - the change does not touch the transfer path. Both the
 debug and release builds are 0 warnings. **CI:** *Native regressions* run `100` on
 `fb712115` is `completed`/`success` in both jobs.
 
+### T-05 regression history: when and what broke it (1 January 2027)
+
+Traced at the owner's request ("it worked in the last stable 0.0.4 - find out when and
+what changed").
+
+- **When:** `add07b8f`, 28 December 2026 - "WP-06: Stage 2 Clipboard & Selection
+  Encoding", the fix for M-025 ("Copy Path keeps Paste disabled").
+- **What:** that commit added, to both `FilePanel::onClipboardLost` and
+  `DirPanel::onClipboardLost`:
+
+  ```diff
+       FXVerticalFrame::onClipboardLost(sender, sel, ptr);
+  +
+  +    // An external owner now holds the clipboard; forget the internal operation
+  +    // so a stale Copy Path state cannot keep Paste disabled (M-025).
+  +    clipboard_type = NO_CLIPBOARD;
+  +
+       return 1;
+  ```
+
+- **Why it broke Copy Path:** FOX's `FXWindow::acquireClipboard()` calls
+  `onClipboardLost()` on the window that currently owns the clipboard, **including when
+  that window is the one re-acquiring**. The second Copy Path (or Copy/Cut) therefore
+  fired `onClipboardLost` on the same panel, wiping the `clipboard_type` the handler had
+  just set; `onClipboardRequest` then served nothing. The first copy worked because there
+  was no previous owner.
+- **Why 0.0.4 was clean:** `add07b8f` is **not an ancestor of `swordfish-0.0.4`** (nor of
+  `swordfish-0.0.5-rc1`); in 0.0.4 both handlers were only
+  `FXVerticalFrame::onClipboardLost(...); return 1;`. The regression window is
+  28 December 2026 to the fix on 1 January 2027, and it shipped in the `-fix1` and
+  `-fix2` local test builds.
+
+**Process findings (the lesson).**
+
+1. The fix's premise was written in its own comment and was wrong - "an external owner
+   now holds the clipboard" - but `onClipboardLost` also fires for a self re-acquire.
+2. The fix shipped with no test of its own: the WP-06 Stage 2 *Tests* paragraph names
+   H-30, M-046, M-021 and M-059, and `grep -rn 'M-025' tests/` is empty today; no test
+   anywhere exercises `onClipboardLost`.
+3. No test repeated an operation - the defect needs a **second** clipboard action in one
+   session, which no suite performed.
+4. The failure is silent, so a suite that launches the app and copies once cannot see it.
+5. A fix is the highest-risk change: R1 was applied to the original defects, but this
+   fix changed a **shared global** (`clipboard_type`) that other handlers read and got no
+   fail-before test of its own.
+
+**New rules:** R11 (fail-before applies to the fix), R12 (repeat-state) and R13 (pin the
+framework contract) - `.clinerules` section 2, `AGENTS.md`, and `FIX-PLAN.md` section 2.
+
 ## T-03 correction: the preview-pane fix is defeated by the overlay height cap (1 January 2027)
 
 **Class R. Recorded, not fixed.**

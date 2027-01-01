@@ -34,7 +34,7 @@
 ## 1. Zero Error Tolerance Policy
 - Any compiler warning, bug, broken/stale test, or defect encountered during a session must be resolved immediately, never dismissed as "pre-existing" or "unrelated". If a fix needs a user decision, ask.
 
-## 2. Audit & Verification Discipline (R1-R10)
+## 2. Audit & Verification Discipline (R1-R13)
 - R1 (Fail before, pass after): verify behavioral defect failures against baseline before confirming a fix.
 - R2 (Pattern sweep & all entry points): check all UI and CLI paths reaching modified logic (menus, toolbars, shortcuts, context menus, drag-and-drop, command-line arguments).
 - R3 (Failure injection): test failure and error-recovery paths (read-only targets, full disks, interrupted copies), not just success paths.
@@ -43,6 +43,10 @@
 - R8 (Full test suite): run `tests/run-all.sh` and check its exit status before completing a package.
 - R9 (Build hygiene): after changing C++ headers in `src/`, run `make -C src clean` before rebuilding. Build in a clean tree under /tmp when practical.
 - R10 (Check-in): work one audit package at a time and check in with the user before starting the next (see the scope check-in rule in §0.1).
+- R11 (Fail-before applies to the fix, not only the defect): every fix must carry its **own** fail-before test. A fix is the highest-risk change in the tree — it alters code other paths already depend on. A fix that touches **shared or global state, ownership, or a framework callback** is never accepted on review alone; the premise it relies on must be written into the fix log.
+- R12 (Repeat-state): a regression test for state that survives an operation must perform the action **at least twice in one session**, and once after a restart where the state is persisted. "Works once, then stops" defects are invisible to single-shot tests — the exact class that produced T-05.
+- R13 (Pin the framework contract): when a fix or feature relies on a framework or library callback (FOX `onClipboardLost`/`onClipboardGained`, `SIGCHLD`, timeout dispatch, X selection ownership, `readdir` errors, …), the test must pin the callback's **actual firing conditions** — when it fires, how often, and on which window or object — and the assumption must be recorded in the fix log. If it cannot be pinned by a test, the fix must **not** depend on the callback firing only in the assumed case.
+- **Counter-example (why R11-R13 exist):** M-025 (`add07b8f`, 28 December 2026) added `clipboard_type = NO_CLIPBOARD;` to `onClipboardLost` on the premise that the callback fires only for an external owner. FOX also fires it on a **self** re-acquire, so every clipboard operation after the first served nothing until restart (T-05). The fix had no test of its own and no suite repeated an operation; the regression shipped in two test builds and was found by the owner.
 
 ## 3. FOX Toolkit & UI Event Safety
 - The GUI is single-threaded. Never add blocking waits or sleeps that stall the FOX event dispatcher.
