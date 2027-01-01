@@ -109,7 +109,8 @@ loaded machine. Debug: full suite passed **23 of 25** - the same RA-04 check plu
 (`search-window-regression.cpp:5754`, a 5 s transfer deadline) and then **passed
 on a re-run alone** (both cases completed), so it is a load-sensitive flake and
 not a product defect - the change does not touch the transfer path. Both the
-debug and release builds are 0 warnings.
+debug and release builds are 0 warnings. **CI:** *Native regressions* run `100` on
+`fb712115` is `completed`/`success` in both jobs.
 
 ## T-03 correction: the preview-pane fix is defeated by the overlay height cap (1 January 2027)
 
