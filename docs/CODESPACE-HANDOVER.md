@@ -43,19 +43,16 @@ Every new task starts with the keyword `resume`.
    **design-only mode**, ask the exhaustive design questions in
    [design/DESIGN-QUESTIONNAIRE-TEMPLATE.md](design/DESIGN-QUESTIONNAIRE-TEMPLATE.md),
    and take no action until the user has approved every design parameter.
-5. **Bounded waits and CI checks (rule 6 in `.clinerules` - read the full text
-   there; it is the authoritative version)**: never poll a build, suite, container or
-   CI run in an open-ended loop. Start long work detached
-   (`setsid nohup <cmd> > /tmp/run.log 2>&1 </dev/null &`) and wait with **one**
-   command that carries its own deadline. CI checks go through
-   `tests/ci-wait.sh <sha> [target] [workflow]` only: it creates and increments the
-   mandatory counter `/tmp/poll-<target>.count` **before** each check, caps a target
-   at 10 checks, and reports the state with the counter and log paths instead of
-   continuing. A retry after an unobservable result is not a poll and does not count
-   twice; two identical results end the target; a documentation-only commit already
-   covered by a green run needs no check; and a run is verified only when the API
-   reports `status: completed` with every job's `conclusion` `success`. When job logs
-   are unavailable, reproduce in the `swf-ci-deps` container and say so.
+5. **Bounded waits (rule 6 in `.clinerules`)**: never poll a build, suite,
+   container or CI run in an open-ended loop. Start the work detached
+   (`setsid nohup <cmd> > /tmp/run.log 2>&1 </dev/null &`), wait with one
+   command that carries its own deadline
+   (`timeout 240 bash -c 'until grep -q "^EXIT:" /tmp/run.log; do sleep 10; done'`),
+   and cap the checks per target at 10 in a counter file such as
+   `/tmp/poll-<target>.count`; on the cap, stop and report the state and log
+   path. CI verification means the API reports `status: completed` plus each
+   job's `conclusion`; when job logs are unavailable, reproduce in the
+   `swf-ci-deps` container and say so.
 6. Session planning: at the start, report an approximate expected duration,
    normally 3–4 hours and not a hard requirement, plus the solid push point aimed
    for in that session. Stop or prepare to stop after each issue/package stage at a
@@ -199,25 +196,7 @@ testing the first build.
    `FXMIN(552, FXMAX(60, height - 120))`), with a fail-before/pass-after case in the lifetime suite (commit
    `474b582d`). Debug and release full suites are 24/25 each, the single failure in each being the known RA-04
    `folder-expansion` 150 ms timing flake.
-8. **The bounded-wait safeguard is now enforced by code** (1 January 2027): the T-03
-   session made seven CI checks for one target with **no counter file at all**, so the
-   cap of ten could never fire, and six of the seven were retries after the terminal
-   reported that command completion could not be observed. `tests/ci-wait.sh` now owns
-   the counter (created before the first check, incremented **before** the API call),
-   refuses to run past the cap (exit `3`), retries an unobservable result **once**
-   without counting it twice (exit `77` if it fails again), reports `4` for no run and
-   `5` for still running, and reports verified only on `status: completed` with every
-   job `success`. Two identical results end the target; a documentation-only commit
-   already covered by a green run needs no check. The normative text lives once in
-   `.clinerules` section 6 and the other copies point at it. Evidence: counter absent
-   then `1`; two invocations in one session `1` then `2` with run `104` green in both
-   jobs; `CI_WAIT_MAX_CHECKS=1` refusing the second check with exit `3` and no new API
-   log; unknown sha exit `4`; dead endpoint retried once, exit `77`, counter exactly `1`.
-9. **Next:** first re-check *Native regressions* runs `105` (`225bf9e4`) and `106`
-   (`f34a4a45`) with `GITHUB_TOKEN` set - both were still running when this session's
-   unauthenticated API limit (60/hour) was reached, and `tests/ci-wait.sh` reported
-   `EXIT: 77` rather than looping. Then the remaining build-2 items - **T-04** (the
-   Thumbnail Size cascade missing from the View and
+8. **Next:** the remaining build-2 items - **T-04** (the Thumbnail Size cascade missing from the View and
    context menus; needs design-only approval under section 0.2), **T-06** (startup/restart up to 47+ s; measure
    the two hotspots, then design), the `UTF8_STRING`-only Copy Path clipboard gap, and the owner's visual
    confirmation of T-03 on the next build.

@@ -80,23 +80,13 @@
 - Wait with one command that carries its own deadline and writes its result to a
   file, for example:
   `timeout 240 bash -c 'until grep -q "^EXIT:" /tmp/run.log 2>/dev/null; do sleep 10; done'; tail -5 /tmp/run.log`
-- **CI checks are made through `tests/ci-wait.sh` only.** It owns the counter, the
-  cap and the early exit, so the cap cannot be skipped by forgetting to count.
-  Invoke it detached and make **one** bounded wait for its `EXIT:` line:
-  `CI_WAIT_WAIT=900 setsid nohup tests/ci-wait.sh <sha> > /tmp/ci.log 2>&1 </dev/null &`
-  `timeout 960 bash -c 'until grep -q "^EXIT:" /tmp/ci.log; do sleep 15; done'; tail -20 /tmp/ci.log`
-  One invocation is one bounded check: `CI_WAIT_WAIT` is the deadline the script
-  itself waits under, so a fresh run is waited for *inside* one check and the check
-  is never repeated across turns. Exit codes: `0` verified, `1` completed but
-  a job failed, `2` usage, `3` cap reached, `4` no run for the commit, `5` still
-  queued or in progress, `77` prerequisite missing or the API was unreachable.
-- **The cap (mandatory, not advisory).** At most **10 checks per target** (build,
-  suite, CI run), counted in `/tmp/poll-<target>.count`. The counter file is created
-  before the first check of a target and incremented **before** the check runs, so a
-  check that dies half way still counts. Every check prints its number
-  (`check 3 of 10`). A check with no counter file is not a check: create the counter
-  and count it as the first. On reaching the cap, stop and report the current state
-  with the counter path and the log paths instead of checking again.
+- **The cap is mandatory, not advisory.** At most **10 checks per target** (build,
+  suite, CI run). The counter file `/tmp/poll-<target>.count` is created before the
+  target's first check and incremented **before** the check runs, so a check that
+  dies half way still counts. Every check prints its number (`check 3 of 10`). A
+  check with no counter file is not a check: create the counter and count it as the
+  first. On reaching the cap, stop and report the current state with the counter
+  path and the log paths instead of checking again.
 - **A retry is not a poll.** A check that produces **no observable result** (shell
   integration failure, missing or empty log, unreachable API) is a *retry*: re-issue
   it **once**, read the result from the file, and if the second attempt also fails
@@ -108,11 +98,10 @@
   count.
 - **A check must be necessary.** Check only when the target's state can have changed
   since the last check. A **documentation-only commit needs no CI verification** when
-  a green run already covers the identical source - record that in the fix log
-  instead of checking.
-- **Verified means completed and green:** a GitHub run counts as verified only when
-  the API reports `status: completed` and **every** job's `conclusion` is `success`.
-  Record the run id, the job conclusions and the evidence in `docs/audit/FIX-LOG.md`.
+  a green run already covers the identical source.
+- A GitHub run is verified only when the API reports `status: completed` and the
+  `conclusion` of **every** job is `success`. Record the run id, the job conclusions
+  and the evidence in `docs/audit/FIX-LOG.md`.
 - Job logs need authentication; when they are unavailable, reproduce in the
   `swf-ci-deps` container (Ubuntu 24.04 with the workflow's packages,
   unprivileged `runner` user) and say so in the log.

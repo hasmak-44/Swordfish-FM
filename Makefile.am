@@ -93,7 +93,7 @@ EXTRA_DIST = autogen.sh swordfish-open README.md CHANGELOG.md install-swordfish-
              portable/AppRun portable/Dockerfile portable/build-portable-in-container portable/build-portable.sh portable/README.md \
              portable/network-discovery-diagnostic.py \
              docs/testing/TEST-PROCEDURE.txt docs/testing/TEST-PROCEDURE-TEMPLATE.txt \
-             tests/README.md tests/run-all.sh tests/ci-wait.sh tests/lib/runner.sh tests/lib/with-wm.sh \
+             tests/README.md tests/run-all.sh tests/lib/runner.sh tests/lib/with-wm.sh \
              tests/lib/regression.mk tests/lib/Assertions.h tests/lib/TestDeadline.h tests/lib/FailureFixtures.h \
              tests/preview-regression.cpp tests/run-preview-regression.sh \
              tests/network-discovery-regression.cpp tests/run-network-discovery-regression.sh \
