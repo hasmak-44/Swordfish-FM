@@ -72,6 +72,16 @@ Every new task starts with the keyword `resume`.
 9. Before ending a work session, update `PROJECT-HISTORY.md` with decisions,
    verified tests, unresolved issues, and commit/push/release status. Update this
    file only when the continuation procedure or active handoff state changes.
+10. **KISS, and leave working things alone (`.clinerules` section 0.3 - the
+    authoritative text):** when there is a choice of ways, take the simplest, most
+    straightforward, shortest one - the smallest change that satisfies what was asked.
+    Do not touch working code, build inputs, configuration or documents the task does
+    not require, and do not invent a new file, script, helper or process unless the
+    task asks for one. When the answer to a question is an explanation, stop at the
+    explanation; when the task is a rule change, change the rule. Before each step ask
+    whether it is still the smallest thing that serves the request, and if it is not,
+    stop and check in. A remedy much bigger than the defect it addresses means the path
+    is wrong.
 
 ## Project map
 

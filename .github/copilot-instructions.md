@@ -25,6 +25,26 @@ tightly-coupled group of issues, never a broad batch.
   and the log path instead of continuing. A CI run counts as verified only when
   the API reports `status: completed` plus each job's `conclusion`.
 
+## KISS, and leave working things alone
+
+- **KISS - keep it simple, stupid.** When there is a choice of ways to do or reach
+  something, always take the **simplest, most straightforward, shortest** path. Ask
+  "what is the smallest change that satisfies what was actually asked?", and do that.
+- **If it ain't broke, don't fix it.** Do not touch working code, build inputs,
+  configuration or documents that the task does not require. No refactoring, no
+  drive-by cleanups, no improvements offered or taken. If a change turns out to be
+  unnecessary, **revert it** instead of keeping it.
+- **Do not invent.** No new file, script, helper, tool, abstraction or process unless
+  the task requires one. Use what already exists. If nothing exists and the task does
+  not ask for one, the answer is a sentence or rule text - not code.
+- **No wild trips, tangents or wild goose chases.** When the answer to a question is an
+  explanation, stop at the explanation. When the task is a rule change, change the rule.
+  Do not escalate a fix into infrastructure, and never let one step invent the next.
+- **Check the whole before each step.** Before every action ask "is this still the
+  smallest thing that serves what was asked?" If it is not, stop and check in
+  (`.clinerules` section 0.1). A remedy much bigger than the defect it addresses means
+  the path is wrong.
+
 ## Session-start handover
 
 Every new task starts with the keyword `resume`. At the start of each Codespace
