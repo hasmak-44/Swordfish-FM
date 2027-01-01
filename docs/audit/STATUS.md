@@ -4,6 +4,27 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **The bounded-wait safeguard is now enforced by code** (1 January 2027): the owner
+  asked why the standing rule (`.clinerules` section 6, added 29 December 2026 after an
+  hour-long container poll loop) did not stop the T-03 session's CI polling. The session
+  showed seven CI checks for that target and **no counter file at all**, so the cap of
+  ten could never fire; two pairs repeated the same commit with the same result; six of
+  the seven were retries after the terminal reported that command completion could not be
+  observed, not polls for a changed target; the last check was unnecessary (a
+  Markdown-only commit already covered by a green run) and was abandoned unreported; and
+  the rule's four copies had already drifted. `tests/ci-wait.sh` now owns the counter
+  (created before the first check, incremented **before** the API call), refuses to run
+  past the cap (exit `3`), retries an unobservable result **once** without counting it
+  twice (exit `77` if it fails again), reports `4` for no run and `5` for still running,
+  and reports verified only on `status: completed` with every job `success`. Two identical
+  results end the target and a documentation-only commit needs no check. The normative
+  text now lives once in `.clinerules` section 6, and `AGENTS.md`,
+  `.github/copilot-instructions.md` and `docs/CODESPACE-HANDOVER.md` point at it. Evidence:
+  counter absent then `1`; two invocations in one session `1` then `2` with run `104`
+  green in both jobs; `CI_WAIT_MAX_CHECKS=1` refusing the second check with exit `3` and
+  no new API log; unknown sha exit `4`; dead endpoint retried once, exit `77`, counter
+  exactly `1`. Details in [FIX-LOG.md](FIX-LOG.md).
+
 - **T-03 fixed** (1 January 2027): the left-pane preview stayed near 150-190 px
   whatever the pane size. `SidebarFrame::layout` capped the preview overlay at
   `FXMIN(190, FXMAX(60, height / 2))` (`src/Places.cpp:806`), and the image limit is

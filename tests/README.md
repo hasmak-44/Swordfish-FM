@@ -57,6 +57,35 @@ fixtures separately when not requested:
   Debian install/reinstall/removal test in Docker. That runner takes the
   `.deb` path **instead of** a build directory.
 
+## CI verification
+
+`ci-wait.sh` verifies the GitHub Actions run for one commit under the bounded
+wait rule (`.clinerules` section 6). One invocation is one bounded check: it
+counts the check in `/tmp/poll-<target>.count` **before** calling the API, makes
+at most one API call (retried once only when the result is unobservable), and
+refuses to run once the cap is reached.
+
+```sh
+setsid nohup tests/ci-wait.sh <commit-sha> > /tmp/ci.log 2>&1 </dev/null &
+timeout 900 bash -c 'until grep -q "^EXIT:" /tmp/ci.log; do sleep 15; done'
+tail -20 /tmp/ci.log
+```
+
+`<target>` defaults to the workflow name with spaces replaced by dashes, and
+`<workflow>` defaults to `Native regressions`. A run counts as verified only when
+the API reports `status: completed` and every job's `conclusion` is `success`.
+
+Exit codes: `0` verified, `1` completed but a job failed, `2` invalid usage,
+`3` poll cap reached and no check was made, `4` no run exists for that commit,
+`5` still queued or in progress, `77` a prerequisite is missing or the API was
+unreachable.
+
+Environment: `CI_WAIT_MAX_CHECKS` (default 10), `CI_WAIT_TIMEOUT` (seconds per API
+call, default 25), `CI_WAIT_REPO` (`owner/repo`, default parsed from the `origin`
+remote), `CI_WAIT_COUNT_DIR` (default `/tmp`), `CI_WAIT_API_BASE` (default
+`https://api.github.com`; point it at a dead endpoint to exercise the retry path
+offline). It needs `curl` and `python3`, and it is not part of `run-all.sh`.
+
 ## Individual runs
 
 Use `tests/run-<name>-regression.sh [build-dir]` or
