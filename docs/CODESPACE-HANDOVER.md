@@ -213,7 +213,11 @@ testing the first build.
    then `1`; two invocations in one session `1` then `2` with run `104` green in both
    jobs; `CI_WAIT_MAX_CHECKS=1` refusing the second check with exit `3` and no new API
    log; unknown sha exit `4`; dead endpoint retried once, exit `77`, counter exactly `1`.
-9. **Next:** the remaining build-2 items - **T-04** (the Thumbnail Size cascade missing from the View and
+9. **Next:** first re-check *Native regressions* runs `105` (`225bf9e4`) and `106`
+   (`f34a4a45`) with `GITHUB_TOKEN` set - both were still running when this session's
+   unauthenticated API limit (60/hour) was reached, and `tests/ci-wait.sh` reported
+   `EXIT: 77` rather than looping. Then the remaining build-2 items - **T-04** (the
+   Thumbnail Size cascade missing from the View and
    context menus; needs design-only approval under section 0.2), **T-06** (startup/restart up to 47+ s; measure
    the two hotspots, then design), the `UTF8_STRING`-only Copy Path clipboard gap, and the owner's visual
    confirmation of T-03 on the next build.

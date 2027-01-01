@@ -36,8 +36,11 @@
 #   CI_WAIT_MAX_CHECKS  checks allowed per target            (default 10)
 #   CI_WAIT_WAIT        seconds one check waits for the run  (default 0 = a single
 #                       look; set it to wait for a fresh run to finish)
-#   CI_WAIT_INTERVAL    seconds between internal polls       (default 20)
+#   CI_WAIT_INTERVAL    seconds between internal polls       (default 60)
 #   CI_WAIT_TIMEOUT     seconds allowed per API call         (default 25)
+#   CI_WAIT_TOKEN       API token; falls back to GITHUB_TOKEN or GH_TOKEN. An
+#                       unauthenticated client is limited to 60 calls per hour,
+#                       which a wait can use up, so set a token when you have one.
 #   CI_WAIT_REPO        owner/repo     (default: parsed from the origin remote)
 #   CI_WAIT_COUNT_DIR   counter and API logs                 (default /tmp)
 #   CI_WAIT_API_BASE    API endpoint (default https://api.github.com); set it to
@@ -53,7 +56,14 @@ timeout_s=${CI_WAIT_TIMEOUT:-25}
 count_dir=${CI_WAIT_COUNT_DIR:-/tmp}
 api_base=${CI_WAIT_API_BASE:-https://api.github.com}
 wait_s=${CI_WAIT_WAIT:-0}
-interval=${CI_WAIT_INTERVAL:-20}
+interval=${CI_WAIT_INTERVAL:-60}
+# Unauthenticated API calls are limited to 60 per hour, which a CI wait can use up.
+# An authenticated request raises the limit, so use a token when one is available.
+token=${CI_WAIT_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}
+auth=()
+if [[ -n $token ]]; then
+    auth=(-H "Authorization: Bearer $token")
+fi
 
 usage()
 {
@@ -192,7 +202,7 @@ fetch_runs()
     while :; do
         attempt=$((attempt + 1))
         : > "$runs_log"
-        if timeout "$timeout_s" curl -sS -o "$runs_log" \
+        if timeout "$timeout_s" curl -sS "${auth[@]+"${auth[@]}"}" -o "$runs_log" \
                 "$api_base/repos/$repo/actions/runs?head_sha=$sha&per_page=20" \
                 2>"$runs_err" && [[ -s $runs_log ]]; then
             break
@@ -228,7 +238,7 @@ PY
 
     case $runs_parsed in
         PARSE\|*)  finish 77 "cannot parse the API response (log $runs_log)";;
-        APIERR\|*) finish 77 "the API refused the request: ${runs_parsed#APIERR|}";;
+        APIERR\|*) finish 77 "the API refused the request: ${runs_parsed#APIERR|} (set CI_WAIT_TOKEN or GITHUB_TOKEN to raise the rate limit)";;
     esac
 }
 

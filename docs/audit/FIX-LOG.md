@@ -54,7 +54,8 @@ now lives **once** in `.clinerules` section 6, and the other three copies point 
 | Dead API (`CI_WAIT_API_BASE=http://127.0.0.1:9`) | retries **once**, then exits `77`; counter **exactly 1** |
 | Usage errors (no sha, not a sha) | exit `2` with the usage text |
 
-**Two defects found by dogfooding the script on its own commit** (`225bf9e4`):
+**Three defects found by dogfooding the script on its own commits** (`225bf9e4`,
+`f34a4a45`):
 
 - *One check = one instant was wrong.* A CI run takes minutes to change state, so a
   single-look check returned `5` (in progress), and the new "two identical results end
@@ -67,13 +68,21 @@ now lives **once** in `.clinerules` section 6, and the other three copies point 
   `25651b7e` returned `workflow_runs: []` and the script reported exit `4` ("no run")
   for a commit that has a green run. The sha is now resolved with `git rev-parse` first,
   and an unresolvable short sha is a usage error (exit `2`).
+- *Unauthenticated rate limiting blocked the verification.* Roughly forty unauthenticated
+  API calls in one session hit GitHub's 60-per-hour limit, so the wait ended with exit
+  `77` (`API rate limit exceeded for 41.36.27.55`) instead of a result. The script now
+  sends a bearer token from `CI_WAIT_TOKEN`, `GITHUB_TOKEN` or `GH_TOKEN` when one is
+  set, its default internal poll interval is 60 s rather than 20 s, and the rate-limit
+  message names the token variables. The header was pinned with a local stub API:
+  `Authorization: Bearer secret-token` arrives with a token and no header without one.
 
-**CI state for `225bf9e4` (not verified).** The check found run `105` `in_progress` and
-waited under its deadline; the API then became unreachable (unauthenticated rate limit
-after roughly forty calls in this session), so the script retried **once**, reported
-`EXIT: 77` with its log path and stopped - the counter stayed at `1`. The run must be
-checked again in the next session, ideally with an authenticated token. No loop was
-entered, which is the behaviour the change exists to produce.
+**CI state for `225bf9e4` and `f34a4a45` (not verified).** For `225bf9e4` the check found
+run `105` `in_progress` and waited under its deadline, then the API became unreachable.
+For `f34a4a45` it found run `106` `in_progress`, waited, and ended with exit `77` when the
+rate limit was reached. In both cases the script retried **once**, reported the tool
+failure with its log path and stopped - the counter stayed at `2`. Both runs must be
+checked again in the next session, ideally with `GITHUB_TOKEN` set. No loop was entered,
+which is the behaviour this change exists to produce.
 
 `tests/ci-wait.sh` is documented in `tests/README.md`, listed in `Makefile.am`
 `EXTRA_DIST`, and deliberately **not** part of `run-all.sh` because it needs the network.

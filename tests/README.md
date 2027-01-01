@@ -87,11 +87,14 @@ unreachable.
 
 Environment: `CI_WAIT_MAX_CHECKS` (default 10), `CI_WAIT_WAIT` (seconds one check
 waits for the run, default 0 = a single look), `CI_WAIT_INTERVAL` (seconds between
-internal polls, default 20), `CI_WAIT_TIMEOUT` (seconds per API call, default 25),
+internal polls, default 60), `CI_WAIT_TIMEOUT` (seconds per API call, default 25),
 `CI_WAIT_REPO` (`owner/repo`, default parsed from the `origin` remote),
 `CI_WAIT_COUNT_DIR` (default `/tmp`), `CI_WAIT_API_BASE` (default
 `https://api.github.com`; point it at a dead endpoint to exercise the retry path
-offline). It needs `curl` and `python3`, and it is not part of `run-all.sh`.
+offline), and `CI_WAIT_TOKEN` (falls back to `GITHUB_TOKEN` or `GH_TOKEN`). An
+unauthenticated client is limited to 60 API calls per hour, which a wait can use up,
+so set a token when you have one. It needs `curl` and `python3`, and it is not part
+of `run-all.sh`.
 
 ## Individual runs
 
