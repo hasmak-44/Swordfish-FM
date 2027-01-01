@@ -1941,9 +1941,8 @@ long RenameDialog::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
 // Copy file name (without path) to clipboard
 long RenameDialog::onCmdCopyName(FXObject*, FXSelector sel, void*)
 {
-    // Clear clipboard and set clipboard type
+    // Clear the clipboard; the type is set only after the clipboard is acquired (T-05)
     clipboard.clear();
-    clipboard_type = COPYNAME_CLIPBOARD;
 
     // Get selected item
     for (int u = 0; u < list->getNumItems(); u++)
@@ -1955,7 +1954,9 @@ long RenameDialog::onCmdCopyName(FXObject*, FXSelector sel, void*)
         }
     }
 
-    // Acquire the clipboard
+    // Acquire the clipboard. acquireClipboard() first calls onClipboardLost() on the window
+    // that currently owns the clipboard - another panel or dialog on a second copy - so set
+    // the type only after the call (T-05).
     FXDragType types[4];
     types[0] = xfelistType;
     types[1] = kdelistType;
@@ -1963,6 +1964,7 @@ long RenameDialog::onCmdCopyName(FXObject*, FXSelector sel, void*)
     types[3] = utf8Type;
     if (acquireClipboard(types, 4))
     {
+        clipboard_type = COPYNAME_CLIPBOARD;
         return 0;
     }
 

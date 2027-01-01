@@ -3882,22 +3882,21 @@ long DirPanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
         clipboard += '\n';
     }
 
-    // Clipboard type
+    // The operation to establish, computed from the state before this call. Adding to an
+    // established operation must not silently turn an earlier Copy into a destructive Move
+    // (S17-014 / M-049), so an additive request keeps the previous type.
     const FXbool additive = (FXSELID(sel) == ID_ADDCUT_CLIPBOARD) || (FXSELID(sel) == ID_ADDCOPY_CLIPBOARD);
     const FXbool cut = (FXSELID(sel) == ID_CUT_CLIPBOARD) || (FXSELID(sel) == ID_ADDCUT_CLIPBOARD);
-    if (!additive || clipboard_type == NO_CLIPBOARD || clipboard_type == COPYNAME_CLIPBOARD)
-    {
-        clipboard_type = cut ? CUT_CLIPBOARD : COPY_CLIPBOARD;
-    }
-    // Otherwise keep the established operation: adding a cut selection must not
-    // silently turn an earlier Copy into a destructive Move (S17-014 / M-049).
+    const FXbool keepPrevious = additive && clipboard_type != NO_CLIPBOARD && clipboard_type != COPYNAME_CLIPBOARD;
 
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
     FXString pathname = dirlist->getItemPathname((DirItem*)item);
     clipboard += ::xf_filetouri(pathname);
 
-    // Acquire the clipboard
+    // Acquire the clipboard. acquireClipboard() first calls onClipboardLost() on the window
+    // that currently owns the clipboard - this same panel on a second copy - and that handler
+    // clears the type (M-025), so set the type only after the call (T-05).
     FXDragType types[4];
     types[0] = xfelistType;
     types[1] = kdelistType;
@@ -3905,6 +3904,7 @@ long DirPanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
     types[3] = utf8Type;
     if (acquireClipboard(types, 4))
     {
+        if (!keepPrevious) clipboard_type = cut ? CUT_CLIPBOARD : COPY_CLIPBOARD;
         return 0;
     }
 
@@ -3915,19 +3915,21 @@ long DirPanel::onCmdCopyCut(FXObject*, FXSelector sel, void*)
 // Copy the selected directory's full path as text.
 long DirPanel::onCmdCopyName(FXObject*, FXSelector sel, void*)
 {
-    // Clear clipboard and set clipboard type
+    // Clear the clipboard; the type is set only after the clipboard is acquired (T-05)
     clipboard.clear();
-    clipboard_type = COPYNAME_CLIPBOARD;
 
     // Current item
     DirItem* item = (DirItem*)dirlist->getCurrentItem();
     FXString pathname = dirlist->getItemPathname((DirItem*)item);
     clipboard = pathname;
 
-    // Acquire the clipboard
+    // Acquire the clipboard. acquireClipboard() first calls onClipboardLost() on the window
+    // that currently owns the clipboard - this same panel on a second copy - and that handler
+    // clears the type (M-025), so set the type only after the call (T-05).
     FXDragType types[] = {utf8Type};
     if (acquireClipboard(types, 1))
     {
+        clipboard_type = COPYNAME_CLIPBOARD;
         return 0;
     }
 

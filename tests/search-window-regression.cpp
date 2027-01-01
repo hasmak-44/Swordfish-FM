@@ -20,6 +20,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "icons.h"
+#include "xfedefs.h"
 #include "xfeutils.h"
 #include "AppLogger.h"
 #include "DragPreview.h"
@@ -56,6 +57,7 @@
 extern FXMainWindow* mainWindow;
 extern FXString execpath, homedir, xdgdatahome, xdgconfighome;
 extern FXString clipboard;
+extern FXuint clipboard_type;
 extern "C" int swordfish_main(int, char**);
 
 static FXString crossDeviceSource;
@@ -5665,7 +5667,18 @@ int main(int argc, char** argv)
     files->setCurrentItem(folderIndex);
     files->selectItem(folderIndex);
     panel->onCmdCopyName(NULL, 0, NULL);
-    assert(clipboard == folder);
+    assert(clipboard == folder && clipboard_type == COPYNAME_CLIPBOARD);
+    // A second Copy Path in the same session must keep serving the path. acquireClipboard()
+    // calls onClipboardLost() on the window that already owns the clipboard - this same
+    // panel - which used to reset the type, so every copy after the first served nothing
+    // until the application restarted (T-05).
+    panel->onCmdCopyName(NULL, 0, NULL);
+    assert(clipboard == folder && clipboard_type == COPYNAME_CLIPBOARD);
+    // A second Cut must stay a Cut rather than turning into a Copy (M-049 / T-05)
+    panel->handle(NULL, FXSEL(SEL_COMMAND, FilePanel::ID_CUT_CLIPBOARD), NULL);
+    assert(clipboard_type == CUT_CLIPBOARD);
+    panel->handle(NULL, FXSEL(SEL_COMMAND, FilePanel::ID_CUT_CLIPBOARD), NULL);
+    assert(clipboard_type == CUT_CLIPBOARD);
     ArchiveMenu folderMenu(&app);
     folderMenu.selector = FilePanel::ID_OPEN_NEW_TAB;
     app.addTimeout(&folderMenu, 1, 10);
