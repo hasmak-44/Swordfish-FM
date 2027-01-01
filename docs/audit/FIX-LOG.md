@@ -73,8 +73,10 @@ now lives **once** in `.clinerules` section 6, and the other three copies point 
   `77` (`API rate limit exceeded for 41.36.27.55`) instead of a result. The script now
   sends a bearer token from `CI_WAIT_TOKEN`, `GITHUB_TOKEN` or `GH_TOKEN` when one is
   set, its default internal poll interval is 60 s rather than 20 s, and the rate-limit
-  message names the token variables. The header was pinned with a local stub API:
-  `Authorization: Bearer secret-token` arrives with a token and no header without one.
+  message names the token variables. The header was pinned with a local stub API that
+  returns a completed run: `Authorization: Bearer secret-token` arrives on **both** the
+  runs and the jobs call when a token is set, `<none>` arrives without one, and the
+  stubbed run with two successful jobs is reported as verified (exit `0`).
 
 **CI state for `225bf9e4` and `f34a4a45` (not verified).** For `225bf9e4` the check found
 run `105` `in_progress` and waited under its deadline, then the API became unreachable.

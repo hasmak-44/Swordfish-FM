@@ -272,7 +272,7 @@ done
 # --- the job conclusions decide whether the run is verified (rule 6) ---------
 
 jobs_log=$count_dir/ci-wait-$target-$count-jobs.json
-if ! timeout "$timeout_s" curl -sS -o "$jobs_log" \
+if ! timeout "$timeout_s" curl -sS "${auth[@]+"${auth[@]}"}" -o "$jobs_log" \
         "$api_base/repos/$repo/actions/runs/$run_id/jobs" \
         2>"$jobs_log.err" || [[ ! -s $jobs_log ]]; then
     printf 'ci-wait: the run is completed but its job list is unobservable\n' >&2
