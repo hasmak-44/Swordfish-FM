@@ -4,6 +4,12 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **T-04 recorded** (1 January 2027): the agreed Thumbnail Size choice (96/128/192/256) is missing
+  from the **View** menu and from the **Thumbnails-view context menu**; the four sizes are reachable
+  only in Preferences -> Appearance -> "Icon Sizes" -> "Thumbnails" -> "Thumbnail size:". The
+  View-menu cascade was never implemented and the context-menu cascade was removed in `ff33180f`.
+  Recorded only, not fixed: no code change, no version bump. Details in [FIX-LOG.md](FIX-LOG.md).
+
 - **Second local test build `0.0.5-rc1-fix2.20261231-2337` produced** (31 December 2026): the release
   configuration builds with **0 warnings**, `configure.ac` carries `0.0.5-rc1-fix2` so `swordfish --version`
   identifies it, and `portable/build-portable.sh` returned `PORTABLE_EXIT:0` inside Debian 10 buster (glibc 2.28).

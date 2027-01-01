@@ -5,6 +5,42 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## T-04: the Thumbnail Size choice is missing from the View and context menus (1 January 2027)
+
+**Class R/B. Recorded, not fixed. Outside the frozen 470 inventory.**
+
+The agreed design of 31 December 2026 and the T-01/T-02 notes state that the Thumbnails view's
+independent size (96/128/192/256 px) is offered in **View -> Thumbnail Size** and in the
+**thumbnail-view context menu**. Neither entry exists in the current tree; this was found while
+writing the build-2 test procedure and confirmed by the project owner on 1 January 2027.
+
+- **View menu** (`src/XFileExplorer.cpp`, ~2243-2263): the cascade was **never implemented**.
+  `git show <rev>:src/XFileExplorer.cpp | grep -c ID_THUMB_SIZE_64` is 0 at `3889182a^`,
+  `3889182a`, `ff33180f^`, `ff33180f` and `HEAD`.
+- **File pane context menu** (`FilePanel::onCmdPopupMenu`): a `"Thumbnail Si&ze"` cascade with
+  labels `64`, `96`, `128`, `160` was added in `3889182a` and **removed** in `ff33180f` (both
+  ancestors of HEAD), so it regressed to absent (`grep -c ID_THUMB_SIZE_64 src/FilePanel.cpp`
+  is 0 at HEAD).
+- **The handlers exist but no menu uses them:** `FileList::ID_THUMB_SIZE_64/96/128/160`,
+  `FileList::onCmdThumbnailSize`, `FileList::onUpdThumbnailSize` and `thumbnailPresetSize()`
+  (which maps the four selectors to 96/128/192/256). `git grep ID_THUMB_SIZE_64` matches only
+  `src/FileList.{h,cpp}` and `tests/custom-actions-ui-regression.cpp`.
+- **Shipped build 2 binary**
+  (`build/Swordfish-Portable-0.0.5-rc1-fix2.20261231-2337-amd64/usr/bin/swordfish`):
+  `"Thumbnail size:"` occurs once (the Preferences label), `"Thumbnail Si"` zero times.
+
+**Impact:** usability only - no data loss and no crash. The independent thumbnail-size control is
+reachable only through **Preferences -> Appearance -> "Icon Sizes" -> "Thumbnails" ->
+"Thumbnail size:"**, while `TODO.md` and the build notes state it is also in the View and context
+menus, which overstates the T-01/T-02 fix as delivered in build 2.
+
+**Fix (not taken in this sprint):** add a `Thumbnail Size` cascade (radio items "96 px", "128 px",
+"192 px", "256 px" bound to `FileList::ID_THUMB_SIZE_64/96/128/160`) to the View menu and to the
+Thumbnails-view context menu, mirroring the existing `appendFileIconSizeMenu` pattern.
+
+**Disposition:** recorded as **T-04** on 1 January 2027 by owner decision; the code fix is deferred
+and is no longer claimed as part of the build-2 label.
+
 ## Second local test build 0.0.5-rc1-fix2.20261231-2337 (31 December 2026)
 
 **Class B/T. Built after the six Highs and the three rendering items. Not a tag and not a release.**
