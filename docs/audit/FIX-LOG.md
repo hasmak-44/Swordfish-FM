@@ -35,8 +35,9 @@ survive repeated layout passes.
 | Debug build / full suite | 0 warnings; **24 passed, 1 failed** - `folder-expansion`, the known RA-04 150 ms timing flake (passes on a re-run alone at 146 ms) |
 | Release build / full suite | 0 warnings; **24 passed, 1 failed** - the same RA-04 flake |
 
-Committed as `474b582d`. T-03 is a UI change, so the owner's visual confirmation on the
-next build is still required.
+Committed as `474b582d` (fix) and `25651b7e` (docs); *Native regressions* run `104` on
+`25651b7e` is `completed`/`success` in both jobs. T-03 is a UI change, so the owner's
+visual confirmation on the next build is still required.
 
 ## T-06: startup and restart are very slow and erratic (1 January 2027)
 
