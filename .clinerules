@@ -3,17 +3,18 @@
 ## 0. Standard Operating Procedure (short focused sprints)
 - Work in **short, focused sprints**. Each sprint covers one issue or a tightly-coupled group of issues, never a broad batch.
 - **Per-fix rule**: at every verified and passed fix, immediately commit locally, push the verified checkpoint, and update the documentation (`docs/audit/FIX-LOG.md`, `PROJECT-HISTORY.md`, `docs/CODESPACE-HANDOVER.md`, `docs/audit/STATUS.md`). Never batch documentation or commits to the end of a sprint. Local work and push verification are **separate claims** (§4): report them separately, and never write "verified" without naming which one. Every FIX-LOG entry carries a **Verification** line naming **local work**, **push** and **CI** separately.
-- **End-of-sprint rule**: at the end of a sprint, all verified fixes are pushed to GitHub (`origin/portable-layout`). The push must be verified against the remote, and the verification documented. Any failed CI run must be examined, corrected, re-verified, and pushed until the run is clean. A failed push is examined, corrected and re-verified, and the push must be **green** (remote head equal to local head) **before** any summary or conclusion is published. A fatal push-verification error is reported to the user **immediately**, never deferred to the summary.
+- **End-of-sprint rule**: at the end of a sprint, all verified fixes are pushed to GitHub (`origin/portable-layout`). The push must be verified against the remote, and the verification documented. Any failed CI run must be examined, corrected, re-verified, and pushed until the run is clean. A failed push is examined, corrected and re-verified, and the push must be **green** (remote head equal to local head) **before** any summary or conclusion is published. A fatal push-verification error is reported to the user **immediately**, never deferred to the summary. Before publishing the summary, review `docs/LESSONS.md` against the sprint - for each commit, was any of it later undone, re-fixed, or corrected by the user? - and add or update a row for anything that cost something.
 - This SOP applies unless the user directs otherwise for a specific task.
 
 ## 0.1 Session start & "Resume" Protocol
 - Every new task starts with the keyword **`resume`**. On `resume`, and when starting any task, immediately:
   1. Check `git status --short --branch` and `git log -1 --oneline`. Treat the live repository state as authoritative.
-  2. Read `AGENTS.md`, `docs/CODESPACE-HANDOVER.md` and the latest dated section of `PROJECT-HISTORY.md` before changing code.
+  2. Read `AGENTS.md`, `docs/CODESPACE-HANDOVER.md`, `docs/LESSONS.md` and the latest dated section of `PROJECT-HISTORY.md` before changing code.
   3. Consult `docs/audit/FIX-PLAN.md` for the active Work Package specifications, and `docs/audit/FIX-LOG.md` for recent checkpoint evidence.
 - Treat these files as the single source of truth for continuity: immediately identify what was just completed, what is pending, and resume execution without asking the user to re-explain context.
 - **Scope check-in rule (before any edit)**: at the start of every `resume` or new task, present a compact summary of the scope and the issues to be addressed — package or task, each issue ID with a one-line description, the files/areas affected, the proposed stage order, and any alternative choices that need a decision — then **pause for the user's answer**: approval, a change of scope or order, or confirmation of an alternative. Build it from the handover documents (never ask the user to re-explain context), and do not edit any file before the summary has been presented and answered. In Plan mode, wait for the user to toggle to Act mode once they approve. The same applies to a new task given mid-session.
-- **Immediate Status Sync Rule**: As soon as any fix, issue, or checkpoint is verified, immediately document its technical evidence in `docs/audit/FIX-LOG.md`, record it in `PROJECT-HISTORY.md`, and update `docs/CODESPACE-HANDOVER.md` and `docs/audit/STATUS.md`. Never defer documentation to the end of a package or session. Push verified commits promptly.
+- **Immediate Status Sync Rule**: As soon as any fix, issue, or checkpoint is verified, immediately document its technical evidence in `docs/audit/FIX-LOG.md`, record it in `PROJECT-HISTORY.md`, and update `docs/CODESPACE-HANDOVER.md` and `docs/audit/STATUS.md`. Never defer documentation to the end of a package or session. Push verified commits promptly. When a mistake costs something - a fix that regressed, a defect that escaped to the owner, a correction of how the work was done, an unverified premise, a cost overrun - write its row in `docs/LESSONS.md` **then**, not at the checkpoint. Any tally or count is recomputed from its source tables, never copied forward.
+- **Why: L-08** - a ledger copied forward instead of recomputed, so a stale remainder was carried through the documents.
 
 ## 0.2 Design-only mode for any new or changed function
 - **Trigger:** any request to add a **new function** or to **change/modify an existing function** (UI or behaviour), however small it looks. On arrival, enter **design-only mode immediately** and take **no action** — no code, no edits, no builds, no commits, no state changes — until the complete design is specified and the user has **explicitly approved it**.
@@ -35,10 +36,16 @@
 - **KISS - keep it simple, stupid.** When there is a choice of ways to do or reach
   something, always take the **simplest, most straightforward, shortest** path. Ask
   "what is the smallest change that satisfies what was actually asked?", and do that.
+  This bounds the **implementation**, not the questions: section 0.2 still asks its
+  design questions in full, and the answer chosen is the simplest one.
 - **If it ain't broke, don't fix it.** Do not touch working code, build inputs,
   configuration or documents that the task does not require. No refactoring, no
-  drive-by cleanups, no improvements offered or taken. If a change turns out to be
-  unnecessary, **revert it** instead of keeping it.
+  drive-by cleanups, no improvements offered or taken. This bounds the **scope of the
+  task, not the quality of the work**: section 1 still stands, and any defect the change
+  touches or exposes is fixed as part of it.
+- **A change of your own that turns out to be unnecessary is reverted, not kept** - your
+  own work from the current session, never with a command that discards work
+  (section 4), and the revert is reported as its own line.
 - **Do not invent.** No new file, script, helper, tool, abstraction or process unless
   the task requires one. Use what already exists. If nothing exists and the task does
   not ask for one, the answer is a sentence or rule text - not code.
@@ -49,6 +56,8 @@
   smallest thing that serves what was asked?" If it is not, stop and check in
   (section 0.1). A remedy much bigger than the defect it addresses means the path is
   wrong.
+- **Why: L-07** - building a mechanism instead of fixing the rule, with a remedy far
+  larger than the defect it addressed.
 
 ## 1. Zero Error Tolerance Policy
 - Any compiler warning, bug, broken/stale test, or defect encountered during a session must be resolved immediately, never dismissed as "pre-existing" or "unrelated". If a fix needs a user decision, ask.
@@ -66,6 +75,8 @@
 - R12 (Repeat-state): a regression test for state that survives an operation must perform the action **at least twice in one session**, and once after a restart where the state is persisted. "Works once, then stops" defects are invisible to single-shot tests — the exact class that produced T-05.
 - R13 (Pin the framework contract): when a fix or feature relies on a framework or library callback (FOX `onClipboardLost`/`onClipboardGained`, `SIGCHLD`, timeout dispatch, X selection ownership, `readdir` errors, …), the test must pin the callback's **actual firing conditions** — when it fires, how often, and on which window or object — and the assumption must be recorded in the fix log. If it cannot be pinned by a test, the fix must **not** depend on the callback firing only in the assumed case.
 - **Counter-example (why R11-R13 exist):** M-025 (`add07b8f`, 28 December 2026) added `clipboard_type = NO_CLIPBOARD;` to `onClipboardLost` on the premise that the callback fires only for an external owner. FOX also fires it on a **self** re-acquire, so every clipboard operation after the first served nothing until restart (T-05). The fix had no test of its own and no suite repeated an operation; the regression shipped in two test builds and was found by the owner.
+- **Why: L-01** - a fix resting on an unverified premise about a framework callback regressed working behaviour (`add07b8f` -> T-05).
+- **Why: L-02** - the same regression appears only on the second use of the feature, so single-shot tests could not see it.
 
 ## 3. FOX Toolkit & UI Event Safety
 - The GUI is single-threaded. Never add blocking waits or sleeps that stall the FOX event dispatcher.
@@ -83,7 +94,9 @@
 - Do not create, move or publish tags/releases unless explicitly asked.
 - Push verified work promptly so an interrupted session or Codespace failure loses as little as possible. Once a change is verified (focused pass/fail evidence and a clean `git diff --check`), commit only the intended source, test and docs paths and push normally to `origin/portable-layout`. Check the outgoing commits first, verify the remote commit afterwards, and report any work still local if the push is blocked.
 - **Local work and push verification are separate claims.** *Local work* is the change built and exercised on this machine; *push verification* is that it actually left it - the outgoing commits inspected, the push accepted, and the remote head equal to the local head with only the intended paths in it. A green local run says nothing about whether the push landed, and a successful push says nothing about whether the work is correct. Report them as separate lines, and never write "verified", "done" or "pushed" without naming which. A failed push is examined, corrected and re-verified **before** any summary or conclusion; a fatal error (authentication or permission failure, a rejected protected branch, a non-fast-forward or divergent history that would need a force push, an unreachable remote, or a remote head that cannot be read at all) is reported to the user **immediately** - do not keep working, do not retry silently, and do not defer it to the end-of-session summary. When a push is blocked, state plainly which commits are still local and unverified.
-- **Every FIX-LOG checkpoint entry carries one Verification line**, naming the three claims separately: local work (what was built and exercised, or that the change is rule/document text with nothing to build), push (the remote head equal to the local head, with the sha), and CI (the run id with each job's conclusion, or why it is not required or was unavailable). The format is stated in `docs/audit/FIX-LOG.md` itself.
+- **Every FIX-LOG checkpoint entry carries one Verification line**, naming the three claims separately: local work (what was built and exercised, or that the change is rule/document text with nothing to build), push (the remote head equal to the local head, with the sha), CI (the run id with each job's conclusion, or why it is not required or was unavailable), and **lesson** (`none`, or the `L-nn` row added or updated in `docs/LESSONS.md`). The format is stated in `docs/audit/FIX-LOG.md` itself.
+- **Why: L-03** - push verification and the work reported as one status, so an unverified work item hid behind a successful push.
+- **Why: L-06** - a tracked generated file drifted from its input, twice, so a change to the input silently did nothing.
 - Pushing never includes creating or moving tags or releases. Never force-push; ask before changing the destination or handling divergent history.
 - Unverified or experimental work is not pushed. Keep generated `.gmo` and policy files unstaged.
 - Do not modify vendored `st/` or `libsn/` unless the task explicitly requires it.
@@ -126,3 +139,5 @@
 - Job logs need authentication; when they are unavailable, reproduce in the
   `swf-ci-deps` container (Ubuntu 24.04 with the workflow's packages,
   unprivileged `runner` user) and say so in the log.
+- **Why: L-04** - an advisory cap ("a file *such as* ...") was never counted, so the cap could not fire.
+- **Why: L-05** - a check with no observable result is a retry, not a poll, and counting it as a poll multiplies checks the cap cannot see.

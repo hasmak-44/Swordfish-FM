@@ -37,10 +37,16 @@ tightly-coupled group of issues, never a broad batch.
 - **KISS - keep it simple, stupid.** When there is a choice of ways to do or reach
   something, always take the **simplest, most straightforward, shortest** path. Ask
   "what is the smallest change that satisfies what was actually asked?", and do that.
+  This bounds the **implementation**, not the questions: `.clinerules` section 0.2
+  still asks its design questions in full, and the answer chosen is the simplest one.
 - **If it ain't broke, don't fix it.** Do not touch working code, build inputs,
   configuration or documents that the task does not require. No refactoring, no
-  drive-by cleanups, no improvements offered or taken. If a change turns out to be
-  unnecessary, **revert it** instead of keeping it.
+  drive-by cleanups, no improvements offered or taken. This bounds the **scope of the
+  task, not the quality of the work**: `.clinerules` section 1 still stands, and any
+  defect the change touches or exposes is fixed as part of it.
+- **A change of your own that turns out to be unnecessary is reverted, not kept** - your
+  own work from the current session, never with a command that discards work
+  (`.clinerules` section 4), and the revert is reported as its own line.
 - **Do not invent.** No new file, script, helper, tool, abstraction or process unless
   the task requires one. Use what already exists. If nothing exists and the task does
   not ask for one, the answer is a sentence or rule text - not code.
@@ -55,8 +61,9 @@ tightly-coupled group of issues, never a broad batch.
 ## Session-start handover
 
 Every new task starts with the keyword `resume`. At the start of each Codespace
-session, read [docs/CODESPACE-HANDOVER.md](../docs/CODESPACE-HANDOVER.md)
-and the latest dated section of [PROJECT-HISTORY.md](../PROJECT-HISTORY.md). Follow
+session, read [docs/CODESPACE-HANDOVER.md](../docs/CODESPACE-HANDOVER.md),
+[docs/LESSONS.md](../docs/LESSONS.md) and the latest dated section of
+[PROJECT-HISTORY.md](../PROJECT-HISTORY.md). Follow
 its branch, worktree-preservation, build, test and handoff guidance.
 
 Session planning: at the start of each continuation session, state an approximate

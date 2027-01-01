@@ -39,10 +39,16 @@ tightly-coupled group of issues, never a broad batch.
 - **KISS - keep it simple, stupid.** When there is a choice of ways to do or reach
   something, always take the **simplest, most straightforward, shortest** path. Ask
   "what is the smallest change that satisfies what was actually asked?", and do that.
+  This bounds the **implementation**, not the questions: `.clinerules` section 0.2
+  still asks its design questions in full, and the answer chosen is the simplest one.
 - **If it ain't broke, don't fix it.** Do not touch working code, build inputs,
   configuration or documents that the task does not require. No refactoring, no
-  drive-by cleanups, no improvements offered or taken. If a change turns out to be
-  unnecessary, **revert it** instead of keeping it.
+  drive-by cleanups, no improvements offered or taken. This bounds the **scope of the
+  task, not the quality of the work**: `.clinerules` section 1 still stands, and any
+  defect the change touches or exposes is fixed as part of it.
+- **A change of your own that turns out to be unnecessary is reverted, not kept** - your
+  own work from the current session, never with a command that discards work
+  (`.clinerules` section 4), and the revert is reported as its own line.
 - **Do not invent.** No new file, script, helper, tool, abstraction or process unless
   the task requires one. Use what already exists. If nothing exists and the task does
   not ask for one, the answer is a sentence or rule text - not code.
@@ -65,7 +71,7 @@ continuation session, or when the user prompt says `resume`:
 5. Before editing any file, present a compact summary of the scope and the issues to be addressed — package or task, issue IDs with one-line descriptions, files/areas affected, proposed stage order, and any open alternatives — then pause for the user's approval, a scope change or confirmation of the alternatives. Derive it from these documents; never ask the user to re-explain context. In Plan mode, wait for the user to toggle to Act mode.
 
 Immediate Status Sync Rule:
-As soon as any issue or checkpoint within a Work Package is verified, immediately document its technical evidence in [docs/audit/FIX-LOG.md](docs/audit/FIX-LOG.md), record it in [PROJECT-HISTORY.md](PROJECT-HISTORY.md), and update [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and [docs/audit/STATUS.md](docs/audit/STATUS.md). Never defer documentation to the end of a package or session. Push verified commits promptly.
+As soon as any issue or checkpoint within a Work Package is verified, immediately document its technical evidence in [docs/audit/FIX-LOG.md](docs/audit/FIX-LOG.md), record it in [PROJECT-HISTORY.md](PROJECT-HISTORY.md), and update [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and [docs/audit/STATUS.md](docs/audit/STATUS.md). Never defer documentation to the end of a package or session. Push verified commits promptly. When a mistake costs something - a fix that regressed, a defect that escaped to the owner, a correction of how the work was done, an unverified premise, a cost overrun - write its row in [docs/LESSONS.md](docs/LESSONS.md) **then**, not at the checkpoint. Any tally or count is recomputed from its source tables, never copied forward.
 
 Session planning: at the start of each continuation session, state an approximate
 expected duration (normally 3–4 hours, not a hard limit) and the solid push point

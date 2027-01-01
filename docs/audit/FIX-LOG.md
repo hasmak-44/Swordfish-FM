@@ -10,8 +10,9 @@ separately, because they are different work and neither stands for the other:
 **local work** (what was built and exercised on this machine, or that the change is
 rule/document text with nothing to build), **push** (`origin/portable-layout` head
 equal to the local head, with the sha), and **CI** (the run id with each job's
-conclusion, or why it is not required or was unavailable). Never write "verified"
-without naming which claim is meant.
+conclusion, or why it is not required or was unavailable), and **lesson** (`none`,
+or the `L-nn` row added or updated in [LESSONS.md](LESSONS.md)). Never write
+"verified" without naming which claim is meant.
 
 ## T-03: the left-pane preview does not fill its area (1 January 2027)
 

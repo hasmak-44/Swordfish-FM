@@ -24,8 +24,8 @@ tightly-coupled group of issues, never a broad batch.
 
 Every new task starts with the keyword `resume`.
 
-1. Read `AGENTS.md`, `.github/copilot-instructions.md`, this file, and the latest
-   dated `PROJECT-HISTORY.md` section.
+1. Read `AGENTS.md`, `.github/copilot-instructions.md`, this file, [LESSONS.md](LESSONS.md)
+   and the latest dated `PROJECT-HISTORY.md` section.
 2. Run `git status --short --branch`, `git log -1 --oneline`, and inspect the
    configured remotes. Treat the live repository state as authoritative; this
    document is a guide, not a substitute for checking the branch and worktree.
