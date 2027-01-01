@@ -1,0 +1,116 @@
+SWORDFISH FM - TEST BUILD 0.0.5-rc1-fix2
+A GUIDE FOR TESTERS
+============================================================
+
+Please read this first. You do not need any technical knowledge - just follow
+the steps and write down what you see. Thank you for helping.
+
+------------------------------------------------------------
+ABOUT THIS BUILD
+------------------------------------------------------------
+This is a test copy of Swordfish FM (a file manager) for Linux. It is not a
+finished release. We would like you to try a few things and tell us how they
+behave. Nothing here deletes or changes your own files. Where a step says
+"work on a copy", please make a copy first.
+
+------------------------------------------------------------
+GETTING STARTED
+------------------------------------------------------------
+1. Unpack the downloaded .tar.gz file into a new, empty folder.
+2. Open that folder and double-click "AppRun" to start the program.
+   (If your desktop asks what to do, choose "Run".)
+3. The main window should open. If it does not, write down any message shown.
+
+To check you have the right build: Help menu -> About. It should say
+version 0.0.5-rc1-fix2.
+
+------------------------------------------------------------
+PLEASE LOOK AT THESE FIRST (the newest changes)
+------------------------------------------------------------
+1) The picture preview beside the file list
+   What to do: open a folder with pictures and click a picture once. Look at
+     the small preview beside the file list. Now drag the divider bar between
+     the file list and the preview, making the preview area bigger and smaller.
+   What you should see: the preview picture grows and shrinks with the area,
+     fills it, and stays clear.
+   Write down if: the picture stays small however big you make the area, looks
+     blurry, or the window becomes slow.
+
+2) The size of pictures in the "Thumbnails" view
+   What to do: View menu -> Thumbnails. Then open Preferences -> Appearance ->
+     the "Icon Sizes" area -> the "Thumbnails" box, with a "Thumbnail size"
+     choice (96, 128, 192, 256). Pick 128, click OK, and look at the picture
+     list. Then pick 256 and look again.
+   What you should see: the pictures and their boxes get bigger or smaller with
+     your choice, and small pictures fill their box instead of sitting tiny in
+     the middle.
+   Write down if: the choice does nothing, the sizes look wrong, or you
+     expected to find the size choice in the View menu instead (please say so).
+
+3) Backup and Restore (in Preferences)
+   IMPORTANT: first make your own copy of the "portable-data" folder next to
+     AppRun, so nothing you care about can be lost.
+   What to do: Preferences -> the "Backup" page. Press "Back Up Now" once or
+     twice. Change "Number of backups to keep" to a small number and press
+     "Back Up Now" again. Then try "Restore..." and choose one of the backups.
+   What you should see: each backup appears with its own number (the newest has
+     the highest number); restoring brings your settings back and the program
+     keeps working.
+   Write down if: a backup is missing, a restore loses your settings, or you
+     see an error.
+
+------------------------------------------------------------
+OTHER THINGS WORTH A QUICK LOOK
+------------------------------------------------------------
+- Open a folder with many files and switch between Details, Icons and
+  Thumbnails; open and close several tabs; resize the window. Nothing should
+  flicker, freeze, or show two scroll bars in a narrow window.
+- Right-click a drop-down list (for example in the address bar or a dialog)
+  several times. The menu should look the same each time and the window should
+  stay responsive.
+- Copy and move some files (use copies, not your only originals), including
+  onto a name that already exists; then empty the Trash.
+- Open a .zip file as a folder, look inside, then extract it to an empty
+  folder. Try cancelling part-way through.
+- If you have a phone, camera or network share set up, try browsing it.
+
+------------------------------------------------------------
+THINGS WE COULD NOT TEST ON OUR SIDE
+------------------------------------------------------------
+Please mention if you try these, but do not worry if you cannot:
+- Unusual disks, and network shares that behave oddly.
+- Phones and cameras (different brands behave differently).
+- Saved passwords / key ring prompts.
+- Very large folders (tens of thousands of items).
+If you do not see a problem in these areas, it does not mean they are perfect -
+it only means we have not seen them yet.
+
+------------------------------------------------------------
+HOW TO TELL US WHAT YOU FOUND
+------------------------------------------------------------
+For anything wrong or odd, please write down:
+  1. What you did (which menu or button, and what you clicked).
+  2. What you expected to happen.
+  3. What actually happened.
+  4. Did the program stay responsive, or did it freeze or close itself?
+If it closed itself, keep any window that was showing text and mention it.
+Screenshots help a lot.
+
+The program keeps a log you can attach if asked: it is in the folder
+"portable-data/logs" next to AppRun.
+
+Please report anything that seems odd, even if you are unsure - it is quicker
+for us to check than for you to guess.
+
+------------------------------------------------------------
+QUICK RESULT SHEET (please tick)
+------------------------------------------------------------
+Program opened / getting started ........... OK / Problem
+Preview follows the window size ............ OK / Problem / Did not try
+Thumbnail size choice (96/128/192/256) ..... OK / Problem / Did not try
+Backup and Restore ......................... OK / Problem / Did not try
+Look and feel / no freezing or flicker ..... OK / Problem
+Copy, move, delete, Trash .................. OK / Problem / Did not try
+Opening and extracting a .zip .............. OK / Problem / Did not try
+Anything else you noticed: ______________________
+_______________________________________________

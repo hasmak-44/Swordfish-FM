@@ -35,6 +35,18 @@ The output is `build/Swordfish-Portable`, with a compressed archive at
 `build/Swordfish-Portable.tar.gz`. The folder can be copied directly and
 started with `build/Swordfish-Portable/AppRun`.
 
+## Tester guide inside the bundle
+
+Every bundle includes a plain-language testing guide as `TEST-PROCEDURES.txt` at
+its top level, so a distributed bundle always carries its own instructions. It
+is copied from `docs/testing/TEST-PROCEDURE.txt`; set `TEST_PROCEDURE` to another
+file in the source tree to ship a different guide. Keep the guide aimed at
+non-technical testers: what to try, what to look for, and how to report, with no
+issue codes, commit ids, file paths or audit vocabulary. Update it for every
+build, starting from `docs/testing/TEST-PROCEDURE-TEMPLATE.txt`. The build fails
+if the guide is missing or empty. See
+[../.clinerules](../.clinerules) section 4.
+
 ## Alternative app icons
 
 The `app-icon` folder contains alternative Swordfish icons for menus,

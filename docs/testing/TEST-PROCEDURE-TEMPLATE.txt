@@ -1,0 +1,83 @@
+SWORDFISH FM - TEST BUILD <VERSION>
+A GUIDE FOR TESTERS
+============================================================
+
+<One or two sentences: what this test copy is, and the single most important
+ safety note. Plain words only - no project history.>
+
+
+HOW TO WRITE THIS GUIDE  (delete this whole section before shipping)
+------------------------------------------------------------
+Rules for whoever writes the guide:
+- Write for someone who has never seen the code and is NOT technical.
+- Use only names they can see on screen: menu names, dialog names, button
+  labels, folder names. Never mention issue numbers, commit ids, file paths,
+  source files, tests, "regressions", "CI", or any audit vocabulary.
+- Give every check three parts: WHAT TO DO, then WHAT YOU SHOULD SEE, then
+  WHAT TO WRITE DOWN IF IT IS DIFFERENT - in ordinary, everyday language.
+- Say plainly which parts are new and most worth trying first.
+- List, in plain words, anything that could not be tested during development,
+  and say that seeing no problem in those areas does not prove they are fine.
+- Explain how to report, as simple steps, and say where the log folder is.
+- Finish with a simple tick-list. No test names or numbers anywhere.
+- Describe only the changes in THIS build, and update the guide for every
+  build that is cut.
+
+
+ABOUT THIS BUILD
+------------------------------------------------------------
+<What this test copy is; that it is not a finished release; the safety note
+ about keeping copies of files and of the "portable-data" settings folder.>
+
+
+GETTING STARTED
+------------------------------------------------------------
+1. Unpack the downloaded .tar.gz file into a new, empty folder.
+2. Double-click "AppRun" (or choose "Run") to start the program.
+3. <How to confirm it is the right build, for example Help menu -> About.>
+
+
+PLEASE LOOK AT THESE FIRST (the newest changes)
+------------------------------------------------------------
+1) <Short plain name of the change>
+   What to do: <steps using on-screen names only>.
+   What you should see: <the expected result, in plain words>.
+   Write down if: <the ways it could look wrong>.
+
+2) <Short plain name of the change>
+   What to do: ...
+   What you should see: ...
+   Write down if: ...
+
+
+OTHER THINGS WORTH A QUICK LOOK
+------------------------------------------------------------
+- <routine areas worth a quick check>
+
+
+THINGS WE COULD NOT TEST ON OUR SIDE
+------------------------------------------------------------
+Please mention if you try these, but do not worry if you cannot:
+- <plain descriptions>
+If you do not see a problem in these areas, it does not mean they are perfect -
+it only means we have not seen them yet.
+
+
+HOW TO TELL US WHAT YOU FOUND
+------------------------------------------------------------
+For anything wrong or odd, please write down:
+  1. What you did (which menu or button, and what you clicked).
+  2. What you expected to happen.
+  3. What actually happened.
+  4. Did the program stay responsive, or did it freeze or close itself?
+Screenshots help a lot. The program keeps a log in the folder
+"portable-data/logs" next to AppRun; attach it if asked.
+Please report anything that seems odd, even if you are unsure.
+
+
+QUICK RESULT SHEET (please tick)
+------------------------------------------------------------
+<plain item> ............................... OK / Problem
+<plain item> ............................... OK / Problem / Did not try
+Anything else you noticed: ______________________
+_______________________________________________

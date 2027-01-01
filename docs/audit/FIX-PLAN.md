@@ -476,7 +476,10 @@ package. The effort letters are the report's; no time estimates are given.
    For packages with user-visible behaviour, a portable
    `.tar.gz` test build named by build date and time, staged under `/tmp`, so
    the user can check the behaviour by hand (the tested RC1 system has
-   FeatherPad as default editor and a root-mode setup).
+   FeatherPad as default editor and a root-mode setup). The bundle must contain
+   a plain-language tester guide (`TEST-PROCEDURES.txt`, from
+   `docs/testing/TEST-PROCEDURE.txt`) written for non-technical testers, saying
+   what to try, what to look for, and how to report.
 
 ## 8. Not in this plan
 

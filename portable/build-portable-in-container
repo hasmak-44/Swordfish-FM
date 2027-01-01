@@ -188,9 +188,12 @@ done
 
 install -m 755 portable/AppRun "$output_dir/AppRun"
 install -m 644 portable/README.md "$output_dir/README.md"
-install -m 644 \
-    docs/testing/PUSHED-FIXES-TEST-PROCEDURES.txt \
-    "$output_dir/TEST-PROCEDURES.txt"
+test_procedure=${TEST_PROCEDURE:-docs/testing/TEST-PROCEDURE.txt}
+if [ ! -s "$test_procedure" ]; then
+    printf 'Test procedure file is missing or empty: %s\n' "$test_procedure" >&2
+    exit 1
+fi
+install -m 644 "$test_procedure" "$output_dir/TEST-PROCEDURES.txt"
 mkdir -p "$output_dir/usr/share/doc/swordfish"
 install -m 644 COPYING "$output_dir/usr/share/doc/swordfish/COPYING"
 mkdir -p "$output_dir/usr/share/doc/unzip"

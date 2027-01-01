@@ -49,6 +49,16 @@ if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
         exit 1
 fi
 
+# A plain-language guide for testers, installed in the bundle as
+# TEST-PROCEDURES.txt so every distributed bundle carries its own testing
+# instructions. Point TEST_PROCEDURE at another file in the source tree to
+# ship a different guide; the build fails if the file is missing or empty.
+test_procedure=${TEST_PROCEDURE:-docs/testing/TEST-PROCEDURE.txt}
+if [ ! -s "$source_root/$test_procedure" ]; then
+        printf 'Test procedure file is missing or empty: %s\n' "$source_root/$test_procedure" >&2
+        exit 1
+fi
+
 relative_output=${output_dir#"$build_root"/}
 if [ "$relative_output" = "$output_dir" ] || [ "$relative_output" = "$build_root" ]; then
         printf 'Cannot map output path into build directory: %s\n' "$output_dir" >&2
@@ -72,6 +82,7 @@ mkdir -p "$build_root"
         --user "$(id -u):$(id -g)" \
         --env HOME=/tmp/swordfish-portable-home \
         --env JOBS="$jobs" \
+        --env TEST_PROCEDURE="$test_procedure" \
         --volume "$source_root:/source:ro" \
         --volume "$build_root:/output" \
         "$image" \
@@ -80,3 +91,4 @@ mkdir -p "$build_root"
 archive="${output_dir}.tar.gz"
 tar -C "$(dirname -- "$output_dir")" -czf "$archive" "$(basename -- "$output_dir")"
 printf 'Compressed portable bundle created at %s\n' "$archive"
+printf 'Tester guide bundled as TEST-PROCEDURES.txt from %s\n' "$test_procedure"

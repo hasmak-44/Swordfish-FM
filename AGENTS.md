@@ -107,6 +107,13 @@ For the portable Linux bundle:
 ./portable/build-portable.sh
 ```
 
+Every portable test build must include a plain-language tester guide inside the
+bundle as `TEST-PROCEDURES.txt` (source: `docs/testing/TEST-PROCEDURE.txt`, or
+the path given by `TEST_PROCEDURE=`). Write it for non-technical testers — no
+issue codes, commit ids, file paths or audit vocabulary — with what to try, what
+to look for, and how to report. Update it for every build; the build fails if
+the file is missing or empty.
+
 See [tests/README.md](tests/README.md) for prerequisites, individual
 `tests/run-<name>-regression.sh [build-dir]` checks and optional fixtures.
 Before closing an audit package, run the suite on both clean debug and

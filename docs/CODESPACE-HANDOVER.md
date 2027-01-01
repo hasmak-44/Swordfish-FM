@@ -129,6 +129,13 @@ another build. The output directory must remain under `build/`. `JOBS` can limit
 parallel compilation. See `portable/README.md` for supported architectures,
 base images, and prerequisites.
 
+Every bundle ships a plain-language tester guide as `TEST-PROCEDURES.txt` in its
+top level, copied from `docs/testing/TEST-PROCEDURE.txt` (or the file named by
+`TEST_PROCEDURE=`). Write it for non-technical testers — no issue codes, commit
+ids, file paths or audit vocabulary — with what to try, what to look for and how
+to report; update it for every build. The build fails if the guide is missing or
+empty, so a distributed bundle always carries its own instructions.
+
 For a download, stage only the intended archive and checksum in a dedicated
 `build/download/` directory, not the whole `build/` tree. Start a temporary
 server bound to `0.0.0.0` on an unused port, then forward that port as **Private**

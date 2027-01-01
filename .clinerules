@@ -46,6 +46,7 @@
 - Pushing never includes creating or moving tags or releases. Never force-push; ask before changing the destination or handling divergent history.
 - Unverified or experimental work is not pushed. Keep generated `.gmo` and policy files unstaged.
 - Do not modify vendored `st/` or `libsn/` unless the task explicitly requires it.
+- Every local test build must ship a **build-specific, plain-language tester guide inside the bundle** as `TEST-PROCEDURES.txt` (source: `docs/testing/TEST-PROCEDURE.txt`, or the path given by `TEST_PROCEDURE=`). Write it for non-technical testers — no issue codes, commit ids, file paths or audit vocabulary — and state what to try, what to look for, and how to report. Update it for every build; the build fails if it is missing or empty. Use `docs/testing/TEST-PROCEDURE-TEMPLATE.txt` as the starting point.
 
 ## 5. Style
 - Keep changes small and consistent with existing XFE/Swordfish C++ style (FOX 1.6). No new dependencies or frameworks.
