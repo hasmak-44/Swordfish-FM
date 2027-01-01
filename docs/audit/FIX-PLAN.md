@@ -487,8 +487,10 @@ package. The effort letters are the report's; no time estimates are given.
   `SwordfishWindow`, `xferc`, icon file names): deferred until after the review
   fixes, as agreed; inventory in `PROJECT-HISTORY.md` §3.208. File renames
   would break the paths cited in the report, so they follow the last fix.
-- New features. A fix that needs a design choice is raised with the user
-  first.
+- New features and any new or changed function follow the design-only rule in
+  `.clinerules` §0.2: ask exhaustive design questions and take no action until
+  the user approves every parameter (questionnaire:
+  `docs/design/DESIGN-QUESTIONNAIRE-TEMPLATE.md`).
 
 ## 9. Fix log and tracking
 

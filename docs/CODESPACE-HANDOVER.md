@@ -38,7 +38,11 @@ Every new task starts with the keyword `resume`.
    description, files affected, proposed stage order, and any alternative choices —
    then pause for the user's approval, a scope change or confirmation of the
    alternatives. Derive it from these documents; never ask the user to re-explain
-   context. In Plan mode, wait for the user to toggle to Act mode.
+   context. In Plan mode, wait for the user to toggle to Act mode. Any request
+   for a **new or changed function** follows `.clinerules` §0.2: enter
+   **design-only mode**, ask the exhaustive design questions in
+   [design/DESIGN-QUESTIONNAIRE-TEMPLATE.md](design/DESIGN-QUESTIONNAIRE-TEMPLATE.md),
+   and take no action until the user has approved every design parameter.
 5. **Bounded waits (rule 6 in `.clinerules`)**: never poll a build, suite,
    container or CI run in an open-ended loop. Start the work detached
    (`setsid nohup <cmd> > /tmp/run.log 2>&1 </dev/null &`), wait with one

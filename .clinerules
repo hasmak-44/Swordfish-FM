@@ -15,6 +15,22 @@
 - **Scope check-in rule (before any edit)**: at the start of every `resume` or new task, present a compact summary of the scope and the issues to be addressed — package or task, each issue ID with a one-line description, the files/areas affected, the proposed stage order, and any alternative choices that need a decision — then **pause for the user's answer**: approval, a change of scope or order, or confirmation of an alternative. Build it from the handover documents (never ask the user to re-explain context), and do not edit any file before the summary has been presented and answered. In Plan mode, wait for the user to toggle to Act mode once they approve. The same applies to a new task given mid-session.
 - **Immediate Status Sync Rule**: As soon as any fix, issue, or checkpoint is verified, immediately document its technical evidence in `docs/audit/FIX-LOG.md`, record it in `PROJECT-HISTORY.md`, and update `docs/CODESPACE-HANDOVER.md` and `docs/audit/STATUS.md`. Never defer documentation to the end of a package or session. Push verified commits promptly.
 
+## 0.2 Design-only mode for any new or changed function
+- **Trigger:** any request to add a **new function** or to **change/modify an existing function** (UI or behaviour), however small it looks. On arrival, enter **design-only mode immediately** and take **no action** — no code, no edits, no builds, no commits, no state changes — until the complete design is specified and the user has **explicitly approved it**.
+- In design-only mode, reading, searching and inspecting code is allowed; **writing is not**. Ask; do not decide.
+- Ask **exhaustive, structured questions**, tailored to the change, covering at least:
+  1. **Reason** — why the change is wanted, the problem it solves, who benefits.
+  2. **Desired outcome** — what "done" looks like, success criteria, what must stay unchanged.
+  3. **Approach** — how it should be achieved; options, tradeoffs and constraints.
+  4. **User workflow** — the exact steps the user follows, entry points, preconditions, and what happens on error, cancel or interruption.
+  5. **UI design** (for any new or modified interface) — windows and dialogs (title, modality, size), element placement and layout, labels and button names in their exact order, the default and focused control, keyboard access (accelerators, Enter/Escape), enable/disable and validation states, messages, and appearance at narrow widths and in light and dark themes.
+  6. **Settings, data and compatibility** — new settings keys, defaults, migration and persistence.
+  7. **Non-goals** — what is explicitly out of scope.
+  8. **Acceptance** — how the result will be checked.
+- Present options and tradeoffs; **never design on your own initiative**. Ask when anything is ambiguous.
+- Provide text mock-ups, screenshots or flow diagrams when asked, or when they make the design clearer.
+- **Exit:** only when the user explicitly approves every design parameter. Until then, stay in design-only mode even if Act mode is selected. Implementation then follows the per-fix SOP (§0), and any later design change re-enters this mode. Use `docs/design/DESIGN-QUESTIONNAIRE-TEMPLATE.md` as the question set.
+
 ## 1. Zero Error Tolerance Policy
 - Any compiler warning, bug, broken/stale test, or defect encountered during a session must be resolved immediately, never dismissed as "pre-existing" or "unrelated". If a fix needs a user decision, ask.
 

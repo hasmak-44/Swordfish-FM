@@ -61,6 +61,26 @@ report goes into the fix log and is fixed with the package for the same file,
 unless it blocks the current package. The user has set this exception to the
 policy below.
 
+## Design-only mode for any new or changed function
+
+Any request to add a **new function** or to **change an existing one** (UI or
+behaviour) starts **design-only mode**: no code, edits, builds, commits or other
+action until the user has approved every design parameter. Reading and searching
+are allowed; writing is not. Ask exhaustive, structured questions about the reason
+for the change, the desired outcome, how it should be achieved, the exact user
+workflow (including error, cancel and interruption behaviour), the design of any
+new or modified UI (window/dialog title, modality and size, element placement,
+exact labels and button names and order, default and cancel actions, keyboard
+access, enable/disable and validation states, messages, narrow-width and theme
+appearance), settings/data/compatibility, non-goals, and how it will be accepted.
+Present options and tradeoffs; never design on your own initiative, and never
+assume. Provide text mock-ups, screenshots or flow diagrams when asked or when
+they clarify the design. Stay in design-only mode even if Act mode is selected,
+and exit only when the user explicitly approves the design; implementation then
+follows the per-fix SOP. Use
+[docs/design/DESIGN-QUESTIONNAIRE-TEMPLATE.md](docs/design/DESIGN-QUESTIONNAIRE-TEMPLATE.md)
+as the question set. This mirrors `.clinerules` §0.2.
+
 ## Zero error tolerance policy
 
 Any error, bug, conflict, warning, failing or stale test, or other defect discovered during a session, no matter how small or harmless it seems, and whether or not it predates the session, must be addressed in that session unless the user says otherwise. Do not just note it as "pre-existing" or "unrelated" and move on: fix it, or, if a fix needs a decision from the user, raise it with them.
