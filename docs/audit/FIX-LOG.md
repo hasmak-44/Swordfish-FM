@@ -5,6 +5,96 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## T-06: startup and restart are very slow and erratic (1 January 2027)
+
+**Class R. Recorded, not fixed. Outside the frozen 470 inventory.**
+
+Reported by the owner while testing `0.0.5-rc1-fix2.20261231-2337`: startup and
+restart take up to 47+ seconds to be ready for input, and the delay has been
+getting progressively worse. The owner requires a systematic root-cause
+investigation and a complete, enduring fix - not a patch of symptoms - with the
+target "ready for input in milliseconds, not seconds".
+
+The application already stage-times its startup. From the owner's
+`startup.log` (`portable-data/logs/startup.log`), two representative runs
+(cumulative ms, and the stage's own delta):
+
+| stage | run A (delta) | run B (delta) |
+|---|---|---|
+| `icons-loaded` | 250.4 (+138.3) | 809.8 (+564.8) |
+| `places-pane-built` | 356.6 (+106.1) | 981.6 (+169.1) |
+| `custom-actions-built` | 2703.5 (+2337.5) | 4910.3 (+3914.8) |
+| `start-folders-opened` | 3207.2 (+458.3) | 5432.1 (+457.0) |
+| `tabs-restored` | 4173.3 (+966.1) | 7873.8 (+2441.7) |
+| `ready-for-input` | 4951.2 | 8454.2 |
+
+The worst recorded run is `tabs-restored +40727.1 ms` giving `ready-for-input
+47644.7 ms` - the "47+ seconds" the owner saw. The two dominant stages are
+**`custom-actions-built`** (1.1-4.5 s) and **`tabs-restored`** (0.18-40.7 s).
+
+Instrumentation and code locations:
+- `custom-actions-built` is marked immediately after
+  `customactions = new CustomActionsUI(this, topdock, toolsmenu, menubar);`
+  (`src/XFileExplorer.cpp:2413`) - i.e. the `CustomActionsUI` constructor
+  (`src/CustomActionsUI.cpp:1457`).
+- `tabs-restored` is marked after the per-pane tab restore loop
+  (`src/XFileExplorer.cpp:4101`) - i.e. `TabButtons::restoreTabs`
+  (`src/TabButtons.cpp:1664`).
+- `ready-for-input` is emitted in `XFileExplorer::onStartupIdle`
+  (`src/XFileExplorer.cpp:4155`).
+
+No fix has been attempted. Any fix that defers or loads custom actions or tabs
+asynchronously is a behavioural change and must go through design-only mode
+(`.clinerules` section 0.2) before implementation.
+
+## T-05: the file-pane "Copy Path" does not copy the path (1 January 2027)
+
+**Class R. Recorded, not fixed. Outside the frozen 470 inventory.**
+
+Reported by the owner while testing `0.0.5-rc1-fix2.20261231-2337`: "context menu
+-> copy path not working for files or folders". Recorded as an important
+functional defect.
+
+Where it is implemented: the file-pane context menu item "Copy &Path"
+(`src/FilePanel.cpp:7839`) dispatches `FilePanel::ID_COPYNAME_CLIPBOARD` to
+`FilePanel::onCmdCopyName` (`src/FilePanel.cpp:2109`), which builds plain full
+paths into `clipboard` and calls `acquireClipboard(types, 1)` with the single
+type `utf8Type`. The matching request branch is
+`FilePanel::onClipboardRequest` (`src/FilePanel.cpp:1916`). The search window and
+the Places menu have their own Copy Path entries (`src/FileSearch.cpp:2019`,
+`src/DirPanel.cpp:3100`).
+
+History: `onCmdCopyName` is unchanged since the XFE 1.45 import (`f019b0fd`); the
+`COPYNAME_CLIPBOARD` handling in `FilePanel.cpp` was last touched in WP-06 Stage 2
+(`add07b8f`). The audit's clipboard work (H-11, H-30, M-021, M-025, M-046) also
+touches this area.
+
+The root cause is **not confirmed**. Candidate hypotheses, to be checked by a live
+reproduction - not acted on:
+- `acquireClipboard` is offered only `utf8Type`, so a target that requests only
+  `TEXT`/`STRING` may find nothing to paste.
+- The handler returns `0` when `acquireClipboard` succeeds (FOX returns `1` on
+  success) and `1` when it fails - a suspicious inversion.
+- The item is reachable with an item under the cursor that is not selected, in
+  which case `getNumSelectedItems()` is 0 and nothing is copied.
+
+Reproduction and a regression test are required before any fix.
+
+## T-03 correction: the preview-pane fix is defeated by the overlay height cap (1 January 2027)
+
+**Class R. Recorded, not fixed.**
+
+The owner reports that in build 2 the left-pane preview still "does not fill the
+area and does not resize with change in pan width", so the T-03 fix (`3f09f1cd`)
+is not effective. Root cause: `SidebarFrame::layout` sizes the preview overlay as
+`FXMIN(190, FXMAX(60, height / 2))` (`src/Places.cpp:806`), so the overlay is
+capped at 190 px tall, and `DirPanel::showImagePreview` derives its limit from
+`FXMIN(width - 8, height - 8)` where `height` is the label/frame height
+(`src/DirPanel.cpp:2841-2848`). The image is therefore pinned to roughly
+150-190 px whatever the pane width, and the 512 px ceiling the T-03 change
+introduced is never reached. The fix must raise the overlay cap as well as the
+image limit.
+
 ## T-04: the Thumbnail Size choice is missing from the View and context menus (1 January 2027)
 
 **Class R/B. Recorded, not fixed. Outside the frozen 470 inventory.**

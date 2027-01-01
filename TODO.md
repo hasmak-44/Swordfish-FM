@@ -35,7 +35,7 @@ Reported while testing build `0.0.5-rc1-fix1.20261231-2009`, with `current thumb
 |---|---|---|---|
 | **T-01** | file pane, Thumbnails view | thumbnails are much smaller than the cells they sit in since selectable icon sizes were added. `FileList::applyZoom` derives the thumbnail size from the **icon** size (`bigthumb_size = bigIconSize * 2` with `bigIconSize = level.iconSize * filepaneliconsize / 32`) and overwrites the stored value, so the existing View -> Thumbnail Size choice is discarded; separately `loadThumbnail` scales the cached preview **down only**, so a small source image never fills its cell | **fixed in build 2**: the thumbnail size no longer comes from the icon size, and the cached render is scaled to the cell in both directions |
 | **T-02** | Thumbnails view | the agreed independent thumbnail-size setting (96, 128, 192, 256 px) is not implemented; the View -> Thumbnail Size menu still offers 64, 96, 128, 160, ... | **fixed in build 2**: the four sizes are offered in View -> Thumbnail Size and in Preferences -> Appearance -> Thumbnails, and the chosen one is the baseline the zoom scales |
-| **T-03** | left-pane preview | the preview image is capped at roughly 130x145 px (`src/DirPanel.cpp:2839`), so it cannot cover the preview area and does not grow when the pane grows | **fixed in build 2, awaiting your visual check**: the limit is now the largest square that fits the image label (up to 512 px) and the image re-fits on every resize, with the worker rendering in 64 px steps |
+| **T-03** | left-pane preview | the preview image is capped at roughly 130x145 px (`src/DirPanel.cpp:2839`), so it cannot cover the preview area and does not grow when the pane grows | **reported NOT working in build 2** (owner, 1 January 2027): the preview still does not fill the area and does not resize with the pane width. Root cause: `SidebarFrame::layout` caps the preview overlay at 190 px (`src/Places.cpp:806`), so the image stays ~150-190 px whatever the pane width. Fix pending |
 | **T-04** | View menu and the file-pane context menu (Thumbnails view) | the agreed Thumbnail Size choice (96/128/192/256) is **not** offered in the View menu or in the Thumbnails-view context menu, although the agreed design and the build notes say it is; the four sizes are reachable only in Preferences -> Appearance -> "Icon Sizes" -> "Thumbnails" -> "Thumbnail size:". The View-menu cascade was never implemented, and the context-menu cascade was removed in `ff33180f` | **open** (recorded 1 January 2027) |
 
 **Agreed design (31 December 2026, owner-confirmed):**
@@ -50,6 +50,15 @@ Reported while testing build `0.0.5-rc1-fix1.20261231-2009`, with `current thumb
 
 
 
+
+## Defects reported while testing build 2 (1 January 2027)
+
+Reported in `build/feedback on 0.0.5-rc1-fix 2.txt`. Not yet fixed; the order is to be set by the owner.
+
+| ID | Where it shows | What happens | Status |
+|---|---|---|---|
+| **T-05** | file pane, context menu -> "Copy Path" | copying the full path of files or folders to the clipboard does not work | **open** - needs a live reproduction to confirm the cause (candidate causes are recorded in `docs/audit/FIX-LOG.md`) |
+| **T-06** | startup and restart | startup is very slow and erratic, up to 47+ seconds to be ready for input, and getting progressively worse. The logs show two dominant stages: building the Custom Actions tree (`custom-actions-built`, 1.1-4.5 s) and restoring saved tabs (`tabs-restored`, 0.18-40.7 s; the worst run was 40.7 s). Expected: ready for input in milliseconds | **open** - needs a systematic root-cause investigation and a complete fix, not a patch of symptoms |
 
 ## Medium and Low defects still open
 

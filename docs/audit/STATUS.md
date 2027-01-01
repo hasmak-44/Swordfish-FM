@@ -4,6 +4,16 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **Build-2 feedback recorded** (1 January 2027): the owner's test report
+  (`build/feedback on 0.0.5-rc1-fix 2.txt`) raised four items. **T-04** (the
+  Thumbnail Size choice missing from the View and context menus) was already
+  recorded. **T-03** is reported **not working**: the preview is still pinned near
+  150-190 px because `SidebarFrame::layout` caps the overlay at 190 px
+  (`src/Places.cpp:806`). **T-05** (the file-pane "Copy Path" does not copy) and
+  **T-06** (startup/restart up to 47+ s, dominated by `custom-actions-built` and
+  `tabs-restored`) are recorded as new defects. No fixes started; the order is to
+  be set by the owner. Details in [FIX-LOG.md](FIX-LOG.md).
+
 - **T-04 recorded** (1 January 2027): the agreed Thumbnail Size choice (96/128/192/256) is missing
   from the **View** menu and from the **Thumbnails-view context menu**; the four sizes are reachable
   only in Preferences -> Appearance -> "Icon Sizes" -> "Thumbnails" -> "Thumbnail size:". The
