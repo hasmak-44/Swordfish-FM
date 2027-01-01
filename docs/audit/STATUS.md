@@ -4,6 +4,28 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **T-03 fixed** (1 January 2027): the left-pane preview stayed near 150-190 px
+  whatever the pane size. `SidebarFrame::layout` capped the preview overlay at
+  `FXMIN(190, FXMAX(60, height / 2))` (`src/Places.cpp:806`), and the image limit is
+  derived from the label inside that overlay, so the 512 px ceiling was unreachable.
+  The overlay is now `FXMIN(552, FXMAX(60, height - 120))`: 552 px hosts the 512 px
+  image plus the header and padding, and the tree keeps at least 120 px. R11/R12: the
+  new `checkPreviewOverlayHeight` case in the lifetime suite aborts at
+  `lifetime-regression.cpp:758` with the fix reverted (overlay 190 px) and passes with
+  it (552 px), and it shrinks and re-grows the sidebar to check repeated layout
+  passes. Debug and release full suites are 24/25, the single failure in each being
+  the known RA-04 `folder-expansion` timing flake. Commit `474b582d`. Details in
+  [FIX-LOG.md](FIX-LOG.md).
+
+- **R11-R13 added to the verification rules** (1 January 2027): tracing T-05 showed
+  that the M-025 fix (`add07b8f`) broke Copy Path because its premise about FOX's
+  `onClipboardLost` was never verified and the fix had no test of its own. **R11**
+  (fail-before applies to the fix, not only the defect), **R12** (repeat-state: a test
+  for state that survives an operation performs it at least twice in one session) and
+  **R13** (pin the framework contract) are now in `.clinerules` section 2, `AGENTS.md`
+  and `FIX-PLAN.md` section 2. Commit `779af5cc`; *Native regressions* run `102` on it
+  is `completed`/`success`.
+
 - **T-05 fixed** (1 January 2027): Copy Path worked only **once per session** -
   every copy after the first served nothing until the application restarted.
   `clipboard_type` was set **before** `acquireClipboard()`, and FOX's
@@ -19,9 +41,8 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 - **Build-2 feedback recorded** (1 January 2027): the owner's test report
   (`build/feedback on 0.0.5-rc1-fix 2.txt`) raised four items. **T-04** (the
   Thumbnail Size choice missing from the View and context menus) was already
-  recorded. **T-03** is reported **not working**: the preview is still pinned near
-  150-190 px because `SidebarFrame::layout` caps the overlay at 190 px
-  (`src/Places.cpp:806`). **T-05** (the file-pane "Copy Path" does not copy) and
+  recorded. **T-03** (the preview pinned near 150-190 px) was fixed on
+  1 January 2027 (see above). **T-05** (the file-pane "Copy Path" does not copy) and
   **T-06** (startup/restart up to 47+ s, dominated by `custom-actions-built` and
   `tabs-restored`) are recorded as new defects. No fixes started; the order is to
   be set by the owner. Details in [FIX-LOG.md](FIX-LOG.md).

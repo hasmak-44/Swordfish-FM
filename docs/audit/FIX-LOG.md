@@ -5,6 +5,39 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+## T-03: the left-pane preview does not fill its area (1 January 2027)
+
+**Class R. Recorded, then fixed on the owner's decision. Outside the frozen 470 inventory.**
+
+Reported NOT working in the owner's test of `0.0.5-rc1-fix2.20261231-2337`: "the
+preview still does not fill the area and does not resize with the pane width".
+
+**Root cause.** `SidebarFrame::layout` sized the preview overlay with
+`FXMIN(190, FXMAX(60, height / 2))` (`src/Places.cpp:806`). The image label lives inside
+that overlay, and `DirPanel::showImagePreview` derives its size limit from the label
+(`FXCLAMP(48, FXMIN(width - 8, height - 8), 512)`), so the 512 px ceiling was
+unreachable: the preview stayed at ~150-190 px however tall the pane was.
+
+**Fix.** The overlay is now `FXMIN(552, FXMAX(60, height - 120))` (`src/Places.cpp`):
+552 px hosts the 512 px image plus the header row and frame padding, and the tree keeps
+at least 120 px. The overlay still follows the sidebar width, so a narrow pane keeps the
+preview bounded by the pane, and widening the pane grows the preview up to the ceiling.
+
+**Test (R11/R12).** `tests/lifetime-regression.cpp` `checkPreviewOverlayHeight` lays the
+sidebar out at 900 px and asserts the overlay can host the ceiling (>= 520 px) and leaves
+the tree its minimum, then shrinks it to 300 px and grows it back, so the sizing must
+survive repeated layout passes.
+
+| check | result |
+|---|---|
+| Fail-before (fix reverted) | overlay **190 px**; assert aborts at `tests/lifetime-regression.cpp:758` |
+| Pass-after | overlay **552 px** in a 900 px sidebar |
+| Debug build / full suite | 0 warnings; **24 passed, 1 failed** - `folder-expansion`, the known RA-04 150 ms timing flake (passes on a re-run alone at 146 ms) |
+| Release build / full suite | 0 warnings; **24 passed, 1 failed** - the same RA-04 flake |
+
+Committed as `474b582d`. T-03 is a UI change, so the owner's visual confirmation on the
+next build is still required.
+
 ## T-06: startup and restart are very slow and erratic (1 January 2027)
 
 **Class R. Recorded, not fixed. Outside the frozen 470 inventory.**

@@ -185,6 +185,21 @@ testing the first build.
    (commit `71294558`) is `completed` / `success` in both jobs, so nothing is left to verify on CI.
 6. **Then:** the remaining Mediums and Lows in the audit's package order, with `TODO.md` as the live list of what
    is open and unverified.
+7. **T-05 fixed, R11-R13 added, T-03 fixed** (1 January 2027): Copy Path worked only once per session
+   (`clipboard_type` was set before `acquireClipboard()`, and FOX's `onClipboardLost` on a self re-acquire wiped
+   it); the type is now set after the acquire in all six handlers (commit `fb712115`). Tracing it to the M-025 fix
+   (`add07b8f`) added three verification rules - **R11** (fail-before applies to the fix, not only the defect),
+   **R12** (repeat-state: a test for state that survives an operation performs it at least twice in one session)
+   and **R13** (pin the framework contract) - in `.clinerules` section 2, `AGENTS.md` and `FIX-PLAN.md` section 2
+   (commit `779af5cc`; *Native regressions* run `102` is `completed`/`success`). The preview pane now fills its
+   area up to the 512 px ceiling (`SidebarFrame::layout` sized the overlay at 190 px; it is now
+   `FXMIN(552, FXMAX(60, height - 120))`), with a fail-before/pass-after case in the lifetime suite (commit
+   `474b582d`). Debug and release full suites are 24/25 each, the single failure in each being the known RA-04
+   `folder-expansion` 150 ms timing flake.
+8. **Next:** the remaining build-2 items - **T-04** (the Thumbnail Size cascade missing from the View and
+   context menus; needs design-only approval under section 0.2), **T-06** (startup/restart up to 47+ s; measure
+   the two hotspots, then design), the `UTF8_STRING`-only Copy Path clipboard gap, and the owner's visual
+   confirmation of T-03 on the next build.
 
 
 The reduced RC audit the owner asked for is complete through Stage 1 (Tier-1 items 6 to 9 plus the evidence
