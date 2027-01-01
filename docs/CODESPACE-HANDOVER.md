@@ -82,6 +82,17 @@ Every new task starts with the keyword `resume`.
     whether it is still the smallest thing that serves the request, and if it is not,
     stop and check in. A remedy much bigger than the defect it addresses means the path
     is wrong.
+11. **Local work and push verification are separate claims (`.clinerules` section 0 and
+    section 4 - the authoritative text):** local work is the change built and exercised
+    on this machine; push verification is that it actually left it - the outgoing
+    commits inspected, the push accepted, and the remote head equal to the local head.
+    Report them as separate lines and never write "verified" without naming which. A
+    failed push is examined, corrected and re-verified, and the push must be green
+    before any summary or conclusion is published; a fatal push-verification error
+    (authentication or permission failure, a rejected branch, divergent history, an
+    unreachable remote, an unreadable remote head) is reported to the user immediately,
+    never deferred. Every FIX-LOG entry carries one **Verification** line naming local
+    work, push and CI separately.
 
 ## Project map
 

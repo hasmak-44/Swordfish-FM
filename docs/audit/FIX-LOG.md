@@ -5,6 +5,14 @@ The [report](REPORT.md) records the 470 issues at `69b03c20`. The
 preserves work; it is not a claim that the package passed its closing checks.
 T = behavioural test, B = build/static check, R = review only.
 
+Every checkpoint entry carries one **Verification.** line naming the three claims
+separately, because they are different work and neither stands for the other:
+**local work** (what was built and exercised on this machine, or that the change is
+rule/document text with nothing to build), **push** (`origin/portable-layout` head
+equal to the local head, with the sha), and **CI** (the run id with each job's
+conclusion, or why it is not required or was unavailable). Never write "verified"
+without naming which claim is meant.
+
 ## T-03: the left-pane preview does not fill its area (1 January 2027)
 
 **Class R. Recorded, then fixed on the owner's decision. Outside the frozen 470 inventory.**

@@ -11,11 +11,18 @@ tightly-coupled group of issues, never a broad batch.
   [PROJECT-HISTORY.md](PROJECT-HISTORY.md),
   [docs/CODESPACE-HANDOVER.md](docs/CODESPACE-HANDOVER.md) and
   [docs/audit/STATUS.md](docs/audit/STATUS.md). Never batch documentation or
-  commits to the end of a sprint.
+  commits to the end of a sprint. Local work and push verification are **separate
+  claims** (`.clinerules` section 4): report them separately, and never write
+  "verified" without naming which one. Every FIX-LOG entry carries a
+  **Verification** line naming **local work**, **push** and **CI** separately.
 - **End-of-sprint rule**: at the end of a sprint, all verified fixes are pushed
   to GitHub (`origin/portable-layout`). The push must be verified against the
   remote and that verification documented. Any failed CI run must be examined,
-  corrected, re-verified, and pushed until the run is clean.
+  corrected, re-verified, and pushed until the run is clean. A failed push is
+  examined, corrected and re-verified, and the push must be **green** (remote head
+  equal to local head) **before** any summary or conclusion is published. A fatal
+  push-verification error is reported to the user **immediately**, never deferred
+  to the summary.
 - This SOP applies unless the user directs otherwise for a specific task.
 - **Bounded waits rule (never poll in a loop)**: long builds, suites, container
   runs and CI checks are waited for with bounded commands only. Start the work
