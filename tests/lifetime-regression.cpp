@@ -724,6 +724,55 @@ static void checkThumbnailBaseline(FXApp& app, XFileExplorer* window, const FXSt
 }
 
 
+// T-03: the preview overlay must be able to host the 512 px image ceiling and follow the
+// sidebar height, instead of the fixed 190 px cap that left the preview near 150 px.
+static SidebarFrame* findPreviewFrame(FXWindow* parent)
+{
+    if (SidebarFrame* frame = dynamic_cast<SidebarFrame*>(parent))
+    {
+        if (frame->overlay && frame->tree) return frame;
+    }
+    for (FXWindow* child = parent->getFirst(); child != NULL; child = child->getNext())
+    {
+        if (SidebarFrame* found = findPreviewFrame(child)) return found;
+    }
+    return NULL;
+}
+
+static void checkPreviewOverlayHeight(XFileExplorer* window, FXApp& app)
+{
+    DirPanel* panel = window->getDirPanel();
+    assert(panel != NULL);
+    SidebarFrame* frame = findPreviewFrame(panel);
+    assert(frame != NULL && frame->overlay != NULL && frame->tree != NULL);
+
+    // The overlay is hidden until a preview is shown; SidebarFrame::layout only sizes a shown one
+    frame->overlay->show();
+
+    frame->resize(600, 900);
+    frame->layout();
+    const FXint tall = frame->overlay->getHeight();
+    fprintf(stderr, "preview overlay in a 900 px sidebar: %d px\n", tall);
+    // The image label needs 512 px plus its 8 px padding, so the overlay must host at least
+    // that (the old 190 px cap could never reach it)
+    assert(tall >= 520);
+    // ... and must leave the tree a usable minimum height
+    assert(tall <= 900 - 120);
+
+    // Repeat-state (R12): a short sidebar shrinks it, a tall one grows it again
+    frame->resize(600, 300);
+    frame->layout();
+    const FXint shortSide = frame->overlay->getHeight();
+    assert(shortSide < tall && shortSide >= 60);
+
+    frame->resize(600, 900);
+    frame->layout();
+    assert(frame->overlay->getHeight() == tall);
+
+    puts("PASS: the preview overlay follows the sidebar and can host the 512 px image ceiling (T-03)");
+}
+
+
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, NULL, _IOLBF, 0);
@@ -768,6 +817,7 @@ int main(int argc, char** argv)
     checkComboMenuLifetime(app, window);
     checkThumbnailHiddenItemsFreed(app, window, fixture);
     checkThumbnailBaseline(app, window, fixture);
+    checkPreviewOverlayHeight(window, app);
 
     // Destructive last for this window: it tears the folder panel down.
     mainWindow = window;

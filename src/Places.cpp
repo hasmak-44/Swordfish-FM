@@ -791,6 +791,11 @@ SidebarFrame::SidebarFrame(FXComposite* parent) :
 FXint SidebarFrame::getDefaultWidth() { return 220; }
 FXint SidebarFrame::getDefaultHeight() { return 300; }
 
+// The preview overlay is sized so its image label can host the 512 px image ceiling plus
+// the header row and frame padding, while the tree keeps a usable minimum height (T-03).
+#define PREVIEW_OVERLAY_MAX   552
+#define PREVIEW_TREE_MIN      120
+
 void SidebarFrame::layout()
 {
     if (content)
@@ -803,7 +808,7 @@ void SidebarFrame::layout()
     }
     if (overlay && overlay->shown() && tree)
     {
-        FXint overlayHeight = FXMIN(190, FXMAX(60, height / 2));
+        FXint overlayHeight = FXMIN(PREVIEW_OVERLAY_MAX, FXMAX(60, height - PREVIEW_TREE_MIN));
         FXScrollArea* active = (tabs && tabs->getCurrent() == 1) || !tree->getParent()->shown() ?
                                static_cast<FXScrollArea*>(directoryTree) : tree;
         FXint scrollbar = active && active->horizontalScrollBar()->shown() ?
