@@ -217,10 +217,16 @@ testing the first build.
    `FXMIN(552, FXMAX(60, height - 120))`), with a fail-before/pass-after case in the lifetime suite (commit
    `474b582d`). Debug and release full suites are 24/25 each, the single failure in each being the known RA-04
    `folder-expansion` 150 ms timing flake.
-8. **Next:** the remaining build-2 items - **T-04** (the Thumbnail Size cascade missing from the View and
-   context menus; needs design-only approval under section 0.2), **T-06** (startup/restart up to 47+ s; measure
-   the two hotspots, then design), the `UTF8_STRING`-only Copy Path clipboard gap, and the owner's visual
-   confirmation of T-03 on the next build.
+8. **Next:** **cut the next local test bundle** - that is what T-01 to T-04 and the T-05 fix are waiting
+   for. The four thumbnail sizes are now reachable from the View menu, the pane context menu and
+   Preferences (T-04, `6e4231eb`), the preview pane fills its area (T-03, `474b582d`), and Copy Path
+   plus every other copy operation survive a second use (T-05, `fb712115`). Its tester guide must cover
+   the copy operations **done twice**, the three places the sizes appear, and the independence checks -
+   changing an icon size, the DPI or the zoom must not move the thumbnail baseline. Then **T-06**
+   (startup/restart up to 47+ s) in a **session of its own**, because it needs measurement of the two
+   hotspots before any design. The `UTF8_STRING` item is recommended for removal: it was the T-05
+   symptom, Copy Path advertising only `UTF8_STRING` is enough for every modern toolkit, and the owner
+   has not confirmed that removal yet.
 
 
 The reduced RC audit the owner asked for is complete through Stage 1 (Tier-1 items 6 to 9 plus the evidence

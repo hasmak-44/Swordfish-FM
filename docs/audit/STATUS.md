@@ -4,6 +4,23 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **T-04 fixed** (2 January 2027): the four thumbnail sizes (96/128/192/256) were reachable only from
+  Preferences, although the design agreed in December said the View menu and the Thumbnails-view context
+  menu should offer them. `FileList` already had the sizes, the `thumbnail_size` setting and the command
+  and update handlers, but **no menu item anywhere created them**, so the handlers were dead code; the
+  ids still carried the old preset names (`ID_THUMB_SIZE_64/96/128/160`) while indexing
+  `{96,128,192,256}`, so the id called `_96` selected 128. The View menu now carries `Icon Sizes`
+  (File Panes, Tree and Places, Main Toolbars, Custom Actions) and `Thumbnail Sizes`, both before
+  `Zoom`, and the pane context menu carries `Thumbnail Size` beside `File Pane Icon Size`; the ids are
+  renamed to match their values, the custom-actions labels are uniform, and the Preferences page is
+  `Icon and Thumbnails Sizes`. The value stays **global**, by the owner's decision. R11: the new
+  `checkSizeMenus` case fails before the rename (`selector 0 selected 128, expected 96`, abort at
+  `lifetime-regression.cpp:767`) and passes after; debug and release clean trees are 0 warnings. The
+  first push failed both CI jobs because the rename and two relabels had been swept across `src/` only -
+  `tests/custom-actions-ui-regression.cpp` asserted the old ids, labels and page title; corrected in
+  `862e2720`, and CI run `115` is `completed`/`success`. Recorded as **L-09**, with R2 now naming the
+  test tree. Commits `6e4231eb` and `862e2720`. Details in [FIX-LOG.md](FIX-LOG.md).
+
 - **T-03 fixed** (1 January 2027): the left-pane preview stayed near 150-190 px
   whatever the pane size. `SidebarFrame::layout` capped the preview overlay at
   `FXMIN(190, FXMAX(60, height / 2))` (`src/Places.cpp:806`), and the image limit is

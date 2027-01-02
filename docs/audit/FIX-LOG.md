@@ -75,12 +75,14 @@ names the test tree explicitly.
 
 **Verification.** Local work: both configurations built in clean trees with 0 warnings; the lifetime
 and custom-actions-ui suites are green after the correction. Push: `6e4231eb` (first attempt) and
-the correction commit, both pushed with the remote head verified. CI: run `114` on `6e4231eb` failed
-both jobs; the correction is verified by the next run. Lesson: **L-09** (new) - a rename or relabel
-must be swept across `tests/` as well as `src/`. Also **L-01 seen again** - T-02's status row claimed
-a menu the code never built, the same "a confident claim that was never checked" class as the M-025
-comment; its guard covers a fix's premise but not a documentation status claim, so that gap is
-raised with the owner rather than changed here.
+`862e2720` (the correction), both pushed with the remote head verified. CI: run `114` on `6e4231eb`
+failed both jobs; run `115` on `862e2720` is `completed` with conclusion `success` at the run level.
+The per-job conclusions could not be read - the unauthenticated API limit was exhausted again
+(`remaining 0 of 60`), and the call was retried once before that was reported rather than repeated.
+Lesson: **L-09** (new) - a rename or relabel must be swept across `tests/` as well as `src/`. Also
+**L-01 seen again** - T-02's status row claimed a menu the code never built, the same "a confident
+claim that was never checked" class as the M-025 comment; its guard covers a fix's premise but not a
+documentation status claim, so that gap is raised with the owner rather than changed here.
 
 ## T-03: the left-pane preview does not fill its area (1 January 2027)
 
