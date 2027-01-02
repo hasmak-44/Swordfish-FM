@@ -217,16 +217,21 @@ testing the first build.
    `FXMIN(552, FXMAX(60, height - 120))`), with a fail-before/pass-after case in the lifetime suite (commit
    `474b582d`). Debug and release full suites are 24/25 each, the single failure in each being the known RA-04
    `folder-expansion` 150 ms timing flake.
-8. **Next:** **cut the next local test bundle** - that is what T-01 to T-04 and the T-05 fix are waiting
-   for. The four thumbnail sizes are now reachable from the View menu, the pane context menu and
-   Preferences (T-04, `6e4231eb`), the preview pane fills its area (T-03, `474b582d`), and Copy Path
-   plus every other copy operation survive a second use (T-05, `fb712115`). Its tester guide must cover
-   the copy operations **done twice**, the three places the sizes appear, and the independence checks -
-   changing an icon size, the DPI or the zoom must not move the thumbnail baseline. Then **T-06**
+8. **Third local test build cut** (2 January 2027): `0.0.5-rc1-fix3.20270102-1350` - the label is in
+   `configure.ac` (commit `1a53010a`, `configure` regenerated with `./autogen.sh`), the tester guide was
+   rewritten for this build (commit `a8ac32c8`) to cover the copy operations **done twice**, the thumbnail
+   size in its **three places** and the **independence** checks, and the release configuration built in a
+   clean `/tmp` tree from `a8ac32c8` with `EXIT:0` and **0 warnings**. Focused suites pass (`lifetime`
+   `LIFE_EXIT:0`, `search-window` `SW_EXIT:0`, `custom-actions-ui` `CAU_EXIT:0`). Artifact
+   `build/Swordfish-Portable-0.0.5-rc1-fix3.20270102-1350-amd64.tar.gz` (86,940,089 bytes, SHA-256
+   `b6e78b1f…`); the binary reports `swordfish version 0.0.5-rc1-fix3` and its `TEST-PROCEDURES.txt` is
+   byte-identical to the source guide. It carries T-01 to T-04 and the T-05 fix. **Not a tag and not a
+   release.**
+9. **Next:** ask the owner for his report on `0.0.5-rc1-fix3.20270102-1350` - the copies done twice, the
+   thumbnail sizes in the three places, the independence checks and the preview pane. Then **T-06**
    (startup/restart up to 47+ s) in a **session of its own**, because it needs measurement of the two
-   hotspots before any design. The `UTF8_STRING` item is recommended for removal: it was the T-05
-   symptom, Copy Path advertising only `UTF8_STRING` is enough for every modern toolkit, and the owner
-   has not confirmed that removal yet.
+   hotspots (`custom-actions-built`, `tabs-restored`) before any design. The `UTF8_STRING` item is still
+   recommended for removal, not yet confirmed by the owner.
 
 
 The reduced RC audit the owner asked for is complete through Stage 1 (Tier-1 items 6 to 9 plus the evidence

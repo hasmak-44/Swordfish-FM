@@ -14,6 +14,40 @@ conclusion, or why it is not required or was unavailable), and **lesson** (`none
 or the `L-nn` row added or updated in [LESSONS.md](LESSONS.md)). Never write
 "verified" without naming which claim is meant.
 
+## Third local test build 0.0.5-rc1-fix3.20270102-1350 (2 January 2027)
+
+**Class B (build cut). Recorded for the owner's test round. Outside the frozen 470 inventory.**
+
+The third local test build bundles T-01 to T-04 and the T-05 fix so the owner can confirm them on his machine.
+`configure.ac` carries `0.0.5-rc1-fix3` (`1a53010a`) so `swordfish --version` identifies the build, and the
+tracked `configure` is regenerated with `./autogen.sh` (the only diff is the version string). The tester guide
+`docs/testing/TEST-PROCEDURE.txt` is rewritten for this build (`a8ac32c8`), in plain language with no issue
+codes or file paths, to cover: the copy operations **done twice** (T-05), the **three places** the thumbnail
+size now appears (T-04), the **independence** checks (changing an icon size, the DPI or the zoom must not move
+the thumbnail baseline, T-01/T-02) and the preview-fills-the-area check (T-03).
+
+| check | result |
+|---|---|
+| Release build (clean `/tmp` tree from `a8ac32c8`) | `EXIT:0`, **0 warnings** |
+| `lifetime` suite | `LIFE_EXIT:0` |
+| `search-window` suite | `SW_EXIT:0` |
+| `custom-actions-ui` suite (WM mode) | `CAU_EXIT:0` |
+| Bundle binary | reports `swordfish version 0.0.5-rc1-fix3` |
+| Bundle `TEST-PROCEDURES.txt` | byte-identical to `docs/testing/TEST-PROCEDURE.txt` |
+| Artifact | `build/Swordfish-Portable-0.0.5-rc1-fix3.20270102-1350-amd64.tar.gz`, 86,940,089 bytes, SHA-256 `b6e78b1fe4ef932a7f709c83aaa0f4ff8d62cda0bb6b1fb9d1767493de8bbd52` |
+
+Nothing in the file operations, backup or transfer engines changed since build 2, so the six Highs fixed for
+build 2 (H-19, H-20, H-21, H-38, H-39, H-46) remain fixed. T-06 (startup/restart up to 47+ s) and S20-004 (the
+file-pane menu grows the root window count 1315 -> 1330 over three opens) are still open; the build notes and
+`TODO.md` say so.
+
+**Verification.** Local work: the release configuration built in a clean `/tmp` tree from `a8ac32c8` with 0
+warnings; the `lifetime`, `search-window` and `custom-actions-ui` suites are green; the bundle's binary and its
+tester guide are verified against the source. Push: `1a53010a` (label), `a8ac32c8` (guide) and this
+documentation commit pushed to `origin/portable-layout` with the remote head equal to the local head. CI: the
+change is a version string and a tester-guide text; a green run already covers the identical source, and the
+pushed head's run is recorded in [STATUS.md](STATUS.md). Lesson: none.
+
 ## T-04: the Thumbnail Size menus are missing (2 January 2027)
 
 **Class R/B. Recorded, then fixed on the owner's decision. Outside the frozen 470 inventory.**

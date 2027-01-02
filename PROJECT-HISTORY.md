@@ -9989,3 +9989,32 @@ Three process gaps let it through: the fix's premise was never verified; the fix
 The owner reported in his build-2 test that the left-pane preview still did not fill the area and did not resize with the pane width. The cause was `SidebarFrame::layout`, which sized the preview overlay with `FXMIN(190, FXMAX(60, height / 2))` (`src/Places.cpp:806`); the image label lives inside that overlay and `DirPanel::showImagePreview` derives its size limit from the label, so the 512 px ceiling could never be reached and the preview stayed near 150 px. The overlay is now `FXMIN(552, FXMAX(60, height - 120))`: 552 px hosts the 512 px image plus the header row and padding, and the tree keeps at least 120 px. A narrow pane still bounds the preview by its width, and widening the pane grows the preview up to the ceiling.
 
 Following the new R11/R12 rules, the fix carries its own fail-before test: `checkPreviewOverlayHeight` in `tests/lifetime-regression.cpp` lays the sidebar out at 900 px, asserts the overlay can host the ceiling, then shrinks it to 300 px and grows it back. With the fix reverted the overlay is 190 px and the assertion aborts at `lifetime-regression.cpp:758`; with the fix it is 552 px. Debug and release full suites are 24/25 with 0 build warnings, the single failure in each being the known RA-04 `folder-expansion` 150 ms timing flake, which passes on a re-run alone (146 ms). Committed as `474b582d` (fix) and `25651b7e` (docs); *Native regressions* run `104` on `25651b7e` is `completed`/`success` in both jobs. T-03 is a UI change, so the owner's visual confirmation on the next build is still required.
+
+## 32. The T-04 menus and the third local test build 0.0.5-rc1-fix3 (2 January 2027)
+
+The four thumbnail sizes (96/128/192/256) became reachable from the View menu and the Thumbnails-view context
+menu (T-04, commits `6e4231eb` and the CI correction `862e2720`), and the third local test build was cut so the
+owner can confirm T-01 to T-04 and T-05 on his machine.
+
+**Build `0.0.5-rc1-fix3.20270102-1350`.** `configure.ac` carries `0.0.5-rc1-fix3` (commit `1a53010a`) so
+`swordfish --version` identifies the build, and the tracked `configure` was regenerated with `./autogen.sh` (the
+only diff is the version string). The tester guide `docs/testing/TEST-PROCEDURE.txt` was rewritten for this build
+(commit `a8ac32c8`) - plain language, no issue codes or file paths - and now walks the owner through the copy
+operations **done twice**, the thumbnail size in its **three places** (View menu, pane context menu, Preferences),
+the **independence** checks (changing an icon size, the DPI or the zoom must not move the thumbnail baseline) and
+the preview-fills-the-area check. The bundle was built with `portable/build-portable.sh` inside Debian 10 "buster"
+(glibc 2.28): the binary reports `swordfish version 0.0.5-rc1-fix3`, its `TEST-PROCEDURES.txt` is byte-identical to
+the source guide, and the artifact is `build/Swordfish-Portable-0.0.5-rc1-fix3.20270102-1350-amd64.tar.gz`
+(86,940,089 bytes, SHA-256 `b6e78b1fe4ef932a7f709c83aaa0f4ff8d62cda0bb6b1fb9d1767493de8bbd52`). **Not a tag and not
+a release.**
+
+**Evidence.** The release configuration built in a clean `/tmp` tree from `a8ac32c8` with `EXIT:0` and **0
+warnings**, and the focused suites on it pass: `lifetime` `LIFE_EXIT:0`, `search-window` `SW_EXIT:0` and
+`custom-actions-ui` (WM mode) `CAU_EXIT:0`. Nothing in the file operations, backup or transfer engines changed
+since build 2, so the six Highs fixed for build 2 (H-19, H-20, H-21, H-38, H-39, H-46) remain fixed.
+
+**Still open.** T-06 (startup and restart up to 47+ s) is not fixed and is to be investigated in a session of its
+own, measuring the two hotspots (`custom-actions-built`, `tabs-restored`) before any design. S20-004 (the file-pane
+menu grows the root window count 1315 -> 1330 over three opens) is measured but not fixed. The owner has not yet
+confirmed the recommended removal of the `UTF8_STRING` clipboard item.
+

@@ -4,6 +4,18 @@ Protocol: [README.md](README.md). Baseline commit: `69b03c20` (0.0.5 RC1).
 
 ## Current position
 
+- **Third local test build cut** (2 January 2027): `0.0.5-rc1-fix3.20270102-1350`, carrying T-01 to T-04 and
+  the T-05 fix. `configure.ac` carries `0.0.5-rc1-fix3` (commit `1a53010a`) with `configure` regenerated via
+  `./autogen.sh`, and the tester guide `docs/testing/TEST-PROCEDURE.txt` was rewritten for this build (commit
+  `a8ac32c8`) to cover the copy operations **done twice**, the thumbnail size in its **three places** and the
+  **independence** checks. The release configuration built in a clean `/tmp` tree from `a8ac32c8` with **0
+  warnings**; focused suites pass (`lifetime` `LIFE_EXIT:0`, `search-window` `SW_EXIT:0`, `custom-actions-ui`
+  `CAU_EXIT:0`). Artifact `build/Swordfish-Portable-0.0.5-rc1-fix3.20270102-1350-amd64.tar.gz` (86,940,089 bytes,
+  SHA-256 `b6e78b1fe4ef932a7f709c83aaa0f4ff8d62cda0bb6b1fb9d1767493de8bbd52`); the binary reports
+  `swordfish version 0.0.5-rc1-fix3` and its `TEST-PROCEDURES.txt` is byte-identical to the source guide. **Not a
+  tag and not a release.** Next: the owner's report on this build, then **T-06** in its own session. Details in
+  [FIX-LOG.md](FIX-LOG.md).
+
 - **T-04 fixed** (2 January 2027): the four thumbnail sizes (96/128/192/256) were reachable only from
   Preferences, although the design agreed in December said the View menu and the Thumbnails-view context
   menu should offer them. `FileList` already had the sizes, the `thumbnail_size` setting and the command
@@ -767,6 +779,8 @@ to describe `69b03c20` regardless of which checkpoints have been pushed.
 | 2026-12-31 | WP-10 Stage B/C | mx-ryzen (8-core) | claude-sonnet-4.5 | — | H-38, H-39 and H-46 fixed and verified with R1 fail-before evidence (`Floating point exception`/`exit 136`; root window count `1301 -> 1316`; `4646216 bytes per directory change`), three new cases in `tests/lifetime-regression.cpp`, debug suite `SUITE_EXIT:0`. 133 of 470 addressed, 340 remain. | (this commit) |
 | 2026-12-31 | WP-11 | mx-ryzen (8-core) | claude-sonnet-4.5 | — | The settings backup and restore rewritten to the owner's specification: numbered single-sequence backups, verified copies, pruning of our oldest only and only with the stored count, a restore that overwrites under the settings lock with a checked rollback, per-request results. H-19, H-20, H-21 and the coupled Mediums and Lows closed. Six backup cases in the profile-guard suite; 36 cases + 24 Python tests `SUITE_EXIT:0`. 147 of 470 addressed. | (this commit) |
 | 2026-12-31 | Second local test build | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Cut `0.0.5-rc1-fix2.20261231-2337`: release build 0 warnings, bundle built in Debian 10 buster (glibc 2.28), artifact 86,931,359 bytes, SHA-256 `e9713d9f…`, the bundle's binary reports `swordfish version 0.0.5-rc1-fix2`. Debug 24/25 and release 23/25 at the label, both remaining failures test-side: RA-04's marginal 150 ms check and an obsolete `custom-actions-ui` thumbnails expectation, corrected afterwards and passing (`CAU_EXIT:0`). The full suite also caught a segfault in the first H-46 fix, which was reworked to own the hidden items. Not a tag or release. | (this commit) |
+
+| 2027-01-02 | Third local test build | mx-ryzen (8-core) | claude-sonnet-4.5 | — | Cut `0.0.5-rc1-fix3.20270102-1350`, carrying T-01 to T-04 and the T-05 fix: the `configure.ac` label (commit `1a53010a`, `configure` regenerated) and the rewritten tester guide (commit `a8ac32c8`) covering the copies done twice, the sizes in three places and the independence checks. Release build in a clean `/tmp` tree from `a8ac32c8` = 0 warnings; focused suites `lifetime`, `search-window` and `custom-actions-ui` all pass. Artifact 86,940,089 bytes, SHA-256 `b6e78b1f…`; the bundle's binary reports `swordfish version 0.0.5-rc1-fix3` and its `TEST-PROCEDURES.txt` is byte-identical to the source guide. Not a tag or release. | (this commit) |
 
 Rows for the WP-01 … WP-10 sessions (16-30 December 2026) are recorded in
 [FIX-LOG.md](FIX-LOG.md) and `PROJECT-HISTORY.md`; this table resumes from 31 December 2026.
