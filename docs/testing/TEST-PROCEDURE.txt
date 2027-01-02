@@ -1,4 +1,4 @@
-SWORDFISH FM - TEST BUILD 0.0.5-rc1-fix2
+SWORDFISH FM - TEST BUILD 0.0.5-rc1-fix3
 A GUIDE FOR TESTERS
 ============================================================
 
@@ -11,7 +11,8 @@ ABOUT THIS BUILD
 This is a test copy of Swordfish FM (a file manager) for Linux. It is not a
 finished release. We would like you to try a few things and tell us how they
 behave. Nothing here deletes or changes your own files. Where a step says
-"work on a copy", please make a copy first.
+"work on a copy", please make a copy first. Before you try the Backup page,
+make your own copy of the "portable-data" folder next to AppRun.
 
 ------------------------------------------------------------
 GETTING STARTED
@@ -22,46 +23,71 @@ GETTING STARTED
 3. The main window should open. If it does not, write down any message shown.
 
 To check you have the right build: Help menu -> About. It should say
-version 0.0.5-rc1-fix2.
+version 0.0.5-rc1-fix3.
 
 ------------------------------------------------------------
 PLEASE LOOK AT THESE FIRST (the newest changes)
 ------------------------------------------------------------
-1) The picture preview beside the file list
+1) Copying a path, and copying or cutting - please do each of these TWICE
+   What to do: pick a file. Right-click it and choose "Copy Path". Paste it
+     somewhere you can see it (a text editor, or the address bar of a browser).
+     Now, without closing Swordfish, do it again on the same file - right-click,
+     "Copy Path", and paste. Then do the same on a folder: "Copy Path" twice.
+     Next, select a file and use Copy twice, pasting after each one. Then Cut
+     twice in the same way.
+   What you should see: EVERY copy gives you the path, and every Copy or Cut
+     works, no matter how many times you do it in one session. The first one
+     should not be the only one that works.
+   Write down if: the first copy works but later ones paste nothing or paste
+     the wrong thing, or only restarting the program makes copying work again.
+
+2) The size of pictures in the "Thumbnails" view - now offered in three places
+   This size controls how big the picture boxes are in the Thumbnails view.
+   There are four sizes to choose from: 96, 128, 192 and 256.
+   Please try changing it from each of these three places, one at a time:
+     - the View menu -> "Thumbnail Sizes", then pick a size;
+     - right-click inside the file list while you are in the Thumbnails view ->
+       "Thumbnail Size", then pick a size;
+     - Preferences -> Appearance -> the area named "Icon and Thumbnails Sizes"
+       -> the "Thumbnails" box -> the "Thumbnail size" choice, then OK.
+   What you should see: all three offer the same four sizes (96, 128, 192, 256),
+     and whichever you pick from any of them immediately changes the size of the
+     picture boxes and the pictures in the Thumbnails view. Small pictures
+     should fill their box instead of sitting tiny in the middle.
+   Write down if: a size does nothing, the three places disagree, or a size is
+     missing from one of them.
+
+3) Changing other settings must NOT change that picture size
+   What to do: set the Thumbnails picture size to 192 (from any of the three
+     places above) and note how big the boxes look. Then change the size of the
+     small icons in the file list (View menu -> "Icon Sizes" -> "File Panes"),
+     the icons in the tree and Places list (View menu -> "Icon Sizes" ->
+     "Tree and Places"), and the toolbar icons. Also change the Zoom (View menu)
+     and, if you have it, the text/DPI size. Now go back to the Thumbnails view.
+   What you should see: the picture boxes are still the size you chose (192).
+     The other settings change their own things only. (Zoom deliberately makes
+     the boxes bigger or smaller on top of your chosen size - that is expected.
+     Changing the icon sizes or the DPI on its own should not move them.)
+   Write down if: changing an icon size or the DPI also moves the picture size.
+
+4) The picture preview beside the file list
    What to do: open a folder with pictures and click a picture once. Look at
      the small preview beside the file list. Now drag the divider bar between
      the file list and the preview, making the preview area bigger and smaller.
    What you should see: the preview picture grows and shrinks with the area,
-     fills it, and stays clear.
+     fills it, and stays clear - it can get fairly large.
    Write down if: the picture stays small however big you make the area, looks
      blurry, or the window becomes slow.
-
-2) The size of pictures in the "Thumbnails" view
-   What to do: View menu -> Thumbnails. Then open Preferences -> Appearance ->
-     the "Icon Sizes" area -> the "Thumbnails" box, with a "Thumbnail size"
-     choice (96, 128, 192, 256). Pick 128, click OK, and look at the picture
-     list. Then pick 256 and look again.
-   What you should see: the pictures and their boxes get bigger or smaller with
-     your choice, and small pictures fill their box instead of sitting tiny in
-     the middle.
-   Write down if: the choice does nothing, the sizes look wrong, or you
-     expected to find the size choice in the View menu instead (please say so).
-
-3) Backup and Restore (in Preferences)
-   IMPORTANT: first make your own copy of the "portable-data" folder next to
-     AppRun, so nothing you care about can be lost.
-   What to do: Preferences -> the "Backup" page. Press "Back Up Now" once or
-     twice. Change "Number of backups to keep" to a small number and press
-     "Back Up Now" again. Then try "Restore..." and choose one of the backups.
-   What you should see: each backup appears with its own number (the newest has
-     the highest number); restoring brings your settings back and the program
-     keeps working.
-   Write down if: a backup is missing, a restore loses your settings, or you
-     see an error.
 
 ------------------------------------------------------------
 OTHER THINGS WORTH A QUICK LOOK
 ------------------------------------------------------------
+- Backup and Restore (in Preferences): first make your own copy of the
+  "portable-data" folder next to AppRun, so nothing you care about can be lost.
+  Press "Back Up Now" once or twice, change "Number of backups to keep" to a
+  small number and back up again, then try "Restore..." on one of the backups.
+  Each backup should appear with its own number and restoring should bring your
+  settings back.
 - Open a folder with many files and switch between Details, Icons and
   Thumbnails; open and close several tabs; resize the window. Nothing should
   flicker, freeze, or show two scroll bars in a narrow window.
@@ -106,8 +132,10 @@ for us to check than for you to guess.
 QUICK RESULT SHEET (please tick)
 ------------------------------------------------------------
 Program opened / getting started ........... OK / Problem
+Copy Path / Copy / Cut done twice .......... OK / Problem / Did not try
+Thumbnail size from all three places ....... OK / Problem / Did not try
+Other settings do not move the picture size  OK / Problem / Did not try
 Preview follows the window size ............ OK / Problem / Did not try
-Thumbnail size choice (96/128/192/256) ..... OK / Problem / Did not try
 Backup and Restore ......................... OK / Problem / Did not try
 Look and feel / no freezing or flicker ..... OK / Problem
 Copy, move, delete, Trash .................. OK / Problem / Did not try
