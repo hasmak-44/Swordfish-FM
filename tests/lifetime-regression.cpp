@@ -723,6 +723,64 @@ static void checkThumbnailBaseline(FXApp& app, XFileExplorer* window, const FXSt
     puts("PASS: the Thumbnails view follows its own size setting, and the zoom scales that baseline (T-01, T-02)");
 }
 
+static void checkSizeMenus(XFileExplorer* window, FXApp& app)
+{
+    FilePanel* panel = window->getLeftPanel();
+    assert(panel != NULL);
+    FileList* list = panel->getList();
+    assert(list != NULL);
+
+    // The file-pane context menu now carries a Thumbnail Size cascade, and opening the menu
+    // must still work: the cascade's pane is owned by the menu that holds it (T-04, M-053).
+    // The window count is measured, not asserted, because the menu already grows it
+    // independently of this cascade - 1315 -> 1330 over three opens with the cascade removed
+    // as well - which is recorded as a separate finding for the owner's decision.
+    const int before = countWindows(app.getRootWindow());
+    for (int round = 0; round < 3; ++round)
+    {
+        PopupDismisser dismisser(&app);
+        app.addTimeout(&dismisser, 0, 30);
+        FXEvent event = {};
+        panel->onCmdPopupMenu(NULL, FXSEL(SEL_RIGHTBUTTONRELEASE, FilePanel::ID_FILELIST), &event);
+        assert(dismisser.count() == 1);
+    }
+    const int after = countWindows(app.getRootWindow());
+    printf("note: the file-pane menu grew the window count from %d to %d over three opens, "
+           "with and without the new cascade (pre-existing, recorded separately)\n", before, after);
+
+    // Each offered size has its own selector and the selector picks the size it names. Before
+    // T-04 the ids were named for the old 64/96/128/160 presets, so the id called `_96`
+    // selected 128 and the View and context menus would have chosen the wrong size: this loop
+    // is the fail-before for that rename.
+    app.reg().writeIntEntry("SETTINGS", "file_zoom_level", 0);
+    const FXSelector ids[] = { FileList::ID_THUMB_SIZE_96, FileList::ID_THUMB_SIZE_128,
+                               FileList::ID_THUMB_SIZE_192, FileList::ID_THUMB_SIZE_256 };
+    const FXint sizes[] = { 96, 128, 192, 256 };
+    for (int i = 0; i < 4; ++i)
+    {
+        list->handle(NULL, FXSEL(SEL_COMMAND, ids[i]), NULL);
+        pump(app, 40);
+        if (list->thumbnailSize() != sizes[i])
+        {
+            fprintf(stderr, "selector %d selected %d, expected %d\n", i, list->thumbnailSize(), sizes[i]);
+        }
+        assert(list->thumbnailSize() == sizes[i]);
+    }
+
+    // The baseline is one global value, which is why the menu entry carries no per-pane
+    // state: a change made from one pane is what the other pane uses (T-04).
+    FileList* right = window->getRightPanel()->getList();
+    assert(right != NULL);
+    list->handle(NULL, FXSEL(SEL_COMMAND, FileList::ID_THUMB_SIZE_192), NULL);
+    pump(app, 40);
+    assert(right->thumbnailSize() == 192);
+
+    // Back to the agreed default for the cases that follow
+    list->setThumbnailSize(128);
+    pump(app, 40);
+    puts("PASS: the size menus select the size they name, and the thumbnail baseline is global (T-04)");
+}
+
 
 // T-03: the preview overlay must be able to host the 512 px image ceiling and follow the
 // sidebar height, instead of the fixed 190 px cap that left the preview near 150 px.
@@ -817,6 +875,7 @@ int main(int argc, char** argv)
     checkComboMenuLifetime(app, window);
     checkThumbnailHiddenItemsFreed(app, window, fixture);
     checkThumbnailBaseline(app, window, fixture);
+    checkSizeMenus(window, app);
     checkPreviewOverlayHeight(window, app);
 
     // Destructive last for this window: it tears the folder panel down.

@@ -333,9 +333,10 @@ const int thumbnailSizeCount = ARRAYNUMBER(thumbnailSizes);
 const char thumbnailSizeKey[] = "thumbnail_size";
 
 // The size a View menu entry stands for
+// The four offered sizes are consecutive ids, so the selector picks the index (T-04)
 int thumbnailPresetSize(FXSelector selector)
 {
-    const int index = FXCLAMP(0, FXSELID(selector) - FileList::ID_THUMB_SIZE_64, thumbnailSizeCount - 1);
+    const int index = FXCLAMP(0, FXSELID(selector) - FileList::ID_THUMB_SIZE_96, thumbnailSizeCount - 1);
     return thumbnailSizes[index];
 }
 
@@ -556,10 +557,10 @@ FXDEFMAP(FileList) FileListMap[] =
     FXMAPFUNC(SEL_COMMAND, FileList::ID_TOGGLE_HIDDEN, FileList::onCmdToggleHidden),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_TOGGLE_THUMBNAILS, FileList::onCmdToggleThumbnails),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_TOGGLE_THUMBNAIL_VIEW, FileList::onCmdToggleThumbnailView),
-    FXMAPFUNC(SEL_COMMAND, FileList::ID_THUMB_SIZE_64, FileList::onCmdThumbnailSize),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_THUMB_SIZE_96, FileList::onCmdThumbnailSize),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_THUMB_SIZE_128, FileList::onCmdThumbnailSize),
-    FXMAPFUNC(SEL_COMMAND, FileList::ID_THUMB_SIZE_160, FileList::onCmdThumbnailSize),
+    FXMAPFUNC(SEL_COMMAND, FileList::ID_THUMB_SIZE_192, FileList::onCmdThumbnailSize),
+    FXMAPFUNC(SEL_COMMAND, FileList::ID_THUMB_SIZE_256, FileList::onCmdThumbnailSize),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_HEADER_CHANGE, FileList::onCmdHeader),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_REFRESH, FileList::onCmdRefresh),
     FXMAPFUNC(SEL_COMMAND, FileList::ID_CLOSE_FILTER, FileList::onCmdCloseFilter),
@@ -586,10 +587,10 @@ FXDEFMAP(FileList) FileListMap[] =
     FXMAPFUNC(SEL_UPDATE, FileList::ID_TOGGLE_HIDDEN, FileList::onUpdToggleHidden),
     FXMAPFUNC(SEL_UPDATE, FileList::ID_TOGGLE_THUMBNAILS, FileList::onUpdToggleThumbnails),
     FXMAPFUNC(SEL_UPDATE, FileList::ID_TOGGLE_THUMBNAIL_VIEW, FileList::onUpdToggleThumbnailView),
-    FXMAPFUNC(SEL_UPDATE, FileList::ID_THUMB_SIZE_64, FileList::onUpdThumbnailSize),
     FXMAPFUNC(SEL_UPDATE, FileList::ID_THUMB_SIZE_96, FileList::onUpdThumbnailSize),
     FXMAPFUNC(SEL_UPDATE, FileList::ID_THUMB_SIZE_128, FileList::onUpdThumbnailSize),
-    FXMAPFUNC(SEL_UPDATE, FileList::ID_THUMB_SIZE_160, FileList::onUpdThumbnailSize),
+    FXMAPFUNC(SEL_UPDATE, FileList::ID_THUMB_SIZE_192, FileList::onUpdThumbnailSize),
+    FXMAPFUNC(SEL_UPDATE, FileList::ID_THUMB_SIZE_256, FileList::onUpdThumbnailSize),
     FXMAPFUNC(SEL_UPDATE, 0, FileList::onUpdRefreshTimer),
 };
 

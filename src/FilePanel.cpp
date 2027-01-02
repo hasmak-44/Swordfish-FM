@@ -7671,6 +7671,20 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         new FXMenuCascade(parent, _("File Pane Icon Size"), minibigiconsicon, sizes);
     };
 
+    // The thumbnail baseline is one global value, so it is offered here without a
+    // per-pane state: setting it while the pane shows a list is still meaningful,
+    // because the other pane may be showing thumbnails (T-04)
+    auto appendThumbnailSizeMenu = [&](FXMenuPane* parent)
+    {
+        FXMenuPane* sizes = new FXMenuPane(this);
+        ownedPanes.push_back(sizes);
+        new FXMenuRadio(sizes, _("96 px"), current->list, FileList::ID_THUMB_SIZE_96);
+        new FXMenuRadio(sizes, _("128 px"), current->list, FileList::ID_THUMB_SIZE_128);
+        new FXMenuRadio(sizes, _("192 px"), current->list, FileList::ID_THUMB_SIZE_192);
+        new FXMenuRadio(sizes, _("256 px"), current->list, FileList::ID_THUMB_SIZE_256);
+        new FXMenuCascade(parent, _("Thumbnail Size"), minibigiconsicon, sizes);
+    };
+
     // Find if both selected items have the same file type
     // This is used to enable / disable compare menu item
     if (num == 2)
@@ -7720,6 +7734,7 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         new FXMenuCommand(menu, _("Zoom &In"), minizoominicon, current->list, FileList::ID_ZOOM_IN);
         new FXMenuCommand(menu, _("&Reset Zoom"), minizoom100icon, current->list, FileList::ID_ZOOM_RESET);
         appendFileIconSizeMenu(menu);
+        appendThumbnailSizeMenu(menu);
         new FXMenuSeparator(menu);
         ownedPanes.push_back(appendFileSortMenu(this, menu, current->list));
         FileList::appendFolderSizeMenu(this, menu, current->list);
@@ -7758,6 +7773,7 @@ long FilePanel::onCmdPopupMenu(FXObject* sender, FXSelector sel, void* ptr)
         new FXMenuCommand(submenu, _("Zoom &In"), minizoominicon, current->list, FileList::ID_ZOOM_IN);
         new FXMenuCommand(submenu, _("&Reset Zoom"), minizoom100icon, current->list, FileList::ID_ZOOM_RESET);
         appendFileIconSizeMenu(submenu);
+        appendThumbnailSizeMenu(submenu);
         new FXMenuSeparator(submenu);
         ownedPanes.push_back(appendFileSortMenu(this, submenu, current->list));
         FileList::appendFolderSizeMenu(this, submenu, current->list);

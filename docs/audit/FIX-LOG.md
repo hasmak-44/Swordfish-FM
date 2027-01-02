@@ -14,6 +14,62 @@ conclusion, or why it is not required or was unavailable), and **lesson** (`none
 or the `L-nn` row added or updated in [LESSONS.md](LESSONS.md)). Never write
 "verified" without naming which claim is meant.
 
+## T-04: the Thumbnail Size menus are missing (2 January 2027)
+
+**Class R/B. Recorded, then fixed on the owner's decision. Outside the frozen 470 inventory.**
+
+Reported in the build-2 test: the agreed Thumbnail Size choice (96/128/192/256) is not offered in
+the View menu or in the Thumbnails-view context menu. The design round on 2 January 2027 settled
+the shape: the View menu cascades a **place** first and then the choice, like the Zoom cascade
+beside it, and the thumbnail size applies to the file panes only. The owner also decided the value
+stays **global** - one setting, reachable from the menus and shown in Preferences - rather than
+per-tab, because a per-tab override would break the `zoomLists` model that propagates one value to
+every list and would touch session restore.
+
+**Defect.** `FileList` already carried the four sizes (`FileList.cpp:331`), the `thumbnail_size`
+setting and the command and update handlers (`:559-562`, `:589-592`), but **no menu item anywhere
+in `src/` created them**, so the handlers were dead code. The ids still carried the names of the
+old presets - `ID_THUMB_SIZE_64/96/128/160` - while indexing `{96,128,192,256}`, so the id called
+`_96` selected 128. `TODO.md`'s T-02 row claimed the View menu offered the four sizes; the code did
+not support that, and the row is corrected in this commit.
+
+**Fix - menu construction over machinery that already existed:**
+
+- the View menu gains `Icon Sizes` (File Panes, Tree and Places, Main Toolbars, Custom Actions) and
+  `Thumbnail Sizes`, both **before** `Zoom`, each a cascade of `N px` radio items. Every item points
+  at ids that already existed, so no new handler was written. The Main Toolbars place targets a
+  `MainToolBar` instance because `ID_SIZE_*` belongs to that class, and its handler updates all
+  three toolbars. The Custom Actions place is added **after** `CustomActionsUI` is constructed - it
+  is created later in the same constructor - with `create()` called on the new children if the pane
+  already has its window, which is the `rebuildTabGroupsMenu` pattern.
+- the pane context menu gains a `Thumbnail Size` cascade beside `File Pane Icon Size`, **always
+  active**: the value is global, so dimming it in a pane that is not showing thumbnails would
+  disable a control that is live for the other pane.
+- `ID_THUMB_SIZE_64/96/128/160` are renamed to `_96/128/192/256`, all thirteen references traced;
+  the ids stay consecutive, so the selector arithmetic is unchanged.
+- the custom-actions context menu's labels become `16 px` / `24 px` / `32 px` - the only place the
+  named style (`Small Icons (16 px)`) remained; Preferences already used the bare style.
+- the Preferences page `Icon Sizes` is retitled `Icon and Thumbnails Sizes`.
+
+**Test (R11).** `checkSizeMenus` in `tests/lifetime-regression.cpp` opens the file-pane context
+menu three times, then drives each of the four selectors through the list and asserts that each
+picks the size it names, and that a change made from one pane is what the other pane reports.
+
+| check | result |
+|---|---|
+| Fail-before (the old mapping, `ID_THUMB_SIZE_96 - 1`) | `selector 0 selected 128, expected 96`; aborts at `tests/lifetime-regression.cpp:767` |
+| Pass-after | every selector picks its size and the baseline is global; lifetime suite `OK`, `SUITE:0`, 17 PASS lines |
+| Debug build (clean tree under `/tmp`) | `EXIT:0`, **0 warnings** |
+| Release build (clean tree under `/tmp`) | `EXIT:0`, **0 warnings** |
+| New finding **S20-004** | the file-pane menu grows the root window count `1315 -> 1330` over three opens, **measured with and without the new cascade**, so T-04 does not cause it; recorded in `TODO.md` and measured (not asserted) by the test so the suite stays green |
+
+**Verification.** Local work: both configurations built in clean trees with 0 warnings, and the
+lifetime suite green with the new case. Push: recorded with the commit. CI: recorded with the
+commit. Lesson: **L-01 seen a second time** - T-02's status row claimed a menu that the code never
+built, the same "a confident claim that was never checked" class as the M-025 comment. Its guard
+(R11, R13) covers a fix's premise but not a documentation status claim, so the guard has a gap;
+extending it is raised with the owner rather than changed here.
+
 ## T-03: the left-pane preview does not fill its area (1 January 2027)
 
 **Class R. Recorded, then fixed on the owner's decision. Outside the frozen 470 inventory.**

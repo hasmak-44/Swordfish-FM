@@ -1862,9 +1862,9 @@ void CustomActionsUI::showToolbarMenu()
     new FXMenuRadio(&menu, _("Icons Only"), this, ID_STYLE_ICONS);
     new FXMenuRadio(&menu, _("Titles Only"), this, ID_STYLE_TITLES);
     new FXMenuSeparator(&menu);
-    new FXMenuRadio(&menu, _("Small Icons (16 px)"), this, ID_SIZE_16);
-    new FXMenuRadio(&menu, _("Medium Icons (24 px)"), this, ID_SIZE_24);
-    new FXMenuRadio(&menu, _("Large Icons (32 px)"), this, ID_SIZE_32);
+    new FXMenuRadio(&menu, _("16 px"), this, ID_SIZE_16);
+    new FXMenuRadio(&menu, _("24 px"), this, ID_SIZE_24);
+    new FXMenuRadio(&menu, _("32 px"), this, ID_SIZE_32);
     new FXMenuSeparator(&menu);
     new FXMenuCommand(&menu, _("Edit Custom Actions..."), minirunicon, this, ID_EDIT);
     new FXMenuCheck(&menu, _("Show Custom Toolbar"), this, ID_TOGGLE);

@@ -2244,6 +2244,40 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
     new FXMenuRadio(viewmenu, _("&Icons"), lpanel, FilePanel::ID_SHOW_BIG_ICONS);
     new FXMenuRadio(viewmenu, _("&Thumbnails"), lpanel, FilePanel::ID_SHOW_THUMBNAILS);
     new FXMenuSeparator(viewmenu);
+
+    // Icon sizes: the place first, then the choice, matching the Zoom cascade below.
+    // The Custom Actions place is added after that object is created, further down (T-04)
+    FXMenuPane* iconsizemenu = new FXMenuPane(this);
+    FXMenuPane* fileIconSizeMenu = new FXMenuPane(this);
+    new FXMenuRadio(fileIconSizeMenu, _("16 px"), lpanel, FilePanel::ID_FILE_ICON_SIZE_16);
+    new FXMenuRadio(fileIconSizeMenu, _("24 px"), lpanel, FilePanel::ID_FILE_ICON_SIZE_24);
+    new FXMenuRadio(fileIconSizeMenu, _("32 px"), lpanel, FilePanel::ID_FILE_ICON_SIZE_32);
+    new FXMenuCascade(iconsizemenu, _("&File Panes"), NULL, fileIconSizeMenu);
+    FXMenuPane* treeIconSizeMenu = new FXMenuPane(this);
+    new FXMenuRadio(treeIconSizeMenu, _("16 px"), dirpanel, DirPanel::ID_TREE_ICON_SIZE_16);
+    new FXMenuRadio(treeIconSizeMenu, _("24 px"), dirpanel, DirPanel::ID_TREE_ICON_SIZE_24);
+    new FXMenuRadio(treeIconSizeMenu, _("32 px"), dirpanel, DirPanel::ID_TREE_ICON_SIZE_32);
+    new FXMenuCascade(iconsizemenu, _("&Tree and Places"), NULL, treeIconSizeMenu);
+    if (generaltoolbar)
+    {
+        MainToolBar* toolbar = static_cast<MainToolBar*>(generaltoolbar);
+        FXMenuPane* mainToolbarIconSizeMenu = new FXMenuPane(this);
+        new FXMenuRadio(mainToolbarIconSizeMenu, _("16 px"), toolbar, MainToolBar::ID_SIZE_16);
+        new FXMenuRadio(mainToolbarIconSizeMenu, _("24 px"), toolbar, MainToolBar::ID_SIZE_24);
+        new FXMenuRadio(mainToolbarIconSizeMenu, _("32 px"), toolbar, MainToolBar::ID_SIZE_32);
+        new FXMenuCascade(iconsizemenu, _("&Main Toolbars"), NULL, mainToolbarIconSizeMenu);
+    }
+    new FXMenuCascade(viewmenu, _("&Icon Sizes"), NULL, iconsizemenu);
+
+    // Thumbnail sizes apply to the file panes only, so the cascade goes straight to the
+    // four offered sizes; the value is global and Preferences shows the same one (T-04)
+    FXMenuPane* thumbnailsizemenu = new FXMenuPane(this);
+    new FXMenuRadio(thumbnailsizemenu, _("96 px"), lpanel->getList(), FileList::ID_THUMB_SIZE_96);
+    new FXMenuRadio(thumbnailsizemenu, _("128 px"), lpanel->getList(), FileList::ID_THUMB_SIZE_128);
+    new FXMenuRadio(thumbnailsizemenu, _("192 px"), lpanel->getList(), FileList::ID_THUMB_SIZE_192);
+    new FXMenuRadio(thumbnailsizemenu, _("256 px"), lpanel->getList(), FileList::ID_THUMB_SIZE_256);
+    new FXMenuCascade(viewmenu, _("&Thumbnail Sizes"), NULL, thumbnailsizemenu);
+
     FXMenuPane* zoommenu = new FXMenuPane(this);
     FXMenuPane* fileZoomMenu = new FXMenuPane(this);
     new FXMenuCommand(fileZoomMenu, _("Zoom &Out"), minizoomouticon, lpanel, FilePanel::ID_ZOOM_OUT);
@@ -2411,6 +2445,19 @@ XFileExplorer::XFileExplorer(FXApp* app, vector_FXString URIs, const int pm, con
 #endif
     appStartupMark("menus-built");
     customactions = new CustomActionsUI(this, topdock, toolsmenu, menubar);
+
+    // The custom-actions icon size belongs in the View menu too. The object exists only
+    // now, so its submenu is added here, and its children are created explicitly if the
+    // View menu pane already has its window - the rebuildTabGroupsMenu pattern (T-04)
+    {
+        FXMenuPane* customActionsIconSizeMenu = new FXMenuPane(this);
+        new FXMenuRadio(customActionsIconSizeMenu, _("16 px"), customactions, CustomActionsUI::ID_SIZE_16);
+        new FXMenuRadio(customActionsIconSizeMenu, _("24 px"), customactions, CustomActionsUI::ID_SIZE_24);
+        new FXMenuRadio(customActionsIconSizeMenu, _("32 px"), customactions, CustomActionsUI::ID_SIZE_32);
+        FXMenuCascade* cascade =
+            new FXMenuCascade(iconsizemenu, _("&Custom Actions"), NULL, customActionsIconSizeMenu);
+        if (iconsizemenu->id()) cascade->create();
+    }
     appStartupMark("custom-actions-built");
     customtoolbarcheck->setTarget(customactions);
     customtoolbarcheck->setSelector(CustomActionsUI::ID_TOGGLE);
