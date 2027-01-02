@@ -64,7 +64,8 @@
 
 ## 2. Audit & Verification Discipline (R1-R13)
 - R1 (Fail before, pass after): verify behavioral defect failures against baseline before confirming a fix.
-- R2 (Pattern sweep & all entry points): check all UI and CLI paths reaching modified logic (menus, toolbars, shortcuts, context menus, drag-and-drop, command-line arguments).
+- R2 (Pattern sweep & all entry points): check all UI and CLI paths reaching modified logic (menus, toolbars, shortcuts, context menus, drag-and-drop, command-line arguments). A rename or relabel is a sweep too, and it reaches every reference in `src/` **and** in `tests/`, because the suite asserts on labels, ids and page titles.
+- **Why: L-09** - a rename and two relabels were swept across `src/` only, so CI failed on the test tree.
 - R3 (Failure injection): test failure and error-recovery paths (read-only targets, full disks, interrupted copies), not just success paths.
 - R4 (Dual configuration testing): verify both `./configure --enable-debug && make` and `./configure --enable-release && make` builds.
 - R5 (No stale objects): run tests with clean, verified object links; no skipped checks without recording them as unavailable.

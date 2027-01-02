@@ -921,7 +921,7 @@ public:
             {
                 FXString label = tab->getText();
                 label.substitute("&", "");
-                if (label == "Icon Sizes")
+                if (label == "Icon and Thumbnails Sizes")
                 {
                     book->setCurrent(page);
                     appearanceSelected = true;
@@ -1512,11 +1512,11 @@ static void checkFineFilePanelZoom(FXApp& app, XFileExplorer* window, const FXSt
     FXMenuPane presets(window);
     // The fourth menu entry is the 256 px baseline, and the zoom in use scales that baseline (here the
     // minimum step, half of the default), so the reset position is the full 256 px (T-01, T-02)
-    FXMenuRadio size256(&presets, "256 px", icons, FileList::ID_THUMB_SIZE_160);
-    zoom(FileList::ID_THUMB_SIZE_160);
-    assert(FileList::offeredThumbnailSize(FileList::ID_THUMB_SIZE_160 - FileList::ID_THUMB_SIZE_64) == 256);
+    FXMenuRadio size256(&presets, "256 px", icons, FileList::ID_THUMB_SIZE_256);
+    zoom(FileList::ID_THUMB_SIZE_256);
+    assert(FileList::offeredThumbnailSize(FileList::ID_THUMB_SIZE_256 - FileList::ID_THUMB_SIZE_96) == 256);
     assert(icons->getViewIconSize() == 128);
-    assert(icons->handle(&size256, FXSEL(SEL_UPDATE, FileList::ID_THUMB_SIZE_160), NULL));
+    assert(icons->handle(&size256, FXSEL(SEL_UPDATE, FileList::ID_THUMB_SIZE_256), NULL));
     assert(size256.getCheck());
     zoom(FileList::ID_ZOOM_RESET);
     assert(icons->getViewIconSize() == 256 && details->getDetailIconSize() == 24);
@@ -1701,7 +1701,7 @@ static void checkMainToolbarOverflow(FXApp& app, XFileExplorer* window, const FX
                         if (longLabel)
                         {
                             for (FXMenuCaption* caption : widgets<FXMenuCaption>(pane))
-                                if (caption->getText() == "Icon Sizes")
+                                if (caption->getText() == "Icon and Thumbnails Sizes")
                                     caption->setText("Icon size for the General, Tools and Panel toolbars");
                             pane->resize(pane->getDefaultWidth(), pane->getDefaultHeight());
                         }
@@ -4241,19 +4241,19 @@ int main(int argc, char** argv)
         assert(buttons.size() == 1 && buttons.front()->getTipText() == "Utilities");
         return buttons.front();
     };
-    ToolbarMenuAutomation iconsOnly(app, "Icons Only", "Icons and Titles", "Small Icons (16 px)");
+    ToolbarMenuAutomation iconsOnly(app, "Icons Only", "Icons and Titles", "16 px");
     iconsOnly.choose(editorButton);
     for (FXMenuPane* menu : widgets<FXMenuPane>(app.getRootWindow())) { assert(!menu->shown()); }
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 1);
     FXMenuButton* iconOnlyFolder = rebuiltFolder();
     assert(iconOnlyFolder->getText().empty() && iconOnlyFolder->getIcon());
     // Right-clicking an action button reaches the same menu through the action menu target
-    ToolbarMenuAutomation titlesOnly(app, "Titles Only", "Icons Only", "Small Icons (16 px)");
+    ToolbarMenuAutomation titlesOnly(app, "Titles Only", "Icons Only", "16 px");
     titlesOnly.choose(iconOnlyFolder);
     assert(app.reg().readUnsignedEntry("SETTINGS", "customtoolbarstyle", 0) == 2);
     FXMenuButton* titleOnlyFolder = rebuiltFolder();
     assert(titleOnlyFolder->getText() == "Utilities" && !titleOnlyFolder->getIcon());
-    ToolbarMenuAutomation largeIcons(app, "Large Icons (32 px)", "Titles Only", "Small Icons (16 px)");
+    ToolbarMenuAutomation largeIcons(app, "32 px", "Titles Only", "16 px");
     largeIcons.choose(custom, custom->getWidth() / 2, custom->getHeight() - 2);
     assert(xf_toolbariconsize(&app, "customtoolbariconsize") == 32);
     rebuiltFolder();

@@ -63,12 +63,24 @@ picks the size it names, and that a change made from one pane is what the other 
 | Release build (clean tree under `/tmp`) | `EXIT:0`, **0 warnings** |
 | New finding **S20-004** | the file-pane menu grows the root window count `1315 -> 1330` over three opens, **measured with and without the new cascade**, so T-04 does not cause it; recorded in `TODO.md` and measured (not asserted) by the test so the suite stays green |
 
-**Verification.** Local work: both configurations built in clean trees with 0 warnings, and the
-lifetime suite green with the new case. Push: recorded with the commit. CI: recorded with the
-commit. Lesson: **L-01 seen a second time** - T-02's status row claimed a menu that the code never
-built, the same "a confident claim that was never checked" class as the M-025 comment. Its guard
-(R11, R13) covers a fix's premise but not a documentation status claim, so the guard has a gap;
-extending it is raised with the owner rather than changed here.
+**CI correction (run `114`).** The first push failed **both** jobs. Job logs need authentication, so
+the failure was reproduced locally, and it was the change's own fault: `tests/custom-actions-ui-regression.cpp`
+referenced the renamed ids (`ID_THUMB_SIZE_160`, `ID_THUMB_SIZE_64`), asserted the old custom-actions
+labels (`Small Icons (16 px)`, `Large Icons (32 px)`) and matched the old Preferences page title
+(`Icon Sizes`) - four sites, so the suite failed to build and then failed its menu and Preferences
+automation. The rename and the two relabels had been swept across `src/` only, and the local run
+exercised the lifetime suite alone. All four sites are corrected; `custom-actions-ui` is `CAUI:0`
+and the lifetime suite is `LIFE:0` in the debug tree. The gap is recorded as **L-09**, and R2 now
+names the test tree explicitly.
+
+**Verification.** Local work: both configurations built in clean trees with 0 warnings; the lifetime
+and custom-actions-ui suites are green after the correction. Push: `6e4231eb` (first attempt) and
+the correction commit, both pushed with the remote head verified. CI: run `114` on `6e4231eb` failed
+both jobs; the correction is verified by the next run. Lesson: **L-09** (new) - a rename or relabel
+must be swept across `tests/` as well as `src/`. Also **L-01 seen again** - T-02's status row claimed
+a menu the code never built, the same "a confident claim that was never checked" class as the M-025
+comment; its guard covers a fix's premise but not a documentation status claim, so that gap is
+raised with the owner rather than changed here.
 
 ## T-03: the left-pane preview does not fill its area (1 January 2027)
 
