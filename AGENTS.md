@@ -126,7 +126,9 @@ for two test builds. They mirror `.clinerules` section 2.
 - **R11 - fail-before applies to the fix too.** Every fix carries its **own** fail-before
   test. A fix is the highest-risk change in the tree; a fix touching shared or global
   state, ownership, or a framework callback is never accepted on review alone. Record the
-  premise the fix relies on in the fix log.
+  premise the fix relies on in the fix log. A premise recorded only in a **code comment**
+  is not evidence: it reads like a checked fact, and a fix must not rest on one that no
+  test has exercised.
 - **R12 - repeat-state.** A regression test for state that survives an operation must
   perform the action **at least twice in one session** (and once after a restart where the
   state is persisted). "Works once, then stops" bugs are invisible to single-shot tests.
