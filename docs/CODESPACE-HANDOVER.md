@@ -225,7 +225,8 @@ testing the first build.
    `LIFE_EXIT:0`, `search-window` `SW_EXIT:0`, `custom-actions-ui` `CAU_EXIT:0`). Artifact
    `build/Swordfish-Portable-0.0.5-rc1-fix3.20270102-1350-amd64.tar.gz` (86,940,089 bytes, SHA-256
    `b6e78b1f…`); the binary reports `swordfish version 0.0.5-rc1-fix3` and its `TEST-PROCEDURES.txt` is
-   byte-identical to the source guide. It carries T-01 to T-04 and the T-05 fix. **Not a tag and not a
+   byte-identical to the source guide. CI run `116` on `649ca81a` is `completed`/`success` in both jobs. It
+   carries T-01 to T-04 and the T-05 fix. **Not a tag and not a
    release.**
 9. **Next:** ask the owner for his report on `0.0.5-rc1-fix3.20270102-1350` - the copies done twice, the
    thumbnail sizes in the three places, the independence checks and the preview pane. Then **T-06**

@@ -43,10 +43,10 @@ file-pane menu grows the root window count 1315 -> 1330 over three opens) are st
 
 **Verification.** Local work: the release configuration built in a clean `/tmp` tree from `a8ac32c8` with 0
 warnings; the `lifetime`, `search-window` and `custom-actions-ui` suites are green; the bundle's binary and its
-tester guide are verified against the source. Push: `1a53010a` (label), `a8ac32c8` (guide) and this
-documentation commit pushed to `origin/portable-layout` with the remote head equal to the local head. CI: the
-change is a version string and a tester-guide text; a green run already covers the identical source, and the
-pushed head's run is recorded in [STATUS.md](STATUS.md). Lesson: none.
+tester guide are verified against the source. Push: `1a53010a` (label), `a8ac32c8` (guide) and the documentation
+commit `649ca81a` pushed to `origin/portable-layout` with the remote head equal to the local head (`649ca81a`).
+CI: run `116` on `649ca81a` is `completed`/`success`, both jobs `regressions (debug)` and `regressions (release)`
+`success`. Lesson: none.
 
 ## T-04: the Thumbnail Size menus are missing (2 January 2027)
 
